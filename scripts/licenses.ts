@@ -90,7 +90,7 @@ lines.push('- Unlicense, 0BSD and BlueOak-1.0.0 are permissive and need no attri
 lines.push('- No package in the tree is licensed CC-BY-4.0, GPL, AGPL or UNKNOWN: the script stops if one appears.');
 lines.push('');
 lines.push(
-  `${notInstalled.size} optional platform binaries (esbuild, rollup, lightningcss, Tailwind oxide, libsql and others) were not installed on the machine that generated this file, so their licence field was not read. Each belongs to a package family that is installed, and npm picks the one that matches the platform.`,
+  `${notInstalled.size} optional platform binaries (esbuild, rollup, lightningcss, Tailwind oxide and others) were not installed on the machine that generated this file, so their licence field was not read. Each belongs to a package family that is installed, and npm picks the one that matches the platform.`,
   '',
 );
 lines.push('### Full list', '');

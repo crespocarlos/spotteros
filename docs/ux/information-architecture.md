@@ -1,83 +1,71 @@
 # Information architecture
 
-Three tabs, one Settings sheet and one privacy page, all on hash routes. The route is the hash of the current history entry. Switching tabs replaces the entry (`replaceState`), so tabs add no Back step, a reload lands on the same tab, and an unknown hash is Today.
+Three tabs, one Settings sheet and one privacy page, all on hash routes. The route is the hash of the current history entry. A tab change replaces the entry (`replaceState`), so tabs add no Back step, a reload lands on the same tab, and an unknown hash is Today.
 
 ## Route map
 
-| Route | Screen | Reached from |
-|---|---|---|
-| `#/today` (default) | Today: the recommended workout as a card, the other workouts as rows, the workout in progress | Tab bar, launch |
-| `#/plan` | Plan: block name, day N of 28, days left, the coach's note, the four weeks, every workout | Tab bar |
-| `#/progress` | Progress: a summary (this week against the plan, streak in weeks, last workout, personal records), then History, Charts and Exercises behind a sticky tab bar | Tab bar |
-| `#/privacy` | Privacy notice and medical disclaimer: processors, what is stored and for how long, backups, export and delete, contact. Public: it opens signed out (the sign-in screen links to it) and from the terms screen | Settings sheet, sign-in, the terms screen |
+| Route | Screen |
+|---|---|
+| `#/today` (default) | The recommended workout as a card, the other workouts as rows, the workout in progress |
+| `#/plan` | Block name, day count, the coach's note, the weeks, every workout |
+| `#/progress` | A summary, then History, Charts and Exercises behind a sticky tab bar |
+| `#/privacy` | Privacy notice and medical disclaimer. Public: it opens signed out |
 
 Not routes, because they must not survive a reload as a place:
 
-- **Sheets** (coach brief, how-to guidance, effort, End workout?, Settings) are one native dialog owned by the sheet host. Each open sheet owns one history entry, so Back closes it.
-- **The workout** owns one history entry from Start. Back asks "End workout?" instead of leaving.
-- **Full pages** (Preferences, Privacy) own one history entry while open, like a sheet. The page's Back button and the system Back both close it and return to where the person was (`usePageEntry`). Privacy returns to the tab Settings was opened from ("Back to Plan"). Preferences replaces the plan screen while open.
+- Sheets (coach brief, how-to, effort, End workout?, Settings) are one native dialog owned by the sheet host. Each open sheet owns one history entry, so Back closes it.
+- The workout owns one history entry from Start. Back asks "End workout?" instead of leaving.
+- Full pages (Preferences, Privacy) own one history entry while open (`usePageEntry`). Back returns to where the person was; Privacy returns to the tab Settings was opened from.
 
-Start on Today changes the card in focus in place (it stays the first card) and adds no tap, so the tap table is unchanged.
+The tab bar shows only on the signed-in plan screens: not on sign-in, onboarding, the waiting screen or any blocked screen.
 
-The tab bar (56 px plus the home-indicator inset) shows only on the signed-in plan screens: not on sign-in, onboarding, the waiting screen or any blocked screen.
-
-The header avatar (the initial of the person's name) opens Settings, as identical 56 px rows (`ui/ListRow`): Preferences, Privacy, Export my data, Help and glossary (opens the glossary below it), Sign out, Delete my account and the version. Export and Delete open the `account` sheet (a lazy chunk). Delete asks for the typed word `delete`.
+The header avatar opens Settings as identical rows (`ui/ListRow`): Preferences, Privacy, Export my data, Help and glossary, Sign out, Delete my account, version. Export and Delete open the `account` sheet. Delete asks for the typed word `delete`.
 
 ## Tasks and their taps
 
-Taps are counted from launch, signed in. A task that needs an earlier state (rating effort needs a finished workout) is counted from that state. Each is at most two taps. `App.navigation.test.tsx` walks every path and checks this table.
-
-| Task | Taps | Path | Status |
-|---|---|---|---|
-| start today's workout | 1 | Start on the "Next up" card | done |
-| see what is next | 0 | the "Next up" card at the top of Today (exercise count, minutes, when it was last done) | done |
-| log a workout | 2 | Start, Done. A swipe per exercise confirms all its sets with the prefilled numbers (one gesture), or one tap per set on the numbered circles of the open exercise (weight and reps prefilled from last time). Changing the numbers is the pill, the stepper taps and Done in the editor sheet. Opening a collapsed row is one more tap | done |
-| rate effort | 1 | the effort sheet opens by itself after Done; tap a face | done |
-| see last session | 0 | each workout line on Today says when it was last done | done |
-| see progress | 1 | Progress tab. The summary is on top. The workout list (by block: the current block open, older blocks one tap each, a Compare blocks table), calendar and heatmap are the first tab. The charts and the lifts are one tap more on the sticky tab bar (the streak counts weeks that met the plan) | done |
-| read a chart | 1 (plus 1 per value) | Progress, Charts: every chart has its takeaway sentence in view; tap a column for its exact value | done |
-| rate a past workout | 1 or 2 | Progress, History: Rate effort on a workout under 24 hours old, then a face | done |
-| see why the block changed | 0 | the "What changed and why" card at the top of Today for the first 14 days of a block, dismissed with Got it | done |
-| open the block plan | 1 | Plan tab | done |
-| find an exercise's how-to | 2 | Show exercises on any workout, then How to (the guidance sheet: muscles, where to find it, set up, steps, mistakes, breathing, safety, alternatives, a video or a search). In a workout in progress it is 1 tap | done |
-| change a preference | 2 | avatar, Preferences | done |
-| sign out | 2 | avatar, Sign out | done |
-
-### Exercise Feedback
-
-Counted from a workout in progress (or, for the sheet tasks, from the open Feedback sheet). `e2e/exercise-options.spec.ts` asserts them. Decisions and states: [exercise-options.md](exercise-options.md).
+Counted from launch, signed in; a task that needs an earlier state is counted from that state. Each is at most two taps. `App.navigation.test.tsx` walks every path and checks the first column and the tap count of this table.
 
 | Task | Taps | Path |
 |---|---|---|
-| open Feedback from any row | 1 | Feedback on the open exercise, or the speech-bubble icon on any other row (Today, before Start, Plan) |
-| swap the open exercise (the machine is taken) | 2 | Feedback on the open exercise, an alternative. Any other row: its icon, an alternative. Undo on the row or the toast: 1 |
-| rate an exercise, from the sheet | 1 | Good, OK or Not for me; the reason chips and a note follow |
+| start today's workout | 1 | Start on the "Next up" card |
+| see what is next | 0 | the "Next up" card at the top of Today |
+| log a workout | 2 | Start, Done. A swipe per exercise confirms all its sets with prefilled numbers, or one tap per set circle. Changing numbers is the pill, steppers and Done in the editor sheet. Opening a collapsed row is one more tap |
+| rate effort | 1 | the effort sheet opens after Done; tap a face |
+| see last session | 0 | each workout line on Today says when it was last done |
+| see progress | 1 | Progress tab. Charts and lifts are one more tap on the sticky tab bar |
+| read a chart | 1 (plus 1 per value) | Progress, Charts: the takeaway is in view; tap a column for its value |
+| rate a past workout | 1 or 2 | Progress, History: Rate effort on a workout under 24 hours old, then a face |
+| see why the block changed | 0 | the "What changed and why" card on Today for the first 14 days of a block, dismissed with Got it |
+| open the block plan | 1 | Plan tab |
+| find an exercise's how-to | 2 | Show exercises on any workout, then How to. In a workout in progress: 1 |
+| change a preference | 2 | avatar, Preferences |
+| sign out | 2 | avatar, Sign out |
+
+### Exercise Feedback
+
+Counted from a workout in progress (sheet tasks from the open sheet). `e2e/exercise-options.spec.ts` asserts them. States: [exercise-options.md](exercise-options.md).
+
+| Task | Taps | Path |
+|---|---|---|
+| open Feedback from any row | 1 | Feedback on the open exercise, or the speech-bubble icon on any other row |
+| swap the open exercise | 2 | Feedback, an alternative. Undo on the row or the toast: 1 |
+| rate an exercise, from the sheet | 1 | Good, OK or Not for me |
 | never again, from the sheet | 2 | Never again, then Swap it now (or Leave it out from my next block) |
 | restore an excluded exercise | 3 | avatar, Excluded exercises, Restore |
 
-## First-run journey
+## First run
 
-Taps are counted from the first launch with an invited address. The tab bar is hidden throughout.
+The tab bar is hidden throughout.
 
-| Step | Screen | Taps | Notes |
-|---|---|---|---|
-| 1 | Sign-in: what the app is, invite-only note, Privacy link, disclaimer | 2 to 3 | Google: 1 tap. Email: type the address, "Email me a code", type the code (the sixth digit submits; resend after 30 s) |
-| 2 | Step 1 of 4, About you | 3 | experience, goal, Next |
-| 3 | Step 2 of 4, Schedule | 3 | days per week (one control, "My week is flexible" optional), workout length, Next |
-| 4 | Step 3 of 4, Equipment | 2 | a preset, Next; categories and "Equipment to avoid" are optional |
-| 5 | Step 4 of 4, Health and notes | 1 | Save and continue (everything is optional) |
-| 6 | Waiting screen (until the first block is built) | 0 | checks by itself, 5 s growing to 60 s, paused while the app is hidden; "Check again", "Edit my answers", "Sign out", "Email support" |
-| 7 | Today | 0 | the first block is the plan |
+1. Sign-in: Google is 1 tap; email is the address, "Email me a code", then the code (the last digit submits; resend after 30 s).
+2. Onboarding in four steps: About you, Schedule, Equipment (a preset, or categories and "Equipment to avoid"), Health and notes (all optional). Back returns one step (`useStepEntries`) and keeps the answers. A reload keeps the draft until the save succeeds.
+3. Waiting screen until the first block is built. It polls by itself (5 s growing to 60 s, paused while the app is hidden) and keeps polling offline with "Can't reach the server, trying again". Actions: "Check again", "Edit my answers", "Sign out", "Email support".
+4. Today.
 
-About 9 taps after the code for a person who uses a preset.
+A blocked address (not invited, removed, conflicting sign-in, unconfirmed email) lands on a screen with one next step and an "Email support" link when `VITE_SUPPORT_EMAIL` is set.
 
-- Back returns one step, by the button or the system Back. Each step after the first owns one history entry (`useStepEntries`); the answers stay.
-- The waiting screen keeps polling when the connection drops and shows "Can't reach the server, trying again" instead of an error screen.
-- A reload keeps the draft on the device until the save succeeds.
-- A blocked address (not invited, removed, conflicting sign-in, unconfirmed email) lands on a screen with one next step and an "Email support" link when `VITE_SUPPORT_EMAIL` is set.
+## Terms and invites
 
-## Before the plan: terms and invites
-
-- **Terms screen.** After sign-in, a person on the list who has not accepted the current `TERMS_VERSION` sees "One thing before you start": the disclaimer, one checkbox ("I have read the privacy notice and understand this is not medical advice."), a link to the notice and Continue. It comes before onboarding and again whenever the version changes. The server records the accepted version (`accept_terms`).
-- **Invite code.** On "This email address isn't on the list", **Have an invite code?** opens one field and Join. A good code puts the person on the list and lands them on onboarding. Wrong, used and expired codes say the same sentence. Five wrong tries in an hour lock the person out for the hour.
-- The disclaimer line stands beside every coach note: the Plan tab note, the "What changed and why" card on Today and the day's brief.
+- Terms screen: a person on the list who has not accepted the current `TERMS_VERSION` sees "One thing before you start": the disclaimer, one checkbox, a link to the notice, Continue. It comes before onboarding and again whenever the version changes (`accept_terms`).
+- Invite code: on "This email address isn't on the list", "Have an invite code?" opens one field and Join. Wrong, used and expired codes say the same sentence. Five wrong tries an hour lock the person out for the hour.
+- The disclaimer line stands beside every coach note: the Plan note, the "What changed and why" card and the day's brief.

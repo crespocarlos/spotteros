@@ -63,7 +63,6 @@ First public tag of the SpotterOS template.
 ### Removed
 
 - Real training history from the tree: `data/users/` is deleted, coach tests use synthetic fixtures. The files stay in git history, so publish the public repository from a fresh history, not by flipping this one public. Originals: tag `archive/data-users-final`.
-- The Turso copy script, its test and the `@libsql/client` dependency (it worked by slug). The Turso runbook stays as history.
 - Unused `icon-192.png`, `icon-512.png` and `generate_icons.py`.
 
 ### Verified
@@ -127,4 +126,4 @@ First public tag of the SpotterOS template.
 
 ### Before the program
 
-- Multi-user support, Turso to Postgres on Supabase with row-level security, the coach planner and exercise bank, onboarding and analytics (pull requests #15 to #31).
+- Multi-user support, Postgres on Supabase with row-level security, the coach planner and exercise bank, onboarding and analytics (pull requests #15 to #31).

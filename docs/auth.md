@@ -1,28 +1,35 @@
 # Authentication (Supabase)
 
-People sign in with Google (Google Identity Services inside the page, no redirect, so it works in an installed iPhone app) or with an email code (a one-time code typed into the app). Both give a Supabase access token.
+People sign in with Google (Google Identity Services in the page, no redirect, so it works in an installed iPhone app) or an emailed code. Both give a Supabase access token. There is no server of our own: the frontend calls Supabase with the token and Postgres decides who the person is and what they see ([rls.md](rls.md)).
 
-- **Where the rules live.** There is no server of our own. The frontend calls Supabase with the person's access token, Supabase verifies it, and Postgres decides who the person is (`auth.uid()`, `auth.users`, `auth.identities`) and what they may see ([rls.md](rls.md)). The SQL function `enrollment()` (`db/migrations/004_enrollment.sql`) finds the `allowed_users` row by id, then by email (case-insensitive, trimmed; Gmail dots and plus-aliases are not equal). The token's `app_metadata.provider` must be `google` or `email`. The person cannot edit `app_metadata` but can edit `user_metadata`, so `user_metadata` is never trusted.
-- **Email confirmation, only when a row changes.** Before `enrollment()` binds or remaps a row by email, it reads the person's own record in `auth.users` and `auth.identities`. `email_confirmed_at` must be set, and for Google the identity's `email_verified` must be true. An unconfirmed address gets `{ error: "email_not_verified" }` and nothing is written. A person already bound to their id is never checked again.
-- **Binding is automatic.** The first `enrollment()` call of an enrolled person sets `allowed_users.user_id` and creates their empty `preferences` row (only once the bind is confirmed as theirs). A row still bound to an older id (the Netlify Identity one, which is not a Supabase account) has its data moved to the new id in the same transaction (`sessions`, `schedules`, `schedule_history`, `preferences`, `blocks`, `session_notes`, `session_sets`, `exercise_feedback`, `exercise_exclusions`, `schedule_swaps`; the list is inside the function, and a test fails if a table with a `user_id` column is missing from it). The old id is kept in `previous_user_id`. A row left with no id and a `previous_user_id` is remapped from that previous id. A removed row is never bound.
-- **A row moves once.** A row bound to a live Supabase account answers `{ error: "account_conflict" }` to any other sign-in with the same email, so a second account (say, Google and a code that were never linked) cannot take the data from the first. To let the person in with the new sign-in, release the old id (`node scripts/admin/release.ts <person>`, [the enrollment runbook](runbooks/enrollment.md)). That leaves `user_id` empty, and the next sign-in takes it over.
-- **Responses (what the app sees).**
-  - A rejected token is refreshed once and retried by `data.ts`. If it is still rejected, the app signs the person out but keeps their local progress. Only an explicit sign-out or a different person signing in clears it.
-  - Supabase unreachable or answering with a server error keeps the session and offers a retry (`auth_unavailable`).
-  - A person not on the list gets `state: "unknown"`, a removed one `state: "removed"`, an unconfirmed address `email_not_verified`, and a second account for an email already taken `account_conflict`. These screens show the signed-in address and a "Use a different account" button.
-- **Frontend.**
-  - `frontend/src/auth.ts` wraps the client built in `frontend/src/supabase.ts` and registers it with `frontend/src/data.ts`, the one module every read and write goes through.
-  - The client is `@supabase/auth-js` and `@supabase/postgrest-js` behind the repo-owned `DataClient` type. It reads sessions under the `sb-<project-ref>-auth-token` key, so people stayed signed in across the switch from `supabase-js`. Its `fetch` sets `apikey` and the current access token on every request.
-  - `googleSignIn.ts` draws the Google button (the SHA-256 of a random nonce goes to Google, the raw nonce to Supabase).
-  - `utils/userData.ts` clears the stored progress and the per-person schedule cache on sign-out and when a different person signs in. A finished workout is cleared from the device only after the insert has succeeded.
-  - The service worker caches no data. The last schedule is kept in `localStorage` under the person's own id.
-- **Local development.** Put `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` and `VITE_GOOGLE_CLIENT_ID` in `.env` (see `.env.example`) and run `npm run dev` at the root (it starts the frontend dev server). Add `http://localhost:5173` to the Google client's authorized origins.
-- **Tests.**
-  - `npm run test:db` covers `enrollment()` (`db/tests/enrollment.test.ts`, with `db/testing/auth-stub.ts`, a stub of Supabase's `auth` schema, and the recorded cases in `db/tests/fixtures/enrollment-cases.json`).
-  - `npm run test:frontend` covers the data module (`data.test.ts`, with a stub client), the client in `supabase.ts` and the data clearing (Node 22.18 or newer).
-  - `npm run test:ui` renders components with Vitest and happy-dom (header injection and the legacy storage key included).
-- **Terms.** After sign-in a person on the list accepts the current privacy-notice version once (`accept_terms(version)`, migration `007`; `enrollment()` reports the accepted `termsVersion`). A new `TERMS_VERSION` in `frontend/src/constants/copy.ts` re-asks everyone. The notice is public at `#/privacy`.
-- **Invites.** A person who signs in with an address that is not on the list can redeem a one-use code (`redeem_invite`, migration `008`; created with `scripts/admin/invite.ts`). The sign-in page stays open (`shouldCreateUser` true): the list is the gate. Abuse limits and the dashboard settings that bound them: [runbooks/security.md](runbooks/security.md).
-- **Leaving.** "Export my data" and "Delete my account" in Settings call `export_my_data()` and `delete_my_account()` (migration `009`). After a delete the app signs out and clears the device (`signOut` removes every stored key and cache, including the cached plan, the how-to text and the session).
+## Enrollment binding
 
-Project setup (Google and Email providers, SMTP) and the one-off cutover from Netlify Identity: [runbooks/supabase-cutover.md](runbooks/supabase-cutover.md).
+- `enrollment()` (`db/migrations/004_enrollment.sql`) finds the `allowed_users` row by id, then by email (case-insensitive, trimmed; Gmail dots and plus-aliases are not equal). `app_metadata.provider` must be `google` or `email`. `user_metadata` is editable by the person and never trusted.
+- Before it binds or remaps a row by email, it reads `auth.users` and `auth.identities`: `email_confirmed_at` must be set and, for Google, the identity's `email_verified` true. Otherwise it returns `email_not_verified` and writes nothing. A person already bound by id is not checked again.
+- The first call of an enrolled person sets `allowed_users.user_id` and creates their empty `preferences` row. A row bound to an older id (Netlify Identity) has its data moved to the new id in the same transaction; the old id stays in `previous_user_id`. A test fails if a table with a `user_id` column is missing from the move. A removed row is never bound.
+- A row bound to a live account answers `account_conflict` to any other sign-in with the same email. To let the new sign-in in, run `node scripts/admin/release.ts <person>` ([runbooks/enrollment.md](runbooks/enrollment.md)); the next sign-in takes the row.
+
+## What the app does with the result
+
+- A rejected token is refreshed once and retried by `data.ts`. Still rejected: sign out, keep local progress. Only an explicit sign-out or a different person signing in clears it.
+- Supabase unreachable or a server error: keep the session, offer a retry (`auth_unavailable`).
+- Not on the list is `unknown`, removed is `removed`, plus `email_not_verified` and `account_conflict`. Each screen shows the signed-in address and "Use a different account".
+
+## Frontend
+
+- `frontend/src/auth.ts` wraps the client from `frontend/src/supabase.ts` and registers it with `frontend/src/data.ts`, the one module every read and write goes through.
+- The client is `@supabase/auth-js` and `@supabase/postgrest-js` behind the `DataClient` type. Sessions live under `sb-<project-ref>-auth-token`.
+- `googleSignIn.ts` sends the SHA-256 of a random nonce to Google and the raw nonce to Supabase.
+- `utils/userData.ts` clears stored progress and the schedule cache on sign-out and when a different person signs in. The service worker caches no data.
+
+## Terms, invites, leaving
+
+- Terms: a person on the list accepts the current privacy-notice version once (`accept_terms(version)`). A new `TERMS_VERSION` in `frontend/src/constants/copy.ts` re-asks everyone. The notice is public at `#/privacy`.
+- Invites: an address not on the list can redeem a one-use code (`redeem_invite`, made with `scripts/admin/invite.ts`). Sign-up stays open (`shouldCreateUser` true); the list is the gate. Abuse limits: [runbooks/security.md](runbooks/security.md).
+- Leaving: Settings calls `export_my_data()` and `delete_my_account()`. After a delete the app signs out and clears every stored key and cache.
+
+## Local development
+
+Put `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` and `VITE_GOOGLE_CLIENT_ID` in `.env` (see `.env.example`), run `npm run dev`, and add `http://localhost:5173` to the Google client's authorized origins. Tests: `npm run test:db` (`db/tests/enrollment.test.ts`, with the auth stub), `npm run test:frontend`, `npm run test:ui`.
+
+Project setup (providers, SMTP) and the Netlify Identity cutover: [runbooks/supabase-cutover.md](runbooks/supabase-cutover.md).

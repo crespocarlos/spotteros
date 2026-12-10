@@ -33,7 +33,7 @@ Notes:
 - Unlicense, 0BSD and BlueOak-1.0.0 are permissive and need no attribution beyond keeping the package as it is.
 - No package in the tree is licensed CC-BY-4.0, GPL, AGPL or UNKNOWN: the script stops if one appears.
 
-98 optional platform binaries (esbuild, rollup, lightningcss, Tailwind oxide, libsql and others) were not installed on the machine that generated this file, so their licence field was not read. Each belongs to a package family that is installed, and npm picks the one that matches the platform.
+98 optional platform binaries (esbuild, rollup, lightningcss, Tailwind oxide and others) were not installed on the machine that generated this file, so their licence field was not read. Each belongs to a package family that is installed, and npm picks the one that matches the platform.
 
 ### Full list
 
