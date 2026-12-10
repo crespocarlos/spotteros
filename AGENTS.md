@@ -1,6 +1,6 @@
 # SpotterOS — AGENTS.md
 
-Personal fitness PWA with an AI workout generator (the product name is configurable: `instance/`). Claude generates monthly 30-day training blocks; the frontend is a Preact PWA served via Netlify. This file is the working guide; the long material is in `docs/` (linked from "Areas").
+Personal fitness PWA with an AI workout generator. The product name is configurable (`instance/`). The coach generates 28-day training blocks (`BLOCK_DAYS` in `coach/config.ts`), with Anthropic by default or an OpenAI-compatible provider; the frontend is a Preact PWA served by Netlify. This file is the working guide. Long material lives in `docs/`, linked from "Areas".
 
 ## Stack
 
@@ -10,16 +10,16 @@ Personal fitness PWA with an AI workout generator (the product name is configura
 | Linter/Formatter | **Biome** at the root for every package (not ESLint/Prettier); `knip` for unused code |
 | PWA | `vite-plugin-pwa` + Workbox |
 | Auth | Supabase Auth (Google or an email code) |
-| Data access | The frontend talks to Supabase directly under row-level security (`@supabase/auth-js` and `@supabase/postgrest-js` behind `frontend/src/supabase.ts`); the SQL functions `enrollment()` and `save_profile()` hold the rules |
+| Data access | The frontend talks to Supabase directly under row-level security (`@supabase/auth-js` and `@supabase/postgrest-js` behind `frontend/src/supabase.ts`). The SQL functions `enrollment()` and `save_profile()` hold the rules |
 | Database | Postgres on Supabase (`pg` in Node, `psycopg` in the Python admin scripts); PGlite (in-process Postgres) in tests |
-| AI | Anthropic Claude: the `coach/` TypeScript planner, run by `npm run coach:run` in the GitHub Action (Node 22) |
-| Deployment | Netlify, production branch only (static build; there are no Netlify functions) |
-| CI | `.github/workflows/ci.yml` (four parallel jobs: test, typecheck-lint, build and budget, ui), `generate-workout.yml` (monthly generator and its alert issue), `videos.yml`, `smoke.yml`, `backup.yml`, `migrate.yml` (manual) (table: [docs/runbooks/README.md](docs/runbooks/README.md)); actions pinned by SHA; Dependabot |
-| Data | `data/exercises.json` (exercise bank), `data/equipment.json`; legacy history is not kept in the repo: `backfill:blocks --dir <folder>` imports it from any folder (the owner's original files live in the private downstream under the tag `archive/data-users-final`) |
+| AI | The `coach/` TypeScript planner, run by `npm run coach:run` in the GitHub Action (Node 22). Model provider seam: Anthropic by default, `COACH_PROVIDER=openai-compatible` supported (docs/coach.md "Other providers") |
+| Deployment | Netlify, production branch only (static build, no Netlify functions) |
+| CI | `ci.yml` (four parallel jobs: test, typecheck-lint, build and budget, ui), `generate-workout.yml`, `videos.yml`, `smoke.yml`, `backup.yml`, `migrate.yml` (manual); table in [docs/runbooks/README.md](docs/runbooks/README.md). Actions pinned by SHA; Dependabot |
+| Data | `data/exercises.json` (exercise bank), `data/equipment.json`. Legacy history is not in the repo: `backfill:blocks --dir <folder>` imports it from any folder. The owner's original files are in the private downstream under the tag `archive/data-users-final` |
 
 ## Key commands
 
-One `npm ci` at the root installs every package (one npm workspace, `frontend`; `coach/`, `lib/`, `db/` and `scripts/` belong to the root package). Node **22.18+** is required (`.nvmrc`, `engine-strict`); it runs the `.ts` files directly. Details: [docs/toolchain.md](docs/toolchain.md).
+One `npm ci` at the root installs every package. There is one npm workspace, `frontend`; `coach/`, `lib/`, `db/` and `scripts/` belong to the root package. Node **22.18+** is required (`.nvmrc`, `engine-strict`); it runs the `.ts` files directly. Details: [docs/toolchain.md](docs/toolchain.md).
 
 ```bash
 # Everything the CI runs (sets CEBOLA_NO_DOTENV=1 so a .env is never read)
@@ -43,38 +43,43 @@ npm run test:ui                     # Vitest + happy-dom component tests
 npm run typecheck                   # tsc over lib/db/scripts, coach, frontend app and node configs
 npm run check:suites                # fails when a test glob matches no file
 npm run gen:types [-- --check]      # lib/db/types.ts from the migrated scratch database
-npm run gen:exercise-ids [-- --check]  # frontend/src/generated/exercise-ids.json (bank names, aliases, legacy names to ids); rerun after editing data/exercises.json
-npm run validate:exercises          # exercise bank validator (also guidance: sizes, completeness, videos, safety wording)
-npm run check:videos                # asks YouTube's public oEmbed about every verified video (the weekly workflow runs it; needs the network)
+npm run gen:exercise-ids [-- --check]  # frontend/src/generated/exercise-ids.json; rerun after editing data/exercises.json
+npm run validate:exercises          # exercise bank validator (also guidance rules)
+npm run check:videos                # asks YouTube's oEmbed about every verified video (weekly workflow; needs the network)
 
 # Database (these write: only against the database you mean to change; the repo .env is production)
 npm run migrate                     # = node db/migrate.ts: pending migrations (idempotent; DATABASE_URL_DIRECT, else DATABASE_URL)
 node db/gen-equipment-migration.ts --next   # after editing data/equipment.json: write the next migration for equipment_catalog
-node db/gen-guidance-migration.ts --next    # after editing a `guidance` in data/exercises.json: write the next migration for exercise_guidance (nothing when equal)
+node db/gen-guidance-migration.ts --next    # after editing a `guidance` in data/exercises.json: write the next migration (nothing when equal)
 
 # Coach (COACH_API_KEY + DATABASE_URL, or --fallback-only for no key)
 npm run coach:run -- --user <id|prefix|email> [--fallback-only] [--model <id>] [--dry-run]   # save a block for one person, due or not
-npm run coach:run -- --all-expired [--dry-run]       # everyone whose schedule expired or ends tomorrow, by each person's own zone (what the Action runs); --summary-file/--alert-file <path> write the markdown summary and the alert JSON
+npm run coach:run -- --all-expired [--dry-run]       # everyone whose schedule expired or ends tomorrow (what the Action runs); --summary-file/--alert-file <path> write the summary and alert JSON
 npm run coach:generate -- --user <id|prefix|email> [--fallback-only] [--model <id>]   # dry run: prints a plan, writes nothing
-npm run coach:eval                  # offline plan-quality eval: every profile x hard validators -> coach/evals/report.md (no key, no database)
+npm run coach:eval                  # offline plan-quality eval -> coach/evals/report.md (no key, no database)
 npm run coach:eval -- --judge [--yes-spend --max-usd 2]   # OPT-IN, spends money: prints an estimate; runs only with --yes-spend and a key in the shell
 npm run backfill:blocks -- --user <id|prefix|email> --dir <folder> [--dry-run] # import a legacy history folder into the blocks tables
 
 # Setup and updates from the template (docs/self-hosting.md)
-npm run doctor                      # read only: Node, the instance config, the variables you need, the template remote (names, never values); --strict fails on warnings
+npm run doctor                      # read only: Node, instance config, needed variables, template remote (names, never values); --strict fails on warnings
 npm run upstream:link [-- <github-url>]   # adds the git remote `upstream`
-npm run upgrade [-- --apply | --bridge]   # preview what the template changed (and warn about files you edited outside docs/customization-surface.md); --apply merges it (git rerere on); --bridge once for a repository with no shared history
+npm run upgrade [-- --apply | --bridge]   # preview template changes; --apply merges them (git rerere on); --bridge once for a repository with no shared history
 
 # Operations
 node scripts/admin/errors.ts list|summary [--days 7]  # the app's error reports; read only, prints the host first
-VITE_SUPABASE_URL=... VITE_SUPABASE_ANON_KEY=... node scripts/smoke.ts   # live check: anon refused on every table and function, JWKS has a key (never reads .env; smoke.yml runs it)
+VITE_SUPABASE_URL=... VITE_SUPABASE_ANON_KEY=... node scripts/smoke.ts   # live check: anon refused everywhere, JWKS has a key (never reads .env)
 ```
 
-The Node CLIs (`db/migrate.ts`, the admin scripts, `coach:*`, `backfill:blocks`) load the repo's `.env` themselves, so running one from any directory acts on the database named there. A variable already set in the shell wins; `CEBOLA_NO_DOTENV=1` skips the file. Tests never need a database or a key.
+The Node CLIs (`db/migrate.ts`, the admin scripts, `coach:*`, `backfill:blocks`) load the repo's `.env` themselves, so running one from any directory acts on the database named there. A variable already set in the shell wins. `CEBOLA_NO_DOTENV=1` skips the file. Tests never need a database or a key.
 
 ## Instance configuration
 
-The deployment's own settings live in `instance/`: `spotter.config.json` (this deployment's file; upstream tracks only `spotter.config.example.json`, the schema and the README). Today it holds the brand (`brand.name`, `brand.shortName`), read at build time by `frontend/brand-config.ts` (`loadBrand`, used by `vite.config.ts` and the e2e specs) and reached in the app as `brand` from `frontend/src/brand.ts`, and an optional `theme` (`mode` `dark`|`light`, `accent`, `appBg`: `loadTheme`, `frontend/theme-config.ts`; `mode: "light"` swaps every surface, text and status token for `LIGHT_TOKENS`, contrast-checked by `frontend/src/lightTheme.test.ts`; the `theme-tokens` plugin in `vite.config.ts` rewrites those token values in `src/index.css` while it is built, so a theme costs no bytes and needs no inline style; the contrast floors are checked at build time); component tests use a fixed "Spotter" brand (`vitest.config.ts`). Never write the product name as a literal in the app or e2e: use `brand` (component tests may write the fixed "Spotter" of `vitest.config.ts`). Node-run modules reached from `*.test.ts` import it with the `.ts` extension. Details: [instance/README.md](instance/README.md), [docs/self-hosting.md](docs/self-hosting.md).
+The deployment's own settings live in `instance/`. `spotter.config.json` is this deployment's file; upstream tracks only `spotter.config.example.json`, the schema and the README. Details: [instance/README.md](instance/README.md), [docs/self-hosting.md](docs/self-hosting.md).
+
+- **Brand:** `brand.name` and `brand.shortName`, read at build time by `frontend/brand-config.ts` (`loadBrand`) and reached in the app as `brand` from `frontend/src/brand.ts`.
+- **Theme (optional):** `mode` (`dark`|`light`), `accent`, `appBg`, loaded by `loadTheme` in `frontend/theme-config.ts`. `mode: "light"` swaps the tokens for `LIGHT_TOKENS` (`frontend/src/lightTheme.test.ts`). The `theme-tokens` plugin in `vite.config.ts` rewrites token values in `src/index.css` at build time and checks contrast floors.
+- Never write the product name as a literal in the app or e2e: use `brand`. Component tests use a fixed "Spotter" brand (`vitest.config.ts`) and may write that literal.
+- Node-run modules reached from `*.test.ts` import it with the `.ts` extension.
 
 ## Environment variables
 
@@ -97,111 +102,180 @@ VITE_SUPPORT_EMAIL      # LAUNCH-BLOCKING, frontend build: the address on the pr
 VITE_OTP_LENGTH         # LAUNCH-BLOCKING, frontend build: digits in the emailed sign-in code, must equal Supabase's Email OTP length (6 to 10; default 6, an invalid value is ignored)
 ```
 
-The Netlify production command is `npm ci && npm run migrate && npm run build -w frontend` (Node 22). Netlify needs only `DATABASE_URL_DIRECT` (and optionally `DATABASE_CA`) for the build's migrate step and the three `VITE_*` variables.
+The Netlify production command is `npm ci && npm run migrate && npm run build -w frontend` (Node 22). Netlify needs only `DATABASE_URL_DIRECT` (and optionally `DATABASE_CA`) for the build's migrate step, plus the three `VITE_*` variables.
 
 ## Areas
 
-- **Admin.** A thin in-app admin (`#/admin`, a Settings row for admins): people (no emails), invites (code shown once, 20 an hour), app errors, admin activity, and a two-step removal. `allowed_users.is_admin` is set only by `node scripts/admin/admin.ts grant|revoke <person> [--yes]`; the seven `admin_*` functions of migration `016` check it themselves (`require_admin()`), and `frontend/src/adminApi.ts` + `components/AdminPage.tsx` are lazy chunks. Raw data stays in Supabase Studio, deletion and release in the CLIs. Design, protections and what is left out: [docs/admin.md](docs/admin.md).
-- **Enrollment and onboarding.** A person must be in `allowed_users`, by an invite code (`node scripts/admin/invite.ts create|list|revoke`, redeemed in the app with `redeem_invite`) or by hand (`python3 scripts/admin/enroll_user.py enroll|remove|set-email`; `release.ts` and `purge.ts` for a stuck account or deletion), then signs in; the first `enrollment()` call binds their id and returns the state (`needs_preferences`, `preferences_holding`, `active`, `removed`, `unknown`). Steps, the state machine and the account-release transaction: [docs/runbooks/enrollment.md](docs/runbooks/enrollment.md).
-- **Authentication.** Google or an email code gives a Supabase access token; `enrollment()` binds by email only for a confirmed address, a row moves once, and the app routes every failure through `handleFailure`. Design: [docs/auth.md](docs/auth.md); project setup and the Netlify Identity cutover: [docs/runbooks/supabase-cutover.md](docs/runbooks/supabase-cutover.md).
-- **Row-level security.** RLS is on for every table, policies exist only for `authenticated`, `anon` holds nothing, every `SECURITY DEFINER` function fixes `search_path = ''`; `db/tests/inventory-lib.ts` (`EXPECTED`) is the contract and `npm run test:db` enforces it. Policy table, functions, rollout: [docs/rls.md](docs/rls.md).
-- **Coach, training profile, exercise bank.** `coach/` builds a block skeleton, chooses exercises (deterministic fallback or Claude among ranked candidates) and saves a block in one transaction; the GitHub Action runs it daily for people whose block expired. Rules, tables and the Claude step: [docs/coach.md](docs/coach.md). Plan quality (audit, eval, before and after numbers, what is unmeasured): [docs/coach-quality.md](docs/coach-quality.md).
-- **Exercise options (swap, rate, never again).** Every schedule exercise carries `day_index`, `slot_index` and up to three stored `swapOptions`; a swap is a row in `schedule_swaps` applied when the app reads the schedule (the saved schedule is never edited), exclusions are removed from every candidate pool by code, and feedback notes reach the next prompt. Coach side: [docs/coach.md](docs/coach.md); functions: [docs/rls.md](docs/rls.md); the sheet, its states and taps: [docs/ux/exercise-options.md](docs/ux/exercise-options.md).
-- **Exercise guidance.** Every main and secondary exercise has a `guidance` object in the bank (summary, set up, steps, mistakes, breathing, safety, find-it, alternatives, verified videos), `status: "draft"` until a person reviews it; the validator enforces it, a generated migration mirrors it into `exercise_guidance` and the "How to" sheet reads it (cached by content version, offline-safe). Schema, rules, videos, the weekly checker and the CSP origins: [docs/guidance.md](docs/guidance.md); what a reviewer must check: [docs/guidance-review.md](docs/guidance-review.md).
-- **Security, privacy, headers.** `netlify.toml` `[[headers]]` sends an enforcing CSP, HSTS, nosniff, referrer and permissions policies and the cache rules; `lib/headers.test.ts` parses it (a new origin the app talks to is added to the policy AND that test; the one project value is the Supabase origin in `connect-src`); edit procedure, post-deploy checklist and the one-line revert: [docs/runbooks/csp.md](docs/runbooks/csp.md). The privacy notice (`frontend/src/content/privacy.ts`, a draft: [docs/privacy-review.md](docs/privacy-review.md)) is public at `#/privacy`; everyone accepts `TERMS_VERSION` (`accept_terms`) before onboarding; Settings offers export and delete (`export_my_data`, `delete_my_account`). Owner tasks (invites, delete, spend limit, Supabase dashboard settings): [docs/runbooks/security.md](docs/runbooks/security.md); reporting: [SECURITY.md](SECURITY.md).
-- **Phone browser tests.** `e2e/` drives a production build in WebKit and Chromium at 375, 390, 412 and 360 px against a fake Supabase (no `.env`, no network); layout helpers fail on overflow, clipping, truncation and targets under 44 px. Setup, personas, known-bug tests: [docs/e2e.md](docs/e2e.md).
-- **Turso to Postgres.** One-off cutover, history only (the copy script is deleted: it addressed rows by the dropped `slug`): [docs/runbooks/turso-cutover.md](docs/runbooks/turso-cutover.md).
-- **Monthly automation.** `generate-workout.yml` runs daily at 08:00 UTC (timeout 30 min): Node 22, `npm ci`, `npm run coach:run -- --all-expired`; secrets `COACH_API_KEY`, `DATABASE_URL`, optional `DATABASE_CA`; `issues: write` for the one `coach-run` issue (`coach/run/alerts.ts`: anyone failed, was skipped near the end of their block, got a model-run fallback, has no schedule or an unknown stored time zone, has a live schedule that could not be enriched with swap options (`not_enriched`), or the run died before its report; people by 8-hex short id only (`lib/identity/resolve.ts`), text cleaned; only a full run edits or closes it). Manual run: tick `dry_run` and/or give a `user` (an id or its first 8 hex characters); tick `enrich_only` to only add slot indexes, ids and swap options to live schedules that lack them (no model call; exits 1 when one could not be enriched). What each alert means: [docs/runbooks/model-down.md](docs/runbooks/model-down.md).
-- **Operations.** Migrations also run by hand through `migrate.yml` ([docs/runbooks/migrations.md](docs/runbooks/migrations.md): expand, deploy, contract later); `backup.yml` weekly `pg_dump | age` (public key; the stream is checked with `pg_restore --list`), 30-day artifact ([docs/runbooks/restore.md](docs/runbooks/restore.md), drill not yet done); `smoke.yml` daily; app errors go to `report_error` (`011`, `scripts/admin/errors.ts`); time zones in `preferences.timezone` (`012`, `set_timezone`, `coach/dates.ts` `todayIn`; [docs/coach.md](docs/coach.md)). First-time owner checklist: [docs/runbooks/launch.md](docs/runbooks/launch.md). Runbooks index: [docs/runbooks/README.md](docs/runbooks/README.md); releases and `CHANGELOG.md`: [docs/runbooks/releases.md](docs/runbooks/releases.md).
+- **Admin.** In-app admin at `#/admin`. `allowed_users.is_admin` is set only by `node scripts/admin/admin.ts grant|revoke <person> [--yes]`. The `admin_*` functions check it themselves (`require_admin()`). [docs/admin.md](docs/admin.md).
+- **Enrollment.** A person must be in `allowed_users`: invite code (`node scripts/admin/invite.ts create|list|revoke`, `redeem_invite`) or by hand (`python3 scripts/admin/enroll_user.py enroll|remove|set-email`). `release.ts` and `purge.ts` (dry run unless `--yes`, print the database host first) handle a stuck account or deletion. `enrollment()` returns `needs_preferences`, `preferences_holding`, `active`, `removed`, `unknown`. [docs/runbooks/enrollment.md](docs/runbooks/enrollment.md).
+- **Authentication.** Google or an email code gives a Supabase token; `enrollment()` binds by email only for a confirmed address. [docs/auth.md](docs/auth.md), [docs/runbooks/supabase-cutover.md](docs/runbooks/supabase-cutover.md).
+- **Row-level security.** RLS on every table; policies only for `authenticated`; `anon` holds nothing; every `SECURITY DEFINER` function fixes `search_path = ''`. `db/tests/inventory-lib.ts` (`EXPECTED`) is the contract, enforced by `npm run test:db`. [docs/rls.md](docs/rls.md).
+- **Coach and exercise bank.** `coach/` builds a skeleton, picks exercises (deterministic fallback or the model) and saves a block in one transaction; the Action runs it daily. [docs/coach.md](docs/coach.md), [docs/coach-quality.md](docs/coach-quality.md).
+- **Exercise options.** Each schedule exercise carries `day_index`, `slot_index` and up to four stored `swapOptions` (`MAX_SWAP_OPTIONS` in `coach/config.ts`). A swap is a `schedule_swaps` row applied on read; the saved schedule is never edited. [docs/ux/exercise-options.md](docs/ux/exercise-options.md).
+- **Exercise guidance.** Every main and secondary exercise has a `guidance` object in the bank, `status: "draft"` until reviewed; a generated migration mirrors it into `exercise_guidance`. [docs/guidance.md](docs/guidance.md), [docs/guidance-review.md](docs/guidance-review.md).
+- **Security, privacy, headers.** `netlify.toml` `[[headers]]` sends the CSP, HSTS and other policies. `lib/headers.test.ts` parses it: a new origin the app talks to goes into the policy AND that test (the project value is the Supabase origin in `connect-src`). The privacy notice is `frontend/src/content/privacy.ts` (a draft: [docs/privacy-review.md](docs/privacy-review.md)); everyone accepts `TERMS_VERSION` (`accept_terms`); Settings offers `export_my_data` and `delete_my_account`. [docs/runbooks/csp.md](docs/runbooks/csp.md), [docs/runbooks/security.md](docs/runbooks/security.md), [SECURITY.md](SECURITY.md).
+- **Phone browser tests.** `e2e/` drives a production build in WebKit and Chromium at 375, 390, 412 and 360 px against a fake Supabase (no `.env`, no network). [docs/e2e.md](docs/e2e.md).
+- **Turso to Postgres.** One-off cutover, history only; the copy script is deleted. [docs/runbooks/turso-cutover.md](docs/runbooks/turso-cutover.md).
+- **Monthly automation.** `generate-workout.yml` runs daily at 08:00 UTC (timeout 30 min): `npm run coach:run -- --all-expired`. Secrets: `COACH_API_KEY`, `DATABASE_URL`, optional `DATABASE_CA`. It has `issues: write` for the one `coach-run` issue (`coach/run/alerts.ts`; people by 8-hex short id only, `lib/identity/resolve.ts`; only a full run edits or closes it). Manual run: `dry_run`, `user` (an id or its first 8 hex characters), `enrich_only` (adds slot indexes, ids and swap options to live schedules that lack them; no model call; exits 1 when one could not be enriched). Alerts: [docs/runbooks/model-down.md](docs/runbooks/model-down.md).
+- **Operations.** `migrate.yml` runs migrations by hand ([docs/runbooks/migrations.md](docs/runbooks/migrations.md): expand, deploy, contract later). `backup.yml` weekly `pg_dump | age`, 30-day artifact ([docs/runbooks/restore.md](docs/runbooks/restore.md), drill not yet done). `smoke.yml` daily. App errors go to `report_error` (`scripts/admin/errors.ts`). Time zones: `preferences.timezone`, `set_timezone`, `coach/dates.ts` `todayIn`. Owner checklist: [docs/runbooks/launch.md](docs/runbooks/launch.md). Runbooks: [docs/runbooks/README.md](docs/runbooks/README.md). Releases: [docs/runbooks/releases.md](docs/runbooks/releases.md).
 
 ## Project structure
 
 ```
-.github/              workflows/ ci (4 parallel jobs), generate-workout (monthly generator + alert), videos (weekly), smoke (daily), backup (weekly), migrate (manual); dependabot.yml
-CHANGELOG.md          what changed, in plain words, per release
-.husky/pre-commit     lint-staged (Biome on staged files, every package)
-package.json          workspace frontend; scripts; one package-lock.json
-tsconfig.base.json    strict flags every tsconfig extends; tsconfig.json covers lib, db, scripts
-biome.json, knip.jsonc, .nvmrc (22.18.0), .npmrc (engine-strict), netlify.toml (production build only)
-coach/                training planner (part of the root package; tests beside their module)
-  plan/               skeleton, split, volume, time, phase (rep ranges and rest by goal), adapt
-  select/             candidates, repair, fallback, rebalance (sets sized to the chosen exercises), validate-plan, swapOptions (up to 3 stored alternatives per slot)
-  history/            ledger, facts, sets (last-time lines, stalled lifts: build weeks of the last 8 only), legacy, due, choices (exclusions, swaps: the plan at a time, feedback notes for the prompt)
-  model/              llm, prompt, schema, generate, prices (token prices: the cost estimate), prompts/system.md
-  run/                run, batch, persist, schedule, alerts (summary markdown, alert payload, text cleaning)
-  integration/        cross-module tests (pipeline, schedule-read, db-schema, schedule-contract: a saved block passes the app's `parseSchedule`, swap-slots: a swap written by `swap_exercise` reads the same in the app and the coach)
-  cli/                run.ts, generate.ts, backfill-blocks.ts, cli.test.ts
-  fixtures/           frozen legacy and model fixtures, legacy/prompt-2.0.2/ (the old prompt, for the judge comparison), prompt/ (snapshots of the assembled request: UPDATE_SNAPSHOTS=1 accepts a change)
-  evals/              plan-quality eval (docs/coach-quality.md): profiles/*.json, validators.ts + standards.ts, run.ts (offline report.md), judge.ts + rubric.md (live, opt-in), recorded/simulated/ (simulated model answers: plumbing only)
-  bank.ts dates.ts (addDays, todayIn: a date in a person's IANA zone) config.ts types.ts fixtures.ts test-db.ts test-seed.ts   # every number lives in config.ts
-data/                 exercises.json (bank: source of truth for the coach, the guidance table and the generated ids; guidance edits need a regenerated migration), coach-bands.json (volume bands, adherence, effort and skip thresholds: read by `coach/config.ts` AND by the Progress charts, kept equal by `frontend/src/stats/bands.test.ts`), equipment.json (mirrors frontend/src/constants/equipment.ts) (no history folder: `backfill:blocks --dir` reads any folder; the owner's originals are in the private downstream under the tag `archive/data-users-final`)
-db/
-  migrate.ts          migration runner (_migrations table, one transaction per file)
-  gen-equipment-migration.ts, gen-guidance-migration.ts (tests: `db/tests/guidance.test.ts`)
-  migrations/         001 baseline, 002 RLS, 003 profile, 004 enrollment, 005 sets (`session_sets`, `log_session`, `last_sets`), 006 `exercise_guidance` (generated), 007 `accept_terms` (+ `enrollment()` reports `termsVersion`), 008 `invites`/`invite_attempts`/`redeem_invite`, 009 `export_my_data`/`delete_my_account`, 010 session bounds, 014 `allowed_users.id` (uuid; the identity every CLI, log and alert uses: `lib/identity/resolve.ts` `resolveUser`/`shortId`), 011 `client_errors`/`report_error`, 012 `preferences.timezone`/`set_timezone`, 013 `exercise_feedback`/`exercise_exclusions`/`schedule_swaps` and `rate_exercise`, `exclude_exercise`, `include_exercise`, `swap_exercise`, `unswap_exercise`, 015 drops the slug columns, 016 `allowed_users.is_admin`, `admin_actions` and the `admin_*` functions (never edit an applied one; expand-only from 005)
-  testing/            scratch.ts (PGlite, serveScratchDb), auth-stub.ts (stub of Supabase's auth schema)
-  tests/              npm run test:db (inventory, isolation, sessions, profile, enrollment, expand-only, ...)
-docs/                 architecture.md (the map: pieces, trust boundaries, one block end to end), self-hosting.md, customization-surface.md, maintaining-a-downstream.md (taking template releases into a deployment), auth.md, rls.md, privacy-review.md, coach.md, coach-quality.md, toolchain.md, ux/information-architecture.md (routes, the ten tasks and their taps), ux/exercise-options.md (the options sheet: states, taps, screenshots), ux/progress-audit.md (the audit the Progress tab was rebuilt from), runbooks/ (README index; onboarding-a-friend, removal, blocked-screens, model-down, errors, migrations, restore, smoke, secret-rotation, releases, github-settings, enrollment, security, csp, supabase-cutover, turso-cutover); drafts/ is ignored
-lib/                  shared Node modules, tests beside them
-  db/                 client.ts (createDb, wrapPool, sslFor), types.ts (generated)
-  env/                load-env.ts
-  headers.test.ts     parses netlify.toml: every header, CSP directive and origin
-  profile/            row.ts (rowToProfile, INJURY_TAGS), equipment and form-contract tests
-scripts/
-  admin/              operator CLIs: admin.ts (list, grant, revoke the in-app admin flag; dry run unless `--yes`), enroll_user.py, list_users.py, db.py, invite.ts (create, list, revoke, reset-attempts), release.ts and purge.ts (dry run unless `--yes`; they print the database host first; helpers in target.ts), claim-null-sessions.ts (+ tests)
-  exercises/          vocab.ts, validate.ts, guidance.ts (the guidance rules), check-videos.ts (injectable fetch), tests, legacy-names.json
-  customize.ts, customize-page.ts (+ test)   `npm run customize`: a page on 127.0.0.1 (token and Host checked) that edits `instance/spotter.config.json`, `instance/logo.svg` and the icons through the build's own checks (`parseBrand`, `parseTheme`, `checkLogo`); development only
-  icons.ts (+ test)   `npm run icons`: the icon set and favicon.ico from `instance/logo.svg` (else `logo.example.svg`) with `@resvg/resvg-js`; the maskable and iOS icons sit on `theme.accent`; development only
-  check-suites.ts, check-budget.ts (+ test), gen-db-types.ts, gen-exercise-ids.ts (+ test), smoke.ts (injectable fetch), workflows.test.ts (pins, timeouts, backup and migrate promises); admin/errors.ts (list|summary)
-frontend/             Vite + Preact app (package "frontend"; vite.config.ts, vitest.config.ts, tsconfig.app.json)
-  src/
-    App.tsx           root component: composes the hooks and screens (at most 300 lines)
-    supabase.ts       the client: GoTrueClient + PostgrestClient behind the repo-owned DataClient type
-    auth.ts           sign in with a Google token or email code, sign out; registers the client with data.ts
-    data.ts           every read and write and the one error mapper
-    logger.ts         `logger.warn|error(scope, error)` replaces every bare `catch {}`; `error` also reports (lazy `clientOps.ts`: `report_error`, `syncTimezone`; pure `errorReport.ts`); main.tsx adds the global error handlers, components/ErrorBoundary the reload screen (screens/Crash, lazy)
-    googleSignIn.ts   Google Identity Services button and nonce
-    types.ts          Schedule / Day / Exercise / UserPreferences / SetInput / SetRow / LastSets
-    generated/        exercise-ids.json (written by gen:exercise-ids; loaded lazily by utils/exerciseKeys.ts)
-    nav.ts            the only `popstate`/`hashchange` listener; the history entries the app owns, each an `overlay` (the workout, an open sheet) or a `route`, stamped with token, kind and depth so a reload rebuilds them (`adoptEntry`); owners subscribe with `onPopped`; `replaceHash` and `subscribeRoute` for routes
-    sheets.ts         the one open sheet: `openSheet(id, props)`, `SheetProps`, `useOpenSheet`; the slots are the total map `SLOTS satisfies { [K in SheetId]: Slot<K> }` in `components/sheetSlots.tsx` (a missing slot is a type error)
-    hooks/            useAuthSession, useAppData (loading, retries, handleFailure), failureAction, useActiveWorkout, useRest, useWakeLock, useToast, useRoute (`#/today|plan|progress|privacy`), usePageEntry (a full page owns one history entry), useStepEntries (each onboarding step after the first owns one, so system Back goes a step back), useDraft (onboarding draft in `utils/storage.ts`, key per person), useBackoffPoll (5 s x1.5 to 60 s, jitter, paused while hidden), useCooldown, useSwipeDismiss (drag a sheet down)
-    ui/               the shared components: Button (primary, secondary, ghost, danger, success; 44 px), Chip, Field (label, hint, error, aria wiring; 16 px control), Card, Select (own chevron), FormSection, PageHeader (Back button, title, description), ListRow (a Settings row), StatusScreen, Icon (inline SVG; `IconName` is the key union), Sheet, Collapsible (grid-track open and close, `inert` when closed, content mounted on first expand: every expandable area uses it), StickyActions (the sticky Save or Next bar of a long form, lifted above the keyboard with `visualViewport`); each with a test
-    stats/            pure statistics: localDay (local day, '' for a bad timestamp), weeks (streak), duration, bands (reads data/coach-bands.json), progress (every Progress number and takeaway), recommendedDay, dayStatus, blocks (`groupSessionsIntoBlocks`: blocks from `block_id`, the schedule, the `workout` title, gaps; planned and averages per block); each with a test
-    charts/           hand-built SVG, no chart library: ChartShell (title, takeaway, fixed y axis, plot that scrolls sideways, one 44 px button per column for tap-to-select, readout, hidden table), BarChart, LineChart (bands, planned marks, PR stars), BandBars, panels (the six charts with their empty states), palette (tokens only), layout; each `role="img"` with `<title>`/`<desc>`
-    screens/          blocked and error screens (NotEnrolled, Removed, AuthUnavailable, ScheduleError, ...), all built on `StatusScreen`; each has one next step and an "Email support" `mailto:` from `utils/support.ts` (`VITE_SUPPORT_EMAIL`, left out when unset); `Blank` is a neutral loader
-    index.css         Tailwind entry and the `@theme` design tokens (see Conventions), the safe-area and bottom-stack variables (tab bar, timer bar, rest bar, toast)
-    styles/motion.css sheet enter and exit (`@starting-style`, `allow-discrete`), completion animations, the `prefers-reduced-motion` override
-    components/       AuthGate (sign-in: invite-only note, 6-digit auto-submit code, 30 s resend), OnboardingForm (lazy: a four-step shell with a draft, or one page without the stepper for Preferences) over `onboarding/` (`model.ts` rules, About/Schedule/Equipment/Health steps, ChoiceCards, StepProgress), TabBar, SettingsButton (header avatar) and SettingsSheet, PlanView (the signed-in shell), TodayTab (hero card, rows, new-block banner), PlanTab, ProgressTab, PrivacyPage (the real notice: the header, then the lazy PrivacyBody that renders `content/privacy.ts`; Back returns to the tab Settings was opened from), TermsGate (lazy: the card shown while the accepted version is older than `TERMS_VERSION`, never during a workout in progress), InviteRedeem (lazy: the invite-code form of NotEnrolled), AccountData (lazy: the Settings export and delete sheets), DayCard (the day in focus is ONE card from Start to Done: facts and Start close, brief, progress and Done open; every other day is a `DaySummary` row), DaySummary (the compact row, Today and Plan), ExerciseCard (focus mode: one grid row per exercise, only the open one shows `SetCircles` and the value pill; `SetEditorSheet`, a lazy chunk with `SetsPanel`, is the `setEditor` sheet the pill opens; `utils/setActions.ts` confirms and undoes sets and swipes, `utils/cardFocus.ts` picks the open row) in SwipeRow, SheetHost (the one dialog, mounted once in App) with `sheetSlots` (what each id shows), GuidanceSheet (lazy chunk: the how-to, the tap-to-play `youtube-nocookie.com` embed or the honest "Search YouTube" link; reads `hooks/useGuidance.ts`, `utils/youtube.ts` accepts only https YouTube hosts, no `_self` navigation), EffortPrompt, WorkoutPrompts, WorkoutList (Progress: workouts by block, current open) with BlockCompare (the Compare blocks table), StatsBody (lazy, the Progress tab's History/Charts/Exercises tabs; there is no stats sheet), TimerBar, RestBar, Toast, WorkoutHeader
-    constants/        equipment.ts (50 items, 7 categories), copy.ts (shared words: `TERMS_VERSION` as `YYYY-MM`, `TERMS_ADDED_INTRO`, `TERMS_RETURNING_INTRO`, `DELETION_RETENTION` (the one backup sentence, tested against the notice, the delete sheet and docs/privacy-review.md), `MAIL_PROVIDER`)
-    content/          privacy.ts (the privacy notice text; lazy with `PrivacyBody`). `accountApi.ts` (beside `data.ts`: accept terms, redeem an invite, export, delete; its calls go through `data.rpc`). Lazy chunks of the account flows (`TermsGate`, `InviteRedeem`, `AccountData`, `accountApi`) are listed in `frontend/lazy-chunks.json`. `exerciseApi.ts` (lazy, same pattern: rate, exclude, include, swap, unswap, `loadExclusions`; tables through `data.query`) with `components/ExerciseOptionsSheet.tsx` (the lazy `exerciseOptions` sheet and Settings' `excludedExercises` list); `planActions.ts` (the context rows use for Options and the Undo of a swap); `utils/applySwaps.ts` (the open swaps applied on read, in the entry)
-    utils/            pure helpers, motion.ts (`withTransition`, reduced-motion check), gesture.ts (the drag constants and `releaseVelocity`, measured along the drag axis: 8 px slop before the pointer is captured, 4 px before the element follows), swipeDismiss.ts (the dismiss rules), storage.ts (guarded JSON in localStorage), dates.ts (`localToday`, `relativeDay`, `blockProgress`: every date is LOCAL), prescription.ts (`parsePrescription`, "sets × reps" label, estimated minutes), swipeRow.ts (swipe rules), blockLabel.ts ("Workout 7" is shown as "Block 7"), blockSeen.ts, activeWorkout.ts (the `::active` record, with the workout's `clientId`), setEntries.ts (set bounds, steps, defaults, the payload), setsStore.ts (the sets draft store), beep.ts (end-of-rest sound), userData (clears stored progress), scheduleGuard.ts (valibot check of `schedules.content`), exerciseKeys.ts (set keys from `exercise.id` or the generated map), lazyComponent.tsx
+.github/        workflows, dependabot.yml
+.husky/         pre-commit: lint-staged (Biome on staged files, every package)
+coach/          training planner; tests beside their module; every number lives in config.ts
+  plan/         skeleton, split, volume, time, phase, adapt
+  select/       candidates, repair, fallback, rebalance, validate-plan, swapOptions
+  history/      ledger, facts, sets, legacy, due, choices
+  model/        llm, prompt, schema, generate, prices; prompts/system.md
+  run/          run, batch, persist, schedule, alerts
+  integration/  cross-module tests
+  cli/          run.ts, generate.ts, backfill-blocks.ts
+  fixtures/     frozen legacy and model fixtures; prompt/ snapshots (UPDATE_SNAPSHOTS=1 accepts a change)
+  evals/        plan-quality eval (docs/coach-quality.md)
+data/           exercises.json (the bank), coach-bands.json, equipment.json
+db/             migrate.ts, migrations/, gen-*-migration.ts, testing/ (PGlite scratch db, auth stub), tests/
+docs/           architecture.md is the map; ux/ and runbooks/ have their own indexes; drafts/ is ignored
+e2e/            phone browser tests
+frontend/       Vite + Preact app (package "frontend"); src/ holds the app
+instance/       this deployment's settings
+lib/            shared Node modules, tests beside them (db/, env/, profile/, identity/, logging/)
+scripts/        admin/ (operator CLIs, Python and TS), exercises/ (bank validator), customize, icons, smoke, budget and suite checks
 ```
+
+Invariants behind the map:
+
+- `data/exercises.json` is the source of truth for the coach, the guidance table and the generated ids. `data/coach-bands.json` is read by `coach/config.ts` AND the Progress charts; `frontend/src/stats/bands.test.ts` keeps them equal. `data/equipment.json` mirrors `frontend/src/constants/equipment.ts`.
+- Migrations: never edit an applied one; expand-only from `005`. Latest is `016` (`allowed_users.is_admin`, `admin_actions`, the `admin_*` functions). `014` gave `allowed_users.id` (uuid), the identity every CLI, log and alert uses (`lib/identity/resolve.ts` `resolveUser`/`shortId`); `015` dropped the slug columns.
+- `frontend/src/App.tsx` stays at most 300 lines: it composes hooks and screens.
+- `frontend/src/nav.ts` is the only `popstate`/`hashchange` listener.
+- `frontend/src/sheets.ts` holds the one open sheet (`openSheet(id, props)`). Slots are the total map `SLOTS satisfies { [K in SheetId]: Slot<K> }` in `components/sheetSlots.tsx`; a missing slot is a type error.
+- `logger.error` also reports through the lazy `clientOps.ts` (`report_error`, `syncTimezone`).
+- Every `ui/` component has a test. Charts are hand-built SVG, no chart library, each `role="img"` with `<title>`/`<desc>`.
+- Blocked and error screens (`screens/`) are built on `StatusScreen`: one next step and an "Email support" `mailto:` from `utils/support.ts` (left out when `VITE_SUPPORT_EMAIL` is unset).
+- `constants/copy.ts`: `TERMS_VERSION` is `YYYY-MM`; `DELETION_RETENTION` is the one backup sentence, tested against the notice, the delete sheet and docs/privacy-review.md.
+- The YouTube embed is `youtube-nocookie.com`, tap to play; `utils/youtube.ts` accepts only https YouTube hosts, no `_self` navigation.
+- `exerciseApi.ts` reaches tables through `data.query`, `accountApi.ts` through `data.rpc`; both are lazy chunks listed in `frontend/lazy-chunks.json`. `utils/applySwaps.ts` runs in the entry.
+- Dev-only tools: `npm run customize` (a page on 127.0.0.1, token and Host checked, edits `instance/spotter.config.json`, `instance/logo.svg` and the icons through `parseBrand`, `parseTheme`, `checkLogo`) and `npm run icons` (icons and favicon.ico from `instance/logo.svg`, else `logo.example.svg`).
+- `release.ts` and `purge.ts` (and `admin.ts` grant|revoke) are a dry run unless `--yes`; they print the database host first.
 
 ## Conventions
 
 ### Frontend (TypeScript / Preact)
+
+Language and style:
+
 - **Preact, not React**: import from `preact` and `preact/hooks`, never from `react`.
-- **No bare `catch {}`**: a swallowed error goes through `logger.warn` (expected, once per scope) or `logger.error` (a defect: also reported). Days come from `stats/localDay` (`localToday`, `localDay`), which use the stored time zone, never `Date` getters. **The entry is at its budget** (precache within hundreds of bytes of 400 KiB): new code goes in a lazy chunk named in `frontend/lazy-chunks.json`; run `npm run check:budget` after any change.
-- No `any` (Biome `noExplicitAny: error`); unused variables and imports are errors; 2-space indent, LF; line width 100 and no semicolons in `frontend/`, width 200 and semicolons in `coach/`, `lib/`, `db/` and `scripts/` (see `docs/toolchain.md`).
-- Every read and write goes through `frontend/src/data.ts` (`loadEnrollment`, `loadProfile`, `saveProfile`, `loadSchedule` (also reads the block's open `schedule_swaps` and applies them with `applySwaps`; the merged schedule is cached), `loadSessions`, `logSession`, `loadLastSets`, `loadSets`, `rateSession`; `logSession` is one `log_session` call carrying a client id, so a retry must reuse the `client_id`); components never call Supabase or `fetch`. Each call returns `{ ok, data } | { ok: false, error }` with a `kind` from one error mapper; route every failure through `handleFailure` (in `hooks/useAppData.ts`, which acts on the pure `failureAction` in `hooks/failureAction.ts`; `signed_out` signs out but keeps progress, `auth_unavailable` keeps the session and offers a retry, `not_enrolled`, `email_not_verified`, `account_conflict` and `removed` show their screen, `offline` keeps what is on the device). `data.ts` refreshes the session once on a rejected token and never imports `auth.ts`, so it runs under Node in `data.test.ts` with a stub client.
-- `storageKey` (from `hooks/useAppData.ts`) is derived from the fetched `schedule.title`: localStorage keys change with each new training block. It also owns two sub-keys, `<key>::active` (the workout in progress: day and start time, `utils/activeWorkout.ts`) and `<key>::rest` (the running rest and the exercise that started it, `hooks/useRest.ts`); a block change under a running workout ends it and removes both. A finished workout is cleared from the device only after the insert has succeeded.
-- Read and write stored state only through `utils/storage.ts` (`readJson(key, guard)`, `writeJson`, `removeKey`: guarded, one `console.warn` per failing key); components never read or write `localStorage` themselves (the owner marker and the Supabase session keys belong to `userData.ts` and `auth.ts`).
-- **Design tokens** live in `@theme` in `frontend/src/index.css`: colour (`bg-app-bg`, `surface`, `surface-2`, `border`, `text-primary`, `text-secondary`, `text-muted`, `accent` (indigo, the only accent), `accent-hover`, `success`, `danger`, `warning` and their `-soft` text shades), radius (`rounded-control`, `rounded-card`, `rounded-pill`), type (`text-caption` 12 px minimum, `text-input` 16 px, `text-prescription` 18 px) and motion (`--duration-fast|base|slow` = 120, 200, 320 ms; `--ease-out`, `--ease-in-out`; use `duration-(--duration-fast) ease-out`, animate transform and opacity only). Components and screens use these tokens and the `ui/` components, never raw palette colours (`slate-*`, `indigo-*`) or a background literal (`theme.test.ts` fails otherwise); interactive targets are at least 44 px (`min-h-11`). Charts never hold a colour: `charts/palette.ts` names tokens as `var(--color-*)` and `charts/charts.test.ts` checks their contrast (3:1 marks, 4.5:1 text).
-- The sheet host is mounted once at the App root; the workout's Back handler and history entry exist only while the plan is the screen on show (`planVisible`).
-- **Navigation.** Three tabs (Today, Plan, Progress) on hash routes plus a Settings sheet from the header avatar and `#/privacy`; the route is the hash of the current history entry and a tab change `replaceState`s it (`useRoute`), so tabs never add a Back step. The tab bar (`TabBar`, 56 px plus the inset, `--tab-bar-h`) shows only on the signed-in plan screens, and `--bar-bottom` sits above it. Anything that owns a history entry (a sheet, the workout) goes through `nav.ts` and learns of Back with `onPopped`, never its own `popstate` listener. Route map and the ten tasks with their tap counts: [docs/ux/information-architecture.md](docs/ux/information-architecture.md).
-- **Today and rows.** `stats/recommendedDay.ts` picks the next day (the cycle skips the bonus day; it only counts this block's sessions; a break of 14 days or more (`isLongBreak`, shared with the day status) keeps the same day), `stats/dayStatus.ts` words the status line. Every statistic is a pure function in `stats/`: `localDay`/`bucketByMonth` (the local day and month, never the UTC prefix), `weeklyTarget` and `streakWeeks`/`planStreak` (the one streak: consecutive weeks that met the block's weekly target, on every screen), `durationStats` (leaves out 0 and over 6 h, median), and `stats/progress.ts` (every Progress number and takeaway sentence: weekly workouts, effort, duration against plan, Epley e1RM with records, weekly volume with the deload week, weekly hard sets per muscle group, `canRate`) with `stats/bands.ts` (the coach's bands from `data/coach-bands.json`); never count what the plan lists as done (use `exercise_end_at`/`exercises_done`). An exercise is completed by confirming every set or by swiping its row (`SwipeRow`: right to left, left to right undo, 24 px edge dead zones, 35 percent or a flick); there is no round check. **The card is in focus mode** (`docs/ux/card-variants.md`): every exercise is one grid row (`px-card-x py-card-y`, columns `[title | How to 3rem]`, title 14 px, meta line 4 px under it with the prescription and `0/4` plus dots, a check when done; "How to" is an absolute 44 px button on the title's first-line baseline); `DayCard` opens one row (the first not done, or the one tapped; finishing it opens the next; undoing a done one reopens it). The open row shows `SetCircles` (entry chunk, works offline) and a value pill on its own line that opens the `setEditor` sheet (large steppers, target, last time). A swipe confirms every unconfirmed set with the pill's numbers, starts the rest once and completes the exercise, and flashes "N sets confirmed" with Undo; swiping back unconfirms exactly those sets (record `<rowKey>::swp` in the draft, never sent). One tap on a circle confirms a set with the numbers prefilled from last time (`loadLastSets`, fetched once at Start) and starts the rest with `rest_s`; a tap on a confirmed one undoes it. Confirming every set completes the exercise; undoing a set undoes completion only when confirming all sets had completed it. Done sends one `exercises_done` entry for every exercise that is ticked or has a confirmed set, and exercises sharing a key are merged and renumbered (`payloadSets`). The sets live in `utils/setsStore.ts` (a small store: each exercise subscribes to its own row, the draft is the `${storageKey}::sets` key) and the workout holds ONE `client_id` (in the `::active` record) that every save, Retry and reload reuses. Prescription text is parsed by `utils/prescription.ts` and falls back to the raw string. Forms use `ui/Select`, `Field` and `FormSection` with the spacing tokens (`mt-label-gap`, `mt-hint-gap`, `gap-field-gap`, `gap-section-gap`), never hand-written margins. One term per concept (block, workout, exercise, set), no vendor name on screen: [docs/ux/glossary.md](docs/ux/glossary.md).
-- **Motion** is `frontend/src/styles/motion.css` plus the tokens: only `transform` and `opacity` animate; sheets enter and exit in CSS (`@starting-style`, `transition-behavior: allow-discrete`), so closing is instant in state and the history entry pops at once; a sheet drags down to dismiss (`useSwipeDismiss`, 35 percent or a flick); tab changes go through `withTransition` (View Transitions where supported); `prefers-reduced-motion` zeroes the durations and drops transforms.
-- Component tests are `*.test.tsx` (Vitest, `npm run test:ui`); `*.test.ts` files run under Node (`npm run test:frontend`), so `data.ts` and `supabase.ts` stay free of browser-only imports. The Progress stats and onboarding are lazy chunks: keep new heavy imports out of the entry; Progress (calendar and charts) is ONE lazy chunk, `StatsBody`, and every lazy chunk must be listed in `frontend/lazy-chunks.json` (`LAZY_CHUNK_NAMES` in `vite.config.ts` reads it) and `npm run check:budget` fails on a built script that is neither precached nor listed (a chunk shared by two lazy chunks included); `npm run gen:exercise-ids -- --check` is part of `test:node`.
-- Guidance: `data/exercises.json` is the source and `exercise_guidance` must equal it (`npm run test:db` fails otherwise): edit, validate, then `node db/gen-guidance-migration.ts --next`. `data.ts` `loadGuidance()` asks for one content version and downloads rows only when it changed.
+- No `any` (Biome `noExplicitAny: error`). Unused variables and imports are errors.
+- 2-space indent, LF. `frontend/`: width 100, no semicolons. `coach/`, `lib/`, `db/`, `scripts/`: width 200, semicolons (see `docs/toolchain.md`).
+- **No bare `catch {}`.** A swallowed error goes through `logger.warn` (expected, once per scope) or `logger.error` (a defect: also reported).
+- Days come from `stats/localDay` (`localToday`, `localDay`), which use the stored time zone, never `Date` getters. Every date is LOCAL (`utils/dates.ts`).
+- **The entry is at its budget** (precache within hundreds of bytes of 400 KiB). New code goes in a lazy chunk named in `frontend/lazy-chunks.json`. Run `npm run check:budget` after any change.
+
+Data and state:
+
+- Every read and write goes through `frontend/src/data.ts`: `loadEnrollment`, `loadProfile`, `saveProfile`, `loadSchedule`, `loadSessions`, `logSession`, `loadLastSets`, `loadSets`, `rateSession`. Components never call Supabase or `fetch`.
+  - `loadSchedule` also reads the block's open `schedule_swaps` and applies them with `applySwaps`; the merged schedule is cached.
+  - `logSession` is one `log_session` call carrying a client id, so a retry must reuse the `client_id`.
+- Each call returns `{ ok, data } | { ok: false, error }` with a `kind` from one error mapper.
+- Route every failure through `handleFailure` (in `hooks/useAppData.ts`, which acts on the pure `failureAction` in `hooks/failureAction.ts`):
+  - `signed_out`: signs out, keeps progress.
+  - `auth_unavailable`: keeps the session, offers a retry.
+  - `not_enrolled`, `email_not_verified`, `account_conflict`, `removed`: show their screen.
+  - `offline`: keeps what is on the device.
+- `data.ts` refreshes the session once on a rejected token and never imports `auth.ts`, so it runs under Node in `data.test.ts` with a stub client.
+- `storageKey` (from `hooks/useAppData.ts`) is derived from the fetched `schedule.title`: localStorage keys change with each new training block. Sub-keys:
+  - `<key>::active`: the workout in progress (`utils/activeWorkout.ts`).
+  - `<key>::rest`: the running rest (`hooks/useRest.ts`).
+  - A block change under a running workout ends it and removes both.
+  - A finished workout is cleared from the device only after the insert has succeeded.
+- Read and write stored state only through `utils/storage.ts` (`readJson(key, guard)`, `writeJson`, `removeKey`: guarded, one `console.warn` per failing key). Components never touch `localStorage`. The owner marker and the Supabase session keys belong to `userData.ts` and `auth.ts`.
+- Guidance: `data/exercises.json` is the source and `exercise_guidance` must equal it (`npm run test:db` fails otherwise). Edit, validate, then `node db/gen-guidance-migration.ts --next`.
 - Equipment: `data/equipment.json` is the source and `frontend/src/constants/equipment.ts` must equal it (`npm run test:lib` fails otherwise). Adding items needs a migration: `node db/gen-equipment-migration.ts --next`.
 
+Design tokens:
+
+- Tokens live in `@theme` in `frontend/src/index.css`:
+  - Colour: `bg-app-bg`, `surface`, `surface-2`, `border`, `text-primary`, `text-secondary`, `text-muted`, `accent` (indigo, the only accent), `accent-hover`, `success`, `danger`, `warning` and their `-soft` text shades.
+  - Radius: `rounded-control`, `rounded-card`, `rounded-pill`.
+  - Type: `text-caption` 12 px minimum, `text-input` 16 px, `text-prescription` 18 px.
+  - Motion: `--duration-fast|base|slow` = 120, 200, 320 ms; `--ease-out`, `--ease-in-out`. Use `duration-(--duration-fast) ease-out`; animate transform and opacity only.
+- Components and screens use these tokens and the `ui/` components, never raw palette colours (`slate-*`, `indigo-*`) or a background literal (`theme.test.ts` fails otherwise).
+- Interactive targets are at least 44 px (`min-h-11`).
+- Charts never hold a colour: `charts/palette.ts` names tokens as `var(--color-*)` and `charts/charts.test.ts` checks their contrast (3:1 marks, 4.5:1 text).
+- Forms use `ui/Select`, `Field` and `FormSection` with the spacing tokens (`mt-label-gap`, `mt-hint-gap`, `gap-field-gap`, `gap-section-gap`), never hand-written margins.
+- One term per concept (block, workout, exercise, set), no vendor name on screen: [docs/ux/glossary.md](docs/ux/glossary.md).
+
+Navigation and sheets:
+
+- The sheet host is mounted once at the App root. The workout's Back handler and history entry exist only while the plan is the screen on show (`planVisible`).
+- Three tabs (Today, Plan, Progress) on hash routes (`#/today|plan|progress|privacy`), plus a Settings sheet from the header avatar.
+  - The route is the hash of the current history entry; a tab change `replaceState`s it (`useRoute`), so tabs never add a Back step.
+  - The tab bar (`TabBar`, 56 px plus the inset, `--tab-bar-h`) shows only on the signed-in plan screens. `--bar-bottom` sits above it.
+  - Anything that owns a history entry (a sheet, the workout) goes through `nav.ts` and learns of Back with `onPopped`, never its own `popstate` listener.
+  - Routes and tap counts: [docs/ux/information-architecture.md](docs/ux/information-architecture.md).
+- **Motion** (`frontend/src/styles/motion.css` plus the tokens): only `transform` and `opacity` animate. Sheets enter and exit in CSS (`@starting-style`, `transition-behavior: allow-discrete`), so closing is instant in state. A sheet drags down to dismiss (`useSwipeDismiss`, 35 percent or a flick). Tab changes go through `withTransition`. `prefers-reduced-motion` zeroes durations and drops transforms.
+
+Today, statistics and the workout card:
+
+- `stats/recommendedDay.ts` picks the next day: the cycle skips the bonus day, it only counts this block's sessions, and a break of 14 days or more (`isLongBreak`, shared with the day status) keeps the same day.
+- Every statistic is a pure function in `stats/`:
+  - `localDay`/`bucketByMonth`: the local day and month, never the UTC prefix.
+  - `weeklyTarget` and `streakWeeks`/`planStreak`: the one streak, consecutive weeks that met the block's weekly target, on every screen.
+  - `durationStats`: leaves out 0 and over 6 h, median.
+  - `stats/progress.ts`: every Progress number and takeaway.
+- Never count what the plan lists as done (use `exercise_end_at`/`exercises_done`).
+- An exercise is completed by confirming every set or by swiping its row (`SwipeRow`: right to left; left to right undoes; 24 px edge dead zones; 35 percent or a flick). There is no round check. Drag constants live in `utils/gesture.ts` (8 px slop before the pointer is captured, 4 px before the element follows).
+- **The card is in focus mode** ([docs/ux/card-variants.md](docs/ux/card-variants.md)):
+  - Every exercise is one grid row: `px-card-x py-card-y`, columns `[title | How to 3rem]`, title 14 px, meta line 4 px under it with the prescription and `0/4` plus dots, a check when done.
+  - "How to" is an absolute 44 px button on the title's first-line baseline.
+  - `DayCard` opens one row: the first not done, or the one tapped. Finishing it opens the next; undoing a done one reopens it. Every other day is a `DaySummary` row.
+  - The open row shows `SetCircles` (entry chunk, works offline) and a value pill on its own line that opens the `setEditor` sheet (large steppers, target, last time).
+- Set confirmation:
+  - A tap on a circle confirms a set with the numbers prefilled from last time (`loadLastSets`, fetched once at Start) and starts the rest with `rest_s`. A tap on a confirmed one undoes it.
+  - A swipe confirms every unconfirmed set with the pill's numbers, starts the rest once, completes the exercise, and flashes "N sets confirmed" with Undo. Swiping back unconfirms exactly those sets (record `<rowKey>::swp` in the draft, never sent).
+  - Confirming every set completes the exercise. Undoing a set undoes completion only when confirming all sets had completed it.
+- Done sends one `exercises_done` entry for every exercise that is ticked or has a confirmed set; exercises sharing a key are merged and renumbered (`payloadSets`).
+- Sets live in `utils/setsStore.ts` (draft key `${storageKey}::sets`). The workout holds ONE `client_id` (in the `::active` record) that every save, Retry and reload reuses.
+
+Tests and chunks:
+
+- Component tests are `*.test.tsx` (Vitest, `npm run test:ui`). `*.test.ts` files run under Node (`npm run test:frontend`), so `data.ts` and `supabase.ts` stay free of browser-only imports.
+- The Progress stats and onboarding are lazy chunks: keep new heavy imports out of the entry. Progress (calendar and charts) is ONE lazy chunk, `StatsBody`.
+- Every lazy chunk must be listed in `frontend/lazy-chunks.json` (`LAZY_CHUNK_NAMES` in `vite.config.ts` reads it). `npm run check:budget` fails on a built script that is neither precached nor listed (a chunk shared by two lazy chunks included).
+- `npm run gen:exercise-ids -- --check` is part of `test:node`.
+
 ### Node, Python and tests
-- **Node code is ESM TypeScript** (`lib/`, `db/`, `scripts/`, `coach/`): `.ts` import specifiers, `import type`, no `enum` or parameter properties, JSON imports with `with { type: 'json' }`; no `any`; a `!` needs a comment. Two code styles (`biome.json`): `frontend/` has no semicolons at width 100; every other package has semicolons at width 200. Nothing in `lib/` depends on `db/` or PGlite except tests.
-- **One door to the database:** `createDb(url)` from `lib/db/client.ts` (one per process) returns `{ query, tx }` (one `pg.Pool`, `max: 1`, TLS unless the host is local, verified when `DATABASE_CA` is set; a read that hits a connection the pooler closed is sent once more, a write never is). Write Postgres SQL with `$1` placeholders; do not call `db.query` inside `tx(fn)` (use the `client` it gives you). `bigint` and `numeric` arrive as strings: cast with `::int` or `Number(...)`. A `uuid` column rejects a non-UUID with `22P02`.
-- **Row-level security:** a new table needs `enable row level security` in its migration and, if the app is to touch it, a grant, a policy and a line in `EXPECTED` of `db/tests/inventory-lib.ts`; the inventory and schema tests fail otherwise. Scripts connect as the owner and are unaffected.
-- **Tests:** `makeScratchDb()` (`db/testing/scratch.ts`) builds an in-process Postgres with the real migration runner; `asUser(db, id, fn)` runs `fn` under the `authenticated` role with JWT claims, as PostgREST does. To test a CLI, `serveScratchDb(db)` exposes it on a local port; start the child with an asynchronous `spawn` (a blocking `spawnSync` would deadlock). A suite's tests sit beside the code they test.
-- **Logging kinds:** an exercise is logged as `weight_reps`, `reps` (bodyweight) or `time` (a hold); `lib/logging/kind.ts` derives it from the bank's equipment and the timed ids, `coach/run/schedule.ts` writes it as `logging` on every schedule exercise, and `frontend/src/utils/setEntries.ts` (`effectiveKind`) derives it for a block saved before. A set row has `weight_kg` (0 for bodyweight and holds), nullable `reps` and nullable `seconds`; strength charts (estimated one-rep max, weight lifted) count only weight and reps sets above 0 kg.
-- **Data format:** dates and timestamps are `TEXT` (`YYYY-MM-DD`, UTC), JSON stays `TEXT` with a `::jsonb` check, ids are `bigint generated always as identity`, every `user_id` is `uuid`. Schedules are JSON in `schedules.content` (shape in `frontend/src/types.ts`, built by `coach/run/schedule.ts`).
-- **Python admin scripts** use `psycopg` through `scripts/admin/db.py` (`DATABASE_URL`, autocommit, `%s`, `with conn.transaction():`, `prepare_threshold=None` for the pooler). They have no automated tests; check with `python3 -m py_compile scripts/admin/*.py scripts/tools/*.py` and a manual run.
-- **Migrations:** `db/migrations/NNN_description.sql`, applied in filename order, each in one transaction, tracked in `_migrations` (itself RLS-locked). Add a new file for every schema change; never edit an applied one. **Expand-only:** a migration above `004` may not `DROP`, `RENAME`, change a column type or add `NOT NULL` without a default unless it carries `-- approved-destructive: <reason>` (`db/tests/expand-only.test.ts`), because the build migrates before the frontend deploys. `npm run gen:types` regenerates `lib/db/types.ts` after a schema change. `MIGRATIONS_DIR=<dir> node db/migrate.ts` applies another directory. The preferences column `preferences_json` is kept for rollback and no longer written or read.
+
+- **Node code is ESM TypeScript** (`lib/`, `db/`, `scripts/`, `coach/`):
+  - `.ts` import specifiers, `import type`, no `enum` or parameter properties.
+  - JSON imports with `with { type: 'json' }`.
+  - No `any`; a `!` needs a comment.
+  - Two code styles (`biome.json`): `frontend/` has no semicolons at width 100; every other package has semicolons at width 200.
+  - Nothing in `lib/` depends on `db/` or PGlite except tests.
+- **One door to the database:** `createDb(url)` from `lib/db/client.ts` (one per process) returns `{ query, tx }`.
+  - One `pg.Pool`, `max: 1`. TLS unless the host is local, verified when `DATABASE_CA` is set.
+  - A read on a connection the pooler closed is retried once; a write never is.
+  - Use `$1` placeholders. Inside `tx(fn)` use the `client` it gives you, not `db.query`.
+  - `bigint` and `numeric` arrive as strings: cast with `::int` or `Number(...)`.
+  - A `uuid` column rejects a non-UUID with `22P02`.
+- **Row-level security:** a new table needs `enable row level security` in its migration. If the app is to touch it, it also needs a grant, a policy and a line in `EXPECTED` of `db/tests/inventory-lib.ts`; the inventory and schema tests fail otherwise. Scripts connect as the owner and are unaffected.
+- **Tests:**
+  - `makeScratchDb()` (`db/testing/scratch.ts`) builds an in-process Postgres with the real migration runner.
+  - `asUser(db, id, fn)` runs `fn` under the `authenticated` role with JWT claims, as PostgREST does.
+  - To test a CLI, `serveScratchDb(db)` exposes it on a local port. Start the child with an asynchronous `spawn` (a blocking `spawnSync` would deadlock).
+  - A suite's tests sit beside the code they test.
+- **Logging kinds:** an exercise is logged as `weight_reps`, `reps` (bodyweight) or `time` (a hold).
+  - `lib/logging/kind.ts` derives it from the bank's equipment and the timed ids.
+  - `coach/run/schedule.ts` writes it as `logging` on every schedule exercise.
+  - `frontend/src/utils/setEntries.ts` (`effectiveKind`) derives it for a block saved before.
+  - A set row has `weight_kg` (0 for bodyweight and holds), nullable `reps` and nullable `seconds`. Strength charts (estimated one-rep max, weight lifted) count only weight and reps sets above 0 kg.
+- **Data format:** dates and timestamps are `TEXT` (`YYYY-MM-DD`, UTC). JSON stays `TEXT` with a `::jsonb` check. Ids are `bigint generated always as identity`. Every `user_id` is `uuid`. Schedules are JSON in `schedules.content` (shape in `frontend/src/types.ts`, built by `coach/run/schedule.ts`).
+- **Python admin scripts** use `psycopg` through `scripts/admin/db.py` (`DATABASE_URL`, autocommit, `%s`, `with conn.transaction():`, `prepare_threshold=None` for the pooler). They have no automated tests. Check with `python3 -m py_compile scripts/admin/*.py scripts/tools/*.py` and a manual run.
+- **Migrations:** `db/migrations/NNN_description.sql`, applied in filename order, each in one transaction, tracked in `_migrations` (itself RLS-locked).
+  - Add a new file for every schema change; never edit an applied one.
+  - **Expand-only:** a migration above `004` may not `DROP`, `RENAME`, change a column type or add `NOT NULL` without a default unless it carries `-- approved-destructive: <reason>` (`db/tests/expand-only.test.ts`), because the build migrates before the frontend deploys.
+  - `npm run gen:types` regenerates `lib/db/types.ts` after a schema change.
+  - `MIGRATIONS_DIR=<dir> node db/migrate.ts` applies another directory.
+  - The preferences column `preferences_json` is kept for rollback and no longer written or read.

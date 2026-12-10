@@ -1,12 +1,12 @@
 # Guidance review
 
-The "How to" text for the 64 main and secondary exercises in `data/exercises.json` is a **draft** (`guidance.status: "draft"`, shown in the app as "Written by the app, not yet checked by a coach. Stop and ask someone in the gym if you are unsure."). It was written from the bank's own data (pattern, muscles, equipment, cues, contra tags), not from watching anyone train, and it has no videos. A person who knows the gym and the lifts must review it before it is marked `reviewed`.
+The "How to" text for the 64 main and secondary exercises in `data/exercises.json` is a draft (`guidance.status: "draft"`, shown in the app as "Written by the app, not yet checked by a coach. Stop and ask someone in the gym if you are unsure."). It was written from the bank's own data (pattern, muscles, equipment, cues, contra tags), not from watching anyone train, and it has no videos. A person who knows the gym and the lifts must review it before it is marked `reviewed`.
 
 ## How to review
 
-1. Read each entry's `summary`, `setup`, `steps`, `mistakes`, `breathing` and `safety` for accuracy and for safe wording. The text never gives medical advice: it says "stop if you feel sharp pain" and nothing about treating or diagnosing anything (`npm run validate:exercises` rejects medical words).
+1. Read each entry's `summary`, `setup`, `steps`, `mistakes`, `breathing` and `safety` for accuracy and safe wording. The text never gives medical advice: it says "stop if you feel sharp pain" and nothing about treating or diagnosing anything (`npm run validate:exercises` rejects medical words).
 2. Check every `find_it` line below against a real gym. Fix the text, delete `needs_review`, and set `status` to `"reviewed"` when the entry is right.
-3. Add videos only after watching them: `videos: [{ id, title, channel, verified_by, verified_at }]`. Never guess a video id; `npm run check:videos` asks YouTube whether each id still exists and matches its title.
+3. Add videos only after watching them: `videos: [{ id, title, channel, verified_by, verified_at }]`. Never guess a video id. `npm run check:videos` asks YouTube whether each id still exists and matches its title.
 4. Run `npm run validate:exercises`, then `node db/gen-guidance-migration.ts --next` to ship the change as a new migration (the table must equal the bank).
 
 ## Uncertain `find_it` lines (25 of 64), marked `needs_review: true` in the data
@@ -64,30 +64,30 @@ The sheet shows "Check this against your gym" next to each of them.
 - `glute-ham-raise` (knee-flexion): "Glute-ham developer (GHD): a bench-like frame with a foot plate and a thigh pad, sometimes a back extension station that can switch."
   - Why uncertain: GHD stations differ in how the foot plate and pad adjust; this is an advanced exercise that most gyms do not set up for beginners.
 
-## Other things a reviewer should know
+## Other things to check
 
-- **Equipment-free alternatives.** Where the bank has a bodyweight exercise of the pattern (horizontal-push, squat, single-leg) the validator requires one alternative that needs no equipment at all (`bodyweight-alternative`). For the other patterns it accepts a portable one (`portable-alternative`: a mat, bands, a suspension strap or a stability ball): `push-up` for the vertical presses (a horizontal press that also works the shoulders and triceps), and `band-seated-row` or `suspension-row` for the pulls. Check those pairings. The sheet says "These train similar muscles in a different way." under Alternatives.
-- **Contra tags of alternatives.** Each entry has at least one alternative sharing none of its `contra` tags, so a person who must skip the exercise has a swap that avoids the same strain.
-- **Bodyweight pulls.** Pull-up and chin-up say to "use a step or box" and to start with the assisted version; confirm the wording suits beginners.
-- **Barbell and rack exercises** mention safety arms and spotters. Confirm the wording matches what the gym provides.
-- **Brands.** No line names a brand of machine; no search term uses a brand either. "Smith machine" and "trap bar" are generic equipment names from the bank's own equipment list.
+- Equipment-free alternatives. Where the bank has a bodyweight exercise of the pattern (horizontal-push, squat, single-leg), the validator requires one alternative that needs no equipment at all (`bodyweight-alternative`). For the other patterns it accepts a portable one (`portable-alternative`: a mat, bands, a suspension strap or a stability ball): `push-up` for the vertical presses (a horizontal press that also works the shoulders and triceps), and `band-seated-row` or `suspension-row` for the pulls. Check those pairings. The sheet says "These train similar muscles in a different way." under Alternatives.
+- Contra tags of alternatives. Each entry has at least one alternative sharing none of its `contra` tags, so a person who must skip the exercise has a swap that avoids the same strain.
+- Bodyweight pulls. Pull-up and chin-up say to "use a step or box" and to start with the assisted version. Confirm the wording suits beginners.
+- Barbell and rack exercises mention safety arms and spotters. Confirm the wording matches what the gym provides.
+- Brands. No line or search term names a brand of machine. "Smith machine" and "trap bar" are generic equipment names from the bank's own equipment list.
 
-## Safety lines changed in the review round (read each at the gym)
+## Safety lines changed in the review round
 
-These were rewritten after the first draft; each is plain text in `data/exercises.json`. Confirm the wording matches how the gym's equipment works.
+These were rewritten after the first draft; each is plain text in `data/exercises.json`. Read each at the gym and confirm the wording matches how the equipment works.
 
-- **Flat barbell bench press:** `find_it` now says to set the safety arms just ABOVE the chest when lying down, so the bar clears you (the draft said "just below chest height", which would let a stuck bar land on the lifter). The Smith bench and incline entries already said "safety stops just above your chest".
-- **Barbell benches (flat, incline, close grip, decline):** the safety line starts "Only press when a spotter or safety arms are set" and names the shoulder (close grip: shoulder, elbow or wrist).
-- **Thumbs:** "Wrap your thumbs around the bar." is a setup step of the bench, Smith bench and incline, overhead press (barbell and Smith), bent-over and Smith row, rack pull, and the barbell and Smith Romanian deadlift entries. Not added to trap bar, landmine or dumbbell entries.
-- **45-degree leg press, horizontal leg press, hack squat:** setup says "Know where the safety handles are before you start", safety says "When the set is done, lock the safety handles again before you get out." (the first draft only said to keep them "ready"). The repeated "Do not lock your knees hard" step is gone from the two leg presses (it stays in mistakes). The sentence is split between setup and safety because a safety line is capped at 120 characters and must also say when to stop and name the knee and back.
-- **Barbell reverse lunge, Smith split squat:** the safety-arm sentence is gone (a lunge does not land the bar on the arms); both say to use a light load until balance is steady. The barbell lunge setup reads "Unrack, walk back two steps, feet hip width apart."
-- **Depth:** every entry tagged `deep-knee-flexion` now says "as deep as is comfortable" instead of "as deep as you can".
-- **Standing dumbbell shoulder press:** the safety line now names the back as well as the shoulder (`lumbar-load`).
-- **Alternatives:** 13 squat, lunge and split-squat entries gained an alternative with no `deep-knee-flexion` tag (`goblet-box-squat`, `box-step-up`), and `push-up` gained `tempo-push-up` (a second bodyweight option). Check each is something the gym or home setup allows.
+- Flat barbell bench press: `find_it` now says to set the safety arms just ABOVE the chest when lying down, so the bar clears you. The draft said "just below chest height", which would let a stuck bar land on the lifter. The Smith bench and incline entries already said "safety stops just above your chest".
+- Barbell benches (flat, incline, close grip, decline): the safety line starts "Only press when a spotter or safety arms are set" and names the shoulder (close grip: shoulder, elbow or wrist).
+- Thumbs: "Wrap your thumbs around the bar." is a setup step of the bench, Smith bench and incline, overhead press (barbell and Smith), bent-over and Smith row, rack pull, and the barbell and Smith Romanian deadlift entries. It is not on trap bar, landmine or dumbbell entries.
+- 45-degree leg press, horizontal leg press, hack squat: setup says "Know where the safety handles are before you start", and safety says "When the set is done, lock the safety handles again before you get out." (the first draft only said to keep them "ready"). The repeated "Do not lock your knees hard" step is gone from the two leg presses (it stays in mistakes). The sentence is split between setup and safety because a safety line is capped at 120 characters and must also say when to stop and name the knee and back.
+- Barbell reverse lunge, Smith split squat: the safety-arm sentence is gone (a lunge does not land the bar on the arms). Both say to use a light load until balance is steady. The barbell lunge setup reads "Unrack, walk back two steps, feet hip width apart."
+- Depth: every entry tagged `deep-knee-flexion` now says "as deep as is comfortable" instead of "as deep as you can".
+- Standing dumbbell shoulder press: the safety line now names the back as well as the shoulder (`lumbar-load`).
+- Alternatives: 13 squat, lunge and split-squat entries gained an alternative with no `deep-knee-flexion` tag (`goblet-box-squat`, `box-step-up`), and `push-up` gained `tempo-push-up` (a second bodyweight option). Check each is something the gym or home setup allows.
 
-## The seven riskiest `find_it` lines (check these first)
+## The seven riskiest `find_it` lines
 
-A friend can act on these, and the layout varies most between gyms. All are `needs_review`:
+Check these first. A friend can act on them, and the layout varies most between gyms. All are `needs_review`.
 
 1. `decline-barbell-bench-press`: assumes a decline bench with leg pads and a bar on hooks. Many gyms have none.
 2. `landmine-press` and `landmine-row`: assume a landmine post or a corner sleeve and a V-handle.
