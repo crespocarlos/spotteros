@@ -185,7 +185,7 @@ export function renderSummary(summary: Summary | null, ctx: AlertContext = {}): 
       out.push('');
     }
     const u = summary.usage;
-    out.push(`Model use: ${u.inputTokens} input and ${u.outputTokens} output tokens, about ${usd(u.estimatedUsd)} (an estimate; the Anthropic console has the bill).`, '');
+    out.push(`Model use: ${u.inputTokens} input and ${u.outputTokens} output tokens, about ${usd(u.estimatedUsd)} (an estimate; your model provider has the bill).`, '');
     // Enrichment is listed here; a refused or failed one is also a reason under "Needs attention".
     const { enriched, enrichSkipped } = summary;
     if (enriched.length > 0 || enrichSkipped.length > 0) {

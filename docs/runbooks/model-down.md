@@ -25,7 +25,7 @@ The issue names people by **short id only** (8 hex characters; `list_users.py --
 | `the enrichment of live schedules did not run: ...` | The step failed before anyone (the people query, the exercise bank). The blocks saved before it are in the summary. | Read the reason. The next daily run tries again. |
 | `the run itself failed: ...` | It stopped before it had a summary: no `DATABASE_URL`, a bad secret, or **more people due than `COACH_MAX_USERS_PER_RUN`** (default 25). | Read the reason. For the limit, find out why so many are due (deleted schedules?) before raising the repository variable. |
 
-Cost and tokens per person are in the job summary. The Anthropic Console has the bill and the spend limit ([security.md](security.md)).
+Cost and tokens per person are in the job summary. Your model provider has the bill and the spend limit ([security.md](security.md)).
 
 ## When the model is down
 

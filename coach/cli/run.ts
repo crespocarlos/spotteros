@@ -137,7 +137,7 @@ async function main(): Promise<void> {
   for (const e of summary.enrichSkipped) say(`not enriched (${e.status}) ${e.person || 'everyone'}: ${e.reason}`);
   const { inputTokens, outputTokens, estimatedUsd } = summary.usage;
   say(
-    `model use: ${inputTokens} input and ${outputTokens} output tokens, ${estimatedUsd === null ? 'cost unknown (no price for the model)' : `about $${estimatedUsd.toFixed(4)}`} (an estimate: the Anthropic console has the bill)`,
+    `model use: ${inputTokens} input and ${outputTokens} output tokens, ${estimatedUsd === null ? 'cost unknown (no price for the model)' : `about $${estimatedUsd.toFixed(4)}`} (an estimate: your model provider has the bill)`,
   );
   writeOutputs(summary, { noSchedule, badZones });
   if (noSchedule.length > 0) warn(`onboarded without a schedule: ${noSchedule.join(', ')}`);

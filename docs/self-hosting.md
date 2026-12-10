@@ -8,11 +8,11 @@ You run your own copy: your database, your site, your model key. Nothing talks t
 |---|---|---|
 | [Supabase](https://supabase.com) | the database and sign-in | free tier is enough to start |
 | [Netlify](https://www.netlify.com) | serving the app (static build) | free tier is enough to start |
-| [Anthropic](https://console.anthropic.com) | the model that writes each plan | **you pay per call; set a spend limit first** |
+| A model provider ([Anthropic](https://console.anthropic.com) by default) | the model that writes each plan | **you pay per call; set a spend limit first** |
 | [Google Cloud](https://console.cloud.google.com) (optional) | "Sign in with Google"; the email code works without it | free |
 | GitHub | the Actions that run the coach, the smoke check and the backup | free for a private repository within the monthly minutes |
 
-**Bring your own key.** The project ships no model key and no shared account. The coach calls Anthropic with your key (`COACH_API_KEY`). The people you invite send their training answers and notes to Anthropic through your account, and the privacy notice says so. Another provider that speaks the OpenAI protocol is possible (`COACH_PROVIDER`, [coach.md](coach.md) "Other providers"); then the privacy notice must name that provider. One plan per person per month is the normal load. `npm run coach:run -- --user <person> --fallback-only` writes a plainer plan with no model call. The scheduled **Generate Monthly Workout** workflow has no such mode: without the key the run fails and opens an alert issue.
+**Bring your own key.** The project ships no model key and no shared account. The coach calls your model provider with your key (`COACH_API_KEY`): Anthropic by default, or any server that speaks the OpenAI protocol (`COACH_PROVIDER`, [coach.md](coach.md) "Other providers"). The people you invite send their training answers and notes to that provider through your account, and the privacy notice must name it (it names Anthropic today). One plan per person per month is the normal load. `npm run coach:run -- --user <person> --fallback-only` writes a plainer plan with no model call. The scheduled **Generate Monthly Workout** workflow has no such mode: without the key the run fails and opens an alert issue.
 
 ## Steps
 
@@ -153,5 +153,5 @@ npm ci && npm run doctor && npm test    # then push; your build applies any new 
 ## You are the operator
 
 - The privacy notice and terms text in `frontend/src/content/privacy.ts` are a **draft template**, not legal advice. Review every sentence against how you run the app ([privacy-review.md](privacy-review.md)) before you invite anyone, and bump `TERMS_VERSION` when you change it.
-- Your database URL, service keys and Anthropic key never go in the repository or in a `VITE_*` variable: those reach the browser.
+- Your database URL, service keys and model key (`COACH_API_KEY`) never go in the repository or in a `VITE_*` variable: those reach the browser.
 - Security reports about the template go to this repository's private reporting ([SECURITY.md](../SECURITY.md)). Problems in your own deployment are yours to fix ([runbooks/security.md](runbooks/security.md)).
