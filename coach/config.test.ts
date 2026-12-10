@@ -1,6 +1,19 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { BASE_BANDS, bandsFor } from './config.ts';
+import { BASE_BANDS, bandsFor, blockWeeks } from './config.ts';
+
+test('COACH_BLOCK_WEEKS: unset or empty is 4, 2 to 8 are taken, anything else is an error that names the variable', () => {
+  assert.equal(blockWeeks(undefined), 4);
+  assert.equal(blockWeeks(''), 4);
+  assert.equal(blockWeeks('  '), 4);
+  assert.equal(blockWeeks('6'), 6);
+  assert.equal(blockWeeks(' 5 '), 5);
+  assert.equal(blockWeeks('2'), 2);
+  assert.equal(blockWeeks('8'), 8);
+  for (const bad of ['1', '9', '0', '-3', 'abc', '4.5', '4 weeks']) {
+    assert.throws(() => blockWeeks(bad), /COACH_BLOCK_WEEKS must be a whole number from 2 to 8/, bad);
+  }
+});
 
 test('intermediate bands equal the base table', () => {
   assert.deepEqual(bandsFor({ experience: 'intermediate', goal: 'hypertrophy' }), BASE_BANDS);

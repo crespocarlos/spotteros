@@ -1,7 +1,8 @@
 import { createHash } from 'node:crypto';
-import { BLOCK_WEEKS, DELOAD_WEEK, MAX_FEEDBACK_NOTE_CHARS, MAX_FEEDBACK_NOTES, MAX_SESSION_NOTE_CHARS, MAX_SESSION_NOTES } from '../config.ts';
+import { MAX_FEEDBACK_NOTE_CHARS, MAX_FEEDBACK_NOTES, MAX_SESSION_NOTE_CHARS, MAX_SESSION_NOTES } from '../config.ts';
 import type { FeedbackNote, Preferences } from '../history/choices.ts';
 import type { LoadedFacts } from '../history/facts.ts';
+import { skeletonWeeks } from '../plan/phase.ts';
 import type { CandidateMap, Profile, Skeleton, Violation } from '../types.ts';
 
 /** Free text the athlete typed. It reaches the model only inside the four untrusted blocks. */
@@ -112,7 +113,7 @@ export function buildUserMessage({
       injuries: profile.injuries,
       avoid_equipment: profile.avoid_equipment,
     },
-    block: { number: skeleton.blockNumber, phase: skeleton.phase, weeks: BLOCK_WEEKS, deload_week: DELOAD_WEEK },
+    block: { number: skeleton.blockNumber, phase: skeleton.phase, weeks: skeletonWeeks(skeleton), deload_week: skeletonWeeks(skeleton) },
     facts: facts.lines,
     ...(Object.keys(seen).length > 0 ? { last_time: seen } : {}),
     days,

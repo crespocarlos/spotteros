@@ -9,7 +9,7 @@ import { modelRows, parseArgs } from './run.ts';
 import { VALIDATORS } from './validators.ts';
 
 const REPORT = fileURLToPath(new URL('./report.md', import.meta.url));
-const generated = loadCases().map(generateCase);
+const generated = loadCases().map((c) => generateCase(c));
 const rows = generated.map(evaluate);
 
 test('the run is deterministic: two generations of a profile are the same block', () => {

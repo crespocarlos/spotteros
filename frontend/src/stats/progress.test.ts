@@ -231,6 +231,23 @@ describe('weekly volume with the deload week', () => {
     assert.equal(weeks.filter((w) => w.deload).length, 1)
     assert.match(byStart['2026-11-16']?.detail ?? '', /deload week/)
   })
+  it('without listed deload weeks the block shades its own last week, whatever its length', () => {
+    assert.deepEqual(deloadRange('2026-10-27', undefined, '2026-11-23'), [
+      { from: '2026-11-17', to: '2026-11-23' },
+    ])
+    assert.deepEqual(deloadRange('2026-10-27', undefined, '2026-11-09'), [
+      { from: '2026-11-03', to: '2026-11-09' },
+    ])
+    assert.deepEqual(deloadRange('2026-10-27', undefined, '2026-12-21'), [
+      { from: '2026-12-15', to: '2026-12-21' },
+    ])
+    assert.equal(deloadRange('2026-10-27', [7, 8], '2026-12-21').length, 2)
+    assert.deepEqual(
+      deloadRange('2026-10-27', [9], '2026-12-21'),
+      [],
+      'a week past the block is not shaded',
+    )
+  })
   it('an early deload shades week 3 as well as week 4', () => {
     assert.deepEqual(deloadRange('2026-10-27', [3, 4]), [
       { from: '2026-11-10', to: '2026-11-16' },

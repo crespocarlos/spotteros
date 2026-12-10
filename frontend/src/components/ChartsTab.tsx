@@ -103,8 +103,13 @@ export function ChartsTab({
   const workoutsWithSets = useMemo(() => new Set(sets.map((s) => s.session_id)).size, [sets])
   const volume = useMemo(
     () =>
-      weeklyVolume(sets, sessions, today, deloadRange(schedule.from_date, schedule.deload_weeks)),
-    [sets, sessions, today, schedule.from_date, schedule.deload_weeks],
+      weeklyVolume(
+        sets,
+        sessions,
+        today,
+        deloadRange(schedule.from_date, schedule.deload_weeks, schedule.to_date),
+      ),
+    [sets, sessions, today, schedule.from_date, schedule.to_date, schedule.deload_weeks],
   )
 
   if (sessions.length === 0) {

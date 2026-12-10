@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import {
   blockProgress,
+  blockWeekCount,
   daysBetween,
   formatDate,
   localDate,
@@ -59,6 +60,52 @@ describe('blockProgress', () => {
       }
     })
   }
+})
+
+describe('blockWeekCount mirrors the coach (rounded, under two weeks reads as four)', () => {
+  it('28 to 31 days are four weeks', () => {
+    for (const days of [28, 29, 30, 31]) assert.equal(blockWeekCount(days), 4)
+  })
+  it('a one-day placeholder and anything under two weeks read as four', () => {
+    for (const days of [1, 7, 10]) assert.equal(blockWeekCount(days), 4)
+  })
+  it('keeps real lengths', () => {
+    assert.equal(blockWeekCount(14), 2)
+    assert.equal(blockWeekCount(56), 8)
+  })
+  it('a 30-day block has week 4 as its last', () => {
+    assert.equal(blockProgress('2026-01-01', '2026-01-30', '2026-01-30').week, 4)
+  })
+})
+
+describe('blockProgress for blocks that are not four weeks', () => {
+  it('a 14-day block has two weeks and never reports a third', () => {
+    const got = blockProgress('2026-01-01', '2026-01-14', '2026-01-14')
+    assert.equal(got.totalDays, 14)
+    assert.equal(got.week, 2)
+    assert.equal(got.daysLeft, 0)
+    assert.equal(blockProgress('2026-01-01', '2026-01-14', '2026-01-08').week, 2)
+    assert.equal(blockProgress('2026-01-01', '2026-01-14', '2026-01-07').week, 1)
+    assert.deepEqual(
+      [
+        blockProgress('2026-01-01', '2026-01-14', '2026-01-20').state,
+        blockProgress('2026-01-01', '2026-01-14', '2026-01-20').week,
+      ],
+      ['ended', 2],
+    )
+  })
+
+  it('a 56-day block reaches week 8 and counts its days left', () => {
+    const from = '2026-01-01'
+    const to = '2026-02-25'
+    assert.equal(blockProgress(from, to, '2026-01-29').week, 5)
+    const last = blockProgress(from, to, '2026-02-25')
+    assert.equal(last.totalDays, 56)
+    assert.equal(last.week, 8)
+    assert.equal(last.dayNumber, 56)
+    assert.equal(last.daysLeft, 0)
+    assert.equal(blockProgress(from, to, '2026-02-12').week, 7)
+  })
 })
 
 describe('relativeDay', () => {

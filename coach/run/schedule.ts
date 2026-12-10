@@ -4,7 +4,7 @@ import { loggingKind } from '../../lib/logging/kind.ts';
 import { HOLD_SECONDS } from '../config.ts';
 import { addDays } from '../dates.ts';
 import { adaptReasons, blockReasons } from '../plan/adapt.ts';
-import { repRange, restSeconds } from '../plan/phase.ts';
+import { repRange, restSeconds, skeletonWeeks } from '../plan/phase.ts';
 import { slotKey } from '../select/candidates.ts';
 import type { SwapContext, SwapMatch, SwapOption } from '../select/swapOptions.ts';
 import { swapOptionsFor } from '../select/swapOptions.ts';
@@ -60,7 +60,7 @@ export interface Schedule {
   block_id?: number;
   /** Why the coach changed the block after the last one, in plain words. Absent when nothing changed. */
   adaptations?: AdaptationReason[];
-  /** The 1-based weeks of the block that are lighter (week 4, and week 3 after an early deload). */
+  /** The 1-based weeks of the block that are lighter (the last week, and the one before it after an early deload). */
   deload_weeks?: number[];
   /** What each week asks, so a lighter week is a prescription and not only a label: sets and load against week 1. */
   week_plan?: WeekEntry[];
@@ -75,9 +75,6 @@ interface AdaptationReason {
   code: string;
   text: string;
 }
-
-/** A block is 28 days: the last day is 27 days after the first. */
-const BLOCK_LAST_DAY_OFFSET = 27;
 
 /** Equipment key to display label, from `data/equipment.json`. */
 export function loadEquipmentLabels(): Record<string, string> {
@@ -199,7 +196,8 @@ export function planToSchedule({
   const schedule: Schedule = {
     title: `Workout ${skeleton.blockNumber}`,
     from_date: fromDate,
-    to_date: addDays(fromDate, BLOCK_LAST_DAY_OFFSET),
+    // The block runs weeks x 7 days, both ends inclusive.
+    to_date: addDays(fromDate, skeletonWeeks(skeleton) * 7 - 1),
     days,
   };
   if (plan.note) schedule.coach_note = plan.note;

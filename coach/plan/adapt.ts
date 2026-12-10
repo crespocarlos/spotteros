@@ -60,7 +60,10 @@ export function adaptReasons(adjustments: AdaptResult, bank: readonly BankEntry[
   const out: { code: string; text: string }[] = [];
   if (adjustments.dropBonusDay && applied.bonusDayDropped)
     out.push({ code: 'drop_bonus_day', text: 'You made fewer than 7 in 10 of the planned workouts last block, so this block has one training day less.' });
-  if (adjustments.earlyDeload && deloadWeeks.includes(3)) out.push({ code: 'early_deload', text: 'Your last two workouts felt very hard, so this block has a lighter week 3 as well as week 4.' });
+  // The early deload lightens the week before the block's last one (week 3 of 4).
+  const [earlyWeek, lastWeek] = deloadWeeks.slice(-2);
+  if (adjustments.earlyDeload && earlyWeek !== undefined && lastWeek !== undefined)
+    out.push({ code: 'early_deload', text: `Your last two workouts felt very hard, so this block has a lighter week ${earlyWeek} as well as week ${lastWeek}.` });
   if (adjustments.removeLowestPriorityAccessory)
     out.push({ code: 'shorter_sessions', text: 'Your workouts ran longer than your workout length setting, so one accessory exercise was removed from each day.' });
   if (adjustments.extraAccessorySets && applied.extraSets > 0)

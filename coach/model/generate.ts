@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import {
   CHARS_PER_TOKEN,
+  DEFAULT_BLOCK_WEEKS,
   FATAL_STATUSES,
   MAX_ATTEMPTS,
   MAX_BRIEF_CHARS,
@@ -14,6 +15,7 @@ import {
 } from '../config.ts';
 import type { Preferences } from '../history/choices.ts';
 import type { LoadedFacts } from '../history/facts.ts';
+import { skeletonWeeks } from '../plan/phase.ts';
 import { chooseDeterministic } from '../select/fallback.ts';
 import { repairDisliked } from '../select/preferences.ts';
 import { rebalance } from '../select/rebalance.ts';
@@ -27,6 +29,26 @@ import type { ToolInput } from './schema.ts';
 import { buildToolSchema, checkToolInput, sanitizeText } from './schema.ts';
 
 const SYSTEM_PROMPT = readFileSync(new URL('./prompts/system.md', import.meta.url), 'utf8').trim();
+
+const NUMBER_WORDS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight'];
+/** The two places `prompts/system.md` states the block length, as written for the default of four weeks. */
+const LENGTH_PHRASES: readonly [phrase: string, fill: (word: string) => string][] = [
+  ['four-week block', (word) => `${word}-week block`],
+  ['all four weeks', (word) => `all ${word} weeks`],
+];
+
+/**
+ * The system prompt for a block of `weeks` weeks. `prompts/system.md` is written for four weeks, so a
+ * four-week block sends it as it is; any other length gets its number in those two phrases.
+ */
+export function systemPromptFor(weeks: number, system: string = SYSTEM_PROMPT): string {
+  if (weeks === DEFAULT_BLOCK_WEEKS) return system;
+  const word = NUMBER_WORDS[weeks] ?? String(weeks);
+  return LENGTH_PHRASES.reduce((text, [phrase, fill]) => {
+    if (!text.includes(phrase)) throw new Error(`the system prompt no longer says "${phrase}": update LENGTH_PHRASES in coach/model/generate.ts`);
+    return text.replace(phrase, fill(word));
+  }, system);
+}
 
 export interface GenerateResult {
   plan: Plan;
@@ -166,7 +188,7 @@ export async function generateBlock({
   seed,
   sleep = sleepFor,
   maxAttempts = MAX_ATTEMPTS,
-  systemPrompt = SYSTEM_PROMPT,
+  systemPrompt = systemPromptFor(skeletonWeeks(skeleton)),
   lastTime = {},
   userMessage,
   preferences = new Map(),

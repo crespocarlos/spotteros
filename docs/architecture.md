@@ -62,7 +62,7 @@ flowchart LR
 | Frontend | A Preact PWA. Every read and write goes through one module. | `frontend/`, `frontend/src/data.ts` |
 | Auth | Supabase Auth issues a JWT. The app never sees a password. | [auth.md](auth.md) |
 | Data access | PostgREST under row-level security, plus SQL functions for rules a policy cannot express. | `db/migrations/`, [rls.md](rls.md) |
-| Coach | A TypeScript planner that builds a 28-day block and saves it in one transaction. | `coach/`, [coach.md](coach.md) |
+| Coach | A TypeScript planner that builds a block (4 weeks by default, `COACH_BLOCK_WEEKS`) and saves it in one transaction. | `coach/`, [coach.md](coach.md) |
 | Model | Any LLM behind the `ModelClient` interface, called only by the coach, with the deployer's own key. Two implementations, chosen by `COACH_PROVIDER` (`coach/model/provider.ts`): Anthropic's (`anthropicClient`, the default) and any OpenAI-compatible server (`openaiCompatibleClient`). The key is `COACH_API_KEY` for both. | `coach/model/llm.ts`, [the model call](#the-model-call) |
 | Hosting | Netlify serves a static build. The build runs the migrations first. | `netlify.toml` |
 | Operations | Scheduled workflows: coach run, smoke check, backup, video check. Off until `ENABLE_SCHEDULED` is `true`. | `.github/workflows/`, [runbooks/](runbooks/README.md) |
@@ -79,7 +79,7 @@ flowchart LR
 
 ## The coach
 
-The coach decides what a person trains. Every 28 days, for every enrolled person, it produces the next training block: which days, which exercises in which order, how many sets, which reps, how long to rest. The block must fit the person (goal, experience, schedule, equipment, injuries, avoided gear), build on what they did last block, respect what they said, and never be unsafe or unusable. This section is its specification. The code is the source of truth for every number, and [coach.md](coach.md) holds the detail (tables, flags, commands).
+The coach decides what a person trains. When a block ends (4 weeks by default, `COACH_BLOCK_WEEKS`), for every enrolled person, it produces the next training block: which days, which exercises in which order, how many sets, which reps, how long to rest. The block must fit the person (goal, experience, schedule, equipment, injuries, avoided gear), build on what they did last block, respect what they said, and never be unsafe or unusable. This section is its specification. The code is the source of truth for every number, and [coach.md](coach.md) holds the detail (tables, flags, commands).
 
 It is a planner with a language model inside it, not a chatbot. Code decides everything a rule can decide. The model does the one thing rules do badly: choose among valid exercises with a person's notes and history in mind, and explain the block in plain words.
 
@@ -98,7 +98,7 @@ It is a planner with a language model inside it, not a chatbot. Code decides eve
 1. **Due.** The daily job (`coach:run --all-expired`) finds people whose live block ends tomorrow or earlier in their own time zone, or who have none (and who are enrolled, signed in once and onboarded) (`coach/history/due.ts`).
 2. **Facts.** Adherence (logged over planned workouts of the ending block), recent effort ratings, session length, per-exercise skip rates, stalled lifts and the length of any gap come from real logs, not from the plan (`coach/history/facts.ts`).
 3. **Adapt.** Facts become adjustments, each with a plain-language reason shown at the start of the block: an earlier deload for sustained high effort, extra accessory sets for sustained low effort, shorter sessions for overruns, often-skipped exercises dropped. Low adherence drops the optional bonus day. Low adherence together with a long gap (`RETURNING_GAP_DAYS`) makes a lighter returning block with fewer sets (`coach/plan/adapt.ts`).
-4. **Skeleton.** From the profile: the split for the number of days, each day's slots in a fixed role order (main, secondary, accessory, isolation, then exactly two core slots), sets sized to weekly volume bands per muscle group, rep ranges and rest by goal and phase, a time budget per session, and a 28-day shape (three building weeks, then a deload week at 0.6 of the sets). Phases rotate volume, intensity, variation (`coach/plan/`).
+4. **Skeleton.** From the profile: the split for the number of days, each day's slots in a fixed role order (main, secondary, accessory, isolation, then exactly two core slots), sets sized to weekly volume bands per muscle group, rep ranges and rest by goal and phase, a time budget per session, and the block's week shape (building weeks, then a last deload week at 0.6 of the sets). Phases rotate volume, intensity, variation (`coach/plan/`).
 5. **Candidates.** Each slot gets a ranked list of up to six exercises that fit its pattern, role, equipment, avoid list, injuries and exclusions. Ranking: not used recently first, then the person's rating (liked, neutral, disliked), then least recently used, then most different from what they just did.
 6. **Anchors and rotation.** A main lift stays in its slot while it is allowed, so progress compounds. It rotates in the variation phase, when it stalls (at most `MAX_FORCED_ROTATIONS` a block) or when the person disliked it. Other slots must change from the last two blocks (`NOVELTY_MIN` of rotating slots).
 7. **Choice.** With a model: one tool call picks an id per slot, writes a brief per day and a block note, and flags problems. Without one: the best-ranked candidate, ties broken by the seeded generator.
@@ -143,7 +143,7 @@ These hold for every saved block and are covered by tests.
 3. No excluded exercise appears, in the plan or in a stored swap option.
 4. Each day has at least one core slot and the core slots come last (a validator, `core_last`). The rest of the role order (main, secondary, accessory, isolation) comes from the skeleton builder, not from a validator.
 5. No exercise appears twice in a day or more than `MAX_PER_WEEK` times in a week.
-6. The block is 28 days, numbered one above the previous, saved atomically. A second save of the same number fails on a unique key, rolls back and is reported as skipped.
+6. The block runs its weeks x 7 days, numbered one above the previous, saved atomically. A second save of the same number fails on a unique key, rolls back and is reported as skipped.
 7. The model's text is stripped of markup and links and length-capped; an empty brief is rejected.
 8. A run where the model failed never looks silently successful: the fallback and its reason are recorded and raised in the run's alert issue.
 

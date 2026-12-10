@@ -414,6 +414,19 @@ describe('numbered titles are the block identity', () => {
     assert.equal(groupSessionsIntoBlocks(rows, schedule()).find((x) => !x.current)?.planned, 6)
   })
 
+  it('lets an 8-week past block count up to 8 active weeks', () => {
+    // Weeks run Monday to Sunday from 2026-01-05: three workouts in each of the first six, one in the last two.
+    const perWeek = [3, 3, 3, 3, 3, 3, 1, 1]
+    const days = perWeek.flatMap((n, w) =>
+      (n === 3 ? [0, 2, 4] : [6]).map((d) => shiftDay('2026-01-05', 7 * w + d)),
+    )
+    const rows = days.map((d, i) => at(i + 1, d, 'Workout 3'))
+    const b = groupSessionsIntoBlocks(rows, schedule()).find((x) => !x.current)
+    assert.equal(b?.done, 20)
+    // median 3 per week x 8 active weeks (a cap of 4 would give 12, floored to 20).
+    assert.equal(b?.planned, 24)
+  })
+
   it('never gives two groups the same label, over many shapes of history', () => {
     const titles = ['Workout 1', 'Workout 2', 'Starter plan', '', 'Workout 9', 'Workout 12']
     let seed = 7

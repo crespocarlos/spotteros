@@ -4,6 +4,7 @@ Owner-facing, newest first. Friends never see it and the app does not link it. R
 
 ## Unreleased
 
+- Added `COACH_BLOCK_WEEKS` (2 to 8, default 4; a repository variable for the Action): the length of every new training block. The last week is always the deload, the app reads the length from the block's own dates, and blocks already saved keep theirs. Unset behaves as before.
 - Added `docs/maintaining-a-downstream.md`: how a deployment takes template releases, what goes to the template and what stays in `instance/`, how to check an update before merging.
 
 ## v0.2.0 (2026-12-10): a choice of model provider

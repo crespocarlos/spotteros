@@ -1,4 +1,4 @@
-import { BLOCK_DAYS, BLOCK_WEEKS, DELOAD_LOAD_MULTIPLIER, DELOAD_SETS_MULTIPLIER, DELOAD_WEEK, GOAL_REPS, GOAL_REST, PHASE_CYCLE, SHORT_SESSION_MINUTES, SHORT_SESSION_REST_CAP } from '../config.ts';
+import { DEFAULT_BLOCK_WEEKS, DELOAD_LOAD_MULTIPLIER, DELOAD_SETS_MULTIPLIER, GOAL_REPS, GOAL_REST, PHASE_CYCLE, SHORT_SESSION_MINUTES, SHORT_SESSION_REST_CAP } from '../config.ts';
 import type { Goal, Phase, Role, WeekPlan } from '../types.ts';
 
 /** `volume` for no history, otherwise the next phase in the cycle. */
@@ -22,14 +22,17 @@ export function restSeconds(role: Role, phase: Phase, goal: Goal = 'powerbuildin
   return cap === undefined ? rest : Math.min(rest, cap);
 }
 
-/** Four weeks: build, build, build, deload. */
-export function weekPlan(): WeekPlan[] {
-  return Array.from({ length: BLOCK_WEEKS }, (_, i) => {
+/** `weeks` weeks (four by default): build weeks, then the deload as the last week. */
+export function weekPlan(weeks: number = DEFAULT_BLOCK_WEEKS): WeekPlan[] {
+  return Array.from({ length: weeks }, (_, i) => {
     const week = i + 1;
-    return week === DELOAD_WEEK
-      ? { week, kind: 'deload', setsMultiplier: DELOAD_SETS_MULTIPLIER, loadMultiplier: DELOAD_LOAD_MULTIPLIER }
-      : { week, kind: 'build', setsMultiplier: 1, loadMultiplier: 1 };
+    return week === weeks ? { week, kind: 'deload', setsMultiplier: DELOAD_SETS_MULTIPLIER, loadMultiplier: DELOAD_LOAD_MULTIPLIER } : { week, kind: 'build', setsMultiplier: 1, loadMultiplier: 1 };
   });
+}
+
+/** The weeks a skeleton plans (its week plan; the default length for a hand-made skeleton without one). */
+export function skeletonWeeks(skeleton: { weeks: readonly unknown[] }): number {
+  return skeleton.weeks.length > 0 ? skeleton.weeks.length : DEFAULT_BLOCK_WEEKS;
 }
 
 /** Sets in a deload week: 0.6 times, rounded up, at least 1. */
@@ -37,13 +40,13 @@ export function deloadSets(sets: number): number {
   return Math.max(1, Math.ceil(sets * DELOAD_SETS_MULTIPLIER - 1e-9));
 }
 
-/** A 28-day block, both ends inclusive. Dates in and out are `YYYY-MM-DD` strings. */
-export function blockDates(start: string): { from_date: string; to_date: string } {
+/** A block of `weeks` weeks (four by default), both ends inclusive. Dates in and out are `YYYY-MM-DD` strings. */
+export function blockDates(start: string, weeks: number = DEFAULT_BLOCK_WEEKS): { from_date: string; to_date: string } {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(start)) throw new Error(`blockDates: bad date "${start}"`);
   const end = new Date(`${start}T00:00:00Z`);
   if (Number.isNaN(end.getTime()) || end.toISOString().slice(0, 10) !== start) {
     throw new Error(`blockDates: bad date "${start}"`);
   }
-  end.setUTCDate(end.getUTCDate() + BLOCK_DAYS - 1);
+  end.setUTCDate(end.getUTCDate() + weeks * 7 - 1);
   return { from_date: start, to_date: end.toISOString().slice(0, 10) };
 }

@@ -111,7 +111,7 @@ test('a bad profile file is refused with its name and the reason', () => {
 test('two profiles have ratings, one of them a disliked main lift its prior block would anchor, which the block releases and words', () => {
   const rated = cases.filter((c) => Object.keys(c.ratings ?? {}).length > 0);
   assert.ok(rated.length >= 2);
-  const anchored = rated.map(generateCase).find((g) => g.releasedAnchors.length > 0);
+  const anchored = rated.map((c) => generateCase(c)).find((g) => g.releasedAnchors.length > 0);
   assert.ok(anchored, 'a profile releases a disliked anchor');
   assert.ok(anchored.schedule.adaptations?.some((a) => a.code === 'ratings_used'));
   const last = lastBlockSlots(anchored.history);

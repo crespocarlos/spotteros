@@ -164,6 +164,15 @@ test('isBuildSession: a week is seven days from the block start, a late session 
   assert.equal(isBuildSession({ ...base, blockFrom: null }, { blockId: 1, fromDate: BLOCK_FROM, deloadWeeks: [4] }), false, 'the stored block places it without a row');
 });
 
+test('isBuildSession: a block that is not 4 weeks has its deload in its own last week', () => {
+  const eight = { blockId: 1, blockFrom: BLOCK_FROM, blockTo: '2026-12-13' };
+  assert.equal(isBuildSession({ ...eight, loggedAt: '2026-11-09T09:00:00.000Z' }), true, 'day 21 is week 4 of 8: a build week');
+  assert.equal(isBuildSession({ ...eight, loggedAt: '2026-12-08T09:00:00.000Z' }), false, 'week 8 is the deload');
+  const two = { blockId: 1, blockFrom: BLOCK_FROM, blockTo: '2026-11-01' };
+  assert.equal(isBuildSession({ ...two, loggedAt: '2026-10-20T09:00:00.000Z' }), true);
+  assert.equal(isBuildSession({ ...two, loggedAt: '2026-10-28T09:00:00.000Z' }), false, 'week 2 of 2 is the deload');
+});
+
 test('the last-time line names the top set; a set without RPE has none', () => {
   assert.equal(
     lastTimeLine(
