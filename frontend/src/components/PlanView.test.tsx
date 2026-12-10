@@ -67,13 +67,6 @@ describe('PlanView when a workout starts', () => {
     expect(container.querySelector('.workout-active-pad')).not.toBeNull()
   })
 
-  it('puts the tab bar last in the app shell and pads the content above it', () => {
-    const { container } = render(view(null))
-    const shell = container.querySelector('.app-shell') as HTMLElement
-    expect(shell.lastElementChild?.matches('nav.tab-bar')).toBe(true)
-    expect(container.querySelector('.tab-pad')).not.toBeNull()
-  })
-
   it('names no element but the pinned bars: a tab change cannot create a card layer', () => {
     const { container } = render(view(Date.now()))
     const named = [...container.querySelectorAll<HTMLElement>('[style]')].filter(

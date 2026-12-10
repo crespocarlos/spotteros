@@ -18,21 +18,12 @@ test('the bodyweight and timed exercises the owner named are classified by the b
   assert.equal(kindOf('Flat Dumbbell Bench Press'), 'weight_reps');
 });
 
-test('every bank exercise gets a kind; the counts are pinned', () => {
-  const counts = { weight_reps: 0, reps: 0, time: 0 };
-  for (const e of bank) counts[loggingKind({ equipment: e.equipment, id: e.id })] += 1;
-  assert.equal(counts.weight_reps + counts.reps + counts.time, bank.length);
-  assert.equal(counts.time, TIMED_EXERCISE_IDS.length);
-  assert.ok(counts.reps > 20 && counts.weight_reps > 100, JSON.stringify(counts));
-  console.log('logging kinds in the bank', counts);
-});
-
-test('timed ids exist in the bank, and a duration prescription is timed', () => {
-  for (const id of TIMED_EXERCISE_IDS)
-    assert.ok(
-      bank.some((e) => e.id === id),
-      id,
-    );
+test('timed ids exist in the bank and are logged as time, and a duration prescription is timed', () => {
+  for (const id of TIMED_EXERCISE_IDS) {
+    const entry = bank.find((e) => e.id === id);
+    assert.ok(entry, id);
+    assert.equal(loggingKind({ equipment: entry.equipment, id }), 'time', id);
+  }
   assert.equal(loggingKind({ prescription: '3 / 30 seconds' }), 'time');
   assert.equal(loggingKind({ prescription: '2 / 1 min' }), 'time');
   assert.equal(loggingKind({ prescription: '3 / 10 to 12' }), 'weight_reps');

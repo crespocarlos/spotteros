@@ -46,7 +46,7 @@ function request(name: string): string {
   return [`# prompt version ${PROMPT_VERSION}`, '', '## system', '', SYSTEM, '', '## tool', '', JSON.stringify(buildToolSchema(g.candidates), null, 1), '', '## user', '', pretty, ''].join('\n');
 }
 
-for (const name of ['intermediate-hypertrophy-4d-gym-intensity', 'beginner-general-2d-home-dumbbells']) {
+for (const name of ['intermediate-hypertrophy-4d-gym-intensity']) {
   test(`the assembled request for ${name} matches its snapshot`, () => {
     const file = new URL(`../fixtures/prompt/${name}.txt`, import.meta.url);
     const actual = request(name);

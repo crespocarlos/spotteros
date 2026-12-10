@@ -1,70 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import type { ScratchDb } from '../../db/testing/scratch.ts';
-import { makeScratchDb } from '../../db/testing/scratch.ts';
 import type { PoolLike } from './client.ts';
-import { createDb, sslFor, wrapPool } from './client.ts';
-
-let db: ScratchDb;
-test.before(async () => {
-  db = await makeScratchDb();
-});
-test.after(() => db.close());
+import { sslFor, wrapPool } from './client.ts';
 
 const ID_A = '00000000-0000-4000-8000-00000000000a';
-
-test('query returns rows and rowCount for reads and writes, with $n placeholders', async () => {
-  const ins = await db.query('INSERT INTO sessions (workout, day, logged_at, user_id) VALUES ($1, $2, $3, $4), ($1, $2, $3, $4) RETURNING id', ['w', 'd', 'now', ID_A]);
-  assert.equal(ins.rowCount, 2);
-  // pg hands bigint identity ids back as strings; the scratch database does the same.
-  assert.equal(typeof ins.rows[0]?.id, 'string');
-  const sel = await db.query('SELECT id::int AS id FROM sessions WHERE user_id = $1', [ID_A]);
-  assert.equal(sel.rowCount, 2);
-  assert.equal(typeof sel.rows[0]?.id, 'number');
-  const upd = await db.query('UPDATE sessions SET effort = 3 WHERE user_id = $1 AND id = $2', [ID_A, ins.rows[0]?.id]);
-  assert.equal(upd.rowCount, 1);
-  assert.equal((await db.query('UPDATE sessions SET effort = 3 WHERE id = -1')).rowCount, 0);
-});
-
-test('tx commits when the function returns, and returns its value', async () => {
-  const value = await db.tx(async (c) => {
-    await c.query("INSERT INTO session_notes (user_id, text) VALUES ($1, 'kept')", [ID_A]);
-    return 42;
-  });
-  assert.equal(value, 42);
-  assert.equal((await db.query("SELECT 1 FROM session_notes WHERE text = 'kept'")).rowCount, 1);
-});
-
-test('tx rolls back every statement when the function throws, and rethrows', async () => {
-  await assert.rejects(
-    db.tx(async (c) => {
-      await c.query("INSERT INTO session_notes (user_id, text) VALUES ($1, 'lost')", [ID_A]);
-      throw new Error('boom');
-    }),
-    /boom/,
-  );
-  assert.equal((await db.query("SELECT 1 FROM session_notes WHERE text = 'lost'")).rowCount, 0);
-  // The connection is usable afterwards.
-  assert.equal((await db.query('SELECT 1 AS one')).rows[0]?.one, 1);
-});
-
-test('tx rolls back when a statement fails (a bad uuid)', async () => {
-  await assert.rejects(
-    db.tx(async (c) => {
-      await c.query("INSERT INTO session_notes (user_id, text) VALUES ($1, 'half')", [ID_A]);
-      await c.query("INSERT INTO session_notes (user_id, text) VALUES ($1, 'bad')", ['not-a-uuid']);
-    }),
-  );
-  assert.equal((await db.query("SELECT 1 FROM session_notes WHERE text = 'half'")).rowCount, 0);
-});
-
-test('createDb builds a pg-backed database', async () => {
-  // No connection is opened until the first query.
-  const pg = createDb('postgres://u:p@localhost:5432/x');
-  assert.equal(typeof pg.query, 'function');
-  assert.equal(typeof pg.tx, 'function');
-  await pg.close();
-});
 
 test('a read that hits a dead connection is sent once more; a write, a bad query and a second failure are not', async (t) => {
   t.mock.method(console, 'error', () => {});

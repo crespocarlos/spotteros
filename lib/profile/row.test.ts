@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { asUser } from '../../db/testing/auth-stub.ts';
 import { makeScratchDb } from '../../db/testing/scratch.ts';
-import { EQUIPMENT_KEYS, INJURY_TAGS, rowToProfile } from './row.ts';
+import { rowToProfile } from './row.ts';
 
 test('rowToProfile turns NULL columns and empty notes into null and drops unknown equipment keys', () => {
   const empty = rowToProfile({});
@@ -28,18 +28,14 @@ test('rowToProfile turns NULL columns and empty notes into null and drops unknow
   assert.deepEqual(row.equipment, ['dumbbells']);
   assert.equal(row.remarks, null);
   assert.equal(row.avoid_note, null, 'whitespace-only notes read back as null, like save_profile stores them');
+  const p = rowToProfile({ injuries_json: JSON.stringify(['knee', 'spleen']), avoid_equipment_json: JSON.stringify(['barbell', 'jetpack']) });
+  assert.deepEqual(p.injuries, ['knee']);
+  assert.deepEqual(p.avoid_equipment, ['barbell']);
 });
 
 test('rowToProfile tolerates malformed JSON columns', () => {
   assert.equal(rowToProfile({ equipment_json: 'not json' }).equipment, null);
   assert.equal(rowToProfile({ equipment_json: '{"a":1}' }).equipment, null);
-});
-
-test('rowToProfile keeps known injury tags and equipment keys only', () => {
-  const p = rowToProfile({ injuries_json: JSON.stringify(['knee', 'spleen']), avoid_equipment_json: JSON.stringify(['barbell', 'jetpack']) });
-  assert.deepEqual(p.injuries, ['knee']);
-  assert.deepEqual(p.avoid_equipment, ['barbell']);
-  assert.ok(INJURY_TAGS.includes('knee') && EQUIPMENT_KEYS.includes('barbell'));
 });
 
 // The profile columns of `preferences`, in the order `save_profile()` writes them (db/migrations/003_profile.sql).

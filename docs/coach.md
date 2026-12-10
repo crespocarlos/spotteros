@@ -24,7 +24,7 @@ The monthly block generator and the data it reads. The working summary is in `AG
   - `shoulder-extension-loaded`: barbell or Smith presses lowered to the chest, dips, and flyes with a deep stretch.
   - `overhead`: arms loaded above the head, including every vertical pull and front or overhead raises and extensions.
   - `unilateral`: performed one side at a time, or alternating sides.
-- `scripts/exercises/legacy-names.json` is a frozen list of the exercise names used in earlier generated blocks; the tests assert that each one resolves to exactly one entry.
+- `scripts/exercises/legacy-names.json` is a frozen list of the exercise names used in earlier generated blocks; `npm run gen:exercise-ids` fails when a name matches no bank entry or a label is shared by two entries, and its test checks that every name resolves.
 
 ## Data / schedule format
 

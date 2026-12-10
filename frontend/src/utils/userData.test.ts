@@ -82,10 +82,16 @@ test('clearUserData works without a cache API and when deleting from it fails', 
 })
 
 test('the same person signing in again keeps their data', async () => {
-  const storage = fakeStorage({ ...progress, [USER_ID_KEY]: 'user-1' })
+  const cached = '{"title":"Workout 27"}'
+  const storage = fakeStorage({
+    ...progress,
+    [USER_ID_KEY]: 'user-1',
+    [scheduleCacheKey('user-1')]: cached,
+  })
   const caches = fakeCaches()
   assert.equal(await syncUserData({ storage, caches, userId: 'user-1' }), false)
   assert.equal(storage.getItem('workout_27'), '{"0-1":true}')
+  assert.equal(storage.getItem(scheduleCacheKey('user-1')), cached)
   assert.deepEqual(caches.deleted, [])
 })
 
@@ -160,15 +166,6 @@ test('signing out removes the schedule cache of the person who signed out', asyn
   })
   await clearUserData({ storage })
   assert.deepEqual(storage.dump(), {})
-})
-
-test('the same person signing in again keeps their schedule cache', async () => {
-  const storage = fakeStorage({
-    [USER_ID_KEY]: 'user-1',
-    [scheduleCacheKey('user-1')]: '{"title":"Workout 27"}',
-  })
-  assert.equal(await syncUserData({ storage, userId: 'user-1' }), false)
-  assert.equal(storage.getItem(scheduleCacheKey('user-1')), '{"title":"Workout 27"}')
 })
 
 test('the time zone is remembered per person: another person signing in on the device does not inherit it, and sign-out and a change of person clear every such key', async () => {

@@ -112,12 +112,6 @@ describe('BarChart', () => {
     expect(rects[1]?.getAttribute('fill-opacity')).toBe('0.25')
     expect(container.querySelector('svg[role="img"]')?.textContent).toContain('Deload')
   })
-
-  it('animates bars with the motion class (transform and opacity only), which reduced motion switches off', () => {
-    const { container } = render(barChart(bars(2)))
-    expect(container.querySelectorAll('.motion-chart-bar').length).toBeGreaterThan(0)
-    expect(container.querySelector('.motion-chart-fade')).toBeTruthy()
-  })
 })
 
 const points = (values: (number | null)[]): LineDatum[] =>

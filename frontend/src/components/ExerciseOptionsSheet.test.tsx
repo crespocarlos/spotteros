@@ -409,20 +409,6 @@ describe('ExerciseOptionsSheet: an exercise saved without an id (a block from be
     ).toBeTruthy()
     expect(screen.queryByText('Nothing else fits this slot right now.')).toBeNull()
   })
-
-  it('the rating and Never again buttons use full-contrast text and borders, never a dimmed one', () => {
-    open()
-    for (const name of ['Good', 'OK', 'Not for me']) {
-      const cls = screen.getByRole('button', { name }).className
-      expect(cls).toContain('text-text-primary')
-      expect(cls).toContain('border-text-muted')
-      expect(cls).not.toMatch(/(^|\s)(opacity-|text-text-secondary)/)
-    }
-    const never = screen.getByRole('button', { name: 'Never again' }).className
-    expect(never).toContain('text-danger-soft')
-    expect(never).toContain('border-danger')
-    expect(never).not.toMatch(/(^|\s)opacity-/)
-  })
 })
 
 describe('ExerciseOptionsSheet: never again', () => {

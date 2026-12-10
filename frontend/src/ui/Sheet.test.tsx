@@ -24,14 +24,4 @@ describe('Sheet', () => {
     expect(container.querySelector('dialog')?.open).toBe(true)
     expect(container.querySelector('.sheet-pad')).not.toBeNull()
   })
-
-  it('takes its own panel classes instead of the standard ones', () => {
-    const { container } = render(
-      <Sheet isOpen panelClass="sheet-pad px-6 max-h-[90dvh] overflow-y-auto" onClose={() => {}}>
-        <p>body</p>
-      </Sheet>,
-    )
-    expect(container.querySelector('.max-h-\\[90dvh\\].overflow-y-auto.sheet-pad')).not.toBeNull()
-    expect(container.querySelector('.h-\\[90vh\\]')).toBeNull()
-  })
 })

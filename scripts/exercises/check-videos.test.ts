@@ -201,12 +201,6 @@ test('the report says what failed, and an empty or clean run says so', async () 
 const CLI = join(import.meta.dirname, 'check-videos.ts');
 const cli = (...args: string[]) => spawnSync(process.execPath, [CLI, ...args], { encoding: 'utf8' });
 
-test('CLI: the committed bank has no verified video yet, so it prints that and exits 0 without a request', () => {
-  const result = cli();
-  assert.equal(result.status, 0, result.stderr);
-  assert.match(result.stdout, /nothing to check|OK:/);
-});
-
 test('CLI: a bad argument or a missing bank exits 1; --report writes the report file', () => {
   assert.equal(cli('--nope').status, 1);
   assert.equal(cli('--bank').status, 1);

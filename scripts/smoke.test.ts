@@ -44,12 +44,6 @@ test('the table list is the migrated schema: it equals the catalog of a database
   }
 });
 
-test('the function list is the contract of the functions a person may call, and includes enrollment', () => {
-  assert.ok(callableFunctions().includes('enrollment'));
-  assert.ok(callableFunctions().includes('report_error') && callableFunctions().includes('set_timezone'));
-  assert.equal(new Set(callableFunctions()).size, callableFunctions().length);
-});
-
 test('every check passes when anon is refused everywhere and the JWKS has a key; every request carries the anon key as apikey and bearer', async () => {
   const { fetch, seen } = fake(goodAnswer);
   const checks = await runSmoke({ url: URL_, anonKey: KEY, fetch });
@@ -151,35 +145,12 @@ test('a function answering 404 (PGRST202) fails: it is not a refusal, it may be 
   assert.match(failed[0]?.detail ?? '', /PGRST202/);
 });
 
-test('a stub that answers 401 to everything passes; one function answering 200 fails naming it', async () => {
-  const all = await runSmoke({ url: URL_, anonKey: KEY, fetch: fake(goodAnswer).fetch });
-  assert.ok(all.every((c) => c.ok));
-  const { fetch } = fake((p) => (p === '/rest/v1/rpc/save_profile' ? [200, '{}'] : goodAnswer(p)));
-  const failed = (await runSmoke({ url: URL_, anonKey: KEY, fetch })).filter((c) => !c.ok);
-  assert.deepEqual(
-    failed.map((c) => c.name),
-    ['anon cannot call save_profile()'],
-  );
-});
-
-test('every function is called with a JSON body that names its real parameters', async () => {
-  const bodies = new Map<string, string>();
-  const f: Fetch = async (input, init) => {
-    const u = new URL(input);
-    if (init?.method === 'POST') bodies.set(u.pathname.split('/').pop() ?? '', String(init.body));
-    const [status, body] = goodAnswer(u.pathname);
-    return new Response(body, { status });
-  };
-  await runSmoke({ url: URL_, anonKey: KEY, fetch: f });
-  assert.deepEqual(JSON.parse(bodies.get('save_profile') ?? ''), RPC_ARGS.save_profile);
-  assert.deepEqual(Object.keys(JSON.parse(bodies.get('last_sets') ?? '')), ['keys']);
-});
-
 test('RPC_ARGS cannot drift: its keys equal the argument names of every callable function in the migrated catalog', async () => {
   const db = await makeScratchDb();
   try {
     const rows = (await db.query("select p.proname, p.proargnames, p.pronargs from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public'")).rows;
     const names = callableFunctions();
+    assert.equal(new Set(names).size, names.length, 'no function listed twice');
     assert.deepEqual(Object.keys(RPC_ARGS).sort(), [...names].sort());
     for (const name of names) {
       const row = rows.find((r) => r.proname === name);

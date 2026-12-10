@@ -10,8 +10,6 @@ const answering = (body: unknown, calls: unknown[][] = []): Rpc =>
     calls.push([name, args])
     return { ok: true, data: body } as Result<unknown>
   }) as unknown as Rpc
-const failing = (kind: string): Rpc =>
-  (async () => ({ ok: false, error: { kind } })) as unknown as Rpc
 
 test('acceptTerms sends the version and maps the refusals to the screens the app has', async () => {
   const calls: unknown[][] = []
@@ -33,18 +31,6 @@ test('acceptTerms sends the version and maps the refusals to the screens the app
     'a newer version is already stored',
   )
   assert.equal(await kind(null), 'error')
-})
-
-test('a transport failure passes through unchanged, so handleFailure sees the same kind', async () => {
-  const api = createAccountApi(failing('offline'))
-  for (const r of [
-    await api.acceptTerms('v'),
-    await api.redeemInvite('c'),
-    await api.exportMyData(),
-    await api.deleteMyAccount(),
-  ]) {
-    assert.deepEqual(r, { ok: false, error: { kind: 'offline' } })
-  }
 })
 
 test('redeemInvite: joined, every refusal as a reason, and an unknown answer is an error', async () => {

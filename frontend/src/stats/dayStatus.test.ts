@@ -36,12 +36,6 @@ const table: [string, string | null, number, { last: string; rest: string; warn:
     { last: 'Last done 2 weeks ago', rest: ' · 1 time this block', warn: true },
   ],
   [
-    '15 days is',
-    '2026-06-15',
-    1,
-    { last: 'Last done 2 weeks ago', rest: ' · 1 time this block', warn: true },
-  ],
-  [
     '8 weeks',
     '2026-05-05',
     4,

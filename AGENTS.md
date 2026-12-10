@@ -129,7 +129,7 @@ coach/                training planner (part of the root package; tests beside t
   history/            ledger, facts, sets (last-time lines, stalled lifts: build weeks of the last 8 only), legacy, due, choices (exclusions, swaps: the plan at a time, feedback notes for the prompt)
   model/              llm, prompt, schema, generate, prices (token prices: the cost estimate), prompts/system.md
   run/                run, batch, persist, schedule, alerts (summary markdown, alert payload, text cleaning)
-  integration/        cross-module tests (pipeline, smoke, schedule-read, db-schema, schedule-contract: a saved block passes the app's `parseSchedule`, swap-slots: a swap written by `swap_exercise` reads the same in the app and the coach)
+  integration/        cross-module tests (pipeline, schedule-read, db-schema, schedule-contract: a saved block passes the app's `parseSchedule`, swap-slots: a swap written by `swap_exercise` reads the same in the app and the coach)
   cli/                run.ts, generate.ts, backfill-blocks.ts, cli.test.ts
   fixtures/           frozen legacy and model fixtures, legacy/prompt-2.0.2/ (the old prompt, for the judge comparison), prompt/ (snapshots of the assembled request: UPDATE_SNAPSHOTS=1 accepts a change)
   evals/              plan-quality eval (docs/coach-quality.md): profiles/*.json, validators.ts + standards.ts, run.ts (offline report.md), judge.ts + rubric.md (live, opt-in), recorded/simulated/ (simulated model answers: plumbing only)
@@ -146,7 +146,7 @@ lib/                  shared Node modules, tests beside them
   db/                 client.ts (createDb, wrapPool, sslFor), types.ts (generated)
   env/                load-env.ts
   headers.test.ts     parses netlify.toml: every header, CSP directive and origin
-  profile/            row.ts (rowToProfile, EQUIPMENT_KEYS, INJURY_TAGS), equipment and form-contract tests
+  profile/            row.ts (rowToProfile, INJURY_TAGS), equipment and form-contract tests
 scripts/
   admin/              operator CLIs: admin.ts (list, grant, revoke the in-app admin flag; dry run unless `--yes`), enroll_user.py, list_users.py, db.py, invite.ts (create, list, revoke, reset-attempts), release.ts and purge.ts (dry run unless `--yes`; they print the database host first; helpers in target.ts), claim-null-sessions.ts (+ tests)
   exercises/          vocab.ts, validate.ts, guidance.ts (the guidance rules), check-videos.ts (injectable fetch), tests, legacy-names.json

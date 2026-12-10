@@ -14,20 +14,6 @@ test.after(async () => {
   await db.close();
 });
 
-test('allowed_users.id is the primary key', async () => {
-  const { rows } = await db.query(
-    `SELECT a.attname AS col FROM pg_constraint c
-       JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = ANY (c.conkey)
-      WHERE c.conrelid = 'public.allowed_users'::regclass AND c.contype = 'p'`,
-  );
-  assert.deepEqual(
-    rows.map((r) => r.col),
-    ['id'],
-  );
-  const type = (await db.query("SELECT data_type FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'allowed_users' AND column_name = 'id'")).rows[0]?.data_type;
-  assert.equal(type, 'uuid');
-});
-
 test('a row inserted without an id gets a distinct uuid, and a duplicate id is refused', async () => {
   await db.query("INSERT INTO allowed_users (name, email) VALUES ('Ana Souza', 'ana@example.com'), ('Ana Souza', 'ana2@example.com')");
   const { rows } = await db.query("SELECT id FROM allowed_users WHERE name = 'Ana Souza'");

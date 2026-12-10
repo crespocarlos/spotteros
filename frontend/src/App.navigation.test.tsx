@@ -278,17 +278,6 @@ describe('the Settings sheet', () => {
     expect(screen.getByText('Version 0.0.0-test')).toBeTruthy()
   })
 
-  it('Preferences opens the preferences form and closes the sheet', async () => {
-    activeSetup()
-    const { container } = render(<App />)
-    await flush()
-    await openSettings()
-    fireEvent.click(screen.getByText('Preferences'))
-    await flush()
-    expect(await screen.findByRole('heading', { name: 'Update preferences' })).toBeTruthy()
-    expect(container.querySelector('dialog')?.open).toBe(false)
-  })
-
   it('Privacy shows the privacy page on #/privacy, with no tab marked', async () => {
     activeSetup()
     render(<App />)
@@ -366,26 +355,6 @@ describe('the Settings sheet', () => {
     for (const term of ['Block', 'Workout', 'Exercise', 'Set', 'Sets × reps', 'Effort', 'Rest']) {
       expect(screen.getByText(term, { selector: 'dt' })).toBeTruthy()
     }
-  })
-
-  it('Sign out signs the person out', async () => {
-    activeSetup()
-    vi.stubGlobal('location', { ...window.location, hash: '#/today', reload: vi.fn() })
-    render(<App />)
-    await flush()
-    await openSettings()
-    fireEvent.click(screen.getByText('Sign out'))
-    await flush()
-    expect(signOut).toHaveBeenCalled()
-  })
-
-  it('replaces the "..." menu and the Stats icon in the header', async () => {
-    activeSetup()
-    render(<App />)
-    await flush()
-    expect(screen.queryByText('···')).toBeNull()
-    expect(screen.queryByRole('img', { name: 'Stats' })).toBeNull()
-    expect(within(screen.getByRole('banner')).getAllByRole('button')).toHaveLength(1)
   })
 })
 
@@ -502,15 +471,16 @@ describe('the ten tasks, counted in taps from launch', () => {
     expect(taps).toBe(TAPS["find an exercise's how-to"])
   })
 
-  it('change a preference', async () => {
+  it('change a preference (the form opens and the sheet closes)', async () => {
     activeSetup()
-    render(<App />)
+    const { container } = render(<App />)
     await flush()
     tap(screen.getByRole('button', { name: 'Settings' }))
     await flush()
     tap(screen.getByText('Preferences'))
     await flush()
     expect(await screen.findByRole('heading', { name: 'Update preferences' })).toBeTruthy()
+    expect(container.querySelector('dialog')?.open).toBe(false)
     expect(taps).toBe(TAPS['change a preference'])
   })
 

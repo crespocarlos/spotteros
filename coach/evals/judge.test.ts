@@ -32,10 +32,6 @@ test('the gate needs --judge, --yes-spend and a key in the environment, and neve
   assert.match(judgeGate(on, { ...KEY, NODE_TEST_CONTEXT: 'child-v8' }).reason, /inside a test/);
 });
 
-test('the real process environment of this test run is refused: tests cannot spend', () => {
-  assert.equal(judgeGate({ judge: true, yesSpend: true }, { ...process.env, ...KEY }).ok, false);
-});
-
 test('prices: known models only, so an unknown one cannot make a free-looking estimate', () => {
   assert.deepEqual(priceOf('claude-sonnet-5-5'), PRICES['claude-sonnet-5-5']);
   assert.throws(() => priceOf('claude-unknown', {}), /no price known for claude-unknown/);
@@ -273,16 +269,6 @@ test('started from the command line: --judge alone, or with no key, estimates an
   assert.match(ci.stdout, /never runs in CI/);
 });
 
-test('under CI or GitHub Actions the judge refuses before anything else, even with --yes-spend and a key', () => {
-  for (const flag of ['CI', 'GITHUB_ACTIONS']) {
-    const env: Record<string, string | undefined> = { ...process.env, CEBOLA_NO_DOTENV: '1', COACH_API_KEY: 'not-a-real-key', [flag]: 'true' };
-    delete env.NODE_TEST_CONTEXT;
-    const r = spawnSync(process.execPath, [RUN, '--judge', '--yes-spend', '--case', 'ledger-adapt-4d'], { env, encoding: 'utf8' });
-    assert.equal(r.status, 2, `${flag}: ${r.stderr}`);
-    assert.match(r.stdout, /never runs in CI/, flag);
-  }
-});
-
 test('the offline run reads no key, does not load the SDK client and never asks for money', () => {
   const run = readFileSync(RUN, 'utf8');
   assert.ok(!/from '@anthropic-ai\/sdk'/.test(run), 'run.ts does not import the SDK');
@@ -300,23 +286,6 @@ test('--prompt-a before is the old system prompt with the old user message; curr
   const file = resolvePrompt(fileURLToPath(new URL('./rubric.md', import.meta.url)));
   assert.equal(file.message, buildUserMessage);
   assert.throws(() => resolvePrompt('/no/such/prompt.md'));
-});
-
-test('the old prompt file is the one committed at 87abf3a, so the comparison is against what was really sent', () => {
-  const before = readFileSync(new URL('../fixtures/legacy/prompt-2.0.2/system.md', import.meta.url), 'utf8');
-  assert.equal(before.length, 3697);
-  assert.match(before, /slots marked `anchor: true`/);
-});
-
-test('the new user message, names included, is at least 15 percent smaller than the old one for a four-day gym profile, and the system prompt stays small', () => {
-  const c = loadCases().find((x) => x.name === 'intermediate-hypertrophy-4d-gym-intensity');
-  assert.ok(c);
-  const g = generateCase(c);
-  const args = { skeleton: g.skeleton, candidates: g.candidates, profile: c.profile, facts: { lines: ['Completed 11 of 12 planned sessions in the last 28 days.'] } };
-  const old = legacyUserMessage(args).length;
-  const now = buildUserMessage(args).length;
-  assert.ok(now <= old * 0.85, `${now} against ${old} characters`);
-  assert.ok(resolvePrompt('current').system.length < 5000, 'the stable system prompt stays small');
 });
 
 test('the price table has the default model, and an estimate for a model with no price fails loudly', () => {

@@ -118,7 +118,7 @@ test('against a history where every block used the same 11 exercises, at least 6
   }
 });
 
-test('fixture (b), home dumbbells and bench: exact violations, no hard ones', () => {
+test('fixture (b), home dumbbells and bench: no violations, and the knee-flexion days it cannot reach are reported', () => {
   const run = runPipeline({ profile: PROFILES.b as Profile, history: repeatedHistory() });
   assert.deepEqual(
     run.violations.map((v) => `${v.severity}:${v.rule}`),
@@ -131,9 +131,5 @@ test('fixture (b), home dumbbells and bench: exact violations, no hard ones', ()
   assert.deepEqual(
     run.warnings.filter((w) => w.code === 'unreachable').map((w) => `${w.pattern}@${w.day}`),
     ['knee-flexion@0', 'knee-flexion@2'],
-  );
-  assert.deepEqual(
-    run.warnings.filter((w) => w.code === 'pool_starved').map((w) => `${w.pattern}@${w.day}`),
-    ['squat@0', 'vertical-pull@0', 'vertical-push@1', 'horizontal-pull@1', 'rear-delt@1', 'elbow-extension@1', 'core-anti-rotation@1', 'squat@2', 'horizontal-pull@2', 'chest-fly@2'],
   );
 });

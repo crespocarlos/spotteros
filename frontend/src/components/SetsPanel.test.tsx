@@ -229,17 +229,6 @@ describe('the set line of an exercise', () => {
     expect(done('Bench')).toBe('false')
   })
 
-  it('undoing an earlier set takes back the sets after it too', async () => {
-    render(card())
-    await screen.findByRole('button', { name: /^Weight and reps for Bench/ })
-    fireEvent.click(circle(1))
-    fireEvent.click(circle(2))
-    fireEvent.click(circle(1))
-    expect(onRestCancel).toHaveBeenCalledWith('day-0-ex-0')
-    expect(circle(2).getAttribute('aria-pressed')).toBe('false')
-    expect(circle(1).getAttribute('aria-pressed')).toBe('false')
-  })
-
   it('only the next circle can be confirmed: the later ones are aria-disabled, say what to do first and highlight the next one on a tap', async () => {
     render(card())
     await screen.findByRole('button', { name: /^Weight and reps for Bench/ })

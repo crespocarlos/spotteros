@@ -58,4 +58,4 @@ function rowToProfile(row: Record<string, unknown>): ProfileRecord {
   };
 }
 
-export { EQUIPMENT_KEYS, INJURY_TAGS, rowToProfile };
+export { INJURY_TAGS, rowToProfile };

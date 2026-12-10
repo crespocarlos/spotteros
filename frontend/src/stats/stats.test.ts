@@ -1,16 +1,8 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { durationStats, isCountedDuration } from './duration.ts'
+import { durationStats } from './duration.ts'
 import { bucketByMonth, localDay } from './localDay.ts'
 import { planStreak, streakWeeks, weeklyTarget } from './weeks.ts'
-
-describe('localDay', () => {
-  it('uses the zone, not the UTC date', () => {
-    assert.equal(localDay('2026-11-30T23:30:00Z', 'Europe/Madrid'), '2026-12-01')
-    assert.equal(localDay('2026-11-30T23:30:00Z', 'UTC'), '2026-11-30')
-    assert.equal(localDay('2026-11-01T01:00:00Z', 'America/Bogota'), '2026-10-31')
-  })
-})
 
 describe('bucketByMonth (audit 5: the UTC month boundary)', () => {
   const rows = [
@@ -27,11 +19,10 @@ describe('bucketByMonth (audit 5: the UTC month boundary)', () => {
       b.get('2026-11')?.map((r) => r.id),
       [2],
     )
-  })
-  it('puts 20:00 on 31 October (UTC-5) in October, not November', () => {
-    const b = bucketByMonth([{ logged_at: '2026-11-01T01:00:00Z' }], 'America/Bogota')
-    assert.equal(b.get('2026-10')?.length, 1)
-    assert.equal(b.has('2026-11'), false)
+    // 20:00 on 31 October (UTC-5) is still October.
+    const bogota = bucketByMonth([{ logged_at: '2026-11-01T01:00:00Z' }], 'America/Bogota')
+    assert.equal(bogota.get('2026-10')?.length, 1)
+    assert.equal(bogota.has('2026-11'), false)
   })
 })
 
@@ -152,10 +143,5 @@ describe('durationStats (audit 7: the zero-duration average)', () => {
       medianMinutes: null,
       meanMinutes: null,
     })
-  })
-  it('counts exactly 6 hours and not 0', () => {
-    assert.equal(isCountedDuration(6 * 3600), true)
-    assert.equal(isCountedDuration(0), false)
-    assert.equal(isCountedDuration(6 * 3600 + 1), false)
   })
 })

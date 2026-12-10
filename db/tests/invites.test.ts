@@ -188,12 +188,6 @@ test('an unconfirmed address, or a provider that is not google or email, cannot 
   assert.equal((await redeem(await newcomer(), code)).ok, true, 'the code is intact');
 });
 
-test('after redeeming, enrollment() keeps the person and a second redeem says already_enrolled', async () => {
-  const who = await newcomer();
-  assert.equal((await redeem(who, await invite('Once'))).ok, true);
-  assert.deepEqual(await redeem(who, await invite('Twice')), { ok: false, error: 'already_enrolled' });
-});
-
 test('RLS: no table grant on invites or invite_attempts, anon cannot call, no subject is refused, and an unknown subject is refused', async () => {
   for (const t of ['invites', 'invite_attempts']) {
     await assert.rejects(

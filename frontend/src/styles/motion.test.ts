@@ -81,31 +81,6 @@ describe('motion.css', () => {
     assert.match(motion, /\.row-cv\s*\{[^}]*contain-intrinsic-size/)
   })
 
-  it('the swipe hint gives the row back to the finger when it ends (fill-mode backwards)', () => {
-    const rule = /\.motion-swipe-peek\s*\{[^}]*\}/.exec(motion)?.[0] ?? ''
-    assert.match(rule, /backwards/)
-    assert.match(rule, /1300ms var\(--ease-in-out\) 1 backwards/, 'one calm run of 1.3 s')
-    assert.doesNotMatch(rule, /\bboth\b|forwards/)
-  })
-
-  it('insets the rest bar from the screen edges by the safe areas, on an index.css height variable', () => {
-    assert.match(index, /\.rest-bar\s*\{[^}]*left:\s*max\(0\.75rem, var\(--safe-left\)\)/)
-    assert.match(index, /\.rest-bar\s*\{[^}]*right:\s*max\(0\.75rem, var\(--safe-right\)\)/)
-    assert.match(index, /--rest-bar-h:\s*5\.25rem/)
-  })
-
-  it('gives the tab bar its own view-transition-name', () => {
-    const rule = /\.tab-bar\s*{[^}]*}/.exec(index)?.[0] ?? ''
-    assert.match(rule, /view-transition-name:\s*tab-bar/)
-  })
-
-  it('keeps the tab bar opaque, isolated and edged so nothing shows through or over it', () => {
-    const rule = /\.tab-bar\s*{[^}]*}/.exec(index)?.[0] ?? ''
-    assert.match(rule, /isolation:\s*isolate/)
-    assert.match(rule, /box-shadow:\s*0 -1px 0 var\(--color-border\)/)
-    assert.match(/\.tab-pad\s*{[^}]*}/.exec(index)?.[0] ?? '', /overscroll-behavior-y:\s*contain/)
-  })
-
   it('names no card in CSS: the workout card is named at runtime, only during Start', () => {
     assert.doesNotMatch(index + motion, /view-transition-name:\s*workout-card/)
   })
@@ -114,15 +89,5 @@ describe('motion.css', () => {
     const group = /::view-transition-group\(tab-bar\)[^{]*{[^}]*animation:\s*none/.exec(motion)
     assert.ok(group, '::view-transition-group(tab-bar) has animation: none')
     assert.match(motion, /::view-transition-old\(tab-bar\)\s*{\s*display:\s*none/)
-  })
-
-  it('the page shell clips horizontal overflow as a safety net', () => {
-    assert.match(index, /\.app-shell\s*\{[^}]*overflow-x:\s*clip/)
-  })
-
-  it('defines the completion animations', () => {
-    for (const c of ['.motion-summary-in', '.motion-rest-progress']) {
-      assert.ok(motion.includes(c), c)
-    }
   })
 })

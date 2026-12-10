@@ -7,12 +7,9 @@ function slot(i: number, role: Role, sets: number, restSeconds: number): Slot {
   return { slot: i, role, pattern: 'x', sets, repMin: 8, repMax: 10, restSeconds, rotation: 'rotate' };
 }
 
-test('worked example: 4 sets of a main lift with 150 s rest', () => {
+test('worked example: 4 sets of a main lift with 150 s rest; isolation and core work 30 s per set', () => {
   // (4 * (40 + 150) + 60) / 60 = 13.666...
   assert.ok(Math.abs(slotMinutes(slot(0, 'main', 4, 150)) - 820 / 60) < 1e-9);
-});
-
-test('isolation and core work 30 s per set', () => {
   assert.ok(Math.abs(slotMinutes(slot(0, 'isolation', 3, 50)) - (3 * 80 + 60) / 60) < 1e-9);
   assert.ok(Math.abs(slotMinutes(slot(0, 'core', 2, 40)) - (2 * 70 + 60) / 60) < 1e-9);
 });

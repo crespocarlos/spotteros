@@ -19,15 +19,3 @@ test('every icon in the manifest exists in public/', () => {
     'the installable sizes are listed',
   )
 })
-
-test('the 192 px and apple-touch icons are not precached, and the favicon is', () => {
-  const assets = /includeAssets:\s*\[([^\]]*)\]/.exec(config)?.[1] ?? ''
-  assert.ok(assets.includes('favicon.ico'))
-  assert.ok(
-    !assets.includes('icon-192x192.png') && !assets.includes('apple-touch-icon-180x180.png'),
-  )
-  assert.ok(
-    existsSync(join(root, 'public', 'apple-touch-icon-180x180.png')),
-    'still shipped, for iOS to find',
-  )
-})

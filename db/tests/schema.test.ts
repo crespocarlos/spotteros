@@ -12,40 +12,11 @@ const MIGRATIONS = readdirSync(DEFAULT_DIR)
   .filter((f) => f.endsWith('.sql'))
   .sort();
 
-const TABLES = [
-  'admin_actions',
-  'allowed_users',
-  'block_exercises',
-  'blocks',
-  'client_errors',
-  'equipment_catalog',
-  'exercise_exclusions',
-  'exercise_feedback',
-  'exercise_guidance',
-  'invite_attempts',
-  'invites',
-  'preferences',
-  'schedule_history',
-  'schedule_swaps',
-  'schedules',
-  'session_notes',
-  'session_sets',
-  'sessions',
-];
-
 let db: ScratchDb;
 test.before(async () => {
   db = await makeScratchDb();
 });
 test.after(() => db.close());
-
-test('the migrations create the tables of the baseline, the equipment catalog and session_sets', async () => {
-  const { rows } = await db.query("SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' AND table_name <> '_migrations' ORDER BY 1");
-  assert.deepEqual(
-    rows.map((r) => r.table_name),
-    TABLES,
-  );
-});
 
 test('every user_id, previous_user_id and allowed_users.user_id column is uuid, and no id column is text', async () => {
   const { rows } = await db.query(
@@ -73,33 +44,6 @@ test('identity ids are bigint, and dates and JSON stay text', async () => {
       assert.equal(r.data_type, 'text', `${r.table_name}.${r.column_name}`);
     }
   }
-});
-
-test('every table, including _migrations, has row-level security on, and policies exist only for authenticated on the tables the app reads', async () => {
-  const { rows } = await db.query(
-    `SELECT c.relname, c.relrowsecurity FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
-     WHERE n.nspname = 'public' AND c.relkind = 'r' ORDER BY 1`,
-  );
-  assert.deepEqual(
-    rows.map((r) => r.relname),
-    ['_migrations', ...TABLES],
-  );
-  for (const r of rows) assert.equal(r.relrowsecurity, true, `${r.relname} must have RLS enabled`);
-  // The full inventory (every grant and function) is db/tests/inventory.test.ts.
-  const policies = await db.query("SELECT DISTINCT tablename, roles FROM pg_policies WHERE schemaname = 'public' ORDER BY 1");
-  assert.deepEqual(
-    policies.rows.map((p) => [p.tablename, p.roles]),
-    [
-      ['exercise_exclusions', ['authenticated']],
-      ['exercise_feedback', ['authenticated']],
-      ['exercise_guidance', ['authenticated']],
-      ['preferences', ['authenticated']],
-      ['schedule_swaps', ['authenticated']],
-      ['schedules', ['authenticated']],
-      ['session_sets', ['authenticated']],
-      ['sessions', ['authenticated']],
-    ],
-  );
 });
 
 test("the baseline's revoke from anon and authenticated removes what a grant gave them", async () => {

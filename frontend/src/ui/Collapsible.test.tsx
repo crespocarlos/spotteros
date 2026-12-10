@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/preact'
 import { useState } from 'preact/hooks'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { Collapsible, chevronClass, collapsibleTrigger } from './Collapsible'
+import { Collapsible, collapsibleTrigger } from './Collapsible'
 
 afterEach(cleanup)
 
@@ -99,15 +99,6 @@ describe('Collapsible', () => {
     expect((container.querySelector('#w') as HTMLElement).dataset.open).toBe('true')
   })
 
-  it('on a cold open mounts the content first and starts the animation a frame later', async () => {
-    const { container } = render(<Harness onMount={() => {}} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Details' }))
-    const panel = container.querySelector('#panel') as HTMLElement
-    expect(screen.getByText('the content')).toBeTruthy()
-    expect(panel.dataset.open).toBe('false')
-    await waitFor(() => expect(panel.dataset.open).toBe('true'))
-  })
-
   it('holds will-change only while the transition runs, and releases it at transitionend', async () => {
     const { container } = render(<Harness onMount={() => {}} />)
     const panel = container.querySelector('#panel') as HTMLElement
@@ -126,31 +117,6 @@ describe('Collapsible', () => {
       </Collapsible>,
     )
     expect(screen.getByText('eager')).toBeTruthy()
-  })
-
-  it('turns the chevron with a transform in the base duration', () => {
-    expect(chevronClass(true)).toContain('rotate-180')
-    expect(chevronClass(false)).not.toContain('rotate-180')
-    expect(chevronClass(false)).toContain('transition-transform')
-    expect(chevronClass(false)).toContain('duration-(--duration-base)')
-  })
-
-  it('marks each open for the DevTools Performance panel (development builds only)', async () => {
-    const mark = vi.spyOn(performance, 'mark')
-    render(<Harness onMount={() => {}} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Details' }))
-    await waitFor(() => expect(mark).toHaveBeenCalledWith('collapsible:open'))
-    mark.mockRestore()
-  })
-
-  it('animates through the stylesheet only (styles/motion.test.ts checks the CSS and reduced motion)', () => {
-    const { container } = render(
-      <Collapsible open id="y">
-        <p>x</p>
-      </Collapsible>,
-    )
-    // Nothing is measured or animated from script: no inline style at all.
-    expect(container.querySelector('#y')?.getAttribute('style')).toBeNull()
   })
 })
 

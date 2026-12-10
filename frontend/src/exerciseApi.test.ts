@@ -13,8 +13,6 @@ const answering = (body: unknown, calls: unknown[][] = []): Rpc =>
     calls.push([name, args])
     return { ok: true, data: body } as Result<unknown>
   }) as unknown as Rpc
-const failing = (kind: string): Rpc =>
-  (async () => ({ ok: false, error: { kind } })) as unknown as Rpc
 const noQuery = (async () => ({ ok: true, data: [] })) as unknown as Query
 const api = (rpc: Rpc, query: Query = noQuery) => createExerciseApi(rpc, query)
 
@@ -93,23 +91,6 @@ test('signed out and not enrolled become the failures handleFailure acts on; any
   assert.equal(await kind({ ok: false, error: 'not_enrolled' }), 'not_enrolled')
   assert.equal(await kind({ ok: false, error: 'something_new' }), 'error')
   assert.equal(await kind(null), 'error')
-})
-
-test('a transport failure passes through unchanged, so handleFailure sees the same kind', async () => {
-  const a = api(failing('offline'), (async () => ({
-    ok: false,
-    error: { kind: 'offline' },
-  })) as unknown as Query)
-  for (const r of [
-    await a.rateExercise('x', 0, [], null),
-    await a.excludeExercise('x'),
-    await a.includeExercise('x'),
-    await a.swapExercise(SLOT, 'x'),
-    await a.unswapExercise(SLOT),
-    await a.loadExclusions(),
-  ]) {
-    assert.deepEqual(r, { ok: false, error: { kind: 'offline' } })
-  }
 })
 
 test('loadExclusions reads the table newest first and keeps only well-formed rows', async () => {

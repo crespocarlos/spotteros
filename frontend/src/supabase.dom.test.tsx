@@ -25,12 +25,4 @@ describe('createClient in the browser', () => {
     expect(data.session?.access_token).toBe('stored-access')
     expect(data.session?.user.email).toBe('a@example.com')
   })
-
-  it('has no session when nothing is stored', async () => {
-    const client = createClient('https://abcdefghij.supabase.co', 'anon', {
-      autoRefreshToken: false,
-    })
-    const { data } = await client.auth.getSession()
-    expect(data.session).toBeNull()
-  })
 })

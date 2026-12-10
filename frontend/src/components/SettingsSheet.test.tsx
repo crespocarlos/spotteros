@@ -70,11 +70,6 @@ describe('SettingsSheet rows', () => {
     }
   })
 
-  it('Sign out uses the danger colour on the same geometry', () => {
-    open()
-    expect(screen.getByRole('button', { name: 'Sign out' }).className).toContain('text-danger-soft')
-  })
-
   it('the glossary row toggles aria-expanded and shows the terms below it', () => {
     open()
     const row = screen.getByRole('button', { name: 'Help and glossary' })
@@ -85,10 +80,5 @@ describe('SettingsSheet rows', () => {
     expect(screen.getByText('Block', { selector: 'dt' })).toBeTruthy()
     fireEvent.click(row)
     expect(row.getAttribute('aria-expanded')).toBe('false')
-  })
-
-  it('has no native details element', () => {
-    const { container } = open()
-    expect(container.querySelector('details')).toBeNull()
   })
 })

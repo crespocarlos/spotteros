@@ -54,16 +54,10 @@ test('the injury table covers every contra tag in the bank (or the allow-list sa
   const covered = new Set(Object.values(INJURY_BLOCKS).flat());
   const used = new Set(bank.flatMap((e) => e.contra));
   for (const tag of used) assert.ok(covered.has(tag) || tag in UNBLOCKED_BY_DESIGN, `contra tag "${tag}" is not blocked by any injury`);
+  assert.deepEqual(Object.keys(INJURY_BLOCKS).sort(), [...INJURY_TAGS].sort(), 'exactly the injury tags a profile can store');
   assert.deepEqual([...blockedTags(['other'])], []);
+  assert.equal(blockedTags(['made-up']).size, 0, 'an unknown tag blocks nothing');
   assert.ok(blockedTags(['shoulder', 'knee']).has('impact'));
-});
-
-test('INJURY_BLOCKS has exactly the injury tags a profile can store', () => {
-  assert.deepEqual(Object.keys(INJURY_BLOCKS).sort(), [...INJURY_TAGS].sort());
-});
-
-test('an unknown injury tag blocks nothing', () => {
-  assert.equal(blockedTags(['made-up']).size, 0);
 });
 
 test('the drop list removes candidates', () => {
@@ -85,11 +79,6 @@ test('a pool nothing can fill is reported empty with the last role tried', () =>
   const r = pool('lateral-delt', 'isolation', p);
   assert.deepEqual(r.entries, []);
   assert.equal(r.role, 'isolation');
-});
-
-test('entries come back sorted by id', () => {
-  const ids = pool('knee-flexion', 'accessory').entries.map((e) => e.id);
-  assert.deepEqual(ids, [...ids].sort());
 });
 
 const idsOf = (pattern: string, role: Role, p: Profile = profile()) => pool(pattern, role, p).entries.map((e) => e.id);
@@ -405,9 +394,11 @@ test('ranking by rating never beats novelty: a never-used neutral exercise ranks
   assert.ok(compareRank(rankKey(entry(usedLiked), '0:0', likedCtx, byId), rankKey(entry(usedLiked), '0:0', disliked, byId)) < 0, 'within the used group, liked before disliked');
 });
 
-test('with no history every slot is ranked by id', () => {
+test('with no history every slot is ranked by id, and a pool lists its entries sorted by id', () => {
   const list = cands([['isolation', 'lateral-delt', 3]]).candidates['0:0']?.map((c) => c.id) ?? [];
   assert.deepEqual(list, [...list].sort());
+  const ids = pool('knee-flexion', 'accessory').entries.map((e) => e.id);
+  assert.deepEqual(ids, [...ids].sort());
 });
 
 test('stable mains: a beginner or returning lifter gets squat, hinge, horizontal press, row or pulldown mains, not dips, pull-ups or hip thrusts', () => {
