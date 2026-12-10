@@ -71,8 +71,14 @@ test('a theme that would make the app unreadable stops the build with the field 
     [{ accent: '#1a1a80' }, /too dark to read as text on the background \(contrast \d\.\d+/],
     [{ colour: '#000000' }, /unknown key "theme\.colour"/],
     ['dark', /"theme" must be an object/],
-    [{ appBg: '#ffffff' }, /theme\.appBg is too light for the app's text \(.*contrast 3\.\d+/],
-    [{ appBg: '#3a3f4a' }, /theme\.appBg is too light/],
+    [
+      { appBg: '#ffffff' },
+      /theme\.appBg does not suit the dark theme \(.*contrast 3\.\d+.*"light"/,
+    ],
+    [{ appBg: '#3a3f4a' }, /theme\.appBg does not suit the dark theme/],
+    [{ mode: 'light', appBg: '#111318' }, /theme\.appBg does not suit the light theme/],
+    [{ mode: 'sepia' }, /theme\.mode must be "dark" or "light"/],
+    [{ mode: 'light', accent: '#e0e7ff' }, /too light for white button text/],
   ]
   for (const [raw, message] of bad) assert.throws(() => parseTheme(raw), message)
   assert.ok(

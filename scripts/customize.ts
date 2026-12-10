@@ -10,7 +10,7 @@ import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { parseBrand } from '../frontend/brand-config.ts';
-import { DEFAULT_ACCENT, DEFAULT_APP_BG, parseTheme } from '../frontend/theme-config.ts';
+import { DEFAULT_ACCENT, DEFAULT_APP_BG, LIGHT_APP_BG, type Mode, parseTheme } from '../frontend/theme-config.ts';
 import { PAGE } from './customize-page.ts';
 import { checkLogo, renderIcons } from './icons.ts';
 
@@ -19,6 +19,8 @@ export interface Customization {
   shortName: string;
   accent: string;
   appBg: string;
+  /** `dark` when absent. */
+  mode?: Mode;
   /** The SVG text of a new logo; absent keeps the one in `instance/` (or the template's example). */
   logo?: string;
 }
@@ -36,8 +38,9 @@ const EXAMPLE_LOGO = 'logo.example.svg';
 /** Checks a submission exactly as the build would and returns the config to write; throws a message that names the field. */
 export function configFrom(input: Customization): Record<string, unknown> {
   const theme: Record<string, string> = {};
+  if (input.mode === 'light') theme.mode = 'light';
   if (input.accent.toLowerCase() !== DEFAULT_ACCENT) theme.accent = input.accent;
-  if (input.appBg.toLowerCase() !== DEFAULT_APP_BG) theme.appBg = input.appBg;
+  if (input.appBg.toLowerCase() !== (input.mode === 'light' ? LIGHT_APP_BG : DEFAULT_APP_BG)) theme.appBg = input.appBg;
   const config: Record<string, unknown> = {
     $schema: './spotter.config.schema.json',
     brand: { name: input.name, shortName: input.shortName },
@@ -91,10 +94,11 @@ export function current(dirs: Dirs): Customization & { warning?: string } {
   const file = existsSync(own) ? own : new URL('spotter.config.example.json', dirs.instance);
   const raw = attempt<Record<string, unknown>>({}, () => JSON.parse(readFileSync(file, 'utf8')) as Record<string, unknown>);
   const brand = attempt({ name: 'Spotter', shortName: 'Spotter' }, () => parseBrand(raw));
-  const theme = attempt({} as { accent?: string; appBg?: string }, () => parseTheme(raw.theme));
+  const theme = attempt({} as { accent?: string; appBg?: string; mode?: Mode }, () => parseTheme(raw.theme));
+  const mode: Mode = theme.mode ?? 'dark';
   const logo = attempt(readFileSync(new URL(EXAMPLE_LOGO, dirs.instance), 'utf8'), () => currentLogo(dirs, undefined));
   const warning = warnings.length > 0 ? `The saved settings had a problem, so the template's values are shown for it: ${warnings.join('; ')}` : undefined;
-  return { ...brand, accent: theme.accent ?? DEFAULT_ACCENT, appBg: theme.appBg ?? DEFAULT_APP_BG, logo, ...(warning ? { warning } : {}) };
+  return { ...brand, mode, accent: theme.accent ?? DEFAULT_ACCENT, appBg: theme.appBg ?? (mode === 'light' ? LIGHT_APP_BG : DEFAULT_APP_BG), logo, ...(warning ? { warning } : {}) };
 }
 
 function parseInput(text: string): Customization {
@@ -103,7 +107,15 @@ function parseInput(text: string): Customization {
   const o = raw as Record<string, unknown>;
   for (const key of ['name', 'shortName', 'accent', 'appBg']) if (typeof o[key] !== 'string') throw new Error(`${key} must be text`);
   if (o.logo !== undefined && typeof o.logo !== 'string') throw new Error('logo must be SVG text');
-  return { name: o.name as string, shortName: o.shortName as string, accent: o.accent as string, appBg: o.appBg as string, ...(typeof o.logo === 'string' ? { logo: o.logo } : {}) };
+  if (o.mode !== undefined && o.mode !== 'dark' && o.mode !== 'light') throw new Error('mode must be "dark" or "light"');
+  return {
+    name: o.name as string,
+    shortName: o.shortName as string,
+    accent: o.accent as string,
+    appBg: o.appBg as string,
+    ...(o.mode === 'light' || o.mode === 'dark' ? { mode: o.mode } : {}),
+    ...(typeof o.logo === 'string' ? { logo: o.logo } : {}),
+  };
 }
 
 const send = (res: ServerResponse, status: number, body: unknown, type = 'application/json'): void => {

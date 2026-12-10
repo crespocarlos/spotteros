@@ -30,7 +30,16 @@ test('a good submission writes the config, the logo and the icons, and the page 
   assert.deepEqual(config.theme, { accent: '#0f766e', appBg: '#0a0f0e' });
   assert.equal(readFileSync(new URL('logo.svg', dirs.instance), 'utf8'), LOGO);
   assert.ok(existsSync(new URL('icon-512x512.png', dirs.publicDir)));
-  assert.deepEqual({ ...current(dirs), logo: undefined }, { ...GOOD, logo: undefined });
+  assert.deepEqual({ ...current(dirs), logo: undefined }, { ...GOOD, mode: 'dark', logo: undefined });
+});
+
+test('the light theme is saved as mode "light", its own standard background is left out, and a dark background is refused with it', () => {
+  const dirs = scratch();
+  const light: Customization = { name: 'Atlas', shortName: 'Atlas', accent: '#6366f1', appBg: '#f6f7f9', mode: 'light' };
+  save(light, dirs);
+  assert.deepEqual(JSON.parse(readFileSync(new URL('spotter.config.json', dirs.instance), 'utf8')).theme, { mode: 'light' });
+  assert.deepEqual({ ...current(dirs), logo: undefined }, { ...light, logo: undefined });
+  assert.throws(() => configFrom({ ...light, appBg: '#111318' }), /does not suit the light theme/);
 });
 
 test('the template defaults are left out of the config, so it stays the smallest file that says what you chose', () => {
@@ -44,7 +53,7 @@ test('a saved config the build now refuses still opens the page, with the templa
   writeFileSync(new URL('logo.svg', dirs.instance), '<svg viewBox="0 0 10 5"/>');
   const state = current(dirs);
   assert.equal(state.appBg, '#111318');
-  assert.match(state.warning ?? '', /too light for the app's text.*must be a square/s);
+  assert.match(state.warning ?? '', /does not suit the dark theme.*must be a square/s);
   assert.ok(state.logo?.includes('viewBox'), 'the example logo is shown instead');
 });
 
@@ -63,7 +72,7 @@ test('what the build would refuse is refused before anything is written', () => 
     [{ name: '' }, /brand\.name/],
     [{ name: 'A<b>' }, /must not contain/],
     [{ accent: '#ffff00' }, /too light for white button text/],
-    [{ appBg: '#ffffff' }, /too light for the app's text/],
+    [{ appBg: '#ffffff' }, /does not suit the dark theme/],
     [{ accent: 'teal' }, /six hex digits/],
     [{ logo: '<svg viewBox="0 0 10 5"/>' }, /must be a square/],
     [{ logo: '<svg viewBox="0 0 10 10"><script/></svg>' }, /not allowed/],
@@ -98,7 +107,7 @@ test('the server only answers this computer, with the token, and saves through t
 
   const refused = await post('/check', { token, body: { ...GOOD, appBg: '#ffffff' } });
   assert.equal(refused.status, 400);
-  assert.match(((await refused.json()) as { error: string }).error, /too light/);
+  assert.match(((await refused.json()) as { error: string }).error, /does not suit the dark theme/);
 
   const saved = await post('/save', { token, body: { ...GOOD, logo: LOGO } });
   assert.equal(saved.status, 200);

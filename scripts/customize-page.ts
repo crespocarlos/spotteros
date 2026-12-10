@@ -20,6 +20,7 @@ export const PAGE = `<!doctype html>
   .row input[type=color] { width: 48px; height: 40px; padding: 0; border: 1px solid #98a1b0; border-radius: 6px; }
   .hint { color: #5b6472; font-size: .85rem; margin: 0; }
   #preview { border-radius: 12px; padding: 20px; display: grid; gap: 12px; justify-items: start; color: #e5e7eb; }
+  #preview.light .card { background: #fff; }
   #preview .card { background: rgba(255,255,255,.07); border-radius: 10px; padding: 12px 16px; width: 100%; box-sizing: border-box; }
   #preview button { font: inherit; font-weight: 600; color: #fff; border: 0; border-radius: 8px; padding: 10px 18px; min-height: 44px; }
   #preview .link { font-weight: 600; }
@@ -44,13 +45,16 @@ export const PAGE = `<!doctype html>
 
   <fieldset>
     <legend>Colours</legend>
+    <label>Theme
+      <select id="mode"><option value="dark">Dark</option><option value="light">Light</option></select>
+    </label>
     <label>Accent: buttons, selected states, links
       <span class="row"><input type="color" id="accentPick" aria-label="Accent colour picker"><input type="text" id="accent" maxlength="7" spellcheck="false" aria-label="Accent as six hex digits"></span>
     </label>
     <label>Background
       <span class="row"><input type="color" id="appBgPick" aria-label="Background colour picker"><input type="text" id="appBg" maxlength="7" spellcheck="false" aria-label="Background as six hex digits"></span>
     </label>
-    <p class="hint">The app has a dark theme only, so the background must be dark enough for its text, and the accent must keep white button text readable. The check below uses the same rules as the build.</p>
+    <p class="hint">Choosing a theme sets its standard background. A custom background must suit the theme (dark enough for the dark theme, light enough for the light one), and the accent must keep white button text readable. The check below uses the same rules as the build.</p>
   </fieldset>
 
   <fieldset>
@@ -77,23 +81,28 @@ export const PAGE = `<!doctype html>
 
   function say(text, kind) { status.textContent = text; status.className = kind || ""; }
   function logoUrl() { return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(state.logo); }
-  function lighten(hex) {
+  var BG = { dark: "#111318", light: "#f6f7f9" };
+  // The hover shade: lighter on the dark theme, darker on the light one (as the build derives it).
+  function hover(hex, mode) {
     var out = "#";
     for (var i = 1; i < 7; i += 2) {
       var c = parseInt(hex.slice(i, i + 2), 16);
-      out += Math.round(c + (255 - c) * 0.25).toString(16).padStart(2, "0");
+      out += Math.round(mode === "light" ? c * 0.8 : c + (255 - c) * 0.25).toString(16).padStart(2, "0");
     }
     return out;
   }
   function paint() {
-    $("preview").style.background = HEX.test(state.appBg) ? state.appBg : "#111318";
+    var light = state.mode === "light";
+    $("preview").style.background = HEX.test(state.appBg) ? state.appBg : BG[state.mode];
+    $("preview").style.color = light ? "#0f172a" : "#e5e7eb";
+    $("preview").className = light ? "light" : "";
     $("previewButton").style.background = HEX.test(state.accent) ? state.accent : "#6366f1";
-    $("previewLink").style.color = HEX.test(state.accent) ? lighten(state.accent) : "#818cf8";
+    $("previewLink").style.color = HEX.test(state.accent) ? hover(state.accent, state.mode) : (light ? "#5052c1" : "#818cf8");
     $("previewName").textContent = state.name;
     $("logoPreview").src = logoUrl();
     $("logoPreview").style.background = HEX.test(state.accent) ? state.accent : "#6366f1";
   }
-  function body() { return JSON.stringify({ name: state.name, shortName: state.shortName, accent: state.accent, appBg: state.appBg, logo: state.newLogo }); }
+  function body() { return JSON.stringify({ name: state.name, shortName: state.shortName, accent: state.accent, appBg: state.appBg, mode: state.mode, logo: state.newLogo }); }
   function post(path) {
     return fetch(path, { method: "POST", headers: { "content-type": "application/json", "x-customize-token": TOKEN }, body: body() })
       .then(function (r) { return r.json(); });
@@ -121,6 +130,18 @@ export const PAGE = `<!doctype html>
   ["name", "shortName"].forEach(function (key) {
     $(key).value = state[key];
     $(key).addEventListener("input", function () { state[key] = $(key).value; changed(); });
+  });
+  $("mode").value = state.mode;
+  $("mode").addEventListener("change", function () {
+    var before = state.mode;
+    state.mode = $("mode").value;
+    // A background still at the other theme's standard value moves to this theme's standard value.
+    if (state.appBg.toLowerCase() === BG[before]) {
+      state.appBg = BG[state.mode];
+      $("appBg").value = state.appBg;
+      $("appBgPick").value = state.appBg;
+    }
+    changed();
   });
   bindColour("accent");
   bindColour("appBg");
