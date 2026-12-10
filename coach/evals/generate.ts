@@ -87,13 +87,10 @@ function factsFor(c: EvalCase, newest: BlockRecord | undefined): Facts {
  * One block for a profile with the deterministic planner, the path a run takes with `--fallback-only`
  * (and the one a model run falls back to): skeleton, candidates, deterministic choice, schedule.
  * Prior blocks are built the same way first, so the ledger the last block sees is a real one.
+ * `blockWeeks` is the block's length (the profile's prior blocks too); four when omitted. Do not pass it to
+ * `Array.map` directly (`cases.map(generateCase)` would hand it the index): wrap the call.
  */
-export function generateCase(c: EvalCase): Generated {
-  return generateCaseWeeks(c);
-}
-
-/** `generateCase` for a block of `blockWeeks` weeks (the profile's prior blocks too); four when omitted. */
-export function generateCaseWeeks(c: EvalCase, blockWeeks?: number): Generated {
+export function generateCase(c: EvalCase, blockWeeks?: number): Generated {
   const bank = loadBank();
   const history: BlockRecord[] = [];
   let phase = c.phase;

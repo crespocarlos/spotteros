@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import {
   CHARS_PER_TOKEN,
+  DEFAULT_BLOCK_WEEKS,
   FATAL_STATUSES,
   MAX_ATTEMPTS,
   MAX_BRIEF_CHARS,
@@ -41,7 +42,7 @@ const LENGTH_PHRASES: readonly [phrase: string, fill: (word: string) => string][
  * four-week block sends it as it is; any other length gets its number in those two phrases.
  */
 export function systemPromptFor(weeks: number, system: string = SYSTEM_PROMPT): string {
-  if (weeks === 4) return system;
+  if (weeks === DEFAULT_BLOCK_WEEKS) return system;
   const word = NUMBER_WORDS[weeks] ?? String(weeks);
   return LENGTH_PHRASES.reduce((text, [phrase, fill]) => {
     if (!text.includes(phrase)) throw new Error(`the system prompt no longer says "${phrase}": update LENGTH_PHRASES in coach/model/generate.ts`);

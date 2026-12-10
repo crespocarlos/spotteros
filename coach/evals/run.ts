@@ -92,7 +92,7 @@ async function main(): Promise<void> {
     cases = cases.filter((c) => c.name === opts.caseName);
     if (cases.length === 0) throw new Error(`no profile named ${opts.caseName}`);
   }
-  const generated = cases.map(generateCase);
+  const generated = cases.map((c) => generateCase(c));
   const rows = generated.map(evaluate);
 
   if (opts.recordSimulated && !opts.judge) {

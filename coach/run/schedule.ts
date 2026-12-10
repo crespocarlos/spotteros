@@ -60,7 +60,7 @@ export interface Schedule {
   block_id?: number;
   /** Why the coach changed the block after the last one, in plain words. Absent when nothing changed. */
   adaptations?: AdaptationReason[];
-  /** The 1-based weeks of the block that are lighter (week 4, and week 3 after an early deload). */
+  /** The 1-based weeks of the block that are lighter (the last week, and the one before it after an early deload). */
   deload_weeks?: number[];
   /** What each week asks, so a lighter week is a prescription and not only a label: sets and load against week 1. */
   week_plan?: WeekEntry[];

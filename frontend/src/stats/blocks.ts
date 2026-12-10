@@ -25,7 +25,7 @@
 //
 // Planned workouts: the current block knows its plan (non-bonus days of the week times its weeks).
 // Any other block estimates it: the median of workouts per week the block had, times its ACTIVE weeks (weeks
-// with a workout, at most 4, so a paused block does not get an absurd plan), never fewer than done.
+// with a workout, at most the block's own weeks (4 to 8), so a paused block does not get an absurd plan), never fewer than done.
 import type { Schedule, SessionRow } from '../types.ts'
 import { blockLabel } from '../utils/blockLabel.ts'
 import { durationStats } from './duration.ts'
@@ -35,7 +35,7 @@ import { weeklyTarget, weekStart } from './weeks.ts'
 
 /** Sessions this many days apart (or more) are never the same derived block. */
 const BLOCK_GAP_DAYS = 10
-/** A block lasts about this many days: the window for sessions that carry no title. */
+/** A block lasts about this many days: the window for sessions that carry no title. Kept at 28 (a past block's length is unknown here) so legacy history groups as before. */
 const BLOCK_WINDOW_DAYS = 28
 const DAY_MS = 86_400_000
 
@@ -94,8 +94,10 @@ const labelFor = (title: string, blockId: number | null): string => {
 const NUMBERED = /^Workout \d+$/
 /** A title the coach stamped on one block only: it is the block's identity. */
 const isNumbered = (title: string): boolean => NUMBERED.test(title)
-/** The most active weeks a block's plan estimate counts. */
-const MAX_ACTIVE_WEEKS = 4
+/** The fewest (and so the legacy) active weeks a past block's plan estimate may count. */
+const MIN_ACTIVE_WEEK_CAP = 4
+/** The most: the coach's longest block is 8 weeks. */
+const MAX_ACTIVE_WEEK_CAP = 8
 
 /** The weeks a span of days covers (a 28-day block is 4), at least 1. */
 const weeksIn = (from: string, to: string): number =>
@@ -282,7 +284,9 @@ export const groupSessionsIntoBlocks = (
       planned = weeklyTarget(schedule) * weeksIn(schedule.from_date, schedule.to_date)
     } else {
       const counts = perWeekCounts(days)
-      const active = Math.min(MAX_ACTIVE_WEEKS, Math.max(1, counts.length))
+      // Capped by the block's own span: 4 for 31 days or fewer (the legacy numbers), up to 8 for a longer block.
+      const cap = Math.max(MIN_ACTIVE_WEEK_CAP, Math.min(MAX_ACTIVE_WEEK_CAP, weeksIn(from, to)))
+      const active = Math.min(cap, Math.max(1, counts.length))
       planned = Math.max(done, Math.round(median(counts) * active))
     }
     const rated = items.map((s) => s.effort).filter((e): e is number => e !== null)

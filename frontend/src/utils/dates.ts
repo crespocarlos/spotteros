@@ -21,8 +21,14 @@ const toDayNumber = (date: string): number => {
 /** Whole days from `from` to `to` (negative when `to` is earlier). */
 export const daysBetween = (from: string, to: string): number => toDayNumber(to) - toDayNumber(from)
 
-/** The weeks a block of `totalDays` days has, at least 1: the block's length comes from its own dates, never a constant. */
-export const blockWeekCount = (totalDays: number): number => Math.max(1, Math.ceil(totalDays / 7))
+/**
+ * The weeks a block of `totalDays` days has, from its own dates (mirrors the coach's `storedBlockWeeks`):
+ * days over 7, rounded, so 28 to 31 days are 4. Under 2 weeks is not a block (a placeholder row): 4.
+ */
+export const blockWeekCount = (totalDays: number): number => {
+  const weeks = Math.round(totalDays / 7)
+  return weeks < 2 ? 4 : weeks
+}
 
 export interface BlockProgress {
   /** 1-based day of the block; 0 before it starts, `totalDays` + 1 or more after it ends. */
@@ -30,7 +36,7 @@ export interface BlockProgress {
   totalDays: number
   /** Days after today up to and including the last day; 0 on the last day and after it. */
   daysLeft: number
-  /** 1 to the block's weeks (its days over 7, rounded up), clamped. */
+  /** 1 to the block's weeks (`blockWeekCount`), clamped. */
   week: number
   state: 'upcoming' | 'active' | 'ended'
 }

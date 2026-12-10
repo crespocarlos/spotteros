@@ -23,6 +23,10 @@ const weekStrip = (weeks: number): { week: number; label: 'Build' | 'Deload' }[]
 
 const WORDS = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight']
 
+/** Which weeks build up, for any week count (a lone week has nothing before the deload). */
+const buildUpCopy = (weeks: number): string =>
+  weeks <= 1 ? '' : weeks === 2 ? 'Week 1 builds up.' : `Weeks 1 to ${weeks - 1} build up.`
+
 // Whole class names, so Tailwind finds them: up to four weeks share a row, more wrap onto two.
 const columnsFor = (weeks: number): string =>
   weeks <= 2 ? 'grid-cols-2' : weeks === 3 ? 'grid-cols-3' : 'grid-cols-4'
@@ -67,7 +71,7 @@ export const PlanTab = ({
 
       <Card class="p-4">
         <h2 class="mb-2 text-base font-semibold text-text-primary">
-          The {WORDS[weeks] ?? weeks} weeks
+          {weeks === 1 ? 'The week' : `The ${WORDS[weeks] ?? weeks} weeks`}
         </h2>
         <ol class={`grid ${columnsFor(weeks)} gap-2`}>
           {weekStrip(weeks).map((w) => {
@@ -91,8 +95,7 @@ export const PlanTab = ({
           })}
         </ol>
         <p class="mt-2 text-caption text-text-muted">
-          {weeks === 2 ? 'Week 1 builds up' : `Weeks 1 to ${weeks - 1} build up`}. Week {weeks} is
-          lighter so you recover before the next block.
+          {buildUpCopy(weeks)} Week {weeks} is lighter so you recover before the next block.
         </p>
       </Card>
 

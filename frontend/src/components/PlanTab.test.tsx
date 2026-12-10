@@ -103,6 +103,17 @@ describe('Plan', () => {
     expect(screen.getByText(/Weeks 1 to 7 build up\. Week 8 is lighter/)).toBeTruthy()
   })
 
+  it('reads a 30-day block as four weeks and a one-day placeholder as four too', () => {
+    today(2026, 6, 10)
+    const { unmount } = render(view({ schedule: { ...schedule, to_date: '2026-06-30' } }))
+    expect(screen.getByRole('heading', { name: 'The four weeks' })).toBeTruthy()
+    expect(screen.getAllByRole('listitem')).toHaveLength(4)
+    unmount()
+    render(view({ schedule: { ...schedule, from_date: '2026-06-01', to_date: '2026-06-01' } }))
+    expect(screen.getByRole('heading', { name: 'The four weeks' })).toBeTruthy()
+    expect(screen.getByText(/Weeks 1 to 3 build up\. Week 4 is lighter/)).toBeTruthy()
+  })
+
   it('lists every workout as a row that previews its exercises and can start instead', () => {
     today(2026, 6, 10)
     render(view())

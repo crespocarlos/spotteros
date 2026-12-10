@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { loadBank } from '../bank.ts';
 import { loadCases } from '../evals/cases.ts';
-import { generateCase, generateCaseWeeks } from '../evals/generate.ts';
+import { generateCase } from '../evals/generate.ts';
 import { evaluate } from '../evals/report.ts';
 import { systemPromptFor } from '../model/generate.ts';
 import { buildUserMessage } from '../model/prompt.ts';
@@ -19,7 +19,7 @@ const found = loadCases().find((c) => c.name === CASE);
 assert.ok(found, `no eval profile ${CASE}`);
 
 test('a 6-week block: the schedule runs 42 days, the week plan has 6 weeks with the last a deload, and every hard validator passes', () => {
-  const g = generateCaseWeeks(found, 6);
+  const g = generateCase(found, 6);
   assert.equal(g.schedule.from_date, '2026-01-05');
   assert.equal(g.schedule.to_date, '2026-02-15', '42 days, both ends inclusive');
   assert.equal(g.schedule.week_plan?.length, 6);
@@ -38,7 +38,7 @@ test('the default length is untouched: no argument and 4 give the same block as 
   assert.equal(plain.schedule.to_date, '2026-02-01');
   assert.equal(plain.schedule.week_plan?.length, 4);
   assert.deepEqual(plain.schedule.deload_weeks, [4]);
-  assert.deepEqual(generateCaseWeeks(found, 4).schedule, plain.schedule);
+  assert.deepEqual(generateCase(found, 4).schedule, plain.schedule);
 });
 
 test('an early deload lightens the week before the last, and a 2-week block has no spare week to lighten', () => {
@@ -54,6 +54,12 @@ test('an early deload lightens the week before the last, and a 2-week block has 
 
 test('the model is told the real block length: the system prompt and the user message', () => {
   const system = readFileSync(new URL('../model/prompts/system.md', import.meta.url), 'utf8').trim();
+  for (const phrase of ['four-week block', 'all four weeks']) {
+    assert.ok(
+      system.includes(phrase),
+      `coach/model/prompts/system.md must keep the phrase "${phrase}": systemPromptFor rewrites it for other block lengths (LENGTH_PHRASES in coach/model/generate.ts)`,
+    );
+  }
   assert.equal(systemPromptFor(4, system), system, 'four weeks sends the prompt file as it is');
   const six = systemPromptFor(6, system);
   assert.match(six, /six-week block/);
@@ -61,7 +67,7 @@ test('the model is told the real block length: the system prompt and the user me
   assert.doesNotMatch(six, /four-week|all four weeks/);
   assert.throws(() => systemPromptFor(6, 'a prompt that never states the length'), /no longer says/);
 
-  const g = generateCaseWeeks(found, 6);
+  const g = generateCase(found, 6);
   const message = JSON.parse(buildUserMessage({ skeleton: g.skeleton, candidates: g.candidates, profile: found.profile, facts: { lines: [] } })) as { block: { weeks: number; deload_week: number } };
   assert.equal(message.block.weeks, 6);
   assert.equal(message.block.deload_week, 6);
