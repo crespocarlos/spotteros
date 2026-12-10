@@ -61,7 +61,11 @@ jobs:
           PERSON: ${{ inputs.user }}
           DRY_RUN: ${{ inputs.dry_run }}
           ENRICH_ONLY: ${{ inputs.enrich_only }}
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          COACH_API_KEY: ${{ secrets.COACH_API_KEY }} # the model key, any provider (docs/coach.md "Other providers")
+          # Optional: empty behaves like unset (Anthropic, its default model).
+          COACH_PROVIDER: ${{ vars.COACH_PROVIDER }}
+          COACH_BASE_URL: ${{ vars.COACH_BASE_URL }}
+          COACH_MODEL: ${{ vars.COACH_MODEL }}
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           DATABASE_CA: ${{ secrets.DATABASE_CA }} # optional; empty behaves like unset
           COACH_MAX_USERS_PER_RUN: ${{ vars.COACH_MAX_USERS_PER_RUN }} # optional repository variable; empty means the default (25)

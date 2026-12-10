@@ -13,7 +13,7 @@ Users must be in the `allowed_users` table before they can access the app. There
 3. **Binding is automatic** — the first `enrollment()` call (SQL function, see [rls.md](../rls.md)) sets `user_id` in `allowed_users` and creates an empty `preferences` row (see [auth.md](../auth.md))
 4. User logs in → `enrollment()` returns `{state: "needs_preferences"}` → app shows `OnboardingForm`
 5. User submits the training profile (experience, goal, days per week, session length, equipment, injuries, notes; the essentials are required, there is no skip) → `save_profile()` saves it to typed columns of the `preferences` table and sets `onboarding_complete = 1`
-6. **Generate the first workout block** — `npm run coach:run -- --user <person>` (needs Node 22.18+, `ANTHROPIC_API_KEY` and `DATABASE_URL`; try `--dry-run` first)
+6. **Generate the first workout block** — `npm run coach:run -- --user <person>` (needs Node 22.18+, `COACH_API_KEY` and `DATABASE_URL`; try `--dry-run` first)
    - Saves the block in one transaction: `blocks`, `block_exercises`, `schedules`, `schedule_history` (see "Saving a block" in [coach.md](../coach.md))
 7. `enrollment()` returns `{state: "active"}` → app renders normal workout UI
 8. To remove a user — `python3 scripts/admin/enroll_user.py remove --user <person>`

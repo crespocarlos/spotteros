@@ -1,7 +1,7 @@
 import { createDb } from '../../lib/db/client.ts';
 import { loadLocalEnv } from '../../lib/env/load-env.ts';
 import { resolveUser, shortId } from '../../lib/identity/resolve.ts';
-import { DEFAULT_MODEL } from '../config.ts';
+import { defaultModelOf, modelSetupProblem } from '../model/provider.ts';
 import { buildForUser } from '../run/run.ts';
 import type { Db, Plan, Skeleton } from '../types.ts';
 
@@ -16,7 +16,7 @@ const say = (message: string) => console.error(message);
 function parseArgs(argv: string[]): { user: string; fallbackOnly: boolean; model: string } {
   let user = '';
   let fallbackOnly = false;
-  let model = process.env.COACH_MODEL || DEFAULT_MODEL;
+  let model = defaultModelOf(process.env);
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
     if (arg === '--fallback-only') fallbackOnly = true;
@@ -25,7 +25,7 @@ function parseArgs(argv: string[]): { user: string; fallbackOnly: boolean; model
     else fail(`unknown argument: ${arg}`);
   }
   if (!user) fail('--user is required');
-  if (!model) fail('--model needs an id');
+  if (!model && !fallbackOnly) fail('--model needs an id (or set COACH_MODEL)');
   return { user, fallbackOnly, model };
 }
 
@@ -49,19 +49,19 @@ async function main(): Promise<void> {
   const { user, fallbackOnly, model } = parseArgs(process.argv.slice(2));
   const url = process.env.DATABASE_URL;
   if (!url) fail('DATABASE_URL is required');
-  const apiKey = process.env.ANTHROPIC_API_KEY;
-  if (!fallbackOnly && !apiKey) fail('ANTHROPIC_API_KEY is required (or use --fallback-only to skip the model)');
+  const setupProblem = fallbackOnly ? null : modelSetupProblem(process.env, model);
+  if (setupProblem) fail(setupProblem);
 
   const db = createDb(url);
   try {
-    await run(db, { personId: (await resolveUser(db, user)).id, fallbackOnly, model, apiKey });
+    await run(db, { personId: (await resolveUser(db, user)).id, fallbackOnly, model });
   } finally {
     await db.close();
   }
 }
 
-async function run(db: Db, { personId, fallbackOnly, model, apiKey }: { personId: string; fallbackOnly: boolean; model: string; apiKey: string | undefined }): Promise<void> {
-  const built = await buildForUser(db, { personId, fallbackOnly, model, apiKey, log: say });
+async function run(db: Db, { personId, fallbackOnly, model }: { personId: string; fallbackOnly: boolean; model: string }): Promise<void> {
+  const built = await buildForUser(db, { personId, fallbackOnly, model, log: say });
   const names = new Map(built.bank.map((e) => [e.id, e.name]));
   const common = { person: shortId(personId), blockNumber: built.blockNumber, phase: built.phase, adjustments: built.adjustments };
   const days = describePlan(built.skeleton, built.plan, names);

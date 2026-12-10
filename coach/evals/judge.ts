@@ -69,7 +69,7 @@ export function judgeGate(options: Pick<Options, 'judge' | 'yesSpend'>, env: Rec
   if (env.CI || env.GITHUB_ACTIONS) return { ok: false, reason: 'the judge spends money and never runs in CI' };
   if (env.NODE_TEST_CONTEXT) return { ok: false, reason: 'the judge never runs inside a test' };
   if (!options.yesSpend) return { ok: false, reason: 'this run spends money: add --yes-spend after reading the estimate (run without it to see the estimate only)' };
-  if (!env.ANTHROPIC_API_KEY?.trim()) return { ok: false, reason: 'ANTHROPIC_API_KEY must be set in the shell for this command (the repo .env is not read)' };
+  if (!env.COACH_API_KEY?.trim()) return { ok: false, reason: 'COACH_API_KEY must be set in the shell for this command (the repo .env is not read)' };
   return { ok: true, reason: '' };
 }
 
@@ -324,7 +324,7 @@ export async function runJudge({ generated, options, env }: { generated: readonl
     return;
   }
 
-  const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY, maxRetries: 1, timeout: 120_000 });
+  const client = new Anthropic({ apiKey: env.COACH_API_KEY, maxRetries: 1, timeout: 120_000 });
   const total: Cost = { inputTokens: 0, outputTokens: 0, usd: 0 };
   const overCap = () => total.usd > options.maxUsd;
   const variants: Variant[] = [];
@@ -357,7 +357,7 @@ export async function runJudge({ generated, options, env }: { generated: readonl
               bank: g.bank,
               history: g.history,
               facts: { lines: [] },
-              client: anthropicClient({ apiKey: env.ANTHROPIC_API_KEY }),
+              client: anthropicClient({ apiKey: env.COACH_API_KEY }),
               model: genModel,
               seed: seedFor(g.case.name, g.case.blockNumber),
               systemPrompt: prompt.system,

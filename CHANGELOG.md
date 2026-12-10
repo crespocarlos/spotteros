@@ -4,6 +4,11 @@ What changed, in plain words, newest first. **This file is for the owner**: frie
 
 ## Unreleased
 
+### A choice of model provider
+
+- **Required action before taking this release:** the model key now has one name for every provider, `COACH_API_KEY`, and `ANTHROPIC_API_KEY` is no longer read (no fallback). Rename the GitHub secret `ANTHROPIC_API_KEY` to `COACH_API_KEY` and the entry in your local `.env`; without it the scheduled run fails with "COACH_API_KEY is required". This breaks the configuration surface, so it ships in a minor 0.x bump.
+- `COACH_PROVIDER=openai-compatible` (with `COACH_API_KEY`, `COACH_BASE_URL` and `COACH_MODEL`) runs the coach against any server that speaks the OpenAI chat-completions protocol, with no new dependency. The default is unchanged: Anthropic with `COACH_API_KEY`. The validators, the retry loop and the fallback apply to every provider; the plan quality was measured on Claude only, and the privacy notice must name the provider you use. See `docs/coach.md` "Other providers".
+
 ### A written customization surface
 
 - `docs/customization-surface.md` lists what a deployment owns (`instance/`, the icons, variables) and what stays the template's. `npm run upgrade` now warns about files you and the template both changed outside that surface, and turns on `git rerere` for the merge so a conflict resolved once is resolved the same way next time.

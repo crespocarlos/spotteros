@@ -214,7 +214,7 @@ The model-path improvement is **unmeasured**. Everything above about the prompt 
 
 Ratings on the model path are also **unmeasured**. The `preferences` validator and the two rated profiles score the deterministic planner only; the model-path table replays simulated answers, and none exists for a rated profile (so its `preferences` column reads `n/a`). Whether the model prefers `liked` and avoids `disliked` candidates, and how often the code's disliked repair (`repairDisliked` after an accepted plan, a `disliked_repaired` warning per slot) has to move one of its picks, needs a live run with rated profiles. A validator that applies to no profile of a table prints `n/a` in its pass-rate row, not 0%.
 
-No key was available and spending is not approved, so nothing here called the API. Commands for the owner, from a shell where you have set `ANTHROPIC_API_KEY` yourself (the eval never reads `.env`):
+No key was available and spending is not approved, so nothing here called the API. Commands for the owner, from a shell where you have set `COACH_API_KEY` yourself (the eval never reads `.env`):
 
 ```bash
 git checkout feat/pp-55-coach-quality   # or the commit that merges it

@@ -2,7 +2,7 @@
 
 A personal trainer AI agent powered by Claude. It generates a new 30-day training block every cycle from your history, preferences and session feedback, and serves it as a PWA (Vite + Preact). You host your own copy: your Supabase project, your Netlify site, your Anthropic key.
 
-> **Bring your own key.** The plans are written by Anthropic's Claude, and this project ships no key. You create an [Anthropic API key](https://console.anthropic.com/), add it as the `ANTHROPIC_API_KEY` secret, and you pay Anthropic for the calls (one plan per person per month). Without a key only a manual run with the deterministic fallback planner (`coach:run -- --fallback-only`) works, with no model call; the scheduled workflow needs the key. Set a spend limit in the Anthropic console before you invite anyone.
+> **Bring your own key.** The plans are written by Anthropic's Claude, and this project ships no key. You create an [Anthropic API key](https://console.anthropic.com/), add it as the `COACH_API_KEY` secret, and you pay Anthropic for the calls (one plan per person per month). Without a key only a manual run with the deterministic fallback planner (`coach:run -- --fallback-only`) works, with no model call; the scheduled workflow needs the key. Set a spend limit in the Anthropic console before you invite anyone.
 
 **Self-hosting? Start with [docs/self-hosting.md](docs/self-hosting.md); how the pieces fit is in [docs/architecture.md](docs/architecture.md).** The name shown in the app is your own: copy `instance/spotter.config.example.json` to `instance/spotter.config.json` and edit it ([instance/README.md](instance/README.md)). Launching or running a deployment as its owner: [docs/runbooks/launch.md](docs/runbooks/launch.md).
 
@@ -17,7 +17,7 @@ cp .env.example .env           # then fill the three VITE_* lines (below) to run
 npm run dev                    # http://localhost:5173
 ```
 
-`npm test` and `npm run build -w frontend` work without a `.env`; the app itself needs a Supabase project (see [docs/runbooks/supabase-cutover.md](docs/runbooks/supabase-cutover.md)) and, for plans, `ANTHROPIC_API_KEY`. The repository's `.env` is the **production** configuration: never run `npm run migrate`, `coach:run` or the admin scripts with it unless you mean to change production (`CEBOLA_NO_DOTENV=1` makes every command ignore it).
+`npm test` and `npm run build -w frontend` work without a `.env`; the app itself needs a Supabase project (see [docs/runbooks/supabase-cutover.md](docs/runbooks/supabase-cutover.md)) and, for plans, `COACH_API_KEY`. The repository's `.env` is the **production** configuration: never run `npm run migrate`, `coach:run` or the admin scripts with it unless you mean to change production (`CEBOLA_NO_DOTENV=1` makes every command ignore it).
 
 ## Stack
 
@@ -48,7 +48,7 @@ The toolchain, CI jobs, budgets and the expand-only migration rule are described
 
 Required env vars (`.env` in repo root):
 ```
-ANTHROPIC_API_KEY
+COACH_API_KEY
 DATABASE_URL              # Supabase Postgres, transaction pooler (port 6543)
 DATABASE_URL_DIRECT       # session pooler (port 5432, IPv4): migrations; also a Netlify variable (the build migrates)
 DATABASE_CA               # optional: Supabase CA (PEM), verifies the server certificate
@@ -97,7 +97,7 @@ To change the address someone signs in with: `python3 scripts/admin/enroll_user.
 
 ## Monthly cycle
 
-A GitHub Action runs daily and generates a block only for people whose schedule has expired or ends tomorrow (`ANTHROPIC_API_KEY` and `DATABASE_URL` repo secrets required).
+A GitHub Action runs daily and generates a block only for people whose schedule has expired or ends tomorrow (`COACH_API_KEY` and `DATABASE_URL` repo secrets required).
 
 `npm run coach:run -- --all-expired` builds each plan with the coach (`coach/`), converts it to the schedule the app reads and saves it in one transaction; the new block is live at once and the old one is archived. Someone whose old history was not imported with `npm run backfill:blocks -- --user <person> --dir <folder>` is refused until it is.
 

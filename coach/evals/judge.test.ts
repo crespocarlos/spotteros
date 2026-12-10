@@ -14,15 +14,15 @@ import { parseArgs } from './run.ts';
 
 const RUN = fileURLToPath(new URL('./run.ts', import.meta.url));
 const generated = [generateCase(loadCases().find((c) => c.name === 'ledger-adapt-4d') ?? (loadCases()[0] as ReturnType<typeof loadCases>[number]))];
-const KEY = { ANTHROPIC_API_KEY: 'sk-test-not-real' };
+const KEY = { COACH_API_KEY: 'sk-test-not-real' };
 
 test('the gate needs --judge, --yes-spend and a key in the environment, and never opens in CI or a test run', () => {
   const on = { judge: true, yesSpend: true };
   assert.equal(judgeGate(on, KEY).ok, true);
   assert.match(judgeGate({ judge: false, yesSpend: true }, KEY).reason, /--judge/);
   assert.match(judgeGate({ judge: true, yesSpend: false }, KEY).reason, /--yes-spend/);
-  assert.match(judgeGate(on, {}).reason, /ANTHROPIC_API_KEY must be set in the shell/);
-  assert.match(judgeGate(on, { ANTHROPIC_API_KEY: '   ' }).reason, /ANTHROPIC_API_KEY/);
+  assert.match(judgeGate(on, {}).reason, /COACH_API_KEY must be set in the shell/);
+  assert.match(judgeGate(on, { COACH_API_KEY: '   ' }).reason, /COACH_API_KEY/);
   assert.match(judgeGate(on, { ...KEY, CI: 'true' }).reason, /never runs in CI/);
   assert.match(judgeGate(on, { ...KEY, GITHUB_ACTIONS: 'true' }).reason, /never runs in CI/);
   assert.match(judgeGate(on, { ...KEY, NODE_TEST_CONTEXT: 'child-v8' }).reason, /inside a test/);
@@ -115,7 +115,7 @@ test('without --yes-spend the run prints the estimate and stops before any call'
 
 test('with --yes-spend but no key, or a worst case above the cap, it stops before any call', async () => {
   const noKey = await captured(() => runJudge({ generated, rows: [], options: parseArgs(['--judge', '--yes-spend'], ''), env: {} }));
-  assert.match(noKey, /Not running: ANTHROPIC_API_KEY must be set/);
+  assert.match(noKey, /Not running: COACH_API_KEY must be set/);
   const tiny = parseArgs(['--judge', '--yes-spend', '--max-usd', '0.0001'], '');
   const capped = await captured(() => runJudge({ generated, rows: [], options: tiny, env: { ...KEY } }));
   process.exitCode = 0;
@@ -132,7 +132,7 @@ test('two prompts are estimated for generation as well as judging', async () => 
 
 test('started from the command line: --judge alone, or with no key, estimates and exits 2 without calling anything', () => {
   const env: Record<string, string | undefined> = { ...process.env, CEBOLA_NO_DOTENV: '1' };
-  delete env.ANTHROPIC_API_KEY;
+  delete env.COACH_API_KEY;
   delete env.NODE_TEST_CONTEXT;
   // GitHub Actions sets both CI and GITHUB_ACTIONS; the gate refuses on either, so a clean run needs both gone.
   delete env.CI;
@@ -143,7 +143,7 @@ test('started from the command line: --judge alone, or with no key, estimates an
   assert.match(a.stdout, /Not running: this run spends money/);
   const b = spawnSync(process.execPath, [RUN, '--judge', '--yes-spend', '--case', 'ledger-adapt-4d'], { env, encoding: 'utf8' });
   assert.equal(b.status, 2);
-  assert.match(b.stdout, /ANTHROPIC_API_KEY must be set in the shell/);
+  assert.match(b.stdout, /COACH_API_KEY must be set in the shell/);
   const ci = spawnSync(process.execPath, [RUN, '--judge', '--yes-spend', '--case', 'ledger-adapt-4d'], {
     env: { ...env, GITHUB_ACTIONS: 'true' },
     encoding: 'utf8',
@@ -154,7 +154,7 @@ test('started from the command line: --judge alone, or with no key, estimates an
 
 test('under CI or GitHub Actions the judge refuses before anything else, even with --yes-spend and a key', () => {
   for (const flag of ['CI', 'GITHUB_ACTIONS']) {
-    const env: Record<string, string | undefined> = { ...process.env, CEBOLA_NO_DOTENV: '1', ANTHROPIC_API_KEY: 'not-a-real-key', [flag]: 'true' };
+    const env: Record<string, string | undefined> = { ...process.env, CEBOLA_NO_DOTENV: '1', COACH_API_KEY: 'not-a-real-key', [flag]: 'true' };
     delete env.NODE_TEST_CONTEXT;
     const r = spawnSync(process.execPath, [RUN, '--judge', '--yes-spend', '--case', 'ledger-adapt-4d'], { env, encoding: 'utf8' });
     assert.equal(r.status, 2, `${flag}: ${r.stderr}`);

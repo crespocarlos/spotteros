@@ -66,12 +66,20 @@ export function diagnose(input: DoctorInput): Check[] {
     const set = (input.env[name] ?? '').trim() !== '';
     checks.push({ level: set ? 'ok' : 'warn', name, detail: set ? 'set' : `not set: ${consequence}` });
   }
-  const hasKey = (input.env.ANTHROPIC_API_KEY ?? '').trim() !== '';
+  // The model key is one name for every provider.
+  const other = (input.env.COACH_PROVIDER ?? '').trim() === 'openai-compatible';
+  const hasKey = (input.env.COACH_API_KEY ?? '').trim() !== '';
   checks.push({
     level: hasKey ? 'ok' : 'warn',
-    name: 'ANTHROPIC_API_KEY',
+    name: 'COACH_API_KEY',
     detail: hasKey ? 'set' : 'not set: you bring your own key. Without it only a manual `coach:run --fallback-only` works; the scheduled run needs it (docs/self-hosting.md)',
   });
+  if (other) {
+    for (const name of ['COACH_BASE_URL', 'COACH_MODEL']) {
+      const set = (input.env[name] ?? '').trim() !== '';
+      checks.push({ level: set ? 'ok' : 'warn', name, detail: set ? 'set' : 'not set: COACH_PROVIDER=openai-compatible needs it (docs/coach.md)' });
+    }
+  }
 
   if (input.remotes !== null) {
     const linked = input.remotes.includes(UPSTREAM_REMOTE);
