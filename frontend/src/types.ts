@@ -95,7 +95,7 @@ export interface Schedule {
   /** `blocks.id`, so a logged session can say which block it belongs to. */
   block_id?: number
   adaptations?: Adaptation[]
-  /** The 1-based weeks of the block that are lighter (week 4; week 3 too after an early deload). */
+  /** The 1-based weeks of the block that are lighter (the last week; the one before it too after an early deload). */
   deload_weeks?: number[]
 }
 

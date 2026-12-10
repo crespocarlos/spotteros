@@ -1,7 +1,7 @@
 import type { SessionsRow } from '../../lib/db/types.ts';
 import { loadBank } from '../bank.ts';
-import { BLOCK_DAYS, BLOCK_WEEKS, DELOAD_WEEK, MAX_COUNTED_SECONDS, RECENT_EFFORTS, RETURNING_GAP_DAYS, SKIP_MIN_WORKOUTS } from '../config.ts';
-import { addDays } from '../dates.ts';
+import { MAX_COUNTED_SECONDS, RECENT_EFFORTS, RETURNING_GAP_DAYS, SKIP_MIN_WORKOUTS } from '../config.ts';
+import { addDays, storedBlockWeeks } from '../dates.ts';
 import type { Db, Facts } from '../types.ts';
 import type { SwapRecord } from './choices.ts';
 import { loadSwaps, plannedAt } from './choices.ts';
@@ -26,7 +26,9 @@ interface StoredBlock {
   fromDate: string;
   toDate: string;
   blockId: number | null;
-  /** The 1-based weeks the block marks as lighter (week 4 when the schedule does not say). */
+  /** Weeks the block spans, from its own dates (the length it was saved with, not today's setting). */
+  weeks: number;
+  /** The 1-based weeks the block marks as lighter (its last week when the schedule does not say). */
   deloadWeeks: number[];
   /** Training days per week the block holds, without the optional bonus day (at least 1). */
   coreDays: number;
@@ -71,11 +73,13 @@ export function readBlock(content: unknown): StoredBlock | null {
     slots.set(day.title, daySlots);
   }
   const deloadWeeks = Array.isArray(parsed.deload_weeks) ? parsed.deload_weeks.filter((w): w is number => Number.isInteger(w)) : [];
+  const weeks = storedBlockWeeks(fromDate, toDate);
   return {
     fromDate,
     toDate,
     blockId: typeof parsed.block_id === 'number' ? parsed.block_id : null,
-    deloadWeeks: deloadWeeks.length > 0 ? deloadWeeks : [DELOAD_WEEK],
+    weeks,
+    deloadWeeks: deloadWeeks.length > 0 ? deloadWeeks : [weeks],
     coreDays: Math.max(1, core),
     planned,
     slots,
@@ -167,11 +171,11 @@ export async function loadFacts(
     const perWeek = Math.min(Math.max(block.coreDays, daysMin), Math.max(daysMax, daysMin));
     const elapsedDays = Math.max(1, Math.floor((Date.parse(`${nowDay}T00:00:00Z`) - Date.parse(`${block.fromDate}T00:00:00Z`)) / DAY_MS) + 1);
     // Only whole weeks count while the block runs; a block on its last day or past it counts all of them.
-    const weeks = elapsedDays >= BLOCK_DAYS - 1 ? BLOCK_WEEKS : Math.min(BLOCK_WEEKS, Math.max(1, Math.floor(elapsedDays / 7)));
+    const weeks = elapsedDays >= block.weeks * 7 - 1 ? block.weeks : Math.min(block.weeks, Math.max(1, Math.floor(elapsedDays / 7)));
     planned = perWeek * weeks;
     windowLabel = `this block (${weeks} week${weeks === 1 ? '' : 's'})`;
   } else {
-    planned = Math.max(1, daysMin * BLOCK_WEEKS);
+    planned = Math.max(1, daysMin * (WINDOW_DAYS / 7));
     windowLabel = `the last ${WINDOW_DAYS} days`;
   }
   const completed = sessions.length;

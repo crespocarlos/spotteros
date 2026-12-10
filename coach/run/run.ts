@@ -1,7 +1,7 @@
 import { resolveUser, shortId } from '../../lib/identity/resolve.ts';
 import { rowToProfile } from '../../lib/profile/row.ts';
 import { loadBank } from '../bank.ts';
-import { MAX_SESSION_NOTES } from '../config.ts';
+import { blockWeeks, MAX_SESSION_NOTES } from '../config.ts';
 import { loadExclusions, loadFeedback, loadPreferences } from '../history/choices.ts';
 import { loadFacts } from '../history/facts.ts';
 import { loadBlockHistory, phaseHistory } from '../history/ledger.ts';
@@ -118,6 +118,7 @@ export async function buildForUser(
     model,
     client,
     env = process.env,
+    weeks,
     log = () => {},
     warn = log,
   }: {
@@ -129,11 +130,14 @@ export async function buildForUser(
     client?: ModelClient | undefined;
     /** Where `COACH_PROVIDER`, the key and the base URL are read from; a test passes its own so a developer's shell cannot change the result. */
     env?: Record<string, string | undefined>;
+    /** Weeks in the block; when omitted, `COACH_BLOCK_WEEKS` in `env` (four if unset). A bad value throws before any work. */
+    weeks?: number | undefined;
     log?: (message: string) => void;
     /** Where a fallback is reported (warn level); defaults to `log`. */
     warn?: (message: string) => void;
   },
 ): Promise<BuiltBlock> {
+  const blockLength = weeks ?? blockWeeks(env.COACH_BLOCK_WEEKS);
   const person = shortId(personId);
   const { userId } = await resolveUser(db, personId);
   if (userId === null) throw new Error(`"${person}" has not signed in yet; a block can only be generated after they have`);
@@ -171,7 +175,7 @@ export async function buildForUser(
   // The newest rating of each exercise steers the order of every list: candidates, fallback, swap options.
   const preferences = await loadPreferences(db, userId, bank);
 
-  const planned = buildSkeleton({ profile, phase, blockNumber, bank, adjustments });
+  const planned = buildSkeleton({ profile, phase, blockNumber, bank, adjustments, blockWeeks: blockLength });
   const swap: SwapContext = {
     profile,
     history,

@@ -72,6 +72,14 @@ test('doctor fails only on an old Node or a bad instance config, and advises on 
   const keyLevel = (env: Record<string, string>) => diagnose({ ...ok, env: { ...ok.env, COACH_API_KEY: '', ...env } }).find((c) => c.name === 'COACH_API_KEY')?.level;
   assert.equal(keyLevel({ COACH_API_KEY: 'k' }), 'ok');
   assert.equal(keyLevel({ COACH_API_KEY: 'k', COACH_PROVIDER: 'openai-compatible' }), 'ok');
+  // COACH_BLOCK_WEEKS is checked only when set, and its value is never printed.
+  const weeksCheck = (value: string) => diagnose({ ...ok, env: { ...ok.env, COACH_BLOCK_WEEKS: value } }).find((c) => c.name === 'COACH_BLOCK_WEEKS');
+  assert.equal(weeksCheck('')?.level, undefined, 'empty is the default and needs no check');
+  assert.equal(weeksCheck('6')?.level, 'ok');
+  const badWeeks = weeksCheck('12');
+  assert.equal(badWeeks?.level, 'warn');
+  assert.match(badWeeks?.detail ?? '', /2 to 8/);
+  assert.doesNotMatch(badWeeks?.detail ?? '', /12/);
   assert.equal(bad.find((c) => c.name === 'template remote')?.level, 'warn');
   assert.equal(
     diagnose({ ...ok, remotes: null }).some((c) => c.name === 'template remote'),

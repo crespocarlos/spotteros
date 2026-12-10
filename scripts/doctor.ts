@@ -10,6 +10,7 @@
  */
 import { execFileSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
+import { blockWeeks, MAX_BLOCK_WEEKS, MIN_BLOCK_WEEKS } from '../coach/config.ts';
 import { loadBrand } from '../frontend/brand-config.ts';
 import { loadLocalEnv } from '../lib/env/load-env.ts';
 import { UPSTREAM_REMOTE } from './upstream.ts';
@@ -82,6 +83,20 @@ export function diagnose(input: DoctorInput): Check[] {
     for (const name of ['COACH_BASE_URL', 'COACH_MODEL']) {
       const set = (input.env[name] ?? '').trim() !== '';
       checks.push({ level: set ? 'ok' : 'warn', name, detail: set ? 'set' : 'not set: COACH_PROVIDER=openai-compatible needs it (docs/coach.md)' });
+    }
+  }
+
+  // Optional: only a value that is set can be wrong. The check never prints it, like every other one.
+  if ((input.env.COACH_BLOCK_WEEKS ?? '').trim() !== '') {
+    try {
+      blockWeeks(input.env.COACH_BLOCK_WEEKS);
+      checks.push({ level: 'ok', name: 'COACH_BLOCK_WEEKS', detail: 'set' });
+    } catch {
+      checks.push({
+        level: 'warn',
+        name: 'COACH_BLOCK_WEEKS',
+        detail: `must be a whole number from ${MIN_BLOCK_WEEKS} to ${MAX_BLOCK_WEEKS}; every coach run that builds a block stops on any other value (docs/coach.md)`,
+      });
     }
   }
 

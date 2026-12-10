@@ -83,6 +83,26 @@ describe('Plan', () => {
     expect(weeks.filter((w) => w.getAttribute('aria-current') === 'step')).toEqual([weeks[1]])
   })
 
+  it('shows as many weeks as the block has days for, the last one the deload', () => {
+    today(2026, 6, 10)
+    const { unmount } = render(view({ schedule: { ...schedule, to_date: '2026-06-14' } }))
+    expect(screen.getByRole('heading', { name: 'The two weeks' })).toBeTruthy()
+    expect(screen.getAllByRole('listitem').map((w) => w.textContent)).toEqual([
+      'Week 1Build',
+      'Week 2Deload',
+    ])
+    expect(screen.getByText(/Week 1 builds up\. Week 2 is lighter/)).toBeTruthy()
+    expect(screen.getByText('Day 10 of 14')).toBeTruthy()
+    unmount()
+    render(view({ schedule: { ...schedule, to_date: '2026-07-26' } }))
+    expect(screen.getByRole('heading', { name: 'The eight weeks' })).toBeTruthy()
+    const weeks = screen.getAllByRole('listitem')
+    expect(weeks).toHaveLength(8)
+    expect(weeks[7]?.textContent).toBe('Week 8Deload')
+    expect(weeks[2]?.textContent).toBe('Week 3Build')
+    expect(screen.getByText(/Weeks 1 to 7 build up\. Week 8 is lighter/)).toBeTruthy()
+  })
+
   it('lists every workout as a row that previews its exercises and can start instead', () => {
     today(2026, 6, 10)
     render(view())

@@ -66,6 +66,7 @@ jobs:
           COACH_PROVIDER: ${{ vars.COACH_PROVIDER }}
           COACH_BASE_URL: ${{ vars.COACH_BASE_URL }}
           COACH_MODEL: ${{ vars.COACH_MODEL }}
+          COACH_BLOCK_WEEKS: ${{ vars.COACH_BLOCK_WEEKS }} # optional: weeks per block, 2 to 8; empty means the default (4)
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           DATABASE_CA: ${{ secrets.DATABASE_CA }} # optional; empty behaves like unset
           COACH_MAX_USERS_PER_RUN: ${{ vars.COACH_MAX_USERS_PER_RUN }} # optional repository variable; empty means the default (25)

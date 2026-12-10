@@ -23,7 +23,10 @@ interface SettingsSheetProps {
 
 /** One term per concept, the same words the screens use. */
 const GLOSSARY: [term: string, meaning: string][] = [
-  ['Block', 'Your workouts for about four weeks. A new block is made when it ends.'],
+  [
+    'Block',
+    'Your workouts for a few weeks, ending in a lighter week. A new block is made when it ends.',
+  ],
   ['Workout', 'One training day of the block: a list of exercises you do in one visit.'],
   ['Exercise', 'One movement in a workout, such as a squat or a row.'],
   ['Set', 'A group of repetitions done without a break.'],

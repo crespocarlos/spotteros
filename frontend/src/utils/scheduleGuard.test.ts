@@ -90,6 +90,13 @@ describe('parseSchedule', () => {
     assert.equal(warn.mock.callCount(), 0)
   })
 
+  it('keeps deload weeks of a block longer than four weeks', () => {
+    const res = parseSchedule({ ...structuredClone(legacy), deload_weeks: [7, 8] })
+    assert.equal(res.ok, true)
+    if (res.ok) assert.deepEqual(res.schedule.deload_weeks, [7, 8])
+    assert.equal(warn.mock.callCount(), 0)
+  })
+
   it('refuses what the app cannot draw: no title, no days, a day without exercises, an exercise without a name', () => {
     assert.equal(parseSchedule(null).ok, false)
     assert.equal(parseSchedule({ days: [] }).ok, false)

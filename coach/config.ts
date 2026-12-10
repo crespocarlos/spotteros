@@ -144,9 +144,23 @@ export const FLAG_CODES = ['notes_ignored', 'request_unsatisfiable', 'plan_conce
 /** How many past blocks the generator loads: enough to see a streak of 10. */
 export const HISTORY_BLOCKS = 12;
 
-export const BLOCK_DAYS = 28;
-export const BLOCK_WEEKS = 4;
-export const DELOAD_WEEK = 4;
+/** Weeks in a block unless `COACH_BLOCK_WEEKS` says otherwise. */
+export const DEFAULT_BLOCK_WEEKS = 4;
+export const MIN_BLOCK_WEEKS = 2;
+export const MAX_BLOCK_WEEKS = 8;
+/**
+ * The block length from `COACH_BLOCK_WEEKS` (a whole number of weeks, 2 to 8); unset or empty gives the
+ * default. Anything else is an error, so a typo cannot silently change every person's block. A block is
+ * `weeks * 7` days and its deload is always its last week.
+ */
+export function blockWeeks(value: string | undefined = undefined): number {
+  const v = value?.trim();
+  if (!v) return DEFAULT_BLOCK_WEEKS;
+  if (!/^\d+$/.test(v) || Number(v) < MIN_BLOCK_WEEKS || Number(v) > MAX_BLOCK_WEEKS) {
+    throw new Error(`COACH_BLOCK_WEEKS must be a whole number from ${MIN_BLOCK_WEEKS} to ${MAX_BLOCK_WEEKS} (got "${value}")`);
+  }
+  return Number(v);
+}
 export const DELOAD_SETS_MULTIPLIER = 0.6;
 export const DELOAD_LOAD_MULTIPLIER = 0.9;
 

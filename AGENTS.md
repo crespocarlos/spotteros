@@ -1,6 +1,6 @@
 # SpotterOS — AGENTS.md
 
-Personal fitness PWA with an AI workout generator. The product name is configurable (`instance/`). The coach generates 28-day training blocks (`BLOCK_DAYS` in `coach/config.ts`), with Anthropic by default or an OpenAI-compatible provider; the frontend is a Preact PWA served by Netlify. This file is the working guide. Long material lives in `docs/`, linked from "Areas".
+Personal fitness PWA with an AI workout generator. The product name is configurable (`instance/`). The coach generates training blocks (4 weeks by default, `COACH_BLOCK_WEEKS`), with Anthropic by default or an OpenAI-compatible provider; the frontend is a Preact PWA served by Netlify. This file is the working guide. Long material lives in `docs/`, linked from "Areas".
 
 ## Stack
 
@@ -90,6 +90,7 @@ COACH_MODEL             # optional: model for coach:generate (default claude-son
 COACH_PROVIDER          # optional: `anthropic` (default) or `openai-compatible` (then COACH_BASE_URL and COACH_MODEL too; docs/coach.md "Other providers"; `coach/model/provider.ts`)
 COACH_PRICE_INPUT_PER_MTOK / COACH_PRICE_OUTPUT_PER_MTOK   # optional: USD per million tokens, both together, to price a model that is not in `coach/model/prices.ts` (the judge eval refuses an unpriced model); a listed model keeps its listed price
 COACH_MAX_USERS_PER_RUN   # optional: `coach:run --all-expired` refuses to start above this many people (default 25; GitHub repository variable for the Action)
+COACH_BLOCK_WEEKS         # optional: weeks per training block, 2 to 8 (default 4; the last week is the deload; the app reads the length from the schedule's dates; GitHub repository variable for the Action)
 COACH_EFFORT            # optional: thinking effort of the model call: low, medium (default), high, or off (send none)
 DATABASE_URL            # Postgres on Supabase, the transaction pooler (port 6543): Python and Node admin scripts, coach CLIs, the monthly Action
 DATABASE_URL_DIRECT     # a session-mode connection (port 5432) for `db/migrate.ts` (also run by the Netlify build). Use the session pooler URL (`aws-0-<region>.pooler.supabase.com:5432`, IPv4): the `db.<ref>.supabase.co` host is IPv6-only without Supabase's paid add-on

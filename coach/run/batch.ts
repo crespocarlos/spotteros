@@ -83,6 +83,8 @@ export interface BatchOptions {
   enrichOnly?: boolean;
   /** `--all-expired` refuses to start when more people than this are due (default 25). */
   maxUsers?: number | undefined;
+  /** Weeks in each block built (`blockWeeks(process.env.COACH_BLOCK_WEEKS)`, parsed by the CLI at startup); when omitted `buildForUser` reads its own `env`. */
+  weeks?: number | undefined;
   /** A model client to use instead of the one `COACH_PROVIDER` selects (tests). */
   client?: ModelClient | undefined;
   /** Replaces `buildForUser` (tests). */
@@ -138,7 +140,15 @@ export async function runBatch(db: Db, args: BatchOptions): Promise<Summary> {
     const person = shortId(personId);
     say(`--- ${person} ---`);
     try {
-      const built = await build(db, { personId, fallbackOnly: args.fallbackOnly, model: args.model, client: args.client, log: say, warn: args.warn ?? say });
+      const built = await build(db, {
+        personId,
+        fallbackOnly: args.fallbackOnly,
+        model: args.model,
+        client: args.client,
+        ...(args.weeks === undefined ? {} : { weeks: args.weeks }),
+        log: say,
+        warn: args.warn ?? say,
+      });
       // Counted as soon as the model has answered: a save that then fails, or a person who is skipped, still cost these tokens.
       const used = built.result.usage ?? { inputTokens: 0, outputTokens: 0 };
       const cost = count(built.result.model, used);

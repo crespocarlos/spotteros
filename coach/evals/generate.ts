@@ -89,6 +89,11 @@ function factsFor(c: EvalCase, newest: BlockRecord | undefined): Facts {
  * Prior blocks are built the same way first, so the ledger the last block sees is a real one.
  */
 export function generateCase(c: EvalCase): Generated {
+  return generateCaseWeeks(c);
+}
+
+/** `generateCase` for a block of `blockWeeks` weeks (the profile's prior blocks too); four when omitted. */
+export function generateCaseWeeks(c: EvalCase, blockWeeks?: number): Generated {
   const bank = loadBank();
   const history: BlockRecord[] = [];
   let phase = c.phase;
@@ -97,7 +102,7 @@ export function generateCase(c: EvalCase): Generated {
   for (let i = 0; i < c.priorBlocks; i++) {
     const number = c.blockNumber - c.priorBlocks + i;
     phase = priorPhases[i] ?? 'volume';
-    const skeleton = buildSkeleton({ profile: c.profile, phase, blockNumber: number, bank });
+    const skeleton = buildSkeleton({ profile: c.profile, phase, blockNumber: number, bank, ...(blockWeeks === undefined ? {} : { blockWeeks }) });
     const prepared = prepareSkeleton({ skeleton, profile: c.profile, bank, history, stableMains: needsStableMains(c.profile) });
     const chosen = chooseDeterministic({ skeleton: prepared.skeleton, candidates: prepared.candidates, profile: c.profile, bank, history, seed: seedFor(c.name, number) });
     history.unshift(toBlockRecord(chosen.skeleton, chosen.plan, number));
@@ -115,7 +120,7 @@ export function generateCase(c: EvalCase): Generated {
     stableMains: needsStableMains(c.profile, adjustments),
     preferences,
   };
-  const planned = buildSkeleton({ profile: c.profile, phase: c.phase, blockNumber: c.blockNumber, bank, adjustments });
+  const planned = buildSkeleton({ profile: c.profile, phase: c.phase, blockNumber: c.blockNumber, bank, adjustments, ...(blockWeeks === undefined ? {} : { blockWeeks }) });
   const prepared = prepareSkeleton({
     skeleton: planned,
     profile: c.profile,

@@ -43,9 +43,11 @@ const isTextList = (v: unknown): boolean =>
 const isAdaptations = (v: unknown): boolean =>
   Array.isArray(v) &&
   v.every((a) => isRec(a) && typeof a.code === 'string' && typeof a.text === 'string')
+/** A sanity bound on a week number, not the block length (the coach sets that; the schedule's own dates say it). */
+const MAX_WEEK_NUMBER = 52
 const isWeeks = (v: unknown): boolean =>
   Array.isArray(v) &&
-  v.every((w) => Number.isInteger(w) && (w as number) >= 1 && (w as number) <= 4)
+  v.every((w) => Number.isInteger(w) && (w as number) >= 1 && (w as number) <= MAX_WEEK_NUMBER)
 
 function repairExercise(ex: Rec, repairs: string[]): Rec {
   const out: Rec = { ...ex }

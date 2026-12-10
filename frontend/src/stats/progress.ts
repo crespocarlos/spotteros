@@ -3,6 +3,7 @@
 // (`localDay`), weeks run Monday to Sunday (the same weeks as the streak), and a workout length of 0
 // or above 6 hours never counts (`durationStats`).
 import type { SessionRow, SetRow } from '../types.ts'
+import { blockWeekCount, daysBetween } from '../utils/dates.ts'
 import { type Band, EFFORT_HIGH, EFFORT_LOW, EFFORT_RECENT, groupOfMuscle } from './bands.ts'
 import { durationStats, isCountedDuration } from './duration.ts'
 import { localDay } from './localDay.ts'
@@ -438,21 +439,25 @@ export interface DateRange {
   to: string
 }
 
-/** The lighter week every block has when the schedule does not say otherwise: its fourth. */
-const DEFAULT_DELOAD_WEEKS: readonly number[] = [4]
+/** The weeks of a block saved before blocks could differ in length (and the fallback without a `to_date`). */
+const LEGACY_BLOCK_WEEKS = 4
 
 /**
  * The date ranges of the current block's deload weeks (`deloadWeeks` are 1-based weeks of the block:
- * week 4, and week 3 too after an early deload). A block saved before the schedule listed them has
- * its fourth week. Earlier blocks are not known, so their weeks are never shaded.
+ * its last week, and the one before it too after an early deload). A block saved before the schedule
+ * listed them has its last week, which is the weeks between `fromDate` and `toDate` (the fourth when
+ * `toDate` is not given). Earlier blocks are not known, so their weeks are never shaded.
  */
 export const deloadRange = (
   fromDate: string,
   deloadWeeks: readonly number[] | undefined = undefined,
-): DateRange[] =>
-  (deloadWeeks && deloadWeeks.length > 0 ? deloadWeeks : DEFAULT_DELOAD_WEEKS)
-    .filter((w) => Number.isInteger(w) && w >= 1 && w <= 4)
+  toDate: string | undefined = undefined,
+): DateRange[] => {
+  const weeks = toDate ? blockWeekCount(daysBetween(fromDate, toDate) + 1) : LEGACY_BLOCK_WEEKS
+  return (deloadWeeks && deloadWeeks.length > 0 ? deloadWeeks : [weeks])
+    .filter((w) => Number.isInteger(w) && w >= 1 && w <= weeks)
     .map((w) => ({ from: shiftDay(fromDate, 7 * (w - 1)), to: shiftDay(fromDate, 7 * w - 1) }))
+}
 
 /** Weight times reps of every set, per week (bodyweight sets with no weight add nothing). */
 export const weeklyVolume = (

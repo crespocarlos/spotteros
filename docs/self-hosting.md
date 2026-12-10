@@ -38,6 +38,7 @@ VITE_GOOGLE_CLIENT_ID     # frontend build
 VITE_SUPPORT_EMAIL        # LAUNCH-BLOCKING, frontend build: the address on the privacy page, the "Email support" links and the crash screen; unset, the build warns and those are missing
 VITE_OTP_LENGTH           # LAUNCH-BLOCKING, frontend build: digits of the emailed code; must equal Supabase's Email OTP length (default 6)
 COACH_MAX_USERS_PER_RUN   # optional: the monthly run refuses to start above this many people (default 25)
+COACH_BLOCK_WEEKS         # optional: weeks per training block, 2 to 8 (default 4; repository variable for the Action)
 BACKUP_DATABASE_URL       # secret of the weekly backup, in the GitHub environment `backup`: the session pooler URL, no sslmode=
 BACKUP_AGE_PUBLIC_KEY     # GitHub secret: your age PUBLIC key; the private key stays offline (runbooks/restore.md)
 ```

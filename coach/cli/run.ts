@@ -2,7 +2,7 @@ import { writeFileSync } from 'node:fs';
 import { createDb } from '../../lib/db/client.ts';
 import { loadLocalEnv } from '../../lib/env/load-env.ts';
 import { resolveUser } from '../../lib/identity/resolve.ts';
-import { maxUsersPerRun } from '../config.ts';
+import { blockWeeks, maxUsersPerRun } from '../config.ts';
 import { defaultModelOf, modelSetupProblem, providerOf } from '../model/provider.ts';
 import { buildAlert, onboardedWithoutSchedule, renderSummary, unknownZones } from '../run/alerts.ts';
 import type { Summary } from '../run/batch.ts';
@@ -106,7 +106,9 @@ async function main(): Promise<void> {
   let badZones: string[] = [];
   try {
     const personId = args.user ? (await resolveUser(db, args.user)).id : '';
-    summary = await runBatch(db, { ...args, personId, maxUsers: args.allExpired ? maxUsersPerRun(process.env.COACH_MAX_USERS_PER_RUN) : undefined, log: say, warn });
+    // Read once, before anyone is planned: a bad COACH_BLOCK_WEEKS stops the run instead of failing every person. An enrich-only run builds no block.
+    const weeks = args.enrichOnly ? undefined : blockWeeks(process.env.COACH_BLOCK_WEEKS);
+    summary = await runBatch(db, { ...args, personId, weeks, maxUsers: args.allExpired ? maxUsersPerRun(process.env.COACH_MAX_USERS_PER_RUN) : undefined, log: say, warn });
     // After the run, each in its own try: a failed side query must not lose the summary of blocks already saved.
     // Someone who finished onboarding and still has no block (a dry run saved nothing, so those it would have saved are not counted as missing).
     // An enrich-only run builds no block, so it looks for neither: only a refused or failed enrichment alerts.

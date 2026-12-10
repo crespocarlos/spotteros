@@ -1,4 +1,4 @@
-import { BLOCK_WEEKS, DELOAD_WEEK, MAX_SESSION_NOTE_CHARS, MAX_SESSION_NOTES } from '../../../config.ts';
+import { DEFAULT_BLOCK_WEEKS, MAX_SESSION_NOTE_CHARS, MAX_SESSION_NOTES } from '../../../config.ts';
 import type { LoadedFacts } from '../../../history/facts.ts';
 import type { UntrustedNotes } from '../../../model/prompt.ts';
 import { escapeText } from '../../../model/prompt.ts';
@@ -56,7 +56,7 @@ export function legacyUserMessage({
       avoid_equipment: profile.avoid_equipment,
       summary,
     },
-    block: { number: skeleton.blockNumber, phase: skeleton.phase, weeks: BLOCK_WEEKS, deload_week: DELOAD_WEEK },
+    block: { number: skeleton.blockNumber, phase: skeleton.phase, weeks: DEFAULT_BLOCK_WEEKS, deload_week: DEFAULT_BLOCK_WEEKS },
     facts: facts.lines,
     days,
     athlete_notes: block('athlete_notes', [...labelled('Injuries', notes.injury_note), ...labelled('Avoid', notes.avoid_note), ...labelled('Favourites', notes.favourites_note)]),

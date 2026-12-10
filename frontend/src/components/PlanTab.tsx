@@ -2,7 +2,7 @@ import type { JSX } from 'preact'
 import { COACH_DISCLAIMER } from '../constants/copy'
 import type { Schedule } from '../types'
 import { Card } from '../ui/Card'
-import { blockProgress, formatDate, localToday } from '../utils/dates'
+import { blockProgress, blockWeekCount, formatDate, localToday } from '../utils/dates'
 import { DaySummary } from './DaySummary'
 
 interface PlanTabProps {
@@ -13,14 +13,19 @@ interface PlanTabProps {
   onStartDay: (idx: number) => void
 }
 
-// The schedule carries no per-week phase, so the strip shows only what a block always is: three
-// weeks that build and a lighter fourth week (the deload).
-const WEEKS = [
-  { week: 1, label: 'Build' },
-  { week: 2, label: 'Build' },
-  { week: 3, label: 'Build' },
-  { week: 4, label: 'Deload' },
-]
+// The schedule carries no per-week phase, so the strip shows only what a block always is: weeks
+// that build and a lighter last week (the deload). The block's length is its own dates.
+const weekStrip = (weeks: number): { week: number; label: 'Build' | 'Deload' }[] =>
+  Array.from({ length: weeks }, (_, i) => ({
+    week: i + 1,
+    label: i + 1 === weeks ? 'Deload' : 'Build',
+  }))
+
+const WORDS = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight']
+
+// Whole class names, so Tailwind finds them: up to four weeks share a row, more wrap onto two.
+const columnsFor = (weeks: number): string =>
+  weeks <= 2 ? 'grid-cols-2' : weeks === 3 ? 'grid-cols-3' : 'grid-cols-4'
 
 const headline = (p: ReturnType<typeof blockProgress>): { main: string; sub: string } => {
   if (p.state === 'upcoming') return { main: 'Starts soon', sub: `${p.totalDays} days` }
@@ -31,7 +36,7 @@ const headline = (p: ReturnType<typeof blockProgress>): { main: string; sub: str
   }
 }
 
-/** Plan: the block, where you are in it, the coach's note, the four weeks and every workout. */
+/** Plan: the block, where you are in it, the coach's note, the block's weeks and every workout. */
 export const PlanTab = ({
   schedule,
   activeDay,
@@ -40,6 +45,7 @@ export const PlanTab = ({
 }: PlanTabProps): JSX.Element => {
   const progress = blockProgress(schedule.from_date, schedule.to_date, localToday())
   const { main, sub } = headline(progress)
+  const weeks = blockWeekCount(progress.totalDays)
   return (
     <>
       <Card class="flex flex-col gap-1 p-4">
@@ -60,9 +66,11 @@ export const PlanTab = ({
       )}
 
       <Card class="p-4">
-        <h2 class="mb-2 text-base font-semibold text-text-primary">The four weeks</h2>
-        <ol class="grid grid-cols-4 gap-2">
-          {WEEKS.map((w) => {
+        <h2 class="mb-2 text-base font-semibold text-text-primary">
+          The {WORDS[weeks] ?? weeks} weeks
+        </h2>
+        <ol class={`grid ${columnsFor(weeks)} gap-2`}>
+          {weekStrip(weeks).map((w) => {
             const current = progress.state === 'active' && progress.week === w.week
             return (
               <li
@@ -83,7 +91,8 @@ export const PlanTab = ({
           })}
         </ol>
         <p class="mt-2 text-caption text-text-muted">
-          Weeks 1 to 3 build up. Week 4 is lighter so you recover before the next block.
+          {weeks === 2 ? 'Week 1 builds up' : `Weeks 1 to ${weeks - 1} build up`}. Week {weeks} is
+          lighter so you recover before the next block.
         </p>
       </Card>
 

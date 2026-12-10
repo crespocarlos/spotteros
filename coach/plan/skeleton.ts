@@ -124,6 +124,8 @@ export interface BuildSkeletonInput {
   blockNumber: number;
   bank: readonly BankEntry[];
   adjustments?: Adjustments;
+  /** Weeks in the block (`blockWeeks(process.env.COACH_BLOCK_WEEKS)`); four when omitted. */
+  blockWeeks?: number;
 }
 
 /**
@@ -189,16 +191,15 @@ export function buildSkeleton(input: BuildSkeletonInput): Skeleton {
     });
   }
 
-  const weeks = weekPlan();
-  if (adjustments.earlyDeload) {
-    const deload = weeks[3];
-    if (deload) {
-      const w3 = weeks[2];
-      if (w3) {
-        w3.kind = 'deload';
-        w3.setsMultiplier = deload.setsMultiplier;
-        w3.loadMultiplier = deload.loadMultiplier;
-      }
+  const weeks = weekPlan(input.blockWeeks);
+  // An early deload also lightens the week before the last one; a block of two weeks has no spare build week to lighten.
+  if (adjustments.earlyDeload && weeks.length >= 3) {
+    const deload = weeks[weeks.length - 1];
+    const before = weeks[weeks.length - 2];
+    if (deload && before) {
+      before.kind = 'deload';
+      before.setsMultiplier = deload.setsMultiplier;
+      before.loadMultiplier = deload.loadMultiplier;
     }
   }
 

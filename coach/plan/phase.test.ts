@@ -36,6 +36,29 @@ test('deload sets round up with a minimum of 1', () => {
   assert.equal(deloadSets(5), 3);
 });
 
+test('the last week is the deload whatever the length, and the build weeks come before it', () => {
+  for (const weeks of [2, 4, 8]) {
+    const w = weekPlan(weeks);
+    assert.deepEqual(
+      w.map((x) => x.week),
+      Array.from({ length: weeks }, (_, i) => i + 1),
+    );
+    assert.deepEqual(
+      w.filter((x) => x.kind === 'deload').map((x) => x.week),
+      [weeks],
+      `${weeks} weeks`,
+    );
+    assert.ok(w.slice(0, -1).every((x) => x.kind === 'build' && x.setsMultiplier === 1 && x.loadMultiplier === 1));
+    assert.equal(w[weeks - 1]?.setsMultiplier, 0.6);
+  }
+});
+
+test('blockDates runs weeks x 7 days, both ends inclusive', () => {
+  assert.deepEqual(blockDates('2026-12-01', 2), { from_date: '2026-12-01', to_date: '2026-12-14' });
+  assert.deepEqual(blockDates('2026-12-01', 8), { from_date: '2026-12-01', to_date: '2027-01-25' });
+  assert.deepEqual(blockDates('2026-12-01', 4), blockDates('2026-12-01'));
+});
+
 test('blockDates spans 28 days inclusive', () => {
   assert.deepEqual(blockDates('2026-12-01'), { from_date: '2026-12-01', to_date: '2026-12-28' });
   assert.deepEqual(blockDates('2027-02-10'), { from_date: '2027-02-10', to_date: '2027-03-09' });

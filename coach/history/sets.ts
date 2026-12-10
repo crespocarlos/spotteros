@@ -1,3 +1,5 @@
+import { DEFAULT_BLOCK_WEEKS } from '../config.ts';
+import { storedBlockWeeks } from '../dates.ts';
 import type { Db } from '../types.ts';
 
 /** One logged set. Weight is 0 for a bodyweight or timed set; a timed set has seconds and no reps. */
@@ -16,6 +18,8 @@ export interface ExerciseSession {
   blockId: number | null;
   /** `from_date` of that block (`YYYY-MM-DD`), null when the block row is unavailable. */
   blockFrom: string | null;
+  /** `to_date` of that block, when known: it gives the block's own length (its last week is the deload). */
+  blockTo?: string | null;
   sets: LoggedSet[];
 }
 
@@ -28,8 +32,6 @@ const SETS_SESSIONS_PER_EXERCISE = 12;
 const STALL_WINDOW_DAYS = 56;
 /** A plateau needs this many build-week sessions of the exercise inside the window. */
 export const STALL_MIN_BUILD_SESSIONS = 4;
-/** The week a block's deload falls in unless the stored schedule says otherwise (a block is 28 days). */
-const DEFAULT_DELOAD_WEEKS: readonly number[] = [4];
 const DAY_MS = 86400000;
 
 /**
@@ -40,14 +42,14 @@ const DAY_MS = 86400000;
 export async function loadSetHistory(db: Db, userId: string, { sessions = SETS_SESSIONS_PER_EXERCISE, bankIds }: { sessions?: number; bankIds?: ReadonlySet<string> } = {}): Promise<SetHistory> {
   const rows = await db.query(
     `WITH per_session AS (
-       SELECT ss.exercise_key, ss.session_id, s.logged_at, s.block_id, b.from_date,
+       SELECT ss.exercise_key, ss.session_id, s.logged_at, s.block_id, b.from_date, b.to_date,
               ROW_NUMBER() OVER (PARTITION BY ss.exercise_key ORDER BY s.logged_at DESC, ss.session_id DESC) AS rn
          FROM session_sets ss JOIN sessions s ON s.id = ss.session_id
          LEFT JOIN blocks b ON b.id = s.block_id AND b.user_id = ss.user_id
         WHERE ss.user_id = $1
-        GROUP BY ss.exercise_key, ss.session_id, s.logged_at, s.block_id, b.from_date
+        GROUP BY ss.exercise_key, ss.session_id, s.logged_at, s.block_id, b.from_date, b.to_date
      )
-     SELECT ss.exercise_key, ss.session_id::int AS session_id, p.logged_at, p.block_id::int AS block_id, p.from_date, p.rn::int AS rn, ss.weight_kg::float8 AS weight_kg, ss.reps::int AS reps, ss.seconds::int AS seconds, ss.rpe::float8 AS rpe
+     SELECT ss.exercise_key, ss.session_id::int AS session_id, p.logged_at, p.block_id::int AS block_id, p.from_date, p.to_date, p.rn::int AS rn, ss.weight_kg::float8 AS weight_kg, ss.reps::int AS reps, ss.seconds::int AS seconds, ss.rpe::float8 AS rpe
        FROM per_session p JOIN session_sets ss ON ss.exercise_key = p.exercise_key AND ss.session_id = p.session_id
       WHERE p.rn <= $2 AND ss.user_id = $1
       ORDER BY ss.exercise_key, p.rn, ss.set_index`,
@@ -65,7 +67,14 @@ export async function loadSetHistory(db: Db, userId: string, { sessions = SETS_S
     const id = Number(r.session_id);
     let session = list.find((s) => s.sessionId === id);
     if (!session) {
-      session = { sessionId: id, loggedAt: String(r.logged_at), blockId: r.block_id === null ? null : Number(r.block_id), blockFrom: r.from_date === null ? null : String(r.from_date), sets: [] };
+      session = {
+        sessionId: id,
+        loggedAt: String(r.logged_at),
+        blockId: r.block_id === null ? null : Number(r.block_id),
+        blockFrom: r.from_date === null ? null : String(r.from_date),
+        blockTo: r.to_date === null ? null : String(r.to_date),
+        sets: [],
+      };
       list.push(session);
     }
     session.sets.push({
@@ -99,17 +108,18 @@ export interface CurrentBlock {
  * Whether a session was logged in a build week of its block: true for a build week, false for a
  * deload week, null when it cannot be placed (no block row and not the stored block). A week is
  * seven days from the block's `from_date`; a session after the block's last day counts as build.
- * The deload weeks are the stored schedule's `deload_weeks` for the stored block and week 4 for
- * any other (the last 7 days of a 28-day block).
+ * The deload weeks are the stored schedule's `deload_weeks` for the stored block and the last week
+ * of the block for any other (its last 7 days; week 4 when the block's end is not known).
  */
-export function isBuildSession(session: Pick<ExerciseSession, 'loggedAt' | 'blockId' | 'blockFrom'>, current?: CurrentBlock | null): boolean | null {
+export function isBuildSession(session: Pick<ExerciseSession, 'loggedAt' | 'blockId' | 'blockFrom' | 'blockTo'>, current?: CurrentBlock | null): boolean | null {
   const stored = current && session.blockId !== null && session.blockId === current.blockId ? current : null;
   const from = stored?.fromDate ?? session.blockFrom;
   if (!from) return null;
   const days = Math.floor((Date.parse(`${session.loggedAt.slice(0, 10)}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / DAY_MS);
   if (!Number.isFinite(days)) return null;
   const week = Math.floor(days / 7) + 1;
-  return !(stored?.deloadWeeks ?? DEFAULT_DELOAD_WEEKS).includes(week);
+  const lastWeek = from && session.blockTo ? storedBlockWeeks(from, session.blockTo) : DEFAULT_BLOCK_WEEKS;
+  return !(stored?.deloadWeeks ?? [lastWeek]).includes(week);
 }
 
 /**

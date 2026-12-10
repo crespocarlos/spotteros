@@ -5,7 +5,7 @@
 [![Release](https://img.shields.io/github/v/release/crespocarlos/spotteros?include_prereleases)](https://github.com/crespocarlos/spotteros/releases)
 [![Node](https://img.shields.io/badge/node-%E2%89%A522.18-339933.svg)](.nvmrc)
 
-A self-hosted fitness PWA with an AI workout planner. The coach writes a new 28-day training block from each person's history, preferences and session feedback. You host your own copy: your Supabase project, your Netlify site, your Anthropic key.
+A self-hosted fitness PWA with an AI workout planner. The coach writes a new training block (4 weeks by default, `COACH_BLOCK_WEEKS`) from each person's history, preferences and session feedback. You host your own copy: your Supabase project, your Netlify site, your Anthropic key.
 
 > **Bring your own key.** The project ships no model key. Create an [Anthropic API key](https://console.anthropic.com/) and add it as the `COACH_API_KEY` secret. You pay Anthropic for the calls (one plan per person per month), so set a spend limit in the Anthropic console before you invite anyone. Without a key only a manual run with the deterministic fallback planner works (`coach:run -- --fallback-only`). The scheduled workflow needs the key.
 
