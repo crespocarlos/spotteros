@@ -239,6 +239,8 @@ test('an invite row that cannot be deleted with the account is revoked: nobody e
     const row = (await db.query('select name, used_by, used_at, revoked_at from invites where code_hash = $1', [hashOf(code)])).rows[0];
     assert.equal(row?.name, 'deleted', 'the row is kept, without the name');
     assert.equal(row?.used_by, null);
+    assert.ok(row?.used_at, 'the code stays spent: listings still show it as used');
+    assert.ok(row?.revoked_at, 'and it is revoked as well');
     assert.deepEqual(await redeem(await newcomer(), code), { ok: false, error: 'invalid_code' });
   } finally {
     await db.query('drop table invite_refs');

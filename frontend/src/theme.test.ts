@@ -80,8 +80,7 @@ describe('the design tokens', () => {
     const files = readdirSync(new URL('.', import.meta.url), { recursive: true, encoding: 'utf8' })
       .map((name) => name.replaceAll('\\', '/'))
       .filter((name) => name.endsWith('.tsx') && !name.includes('.test.'))
-    assert.ok(files.some((name) => name.startsWith('utils/')))
-    assert.ok(files.some((name) => name.split('/').length > 2))
+    assert.ok(files.length > 40, 'the scan found too few components: check the folder it reads')
     for (const file of files) {
       const source = read(`./${file}`)
       assert.equal(source.includes('#111318'), false, `${file} spells out the background`)

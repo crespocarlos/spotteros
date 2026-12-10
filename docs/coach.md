@@ -96,7 +96,7 @@ The call sits behind `ModelClient` (`coach/model/llm.ts`). `COACH_PROVIDER` pick
 | `COACH_PROVIDER` | Needs | Notes |
 |---|---|---|
 | `anthropic` (default) | `COACH_API_KEY`; `COACH_MODEL` optional | The prompt, effort and eval baseline were built and measured on Claude |
-| `openai-compatible` | `COACH_API_KEY`, `COACH_BASE_URL` (the root before `/chat/completions`), `COACH_MODEL` (no default) | Any server with OpenAI chat-completions and function calling. One `fetch`, no SDK |
+| `openai-compatible` | `COACH_API_KEY`, `COACH_BASE_URL` (the root before `/chat/completions`), `COACH_MODEL` (no default) | Any server with OpenAI chat-completions and function calling that accepts a named `tool_choice` (the request forces the one function). One `fetch`, no SDK |
 
 The key is `COACH_API_KEY` for every provider. In GitHub Actions set the secret `COACH_API_KEY` and, for another provider, the repository variables `COACH_PROVIDER`, `COACH_BASE_URL`, `COACH_MODEL`. `npm run doctor` checks the set.
 
