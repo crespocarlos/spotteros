@@ -10,7 +10,7 @@ A release is a **tag on `main`** plus a GitHub release. [CHANGELOG.md](../../CHA
 - **Minor**: something people can see (a screen, a rule); a new config key; a new expand-only migration.
 - **Patch**: fixes and operations.
 
-Every change to `instance/spotter.config.schema.json`, to [the customization surface](../customization-surface.md) or to a migration gets its own CHANGELOG line under the release it ships in. The template stays `0.x` until `v1.0.0` is cut. While `0.x`, a change that would be Major ships as a minor bump with a "Required action" line in the CHANGELOG.
+Every change to `instance/spotter.config.schema.json`, to [the customization surface](../customization-surface.md) or to a migration gets its own CHANGELOG line under the release it ships in. While the template is `0.x`, a change that would be Major ships as a minor bump with a "Required action" line in the CHANGELOG.
 
 ## Cut a release
 

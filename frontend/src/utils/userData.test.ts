@@ -186,7 +186,7 @@ test('the time zone is remembered per person: another person signing in on the d
   assert.deepEqual(storage.dump(), {})
 })
 
-test('a device holding the keys of earlier builds keeps every value under the new names, the same person stays the owner, and no old key is left', async () => {
+test('a device holding the keys of earlier builds keeps every value under the new names, the same person stays the owner, and only the old owner marker is left', async () => {
   const active = '{"day":0,"startedAt":1,"clientId":"c1"}'
   const storage = fakeStorage({
     cebola_user_id: 'ana',
@@ -205,6 +205,8 @@ test('a device holding the keys of earlier builds keeps every value under the ne
   })
   migrateStorageKeys(storage)
   assert.deepEqual(storage.dump(), {
+    // Kept so an earlier build in another window, or a rollback, still finds its owner and clears nothing.
+    cebola_user_id: 'ana',
     [USER_ID_KEY]: 'ana',
     [scheduleCacheKey('ana')]: '{"title":"Block 3"}',
     [zoneKey('ana')]: '"Europe/Lisbon"',

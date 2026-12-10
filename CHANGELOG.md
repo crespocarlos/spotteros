@@ -4,7 +4,7 @@ Owner-facing, newest first. Friends never see it and the app does not link it. R
 
 ## Unreleased
 
-- **Required action:** the switch that makes the command-line tools skip `.env` is now `SPOTTER_NO_DOTENV=1`. The old name `CEBOLA_NO_DOTENV` is no longer read: rename it in your own scripts and shell profile, or a command you expected to only look will read your `.env`. Nothing else to do.
+- **Required action:** the switch that makes the command-line tools skip `.env` is now `SPOTTER_NO_DOTENV=1`. The old name `CEBOLA_NO_DOTENV` is no longer honoured: a command-line tool that finds it set stops with an error naming the new one. Rename it in your own scripts and shell profile.
 - Renamed the last internal names that carried the original deployment's codename. The app's device storage keys move from `cebola_*` to `spotter_*`: the app copies each key once at startup, so a saved plan, draft or workout in progress is kept. The backup artifact is `db-backup-<date>` (was `cebola-backup-<date>`); the weekly freshness check counts only the new name, so run **Backup Database** once after the update. The root package is named `spotteros`.
 - Renamed the workflow to **Generate Training Blocks** (the file is still `generate-workout.yml`) and its issue to "Training block run needs attention". The issue is found by its `coach-run` label, so an open one keeps working.
 - `docs/runbooks/launch.md` is now a checklist for a new deployment on a fresh database.

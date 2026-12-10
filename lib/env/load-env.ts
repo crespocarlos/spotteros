@@ -15,6 +15,8 @@ import { join } from 'node:path';
 
 function loadLocalEnv(file: string = join(import.meta.dirname, '..', '..', '.env')): boolean {
   if (process.env.SPOTTER_NO_DOTENV === '1') return false;
+  // The old name is not honoured, but ignoring it would read a real `.env` in a command meant to only look.
+  if (process.env.CEBOLA_NO_DOTENV !== undefined) throw new Error('CEBOLA_NO_DOTENV is no longer read: set SPOTTER_NO_DOTENV=1 instead (and unset the old name)');
   if (!existsSync(file)) return false;
   process.loadEnvFile(file);
   return true;

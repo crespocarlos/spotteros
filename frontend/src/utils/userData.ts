@@ -28,23 +28,32 @@ export const zoneRefusedKey = (userId: string): string => `${ZONE_PREFIX}${userI
 /**
  * One-time carry-over: earlier builds stored the app's keys under `cebola_`. Each is copied to its `spotter_`
  * twin (unless that already exists) and removed, so a device keeps its plan, drafts and running workout. Runs at
- * startup before anything reads storage (`main.tsx`). Remove in the next major.
+ * startup before anything reads storage (`main.tsx`). The old owner marker is copied first and left in place: an
+ * earlier build still open in another window, or a rollback, would otherwise find no owner and clear the device.
+ * Remove in the next major, with `LEGACY_TIMER_KEY` in `useActiveWorkout.ts`.
  */
+const OLD_PREFIX = 'cebola_'
+const OLD_USER_ID_KEY = `${OLD_PREFIX}user_id`
+
 export function migrateStorageKeys(storage: StorageLike): void {
+  const old: string[] = []
   try {
-    const old: string[] = []
     for (let i = 0; i < storage.length; i++) {
       const key = storage.key(i)
-      if (key?.startsWith('cebola_')) old.push(key)
-    }
-    for (const key of old) {
-      const twin = `spotter_${key.slice(7)}`
-      const value = storage.getItem(key)
-      if (value !== null && storage.getItem(twin) === null) storage.setItem(twin, value)
-      storage.removeItem(key)
+      if (key?.startsWith(OLD_PREFIX) && key !== OLD_USER_ID_KEY) old.push(key)
     }
   } catch (error) {
     logger.warn('storage-keys', error)
+  }
+  for (const key of [OLD_USER_ID_KEY, ...old]) {
+    try {
+      const twin = `spotter_${key.slice(OLD_PREFIX.length)}`
+      const value = storage.getItem(key)
+      if (value !== null && storage.getItem(twin) === null) storage.setItem(twin, value)
+      if (key !== OLD_USER_ID_KEY) storage.removeItem(key)
+    } catch (error) {
+      logger.warn('storage-keys', error)
+    }
   }
 }
 
