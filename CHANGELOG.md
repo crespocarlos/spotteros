@@ -5,10 +5,12 @@ Owner-facing, newest first. Friends never see it and the app does not link it. R
 ## Unreleased
 
 - **Required action:** the switch that makes the command-line tools skip `.env` is now `SPOTTER_NO_DOTENV=1`. The old name `CEBOLA_NO_DOTENV` is no longer read: rename it in your own scripts and shell profile, or a command you expected to only look will read your `.env`. Nothing else to do.
-- Renamed the last internal names that carried the original deployment's codename. The app's device storage keys move from `cebola_*` to `spotter_*`: the app copies each key once at startup, so a saved plan, draft or workout in progress is kept. The backup artifact is `db-backup-<date>` (was `cebola-backup-<date>`); the weekly freshness check counts both until the old ones expire. The root package is named `spotteros`.
+- Renamed the last internal names that carried the original deployment's codename. The app's device storage keys move from `cebola_*` to `spotter_*`: the app copies each key once at startup, so a saved plan, draft or workout in progress is kept. The backup artifact is `db-backup-<date>` (was `cebola-backup-<date>`); the weekly freshness check counts only the new name, so run **Backup Database** once after the update. The root package is named `spotteros`.
 - Renamed the workflow to **Generate Training Blocks** (the file is still `generate-workout.yml`) and its issue to "Training block run needs attention". The issue is found by its `coach-run` label, so an open one keeps working.
 - `docs/runbooks/launch.md` is now a checklist for a new deployment on a fresh database.
-
+- Fixed: deleting an account can no longer reopen its invite code. When the invite row could not be deleted, `delete_my_account()` cleared `used_at`, so an unexpired code worked again for anyone holding it; it now revokes the row instead [017].
+- Changed: the OpenAI-compatible client forces the one function call (`tool_choice` names `submit_block`) instead of `auto`. A server that rejects a forced tool choice now answers with an HTTP error. Anthropic is unchanged.
+- Fixed: `docs/self-hosting.md` no longer tells every deployment to edit `connect-src` in `netlify.toml` (only a custom Supabase domain needs it); the Google authorised origin for development is `http://localhost:5173`.
 - Added `COACH_BLOCK_WEEKS` (2 to 8, default 4; a repository variable for the Action): the length of every new training block. The last week is always the deload, the app reads the length from the block's own dates, and blocks already saved keep theirs. Unset behaves as before.
 - Added `docs/maintaining-a-downstream.md`: how a deployment takes template releases, what goes to the template and what stays in `instance/`, how to check an update before merging.
 
