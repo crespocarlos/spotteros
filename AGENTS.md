@@ -1,6 +1,6 @@
 # SpotterOS — AGENTS.md
 
-Personal fitness PWA with an AI workout generator. The product name is configurable (`instance/`). Claude generates monthly 30-day training blocks; the frontend is a Preact PWA served by Netlify. This file is the working guide. Long material lives in `docs/`, linked from "Areas".
+Personal fitness PWA with an AI workout generator. The product name is configurable (`instance/`). The coach generates 28-day training blocks (`BLOCK_DAYS` in `coach/config.ts`), with Anthropic by default or an OpenAI-compatible provider; the frontend is a Preact PWA served by Netlify. This file is the working guide. Long material lives in `docs/`, linked from "Areas".
 
 ## Stack
 

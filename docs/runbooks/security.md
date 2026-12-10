@@ -82,7 +82,7 @@ COACH_MAX_USERS_PER_RUN=40 npm run coach:run -- --all-expired
 
 For the workflow, set the GitHub repository variable of that name. The run prints each person's input and output tokens, an estimated dollar cost (prices in `coach/model/prices.ts`; the Anthropic console has the bill) and a total.
 
-**Set the Anthropic spend limit**: in the Anthropic Console, Settings, Limits, set a monthly limit for the workspace that owns `COACH_API_KEY`, and a notification threshold below it. A runaway loop then stops at the limit instead of at your card. Use a key of its own for this app so rotating it affects nothing else.
+**Set a spend limit with your model provider**: set a monthly limit on the account or workspace that owns `COACH_API_KEY`, and a notification threshold below it (Anthropic: Console, Settings, Limits). A runaway loop then stops at the limit instead of at your card. Use a key of its own for this app so rotating it affects nothing else.
 
 ## Where the secrets live
 

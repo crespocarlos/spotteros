@@ -21,7 +21,7 @@ One page, in order. Items 1 to 8 block inviting friends; 9 to 12 can follow. Eac
   ```bash
   gh api repos/actions/upload-artifact/git/ref/tags/v4.6.2 --jq .object.sha
   ```
-- [ ] **5. Spend and Supabase settings** ([security.md](security.md)): the Anthropic monthly spend limit and a notification threshold. In the Supabase dashboard: custom SMTP, Confirm email on, a short OTP expiry, rate limits, CAPTCHA if public, URL configuration, Google set to Production.
+- [ ] **5. Spend and Supabase settings** ([security.md](security.md)): a monthly spend limit and a notification threshold with your model provider. In the Supabase dashboard: custom SMTP, Confirm email on, a short OTP expiry, rate limits, CAPTCHA if public, URL configuration, Google set to Production.
 
 ## Deploy
 

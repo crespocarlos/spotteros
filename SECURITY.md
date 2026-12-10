@@ -1,6 +1,6 @@
 # Security policy
 
-Each person who deploys this project runs their own Supabase project, Netlify site and Anthropic account. The app holds names, email addresses and training logs, so vulnerability reports are welcome.
+Each person who deploys this project runs their own Supabase project, Netlify site and model provider account. The app holds names, email addresses and training logs, so vulnerability reports are welcome.
 
 ## Reporting a vulnerability
 
@@ -29,4 +29,4 @@ Only the current `main` branch. There are no older releases to patch. If you run
 
 ## For deployers
 
-Keep your database URL, service role key and Anthropic key out of the repository and the frontend build. Only the `VITE_*` variables reach the browser. Incidents, secret rotation and abuse limits: [docs/runbooks/security.md](docs/runbooks/security.md).
+Keep your database URL, service role key and model key (`COACH_API_KEY`) out of the repository and the frontend build. Only the `VITE_*` variables reach the browser. Incidents, secret rotation and abuse limits: [docs/runbooks/security.md](docs/runbooks/security.md).
