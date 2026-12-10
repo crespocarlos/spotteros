@@ -4,6 +4,10 @@ What changed, in plain words, newest first. **This file is for the owner**: frie
 
 ## Unreleased
 
+## v0.1.0 (2026-12-10): the first template release
+
+The first public tag of the SpotterOS template. Everything below it is the history this release starts from.
+
 ### A written customization surface
 
 - `docs/customization-surface.md` lists what a deployment owns (`instance/`, the icons, variables) and what stays the template's. `npm run upgrade` now warns about files you and the template both changed outside that surface, and turns on `git rerere` for the merge so a conflict resolved once is resolved the same way next time.
