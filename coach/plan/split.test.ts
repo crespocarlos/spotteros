@@ -10,23 +10,22 @@ const bank = loadBank();
 const muscles = patternMuscles(bank);
 const PROFILE: ProfileInput = { experience: 'intermediate', goal: 'hypertrophy', days_min: 3, days_max: 3, session_minutes: 75 };
 
-test('day counts and titles', () => {
-  assert.deepEqual(
-    templateFor(1).map((d) => d.title),
-    ['Full Body A'],
-  );
-  assert.deepEqual(
-    templateFor(2).map((d) => d.title),
-    ['Full Body A', 'Full Body B'],
-  );
-  assert.deepEqual(
-    templateFor(3).map((d) => d.title),
-    ['Full Body A', 'Full Body B', 'Full Body C'],
-  );
-  assert.deepEqual(
-    templateFor(4).map((d) => d.title),
-    ['Upper A', 'Lower A', 'Upper B', 'Lower B'],
-  );
+test('day titles: full body up to three days, upper/lower at four, upper/lower plus push/pull/legs at five, push/pull/legs twice at six', () => {
+  const titles: [number, string[]][] = [
+    [1, ['Full Body A']],
+    [2, ['Full Body A', 'Full Body B']],
+    [3, ['Full Body A', 'Full Body B', 'Full Body C']],
+    [4, ['Upper A', 'Lower A', 'Upper B', 'Lower B']],
+    [5, ['Upper A', 'Lower A', 'Push A', 'Pull A', 'Legs']],
+    [6, ['Push A', 'Pull A', 'Legs A', 'Push B', 'Pull B', 'Legs B']],
+  ];
+  for (const [asked, expected] of titles) {
+    assert.deepEqual(
+      templateFor(asked).map((d) => d.title),
+      expected,
+      `${asked} days`,
+    );
+  }
 });
 
 test('one core day per day asked for, up to 6; more clamp to 6', () => {
@@ -40,17 +39,6 @@ test('one core day per day asked for, up to 6; more clamp to 6', () => {
     assert.equal(templateFor(asked).length, core, `${asked} days`);
     assert.equal(coreDayCount(asked), core);
   }
-});
-
-test('five days is upper, lower, push, pull, legs and six is push, pull, legs twice', () => {
-  assert.deepEqual(
-    templateFor(5).map((d) => d.title),
-    ['Upper A', 'Lower A', 'Push A', 'Pull A', 'Legs'],
-  );
-  assert.deepEqual(
-    templateFor(6).map((d) => d.title),
-    ['Push A', 'Pull A', 'Legs A', 'Push B', 'Pull B', 'Legs B'],
-  );
 });
 
 test('bonus day only for a range above the core days, or more than 6 days', () => {

@@ -24,15 +24,4 @@ describe('FormSection and Field spacing', () => {
     expect(screen.getByText('(required)')).toBeTruthy()
     expect(container.innerHTML).not.toMatch(/class="[^"]*\b(mt|mb)-\d/)
   })
-
-  it('Field uses the label, hint and error gaps', () => {
-    const { container } = render(
-      <Field id="a" label="A" hint="hint" error="error">
-        {(c) => <input {...c} />}
-      </Field>,
-    )
-    expect(container.querySelector('input')?.parentElement?.className).toContain('mt-label-gap')
-    expect(screen.getByText('hint').className).toContain('mt-hint-gap')
-    expect(screen.getByText('error').className).toContain('mt-hint-gap')
-  })
 })

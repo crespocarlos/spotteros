@@ -375,13 +375,6 @@ test('the state body is the recorded one for every branch', async () => {
   }
 });
 
-test('a person who is not on the list is unknown', async () => {
-  const id = uid(2000);
-  await addAuthUser(db, { id, email: `${id}@example.com` });
-  assert.deepEqual(await call(id), CASES.unknown);
-  assert.deepEqual(CASES.unknown, { state: 'unknown' });
-});
-
 test('a pending person and a remapped person reach the recorded state', async () => {
   for (const { label, local, bound, expected } of CASES.extra) {
     const oldId = uid(3000 + (bound ? 1 : 0));

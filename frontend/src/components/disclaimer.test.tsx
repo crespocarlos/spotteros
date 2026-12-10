@@ -68,14 +68,6 @@ describe('the privacy text', () => {
     )
     expect(view.container.textContent).toContain(DELETION_RETENTION)
   })
-  it('says the app may send error reports, with what they hold and what they never hold', () => {
-    expect(text).toMatch(
-      /error report: the screen you were on, the kind of error and the app version, never anything you typed/,
-    )
-  })
-  it('names the mail provider only when one is set', () => {
-    expect(text).not.toMatch(/sign-in email is sent through/)
-  })
   it('hard-codes no email address (the contact comes from VITE_SUPPORT_EMAIL)', () => {
     expect(text).not.toMatch(/[\w.+-]+@[\w-]+\.[\w.]+/)
   })

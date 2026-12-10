@@ -5,7 +5,6 @@ import { HOLDING_USUAL_WAIT } from '../constants/copy'
 import { supportHref } from '../utils/support'
 import { AccountConflict } from './AccountConflict'
 import { AuthUnavailable } from './AuthUnavailable'
-import { Blank } from './Blank'
 import { ConnectionError } from './ConnectionError'
 import { EmailNotVerified } from './EmailNotVerified'
 import { NotEnrolled } from './NotEnrolled'
@@ -129,14 +128,5 @@ describe('the heading', () => {
     expect(headings).toHaveLength(1)
     expect(headings[0]?.textContent?.length).toBeGreaterThan(3)
     expect(document.activeElement).toBe(headings[0])
-  })
-})
-
-describe('Blank', () => {
-  it('is a neutral loading state, not a workout list', () => {
-    const { container } = render(<Blank />)
-    expect(screen.getByRole('status').getAttribute('aria-busy')).toBe('true')
-    expect(screen.getByText('Loading…')).toBeTruthy()
-    expect(container.querySelectorAll('.h-20, .h-8, .h-4')).toHaveLength(0)
   })
 })

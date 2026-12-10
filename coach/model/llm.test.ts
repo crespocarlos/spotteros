@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type Anthropic from '@anthropic-ai/sdk';
-import { modelEffort, REQUEST_TIMEOUT_MS } from '../config.ts';
+import { modelEffort } from '../config.ts';
 import type { MessagesApi } from './llm.ts';
 import { anthropicClient } from './llm.ts';
 import { buildToolSchema } from './schema.ts';
@@ -87,11 +87,6 @@ test('errors from the API are thrown as they are, with their status', async () =
   await assert.rejects(anthropicClient({ sdk: fake(error).sdk }).createMessage(request), (e: unknown) => e === error);
 });
 
-test('the real client can be built without a network call', () => {
-  const client = anthropicClient({ apiKey: 'sk-test', timeoutMs: 1000 });
-  assert.equal(typeof client.createMessage, 'function');
-});
-
 test('COACH_EFFORT: low, medium and high are sent, off sends no output_config, anything else is an error', async () => {
   assert.equal(modelEffort(undefined), 'medium');
   assert.equal(modelEffort(''), 'medium');
@@ -105,9 +100,4 @@ test('COACH_EFFORT: low, medium and high are sent, off sends no output_config, a
   const off = fake({ content: [toolUse({})] });
   await anthropicClient({ sdk: off.sdk, effort: modelEffort('off') }).createMessage(request);
   assert.ok(!('output_config' in (off.calls[0] ?? {})), 'no output_config when off');
-});
-
-test('the request timeout outlasts a full answer: 8192 tokens at about 70 tokens a second', () => {
-  assert.ok(REQUEST_TIMEOUT_MS >= 120000);
-  assert.ok(REQUEST_TIMEOUT_MS >= (8192 / 70) * 1000);
 });

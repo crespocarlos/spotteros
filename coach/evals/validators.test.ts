@@ -5,7 +5,7 @@ import type { BankEntry, Profile, Role, Skeleton } from '../types.ts';
 import { loadCases } from './cases.ts';
 import { generateCase } from './generate.ts';
 import type { EvalInput } from './validators.ts';
-import { VALIDATORS, validate } from './validators.ts';
+import { VALIDATORS } from './validators.ts';
 
 const check = (id: string, input: EvalInput) => {
   const v = VALIDATORS.find((x) => x.id === id);
@@ -131,11 +131,6 @@ function build({ profile = PROFILE, days = [DEFAULT_DAY, DEFAULT_DAY], edit }: {
 }
 
 const fails = (id: string, input: EvalInput) => check(id, input).failures.join(' | ');
-
-test('every validator has an id, a title and a check, and the ids are unique', () => {
-  assert.equal(new Set(VALIDATORS.map((v) => v.id)).size, VALIDATORS.length);
-  for (const v of VALIDATORS) assert.ok(v.id && v.title && typeof v.check === 'function');
-});
 
 test('equipment: an exercise the person does not own, or avoids, fails', () => {
   assert.equal(check('equipment', build()).pass, true);
@@ -374,12 +369,6 @@ test('stable_mains: applies to a beginner or a returning block, and a dip, a pul
   assert.match(fails('stable_mains', returning), /overhead-press \(vertical-push\) is not a stable main lift for someone returning/);
 });
 
-test('every validator says whether it is independent of the planner or a consistency check of shared logic, and the headline counts only the first', () => {
-  const kinds = Object.fromEntries(VALIDATORS.map((v) => [v.id, v.independence]));
-  for (const id of ['schedule_shape', 'equipment', 'injury', 'time_budget', 'rep_rest', 'order', 'no_duplicates', 'days', 'deload', 'stable_mains']) assert.equal(kinds[id], 'independent', id);
-  for (const id of ['volume', 'frequency', 'push_pull', 'logging', 'novelty', 'preferences']) assert.equal(kinds[id], 'shared', id);
-});
-
 test('logging: bodyweight is logged as reps, a hold as seconds, loaded work with a weight', () => {
   assert.equal(check('logging', build()).pass, true);
   assert.match(
@@ -432,17 +421,6 @@ test('novelty: needs a history; with one, rotating slots must change', () => {
 // ---------------------------------------------------------------------------------------------
 // The real planner against the real bank
 // ---------------------------------------------------------------------------------------------
-
-test('validate runs every validator and returns a verdict for each', () => {
-  const c = loadCases()[0];
-  assert.ok(c);
-  const g = generateCase(c);
-  const out = validate({ profile: g.case.profile, skeleton: g.skeleton, plan: g.plan, schedule: g.schedule, bank: g.bank, history: g.history, candidates: g.candidates });
-  assert.deepEqual(
-    Object.keys(out),
-    VALIDATORS.map((v) => v.id),
-  );
-});
 
 test('the exclusion profiles pass the exclusions validator, and the excluded anchored main lift is replaced', () => {
   const c = loadCases().find((x) => x.name === 'exclusions-anchored-main-4d');

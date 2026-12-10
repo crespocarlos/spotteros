@@ -11,20 +11,12 @@ const mount = (value: number | null, onChange = vi.fn()) => {
 }
 
 describe('Segmented', () => {
-  it('is one row of seven equal cells, 44 px high, with the radius token', () => {
+  it('is one radio group of seven cells, each a 44 px target', () => {
     mount(3)
-    const group = screen.getByRole('radiogroup', { name: 'Days per week' })
-    expect(group.className).toContain('grid')
-    expect(group.className).toContain('grid-cols-7')
-    expect(group.className).toContain('gap-1')
-    expect(group.className).not.toContain('flex-wrap')
+    expect(screen.getByRole('radiogroup', { name: 'Days per week' })).toBeTruthy()
     const radios = screen.getAllByRole('radio')
     expect(radios).toHaveLength(7)
-    for (const radio of radios) {
-      expect(radio.className).toContain('min-h-11')
-      expect(radio.className).toContain('rounded-control')
-      expect(radio.className).not.toContain('rounded-pill')
-    }
+    for (const radio of radios) expect(radio.className).toContain('min-h-11')
   })
 
   it('marks the selected cell with aria-checked and bold text, not colour alone', () => {

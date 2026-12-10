@@ -16,14 +16,11 @@ test('the same failure under a scope warns once; a different message under the s
   logger.warn('scope-a')
   logger.warn('scope-a')
   assert.equal(warn.mock.callCount(), 3)
-})
-
-test('messages are told apart by their first 80 characters only', () => {
-  const warn = mock.method(console, 'warn', () => undefined)
+  // Messages are told apart by their first 80 characters only.
   const head = 'h'.repeat(80)
   logger.warn('scope-b', new Error(`${head} tail one`))
   logger.warn('scope-b', new Error(`${head} tail two`))
-  assert.equal(warn.mock.callCount(), 1)
+  assert.equal(warn.mock.callCount(), 4)
 })
 
 test('error warns and hands the failure to the registered reporter, every time', () => {

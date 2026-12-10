@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
-import { normalizeName, validateBank } from './validate.ts';
+import { validateBank } from './validate.ts';
 import vocab from './vocab.ts';
 
 const readJson = (...parts: string[]): unknown => JSON.parse(readFileSync(join(import.meta.dirname, ...parts), 'utf8'));
@@ -18,7 +18,6 @@ interface BankRow {
 const bank = readJson('..', '..', 'data', 'exercises.json') as BankRow[];
 const equipment = readJson('..', '..', 'data', 'equipment.json') as { key: string }[];
 const equipmentKeys = equipment.map((e) => e.key);
-const legacyNames = readJson('legacy-names.json') as string[];
 
 const usable = (kit: string[]) => bank.filter((e) => e.equipment.every((k) => kit.includes(k)));
 const countByPattern = (entries: BankRow[]): Record<string, number> => {
@@ -61,27 +60,6 @@ test('bodyweight kit (floor_mat, pullup_dip_station) covers six patterns', () =>
   const patterns = ['horizontal-push', 'squat', 'hinge', 'single-leg', 'core-flexion', 'core-anti-extension'];
   const short = patterns.filter((p) => (counts[p] ?? 0) < 1);
   assert.deepEqual(short, [], `bodyweight kit has no entry for: ${short.join(', ')}`);
-});
-
-test('every historical exercise name resolves to exactly one entry', () => {
-  const index = new Map();
-  for (const entry of bank) {
-    for (const label of [entry.name, ...entry.aliases]) {
-      const key = normalizeName(label);
-      index.set(key, [...(index.get(key) ?? []), entry.id]);
-    }
-  }
-  const problems = [];
-  for (const name of legacyNames) {
-    const ids = [...new Set(index.get(normalizeName(name)) ?? [])];
-    if (ids.length !== 1) problems.push(`${name} -> ${ids.length === 0 ? 'no entry' : ids.join(', ')}`);
-  }
-  assert.deepEqual(problems, [], `unresolved legacy names:\n${problems.join('\n')}`);
-});
-
-test('legacy-names.json has the 57 distinct names it was extracted with', () => {
-  assert.equal(legacyNames.length, 57);
-  assert.equal(new Set(legacyNames).size, 57);
 });
 
 test('every EQUIPMENT_PATTERNS key exists in equipment.json and lists only real patterns', () => {

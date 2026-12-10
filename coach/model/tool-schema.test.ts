@@ -127,6 +127,8 @@ test('duplicate, out-of-range and missing day indices', () => {
 });
 
 test('wrong types', () => {
+  const all = checkToolInput({}, candidates);
+  assert.ok(all.length > 0 && all.every((x) => x.rule === 'schema' && x.severity === 'hard'), 'every violation is a hard schema violation');
   assert.match(rules('text').join(), /not an object/);
   assert.match(rules(null).join(), /not an object/);
   assert.match(rules({ ...good(), days: 'none' }).join(), /days must be an array/);
@@ -186,11 +188,6 @@ test('choices has no required list when nothing is asked', () => {
   assert.ok(!('required' in choices));
   assert.deepEqual(choices.properties, {});
   assert.deepEqual(checkToolInput({ days: [{ index: 0, coach_brief: 'x' }], choices: {}, coach_note: 'n', flags: [] }, only), []);
-});
-
-test('every violation is a hard schema violation', () => {
-  const v = checkToolInput({}, candidates);
-  assert.ok(v.length > 0 && v.every((x) => x.rule === 'schema' && x.severity === 'hard'));
 });
 
 test('sanitizeText keeps comparisons and ratios, and only removes tag-shaped text', () => {

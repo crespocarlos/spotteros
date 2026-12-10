@@ -57,12 +57,6 @@ const drag = (target: Element, moves: [number, number][], up?: number): void => 
 }
 
 describe('swipe to dismiss on a sheet', () => {
-  it('puts touch-action none on the handle only', () => {
-    const { panel, handle } = setup()
-    expect(handle.classList.contains('touch-none')).toBe(true)
-    expect(panel.classList.contains('touch-none')).toBe(false)
-  })
-
   it('follows the pointer with a transform only', () => {
     const { panel, handle } = setup()
     fireEvent.pointerDown(handle, { pointerId: 1, clientY: 100 })

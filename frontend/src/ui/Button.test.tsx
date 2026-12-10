@@ -20,23 +20,12 @@ describe('Button', () => {
     expect(screen.getByRole('button').className).toContain('w-full')
   })
 
-  it('has primary, secondary, ghost, danger and success looks', () => {
-    const looks = new Set<string>()
-    for (const variant of ['primary', 'secondary', 'ghost', 'danger', 'success'] as const) {
-      const { unmount } = render(<Button variant={variant}>Go</Button>)
-      looks.add(screen.getByRole('button').className)
-      unmount()
-    }
-    expect(looks.size).toBe(5)
-    render(<Button>Go</Button>)
-    expect(screen.getByRole('button').className).toContain('bg-accent')
-  })
-
   it('is a button that does not submit unless told to, and calls onClick', () => {
     const onClick = vi.fn()
     render(<Button onClick={onClick}>Go</Button>)
     const button = screen.getByRole('button') as HTMLButtonElement
     expect(button.type).toBe('button')
+    expect(button.hasAttribute('aria-busy')).toBe(false)
     fireEvent.click(button)
     expect(onClick).toHaveBeenCalledTimes(1)
   })
@@ -61,10 +50,5 @@ describe('Button', () => {
     expect(button.getAttribute('aria-busy')).toBe('true')
     expect(container.querySelector('[aria-hidden="true"].animate-spin')).not.toBeNull()
     expect(screen.getByText('Saving…')).toBeTruthy()
-  })
-
-  it('is not busy when idle', () => {
-    render(<Button>Go</Button>)
-    expect(screen.getByRole('button').hasAttribute('aria-busy')).toBe(false)
   })
 })

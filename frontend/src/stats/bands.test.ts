@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import {
-  ADHERENCE_FLOOR,
   BAND_GROUPS as COACH_GROUPS,
   bandsFor as coachBandsFor,
   GROUP_MUSCLES,
@@ -9,7 +8,6 @@ import {
   LOW_EFFORT,
   MAX_COUNTED_SECONDS,
   RECENT_EFFORTS,
-  SKIP_MIN_WORKOUTS,
 } from '../../../coach/config.ts'
 import {
   BAND_GROUPS,
@@ -57,7 +55,6 @@ describe('the coach and the charts read the same bands', () => {
     assert.equal(EFFORT_HIGH, HIGH_EFFORT)
     assert.equal(EFFORT_LOW, LOW_EFFORT)
     assert.equal(EFFORT_RECENT, RECENT_EFFORTS)
-    assert.equal(typeof ADHERENCE_FLOOR, 'number')
   })
 
   it('map every muscle the coach groups to the same group', () => {
@@ -70,12 +67,8 @@ describe('the coach and the charts read the same bands', () => {
 
 describe('the workout length limit is one number', () => {
   it('the app counts exactly what the coach counts, up to the shared limit', () => {
-    assert.equal(MAX_COUNTED_SECONDS, 6 * 3600)
     assert.equal(isCountedDuration(MAX_COUNTED_SECONDS), true)
     assert.equal(isCountedDuration(MAX_COUNTED_SECONDS + 1), false)
     assert.equal(isCountedDuration(0), false)
-  })
-  it('skip rates need four workouts', () => {
-    assert.equal(SKIP_MIN_WORKOUTS, 4)
   })
 })

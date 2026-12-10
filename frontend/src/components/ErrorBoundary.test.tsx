@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/preact'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { logger, setErrorReporter } from '../logger'
+import { setErrorReporter } from '../logger'
 import { ErrorBoundary } from './ErrorBoundary'
 
 const signOut = vi.fn()
@@ -96,18 +96,5 @@ describe('the error boundary', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Yes, sign out and clear this device' }))
     await waitFor(() => expect(reload).toHaveBeenCalled())
     vi.unstubAllGlobals()
-  })
-})
-
-describe('the logger', () => {
-  it('warns once per scope and reports only errors', () => {
-    const reported = vi.fn()
-    setErrorReporter(reported)
-    logger.warn('scope-a', new Error('x'))
-    logger.warn('scope-a', new Error('x'))
-    expect(console.warn).toHaveBeenCalledTimes(1)
-    expect(reported).not.toHaveBeenCalled()
-    logger.error('scope-b', new Error('y'))
-    expect(reported).toHaveBeenCalledWith('scope-b', expect.any(Error))
   })
 })

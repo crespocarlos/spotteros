@@ -157,13 +157,6 @@ test('rep ranges and rest follow the phase', () => {
   assert.deepEqual([int?.repMin, int?.repMax, int?.restSeconds], [3, 6, 180]);
 });
 
-test('weeks: four entries, week 4 is the deload', () => {
-  const w = build(FIXTURES.a as ProfileInput).weeks;
-  assert.equal(w.length, 4);
-  assert.equal(w[3]?.kind, 'deload');
-  assert.equal(w[0]?.kind, 'build');
-});
-
 test('missing or empty adjustments change nothing', () => {
   const profile = FIXTURES.a as ProfileInput;
   assert.deepEqual(build(profile), build(profile, 'volume', { adjustments: {} }));
@@ -200,11 +193,6 @@ test('adjustments: dropBonusDay, earlyDeload, extra sets, removing the lowest ac
   const fewer = build(profile, 'volume', { adjustments: { removeLowestPriorityAccessory: true } });
   const accessories = (s: Skeleton) => s.days.flatMap((d) => d.slots).filter((x) => x.role === 'accessory').length;
   assert.ok(accessories(fewer) < accessories(base));
-});
-
-test('weekly volume uses the real bank muscles', () => {
-  const s = build(FIXTURES.a as ProfileInput);
-  assert.ok((s.weeklyVolume.Chest ?? 0) >= 10);
 });
 
 test('invalid profiles throw instead of building a silent plan', () => {

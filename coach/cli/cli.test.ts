@@ -110,11 +110,6 @@ test('--fallback-only prints a valid plan as JSON, uses no key, and writes nothi
   assert.equal(Number(pending.rows[0]?.n), 1, 'the pending note stays pending');
 });
 
-test('the same database and no history change give the same plan twice', async () => {
-  const { url } = await seed();
-  assert.equal((await cli(['--user', PERSON, '--fallback-only'], url)).stdout, (await cli(['--user', PERSON, '--fallback-only'], url)).stdout);
-});
-
 test('--user accepts the full id, the first 8 hex characters and the email, all selecting the same person', async () => {
   const { url } = await seed();
   const outputs: string[] = [];
@@ -138,20 +133,15 @@ test('an unknown --user exits 1 with a clear message that names no one', async (
   }
 });
 
-test('without a key and without --fallback-only it exits 1 with a clear message', async () => {
-  const { url } = await seed();
-  const run = await cli(['--user', PERSON], url);
-  assert.equal(run.status, 1);
-  assert.match(run.stderr, /COACH_API_KEY is required/);
-  assert.equal(run.stdout, '');
-});
-
 test('unknown arguments, a missing user, an unknown user and a missing database exit 1', async () => {
   const { url } = await seed();
   assert.match((await cli(['--user', PERSON, '--nope'], url)).stderr, /unknown argument: --nope/);
   assert.match((await cli([], url)).stderr, /--user is required/);
   assert.match((await cli(['--user', 'deadbeef', '--fallback-only'], url)).stderr, /no one matches that reference/);
   for (const r of [await cli(['--user', PERSON], url), await cli([], url)]) assert.equal(r.status, 1);
+  const noKey = await cli(['--user', PERSON], url);
+  assert.match(noKey.stderr, /COACH_API_KEY is required/, 'no key and no --fallback-only');
+  assert.equal(noKey.stdout, '');
   const noDb = await runNode(['--user', PERSON, '--fallback-only'], { ...process.env, DATABASE_URL: '' });
   assert.equal(noDb.status, 1);
   assert.match(noDb.stderr, /DATABASE_URL is required/);

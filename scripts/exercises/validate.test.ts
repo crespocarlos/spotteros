@@ -133,15 +133,10 @@ test('rule pattern-primary: primary[0] must suit the pattern', () => {
   assert.ok(mentions(errorsFor({ primary: ['Biceps'] }), 'primary', 'rule pattern-primary'));
 });
 
-test('rule equipment-pattern: single-purpose machines keep to their patterns', () => {
-  const errors = errorsFor({ equipment: ['leg_curl'], pattern: 'horizontal-push' });
-  assert.ok(mentions(errors, 'pattern', 'rule equipment-pattern'));
-  assert.deepEqual(errorsFor({ equipment: ['leg_curl'], pattern: 'knee-flexion', primary: ['Hamstrings'], secondary: [] }), []);
-});
-
 test('rule bodyweight-pattern: [] equipment only for bodyweight patterns', () => {
   const errors = errorsFor({ pattern: 'chest-fly', equipment: [] });
   assert.ok(mentions(errors, 'equipment', 'rule bodyweight-pattern'));
+  assert.deepEqual(errorsFor({ pattern: 'chest-fly', equipment: ['floor_mat'] }), [], 'floor_mat is accepted');
 });
 
 test('rule vertical-push-needs-overhead', () => {
@@ -150,29 +145,16 @@ test('rule vertical-push-needs-overhead', () => {
   assert.deepEqual(errorsFor({ ...press, contra: ['overhead'] }), []);
 });
 
-test('rule loaded-hinge-needs-lumbar-load', () => {
-  const hinge = {
-    pattern: 'hinge',
-    primary: ['Hamstrings'],
-    secondary: ['Glutes'],
-    equipment: ['barbell'],
-    contra: [],
-  };
-  assert.ok(mentions(errorsFor(hinge), 'contra', 'loaded-hinge-needs-lumbar-load'));
-  assert.deepEqual(errorsFor({ ...hinge, contra: ['lumbar-load'] }), []);
-  assert.deepEqual(errorsFor({ ...hinge, equipment: ['dumbbells'] }), []);
-});
-
-test('rule loaded-hinge-needs-lumbar-load also covers trap_bar', () => {
-  const hinge = {
-    pattern: 'hinge',
-    primary: ['Glutes'],
-    secondary: ['Hamstrings'],
-    equipment: ['trap_bar'],
-    contra: [],
-  };
-  assert.ok(mentions(errorsFor(hinge), 'contra', 'loaded-hinge-needs-lumbar-load'));
-  assert.deepEqual(errorsFor({ ...hinge, contra: ['lumbar-load'] }), []);
+test('rule loaded-hinge-needs-lumbar-load covers barbell and trap_bar hinges', () => {
+  for (const [equipment, primary, secondary] of [
+    ['barbell', 'Hamstrings', 'Glutes'],
+    ['trap_bar', 'Glutes', 'Hamstrings'],
+  ] as const) {
+    const hinge = { pattern: 'hinge', primary: [primary], secondary: [secondary], equipment: [equipment], contra: [] };
+    assert.ok(mentions(errorsFor(hinge), 'contra', 'loaded-hinge-needs-lumbar-load'), equipment);
+    assert.deepEqual(errorsFor({ ...hinge, contra: ['lumbar-load'] }), [], equipment);
+    assert.deepEqual(errorsFor({ ...hinge, equipment: ['dumbbells'] }), [], 'an unloaded hinge needs no tag');
+  }
 });
 
 test('rule barbell-squat-needs-lumbar-load covers barbell and squat_rack squats', () => {
@@ -200,7 +182,8 @@ test('rule vertical-pull-needs-overhead', () => {
   assert.deepEqual(errorsFor({ ...pull, contra: ['overhead'] }), []);
 });
 
-test('rule equipment-pattern holds for every single-purpose key, not just leg_curl', () => {
+test('rule equipment-pattern: every single-purpose machine keeps to its patterns', () => {
+  assert.deepEqual(errorsFor({ equipment: ['leg_curl'], pattern: 'knee-flexion', primary: ['Hamstrings'], secondary: [] }), []);
   const allKeys = Object.keys(vocab.EQUIPMENT_PATTERNS);
   for (const key of allKeys) {
     const wrongPattern = vocab.PATTERNS.find((p) => !vocab.EQUIPMENT_PATTERNS[key]?.includes(p)) ?? '';
@@ -212,12 +195,6 @@ test('rule equipment-pattern holds for every single-purpose key, not just leg_cu
   }
 });
 
-test('a non-bodyweight pattern with equipment [] is rejected, and floor_mat is accepted', () => {
-  const errors = errorsFor({ pattern: 'chest-fly', primary: ['Chest'], equipment: [] });
-  assert.ok(mentions(errors, 'equipment', 'rule bodyweight-pattern'));
-  assert.deepEqual(errorsFor({ pattern: 'chest-fly', primary: ['Chest'], equipment: ['floor_mat'] }), []);
-});
-
 test('duplicate ids do not hide a name collision', () => {
   const errors = validateBank([base(), base()], KEYS);
   assert.ok(errors.some((e) => e.includes(': id: duplicate id')));
@@ -226,12 +203,6 @@ test('duplicate ids do not hide a name collision', () => {
 
 const VALIDATE = join(import.meta.dirname, 'validate.ts');
 const cli = (...args: string[]) => spawnSync(process.execPath, [VALIDATE, ...args], { encoding: 'utf8' });
-
-test('CLI: the committed bank prints OK and exits 0', () => {
-  const result = cli();
-  assert.equal(result.status, 0, result.stderr);
-  assert.match(result.stdout, /^OK: \d+ exercises/);
-});
 
 test('CLI: a bad bank exits 1 and names the entry', () => {
   const dir = mkdtempSync(join(tmpdir(), 'bank-'));

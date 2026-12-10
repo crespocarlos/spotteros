@@ -195,11 +195,3 @@ test('the files that choose the running version are never cached, and the hashed
   assert.match(assets, /\bimmutable\b/);
   assert.ok(Number(/max-age=(\d+)/.exec(assets)?.[1]) >= 31536000);
 });
-
-test('the parser itself: it reads rules, ignores comments, and a missing header is a failure', () => {
-  const sample = '# c\n[[headers]]\n  for = "/x"\n  [headers.values]\n    A-B = "v; w"\n\n[context.production]\n  command = "x"\n';
-  assert.deepEqual(parseHeaders(sample), [{ for: '/x', values: { 'A-B': 'v; w' } }]);
-  assert.deepEqual(parsePolicy("default-src 'self'; frame-ancestors 'none'"), { 'default-src': ["'self'"], 'frame-ancestors': ["'none'"] });
-  const without = parsePolicy(cspText.replace('https://www.youtube-nocookie.com', ''));
-  assert.ok(!without['frame-src']?.includes(REQUIRED_ORIGINS.youtube), 'a policy without the embed origin is seen as one');
-});

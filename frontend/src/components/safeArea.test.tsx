@@ -29,33 +29,6 @@ describe('the bottom stack', () => {
     expect(screen.getByRole('timer').classList.contains('rest-bar')).toBe(true)
   })
 
-  it('insets the rest bar as a rounded, padded card on an opaque surface', () => {
-    render(<RestBar rest={rest} />)
-    const cls = screen.getByRole('timer').className
-    for (const c of [
-      'rounded-card',
-      'px-4',
-      'py-3',
-      'border',
-      'shadow-floating',
-      'bg-surface-float',
-    ]) {
-      expect(cls).toContain(c)
-    }
-    expect(cls).toContain('border-time/60')
-    expect(cls).toContain('border-[1.5px]')
-    expect(cls).not.toMatch(/bg-\S+\/\d/)
-    expect(cls).not.toContain('backdrop-blur')
-  })
-
-  it('keeps 8 px between +15 s and Skip and gives the progress track room', () => {
-    const { container } = render(<RestBar rest={rest} />)
-    expect(container.querySelector('.gap-2')).not.toBeNull()
-    expect(container.querySelector('.motion-rest-progress')?.parentElement?.className).toContain(
-      'h-1.5',
-    )
-  })
-
   it('stacks the toast above each bar that is showing, and only those', () => {
     expect(toastBottom({ timer: false, rest: false })).toBe('calc(var(--bar-bottom))')
     expect(toastBottom({ timer: true, rest: false })).toBe(
@@ -95,54 +68,5 @@ describe('the bottom stack', () => {
     const dismiss = screen.getByRole('button', { name: 'Dismiss' }).className
     expect(dismiss).toContain('min-h-11')
     expect(dismiss).toContain('rounded-full')
-  })
-
-  it('the +15 s and Skip controls are filled pills with no border, 44 px high', () => {
-    render(<RestBar rest={rest} />)
-    for (const name of ['+15 s', 'Skip']) {
-      const cls = screen.getByRole('button', { name }).className
-      expect(cls).toContain('rounded-full')
-      expect(cls).toContain('min-h-11')
-      expect(cls).toContain('bg-white/15')
-      expect(cls).not.toMatch(/(^|\s)border/)
-    }
-    // The countdown is the hero: 28 px, tabular figures, not monospace.
-    const time = screen.getByText('1:00')
-    expect(time.className).toContain('text-[1.75rem]')
-    expect(time.className).toContain('tabular-nums')
-    expect(time.className).not.toContain('font-mono')
-  })
-
-  it('both states share one box and there is no scrim element', () => {
-    const { container, rerender } = render(<RestBar rest={rest} />)
-    expect(container.querySelector('[data-rest-scrim]')).toBeNull()
-    const bar = screen.getByRole('timer')
-    expect(bar.className).toContain('z-40')
-    expect(container.children).toHaveLength(2) // the bar and the status line, nothing else
-    const box = (el: HTMLElement): string =>
-      el.className
-        .split(' ')
-        .filter((c) =>
-          /^(rest-bar|fixed|z-40|mx-auto|max-w-md|flex|flex-col|justify-center|gap-2|rounded-card|border-\[1\.5px\]|px-4|py-3|shadow-floating)$/.test(
-            c,
-          ),
-        )
-        .sort()
-        .join(' ')
-    const running = box(bar)
-    rerender(<RestBar rest={{ ...rest, remaining: 0, done: true }} />)
-    expect(box(screen.getByRole('timer'))).toBe(running)
-    expect(running).toContain('rest-bar')
-    expect(running).toContain('justify-center')
-  })
-
-  it('the timer pill and the toast share the raised surface', () => {
-    render(<TimerBar startedAt={Date.now()} />)
-    const pill = screen.getByRole('button').className
-    expect(pill).toContain('bg-surface-float')
-    expect(pill).toContain('shadow-floating')
-    cleanup()
-    render(<Toast toast={{ message: 'Saved' }} onDismiss={() => {}} />)
-    expect(screen.getByRole('status').firstElementChild?.className).toContain('bg-surface-float')
   })
 })

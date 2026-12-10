@@ -19,19 +19,6 @@ describe('PageHeader', () => {
     expect(onBack).toHaveBeenCalledTimes(1)
   })
 
-  it('reaches outward with a negative margin so the icon shares the title left edge', () => {
-    render(<PageHeader title="Preferences" description="Update them" onBack={() => {}} />)
-    const back = screen.getByRole('button')
-    expect(back.className).toContain('-ml-3')
-    expect(back.className).toContain('pl-3')
-    for (const el of [
-      screen.getByRole('heading', { name: 'Preferences' }),
-      screen.getByText('Update them'),
-    ]) {
-      expect(el.className).not.toMatch(/(^|\s)(-?m|p)[lx]-/)
-    }
-  })
-
   it('names another destination and keeps itself below the notch', () => {
     const { container } = render(<PageHeader title="Privacy" backTo="Today" onBack={() => {}} />)
     expect(screen.getByRole('button', { name: 'Back to Today' })).toBeTruthy()

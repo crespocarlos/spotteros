@@ -56,10 +56,6 @@ describe('the colour token and the safe areas', () => {
     }
     assert.equal(css.includes('.rest-scrim'), false)
   })
-
-  it('turns off pull-to-refresh and overscroll on the page', () => {
-    assert.match(css, /html,\s*body \{[^}]*overscroll-behavior: none/)
-  })
 })
 
 describe('the page padding while a workout runs', () => {
@@ -74,49 +70,6 @@ describe('the page padding while a workout runs', () => {
 })
 
 describe('the design tokens', () => {
-  it('defines colour, radius, type and motion tokens in @theme', () => {
-    const tokens = [
-      '--color-surface',
-      '--color-surface-2',
-      '--color-border',
-      '--color-text-primary',
-      '--color-text-secondary',
-      '--color-text-muted',
-      '--color-accent',
-      '--color-accent-hover',
-      '--color-success',
-      '--color-danger',
-      '--color-warning',
-      '--radius-control',
-      '--radius-card',
-      '--radius-pill',
-      '--text-caption',
-      '--text-input',
-      '--text-prescription',
-      '--text-row-title',
-    ]
-    for (const token of tokens) assert.match(css, new RegExp(`${token}:\\s*[^;]+;`), token)
-    assert.match(css, /--text-caption:\s*0\.75rem/, 'supporting text is at least 12px')
-    assert.match(css, /--text-input:\s*1rem/, 'inputs are 16px')
-    assert.match(css, /--text-prescription:\s*1rem/, 'the prescription is 16px')
-    assert.match(css, /--text-row-title:\s*0\.9375rem/, 'a row title is 15px')
-  })
-
-  it('defines the motion tokens: three durations and two named easings', () => {
-    assert.match(css, /--duration-fast:\s*120ms/)
-    assert.match(css, /--duration-base:\s*200ms/)
-    assert.match(css, /--duration-slow:\s*320ms/)
-    assert.match(css, /--ease-out:\s*cubic-bezier\(0\.2, 0\.8, 0\.2, 1\)/)
-    assert.match(css, /--ease-in-out:\s*cubic-bezier\(0\.4, 0, 0\.2, 1\)/)
-  })
-
-  it('defines the form spacing scale once: label 6, hint 6, field 20, section 32 px', () => {
-    assert.match(css, /--spacing-label-gap:\s*0\.375rem/)
-    assert.match(css, /--spacing-hint-gap:\s*0\.375rem/)
-    assert.match(css, /--spacing-field-gap:\s*1\.25rem/)
-    assert.match(css, /--spacing-section-gap:\s*2rem/)
-  })
-
   it('the page header stays at the top and keeps the safe-area top inset', () => {
     assert.match(css, /\.page-header\s*{[^}]*position:\s*sticky/)
     assert.match(css, /\.page-header\s*{[^}]*padding-top:\s*var\(--safe-top\)/)

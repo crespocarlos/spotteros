@@ -48,15 +48,9 @@ describe('useRoute', () => {
     render(<Probe />)
     act(() => api.setRoute('plan'))
     expect(start).toHaveBeenCalledTimes(1)
+    expect(api.route).toBe('plan')
     expect(fake.hash).toBe(routeHash('plan'))
     expect(fake.length).toBe(1)
-  })
-
-  it('still moves when the browser has no view transitions', () => {
-    render(<Probe />)
-    act(() => api.setRoute('progress'))
-    expect(api.route).toBe('progress')
-    expect(fake.hash).toBe('#/progress')
   })
 
   it('does not touch the history when asked for the route it is already on', () => {

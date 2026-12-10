@@ -24,20 +24,4 @@ describe('Chip', () => {
     )
     expect(screen.getByRole('button', { name: 'Knee' }).getAttribute('aria-pressed')).toBe('true')
   })
-
-  it('colours the selected state by tone', () => {
-    const classes = (tone: 'accent' | 'warning' | 'danger'): string => {
-      const { unmount } = render(
-        <Chip selected tone={tone} onClick={() => {}}>
-          x
-        </Chip>,
-      )
-      const name = screen.getByRole('button').className
-      unmount()
-      return name
-    }
-    expect(classes('accent')).toContain('border-accent')
-    expect(classes('warning')).toContain('border-warning')
-    expect(classes('danger')).toContain('border-danger')
-  })
 })

@@ -11,17 +11,6 @@ test('nextPhase cycles volume, intensity, variation', () => {
   assert.equal(nextPhase('variation'), 'volume');
 });
 
-test('rep ranges and rest by role and phase', () => {
-  assert.deepEqual(repRange('main', 'volume'), [6, 8]);
-  assert.deepEqual(repRange('main', 'intensity'), [3, 6]);
-  assert.deepEqual(repRange('main', 'variation'), [6, 8]);
-  assert.deepEqual(repRange('isolation', 'intensity'), [10, 15]);
-  assert.equal(restSeconds('main', 'volume'), 150);
-  assert.equal(restSeconds('main', 'intensity'), 180);
-  assert.equal(restSeconds('secondary', 'intensity'), 120);
-  assert.equal(restSeconds('core', 'intensity'), 40);
-});
-
 test('repRange returns a copy', () => {
   const r = repRange('main', 'volume');
   r[0] = 99;

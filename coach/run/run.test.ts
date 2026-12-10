@@ -28,13 +28,12 @@ test('a person with a schedule but no blocks is refused with the backfill comman
     new RegExp(`no imported blocks; run \`npm run backfill:blocks -- --user ${personOf('ana')} --dir <folder with their legacy history>\``),
   );
   assert.equal(Number((await db.query('SELECT COUNT(*) AS n FROM blocks')).rows[0]?.n), 0);
-});
 
-test('a person with only schedule_history and no blocks is refused too', async () => {
-  const db = await open();
-  await seedPerson(db, { name: 'ana', userId: USER, legacy: false });
-  await db.query("INSERT INTO schedule_history (user_id, content) VALUES ($1, '{}')", [USER]);
-  await assert.rejects(buildForUser(db, { personId: personIdOf('ana'), ...opts }), new RegExp(`backfill:blocks -- --user ${personOf('ana')}`));
+  // The same refusal when only schedule_history is left.
+  const db2 = await open();
+  await seedPerson(db2, { name: 'ana', userId: USER, legacy: false });
+  await db2.query("INSERT INTO schedule_history (user_id, content) VALUES ($1, '{}')", [USER]);
+  await assert.rejects(buildForUser(db2, { personId: personIdOf('ana'), ...opts }), new RegExp(`backfill:blocks -- --user ${personOf('ana')}`));
 });
 
 test('a brand-new person (no schedule, history or blocks) gets block 1', async () => {
