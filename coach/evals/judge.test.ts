@@ -21,6 +21,8 @@ test('the gate needs --judge, --yes-spend and a key in the environment, and neve
   assert.equal(judgeGate(on, KEY).ok, true);
   assert.match(judgeGate({ judge: false, yesSpend: true }, KEY).reason, /--judge/);
   assert.match(judgeGate({ judge: true, yesSpend: false }, KEY).reason, /--yes-spend/);
+  assert.match(judgeGate(on, { ...KEY, COACH_PROVIDER: 'openai-compatible' }).reason, /Anthropic-only/);
+  assert.equal(judgeGate(on, { ...KEY, COACH_PROVIDER: 'anthropic' }).ok, true);
   assert.match(judgeGate(on, {}).reason, /COACH_API_KEY must be set in the shell/);
   assert.match(judgeGate(on, { COACH_API_KEY: '   ' }).reason, /COACH_API_KEY/);
   assert.match(judgeGate(on, { ...KEY, CI: 'true' }).reason, /never runs in CI/);

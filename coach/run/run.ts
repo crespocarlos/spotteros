@@ -117,6 +117,7 @@ export async function buildForUser(
     fallbackOnly,
     model,
     client,
+    env = process.env,
     log = () => {},
     warn = log,
   }: {
@@ -126,6 +127,8 @@ export async function buildForUser(
     model: string;
     /** A model client to use instead of the one `COACH_PROVIDER` selects (tests). */
     client?: ModelClient | undefined;
+    /** Where `COACH_PROVIDER`, the key and the base URL are read from; a test passes its own so a developer's shell cannot change the result. */
+    env?: Record<string, string | undefined>;
     log?: (message: string) => void;
     /** Where a fallback is reported (warn level); defaults to `log`. */
     warn?: (message: string) => void;
@@ -239,7 +242,7 @@ export async function buildForUser(
     };
   }
 
-  const problem = client ? null : modelSetupProblem(process.env, model);
+  const problem = client ? null : modelSetupProblem(env, model);
   if (problem) throw new Error(problem);
   log(`asking ${model}`);
   const generated = await generateBlock({
@@ -254,7 +257,7 @@ export async function buildForUser(
       facts.setHistory,
       Object.values(prepared.candidates).flatMap((list) => list.map((c) => c.id)),
     ),
-    client: client ?? createModelClient(process.env, model),
+    client: client ?? createModelClient(env, model),
     model,
     seed,
     preferences,

@@ -1,7 +1,7 @@
 import { createDb } from '../../lib/db/client.ts';
 import { loadLocalEnv } from '../../lib/env/load-env.ts';
 import { resolveUser, shortId } from '../../lib/identity/resolve.ts';
-import { defaultModelOf, modelSetupProblem } from '../model/provider.ts';
+import { defaultModelOf, modelSetupProblem, providerOf } from '../model/provider.ts';
 import { buildForUser } from '../run/run.ts';
 import type { Db, Plan, Skeleton } from '../types.ts';
 
@@ -46,6 +46,11 @@ function describePlan(skeleton: Skeleton, plan: Plan, names: Map<string, string>
 
 async function main(): Promise<void> {
   loadLocalEnv();
+  try {
+    providerOf(process.env);
+  } catch (error) {
+    fail((error as Error).message);
+  }
   const { user, fallbackOnly, model } = parseArgs(process.argv.slice(2));
   const url = process.env.DATABASE_URL;
   if (!url) fail('DATABASE_URL is required');

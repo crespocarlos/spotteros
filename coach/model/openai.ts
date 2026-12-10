@@ -36,7 +36,8 @@ export function openaiCompatibleClient({
         headers: { 'content-type': 'application/json', authorization: `Bearer ${apiKey}` },
         body: JSON.stringify({
           model,
-          max_tokens: maxTokens,
+          // `max_tokens` is rejected by OpenAI's current models; `max_completion_tokens` is the name they and most compatible servers accept.
+          max_completion_tokens: maxTokens,
           messages: [{ role: 'system', content: system }, ...messages],
           tools: [{ type: 'function', function: { name: tool.name, description: tool.description, parameters: tool.input_schema } }],
           tool_choice: 'auto',
@@ -45,7 +46,13 @@ export function openaiCompatibleClient({
       });
       const text = await response.text();
       if (!response.ok) throw Object.assign(new Error(`model API returned ${response.status}: ${text.slice(0, 300)}`), { status: response.status });
-      const reply = JSON.parse(text) as ChatCompletion;
+      let reply: ChatCompletion;
+      try {
+        reply = JSON.parse(text) as ChatCompletion;
+      } catch {
+        // A proxy's HTML page or a cut-off body: say what came back, so the cause is findable in the alert.
+        throw new Error(`model API returned a body that is not JSON: ${text.slice(0, 200)}`);
+      }
       const choice = reply.choices?.[0];
       const call = choice?.message?.tool_calls?.find((c) => c.function?.name === TOOL_NAME);
       let toolInput: unknown | null = null;
@@ -60,7 +67,8 @@ export function openaiCompatibleClient({
       return {
         toolInput,
         usage: { inputTokens: reply.usage?.prompt_tokens ?? 0, outputTokens: reply.usage?.completion_tokens ?? 0 },
-        stopReason: choice?.finish_reason ?? null,
+        // The interface speaks Anthropic's vocabulary: the generation loop answers a cut-off with "write shorter".
+        stopReason: choice?.finish_reason === 'length' ? 'max_tokens' : (choice?.finish_reason ?? null),
       };
     },
   };

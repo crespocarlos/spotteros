@@ -79,7 +79,7 @@ The deployment's own settings live in `instance/`: `spotter.config.json` (this d
 ## Environment variables
 
 ```
-COACH_API_KEY           # the model key, whatever the provider: coach:run and coach:generate (also a GitHub Actions secret); the judge eval uses it too
+COACH_API_KEY           # the model key, whatever the provider: coach:run and coach:generate (also a GitHub Actions secret); the judge eval (Anthropic-only, refuses when `COACH_PROVIDER` is another provider) needs an Anthropic key in it
 ENABLE_SCHEDULED        # repository variable: 'true' turns on the scheduled workflows (coach run, smoke, backup, video check); unset in a fresh fork
 COACH_MODEL             # optional: model for coach:generate (default claude-sonnet-5-5; required with COACH_PROVIDER=openai-compatible)
 COACH_PROVIDER          # optional: `anthropic` (default) or `openai-compatible` (then COACH_BASE_URL and COACH_MODEL too; docs/coach.md "Other providers"; `coach/model/provider.ts`)

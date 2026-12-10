@@ -67,7 +67,11 @@ export function diagnose(input: DoctorInput): Check[] {
     checks.push({ level: set ? 'ok' : 'warn', name, detail: set ? 'set' : `not set: ${consequence}` });
   }
   // The model key is one name for every provider.
-  const other = (input.env.COACH_PROVIDER ?? '').trim() === 'openai-compatible';
+  const provider = (input.env.COACH_PROVIDER ?? '').trim();
+  const other = provider === 'openai-compatible';
+  if (provider !== '' && provider !== 'anthropic' && !other) {
+    checks.push({ level: 'warn', name: 'COACH_PROVIDER', detail: 'must be anthropic or openai-compatible; every coach command stops on any other value (docs/coach.md)' });
+  }
   const hasKey = (input.env.COACH_API_KEY ?? '').trim() !== '';
   checks.push({
     level: hasKey ? 'ok' : 'warn',

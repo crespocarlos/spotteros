@@ -403,6 +403,10 @@ test('coach:run argument and environment errors exit 1 and write nothing', async
   const noKey = await runCli(['--all-expired'], url);
   assert.equal(noKey.status, 1);
   assert.match(noKey.stderr, /COACH_API_KEY is required/);
+  const typo = await runCli(['--all-expired'], url, { COACH_PROVIDER: 'openai' });
+  assert.equal(typo.status, 1);
+  assert.match(typo.stderr, /COACH_PROVIDER must be one of anthropic, openai-compatible/);
+  assert.ok(!/at .*\.ts:\d+/.test(typo.stderr), 'a message, not a stack');
   const noDb = await new Promise<{ status: number | null; stderr: string }>((resolve) => {
     const child = spawn('node', [RUN_CLI, '--all-expired', '--fallback-only'], { env: { ...process.env, DATABASE_URL: '' } });
     let stderr = '';

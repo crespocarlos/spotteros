@@ -38,6 +38,8 @@ test('the OpenAI-compatible request carries the system prompt, one function the 
     { role: 'user', content: 'hello' },
   ]);
   assert.equal(call.body.tool_choice, 'auto');
+  assert.equal(call.body.max_completion_tokens, 8192, 'the name current OpenAI models accept');
+  assert.equal('max_tokens' in call.body, false);
   assert.deepEqual(call.body.tools, [{ type: 'function', function: { name: 'submit_block', description: tool.description, parameters: tool.input_schema } }]);
   assert.deepEqual(reply, { toolInput: { ok: true }, usage: { inputTokens: 11, outputTokens: 7 }, stopReason: 'tool_calls' });
 });
@@ -47,6 +49,14 @@ test('an answer with no call, or arguments that are not JSON, is a null tool inp
   assert.equal((await openaiCompatibleClient({ apiKey: 'k', baseUrl: 'https://x', fetchImpl: none.fetchImpl }).createMessage(request)).toolInput, null);
   const broken = fake(200, answer('{"cut off'));
   assert.equal((await openaiCompatibleClient({ apiKey: 'k', baseUrl: 'https://x', fetchImpl: broken.fetchImpl }).createMessage(request)).toolInput, null);
+  const cut = fake(200, { choices: [{ finish_reason: 'length', message: {} }] });
+  assert.equal(
+    (await openaiCompatibleClient({ apiKey: 'k', baseUrl: 'https://x', fetchImpl: cut.fetchImpl }).createMessage(request)).stopReason,
+    'max_tokens',
+    'a cut-off answer is told "write shorter", not "call the tool"',
+  );
+  const html = fake(200, '<html>bad gateway</html>');
+  await assert.rejects(openaiCompatibleClient({ apiKey: 'k', baseUrl: 'https://x', fetchImpl: html.fetchImpl }).createMessage(request), /not JSON: <html>bad gateway/);
   const down = fake(429, 'slow down');
   await assert.rejects(openaiCompatibleClient({ apiKey: 'k', baseUrl: 'https://x', fetchImpl: down.fetchImpl }).createMessage(request), (e: Error & { status?: number }) => e.status === 429);
 });

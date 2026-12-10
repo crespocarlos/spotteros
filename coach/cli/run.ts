@@ -3,7 +3,7 @@ import { createDb } from '../../lib/db/client.ts';
 import { loadLocalEnv } from '../../lib/env/load-env.ts';
 import { resolveUser } from '../../lib/identity/resolve.ts';
 import { maxUsersPerRun } from '../config.ts';
-import { defaultModelOf, modelSetupProblem } from '../model/provider.ts';
+import { defaultModelOf, modelSetupProblem, providerOf } from '../model/provider.ts';
 import { buildAlert, onboardedWithoutSchedule, renderSummary, unknownZones } from '../run/alerts.ts';
 import type { Summary } from '../run/batch.ts';
 import { messageOf, runBatch } from '../run/batch.ts';
@@ -87,6 +87,11 @@ function writeOutputs(summary: Summary | null, ctx: { noSchedule?: string[]; bad
 
 async function main(): Promise<void> {
   loadLocalEnv();
+  try {
+    providerOf(process.env);
+  } catch (error) {
+    fail((error as Error).message);
+  }
   const args = parseArgs(process.argv.slice(2));
   outputs.summaryFile = args.summaryFile;
   outputs.alertFile = args.alertFile;

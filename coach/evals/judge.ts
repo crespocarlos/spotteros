@@ -69,6 +69,10 @@ export function judgeGate(options: Pick<Options, 'judge' | 'yesSpend'>, env: Rec
   if (env.CI || env.GITHUB_ACTIONS) return { ok: false, reason: 'the judge spends money and never runs in CI' };
   if (env.NODE_TEST_CONTEXT) return { ok: false, reason: 'the judge never runs inside a test' };
   if (!options.yesSpend) return { ok: false, reason: 'this run spends money: add --yes-spend after reading the estimate (run without it to see the estimate only)' };
+  // The judge is Anthropic-only: another provider's key in COACH_API_KEY must never be sent to Anthropic.
+  const provider = env.COACH_PROVIDER?.trim();
+  if (provider && provider !== 'anthropic')
+    return { ok: false, reason: `the judge is Anthropic-only and COACH_PROVIDER is "${provider}": run it with COACH_PROVIDER unset and an Anthropic key in COACH_API_KEY` };
   if (!env.COACH_API_KEY?.trim()) return { ok: false, reason: 'COACH_API_KEY must be set in the shell for this command (the repo .env is not read)' };
   return { ok: true, reason: '' };
 }
