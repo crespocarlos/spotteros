@@ -46,6 +46,82 @@
           "pattern": "^[^<>&\"\\u0000-\\u001f]+$"
         }
       }
+    },
+    "operator": {
+      "description": "Optional facts about this deployment that the privacy notice and the delete sheet state. Leave a key out to keep the template's fact. When a fact differs from the template's, or changes later, the build stops until noticeVersion and noticeDigest are set as its message says.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "description": {
+          "description": "Completes the sentence \"<name> is ...\" at the top of the notice. No full stop at the end.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160,
+          "pattern": "^[^<>&\"\\u0000-\\u001f]*[^<>&\"\\u0000-\\u001f.]$"
+        },
+        "model": {
+          "description": "Who runs the AI model that writes the blocks (the company COACH_PROVIDER sends people's answers to).",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "company": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 40,
+              "pattern": "^[^<>&\"\\u0000-\\u001f]+$"
+            },
+            "product": {
+              "description": "The model's product name, shown in brackets. Empty or absent with your own company: only the company is named.",
+              "type": "string",
+              "maxLength": 40,
+              "pattern": "^[^<>&\"\\u0000-\\u001f]*$"
+            }
+          }
+        },
+        "hosting": {
+          "description": "The company that serves the app.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "pattern": "^[^<>&\"\\u0000-\\u001f]+$"
+        },
+        "database": {
+          "description": "The company that hosts the database and the sign-in.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "pattern": "^[^<>&\"\\u0000-\\u001f]+$"
+        },
+        "mailProvider": {
+          "description": "The company that sends the sign-in email when custom SMTP is on. Empty: the database company's own mailer, and the notice says nothing more.",
+          "type": "string",
+          "maxLength": 40,
+          "pattern": "^[^<>&\"\\u0000-\\u001f]*$"
+        },
+        "backups": {
+          "description": "Your own encrypted weekly backup (backup.yml). With enabled false the notice and the delete sheet promise no backup of yours.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "retentionDays": {
+              "description": "How many days a backup copy is kept.",
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 3650
+            }
+          }
+        },
+        "noticeVersion": {
+          "description": "The month you last changed a fact above, as YYYY-MM. People who accepted an earlier version are asked to accept the notice again. Use a later month when this one is already in use.",
+          "type": "string",
+          "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+        },
+        "noticeDigest": {
+          "description": "The fingerprint of the facts noticeVersion was set for. The build prints the value to put here.",
+          "type": "string"
+        }
+      }
     }
   }
 }

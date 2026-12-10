@@ -58,6 +58,8 @@ Deployment settings live in `instance/` ([instance/README.md](instance/README.md
 
 - Brand: `loadBrand` in `frontend/brand-config.ts`, reached in the app as `brand` from `frontend/src/brand.ts`. Never write the product name as a literal in the app or e2e. Component tests use a fixed "Spotter" brand (`vitest.config.ts`) and may write it.
 - Theme: `loadTheme` in `frontend/theme-config.ts`; the `theme-tokens` plugin in `vite.config.ts` rewrites token values in `src/index.css` and checks contrast.
+- Operator facts (who runs the app, model company, host, database company, mail provider, backups): `loadOperator`/`parseOperator` in `frontend/operator-config.ts`, reached in the app as `operator` from `frontend/src/operator.ts` (a lazy chunk). The privacy notice and the delete sheet state them from there: never write a company name or a backup promise as a literal in the notice. Facts that changed stop the build until `operator.noticeVersion` and `operator.noticeDigest` are set.
+- Icons: `ensureIcons` in `scripts/icons.ts`, called by `vite.config.ts`, renders the icon set and favicon from `instance/logo.svg` (else the example) into the ignored `frontend/.generated/public/`, which is Vite's public directory. No icon is tracked. A new static file needs another home.
 - Node-run modules reached from `*.test.ts` import it with the `.ts` extension.
 
 ## Environment variables
@@ -93,7 +95,7 @@ The Netlify production command is `npm ci && npm run migrate && npm run build -w
 - **Coach and exercise bank.** [docs/coach.md](docs/coach.md), [docs/coach-quality.md](docs/coach-quality.md)
 - **Exercise options.** A swap is a `schedule_swaps` row applied on read; the saved schedule is never edited. [docs/ux/exercise-options.md](docs/ux/exercise-options.md)
 - **Exercise guidance.** [docs/guidance.md](docs/guidance.md), [docs/guidance-review.md](docs/guidance-review.md)
-- **Security, privacy, headers.** A new origin the app talks to goes into the `netlify.toml` CSP AND `lib/headers.test.ts`. Everyone accepts `TERMS_VERSION`. [docs/runbooks/csp.md](docs/runbooks/csp.md), [docs/runbooks/security.md](docs/runbooks/security.md), [docs/privacy-review.md](docs/privacy-review.md), [SECURITY.md](SECURITY.md)
+- **Security, privacy, headers.** A new origin the app talks to goes into the `netlify.toml` CSP AND `lib/headers.test.ts`. Everyone accepts `TERMS_VERSION` (the later of the template's and `operator.noticeVersion`). [docs/runbooks/csp.md](docs/runbooks/csp.md), [docs/runbooks/security.md](docs/runbooks/security.md), [docs/privacy-review.md](docs/privacy-review.md), [SECURITY.md](SECURITY.md)
 - **Phone browser tests.** [docs/e2e.md](docs/e2e.md)
 - **Automation and operations.** `generate-workout.yml` runs `coach:run --all-expired` daily. [docs/runbooks/README.md](docs/runbooks/README.md), [launch](docs/runbooks/launch.md), [model-down](docs/runbooks/model-down.md), [migrations](docs/runbooks/migrations.md), [restore](docs/runbooks/restore.md), [releases](docs/runbooks/releases.md)
 
@@ -107,7 +109,7 @@ The Netlify production command is `npm ci && npm run migrate && npm run build -w
 - `logger.error` also reports through the lazy `clientOps.ts` (`report_error`).
 - Every `ui/` component has a test. Charts are hand-built SVG, no chart library, each `role="img"` with `<title>`/`<desc>`.
 - Blocked and error screens are built on `StatusScreen`: one next step and an "Email support" `mailto:` from `utils/support.ts`.
-- `constants/copy.ts`: `TERMS_VERSION` is `YYYY-MM`; `DELETION_RETENTION` is the one backup sentence, tested against the notice, the delete sheet and docs/privacy-review.md.
+- `constants/copy.ts`: `TERMS_VERSION` is `YYYY-MM` (what `accept_terms` stores and compares as text); `termsText.test.tsx` asks for a `TEMPLATE_TERMS_VERSION` bump or a new hash when the template's notice wording changes. `DELETION_RETENTION` (`frontend/src/operator.ts`) is the one backup sentence, in the notice and the delete sheet; it promises the owner's backup only when `operator.backups.enabled`.
 - The YouTube embed is `youtube-nocookie.com`, tap to play; `utils/youtube.ts` accepts only https YouTube hosts.
 - `exerciseApi.ts` reaches tables through `data.query`, `accountApi.ts` through `data.rpc`; both are lazy chunks. `utils/applySwaps.ts` runs in the entry.
 - `release.ts`, `purge.ts` and `admin.ts grant|revoke` are a dry run unless `--yes`; they print the database host first.

@@ -102,7 +102,7 @@ The key is `COACH_API_KEY` for every provider. In GitHub Actions set the secret 
 
 The pools, validators, retry loop and fallback do not change. A model that names an exercise outside the list, sends non-JSON arguments or skips the call is rejected and retried like any bad answer. Plan quality does change: the prompt was tuned on Claude, so compare a few `coach:generate` dry runs by eye before trusting another model. A model with no entry in `coach/model/prices.ts` shows cost "unknown". A server that returns no `usage` shows zero tokens and $0.
 
-**Privacy.** With another provider, invited people send their training answers and notes to that provider, not to Anthropic. The privacy notice (`frontend/src/content/privacy.ts`) names Anthropic: change it, and `TERMS_VERSION`, before you switch.
+**Privacy.** With another provider, invited people send their training answers and notes to that provider, not to Anthropic. The privacy notice names the company in `operator.model.company` of `instance/spotter.config.json` (Anthropic by default). Before you switch, set it and `operator.model.product` to your provider ([instance/README.md](../instance/README.md)): the build then asks for `operator.noticeVersion`, and people accept the notice again on their next visit. No tracked file changes. `npm run doctor` fails when `COACH_PROVIDER` is not `anthropic` and the notice still names Anthropic; it sees only variables set where it runs, not a repository variable.
 
 ## Saving a block
 

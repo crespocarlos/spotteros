@@ -1,4 +1,5 @@
 import { existsSync, readFileSync } from 'node:fs'
+import { type OperatorConfig, parseOperator } from './operator-config.ts'
 import { parseTheme, type Theme } from './theme-config.ts'
 
 // The deployment's own name, read at build time from `instance/spotter.config.json` (or the example beside it)
@@ -35,7 +36,7 @@ export function parseBrand(raw: unknown): Brand {
   }
   const root = raw as Record<string, unknown>
   for (const key of Object.keys(root)) {
-    if (key !== '$schema' && key !== 'brand' && key !== 'theme')
+    if (key !== '$schema' && key !== 'brand' && key !== 'theme' && key !== 'operator')
       throw new Error(`instance config: unknown key "${key}"`)
   }
   const brand = root.brand
@@ -73,4 +74,11 @@ export function loadTheme(dir: URL): Theme {
   const raw = readConfig(dir)
   parseBrand(raw) // the file's shape (root keys, brand) is checked in one place
   return parseTheme((raw as Record<string, unknown>).theme)
+}
+
+/** The operator facts of the same file; an absent `operator` keeps the template's facts. */
+export function loadOperator(dir: URL): OperatorConfig {
+  const raw = readConfig(dir)
+  parseBrand(raw)
+  return parseOperator((raw as Record<string, unknown>).operator)
 }

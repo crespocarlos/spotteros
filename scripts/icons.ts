@@ -1,24 +1,31 @@
 #!/usr/bin/env node
 /**
- * Writes the app's icons (the home-screen set, the iOS touch icons and favicon.ico) from one logo.
+ * Renders the app's icons (the home-screen set, the iOS touch icons and favicon.ico) from one logo.
  *
  *   npm run icons                 # reads instance/logo.svg, else instance/logo.example.svg
+ *
+ * The icons are a build product: `frontend/vite.config.ts` calls `ensureIcons` when the dev server starts and
+ * when the app is built, and serves the folder as its public directory. The folder is ignored by git, so a
+ * deployment's logo never changes a tracked file. Nothing is rendered when the logo, the accent and this file
+ * are the ones the folder was rendered from; `npm run icons` renders regardless.
  *
  * The logo is a square SVG (a `viewBox` with equal width and height) that fills its whole square, background
  * included. The "any" icons are the logo as it is. The maskable icons and the iOS touch icons need an opaque
  * square, so they draw the logo on your `theme.accent` (the maskable ones at 80% inside the safe zone the OS
- * crops to): a logo with a transparent background, or one in the accent colour, looks best there. Run it after
- * you change the logo or `theme.accent`, and commit `frontend/public/`.
+ * crops to): a logo with a transparent background, or one in the accent colour, looks best there.
  *
- * Needs `@resvg/resvg-js` (a development dependency): nothing here runs in the app or the build.
+ * Needs `@resvg/resvg-js` (a development dependency, like Vite itself): it runs in the build, never in the app.
  */
+import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { Resvg } from '@resvg/resvg-js';
 import { loadTheme } from '../frontend/brand-config.ts';
 import { DEFAULT_ACCENT } from '../frontend/theme-config.ts';
 
 const INSTANCE = new URL('../instance/', import.meta.url);
-const PUBLIC = new URL('../frontend/public/', import.meta.url);
+/** Where the icon set is written: Vite's public directory (served at `/`), ignored by git. The stamp sits beside it, outside what is served. */
+export const ICONS_DIR = new URL('../frontend/.generated/public/', import.meta.url);
+const STAMP = '../icons.stamp';
 const MAX_LOGO_BYTES = 200_000;
 /** The share of a maskable icon the logo fills: the OS may crop the outer 10% on each side. */
 const MASKABLE_SCALE = 0.8;
@@ -27,6 +34,14 @@ const ANY_SIZES = [72, 96, 128, 144, 152, 192, 384, 512];
 const MASKABLE_SIZES = [192, 384, 512];
 const TOUCH_SIZES = [120, 152, 167, 180];
 const FAVICON_SIZES = [16, 32, 48];
+const FAVICON = 'favicon.ico';
+
+const anyName = (size: number): string => `icon-${size}x${size}.png`;
+const maskableName = (size: number): string => `maskable-icon-${size}x${size}.png`;
+const touchName = (size: number): string => `apple-touch-icon-${size}x${size}.png`;
+
+/** Every file `renderIcons` produces: what the manifest and index.html may name (icons.test.ts checks they name nothing else). */
+export const ICON_NAMES: readonly string[] = [...ANY_SIZES.map(anyName), ...MASKABLE_SIZES.map(maskableName), ...TOUCH_SIZES.map(touchName), FAVICON];
 
 /** Checks the logo text: a square `viewBox`, a sane size, nothing that loads another file. Returns the text. */
 export function checkLogo(svg: string): string {
@@ -79,27 +94,49 @@ export function ico(images: { size: number; data: Buffer }[]): Buffer {
   return Buffer.concat([header, entries, ...images.map((i) => i.data)]);
 }
 
-/** Every file of the icon set, by its name in `frontend/public/`. */
+/** Every file of the icon set, by the name it is served at. */
 export function renderIcons(logo: string, background: string): Map<string, Buffer> {
   const files = new Map<string, Buffer>();
   const opaque = onBackground(logo, background, 1);
   const maskable = onBackground(logo, background, MASKABLE_SCALE);
-  for (const size of ANY_SIZES) files.set(`icon-${size}x${size}.png`, png(logo, size));
-  for (const size of MASKABLE_SIZES) files.set(`maskable-icon-${size}x${size}.png`, png(maskable, size));
-  for (const size of TOUCH_SIZES) files.set(`apple-touch-icon-${size}x${size}.png`, png(opaque, size));
-  files.set('favicon.ico', ico(FAVICON_SIZES.map((size) => ({ size, data: png(logo, size) }))));
+  for (const size of ANY_SIZES) files.set(anyName(size), png(logo, size));
+  for (const size of MASKABLE_SIZES) files.set(maskableName(size), png(maskable, size));
+  for (const size of TOUCH_SIZES) files.set(touchName(size), png(opaque, size));
+  files.set(FAVICON, ico(FAVICON_SIZES.map((size) => ({ size, data: png(logo, size) }))));
   return files;
 }
 
-function main(): void {
-  const own = new URL('logo.svg', INSTANCE);
-  const file = existsSync(own) ? own : new URL('logo.example.svg', INSTANCE);
+/** What an icon folder was rendered from: the logo, the background and this file (a changed size list or drawing rule renders again). */
+const stampOf = (logo: string, background: string): string =>
+  createHash('sha256')
+    .update([readFileSync(new URL(import.meta.url), 'utf8'), background, logo].join('\0'))
+    .digest('hex');
+
+/**
+ * Makes `out` hold the icon set of the deployment's logo (`instance/logo.svg`, else the template's example) on its
+ * accent. Returns what it rendered, or null when the folder was already up to date (one small file read and a hash).
+ */
+export function ensureIcons(instance: URL = INSTANCE, out: URL = ICONS_DIR, force = false): { files: number; source: string; accent: string } | null {
+  const own = new URL('logo.svg', instance);
+  const file = existsSync(own) ? own : new URL('logo.example.svg', instance);
   const logo = checkLogo(readFileSync(file, 'utf8'));
-  const accent = loadTheme(INSTANCE).accent ?? DEFAULT_ACCENT;
-  mkdirSync(PUBLIC, { recursive: true });
+  const accent = loadTheme(instance).accent ?? DEFAULT_ACCENT;
+  const stamp = new URL(STAMP, out);
+  const renderedFrom = stampOf(logo, accent);
+  const current = existsSync(stamp) && readFileSync(stamp, 'utf8') === renderedFrom && ICON_NAMES.every((name) => existsSync(new URL(name, out)));
+  if (current && !force) return null;
   const files = renderIcons(logo, accent);
-  for (const [name, data] of files) writeFileSync(new URL(name, PUBLIC), data);
-  console.log(`wrote ${files.size} files to frontend/public/ from ${file.pathname.split('/').slice(-2).join('/')} on ${accent}`);
+  mkdirSync(out, { recursive: true });
+  for (const [name, data] of files) writeFileSync(new URL(name, out), data);
+  // Last, so a render that stopped half way is done again.
+  writeFileSync(stamp, renderedFrom);
+  return { files: files.size, source: file.pathname.split('/').slice(-2).join('/'), accent };
+}
+
+function main(): void {
+  // Asked for by hand: render even when the folder looks up to date.
+  const done = ensureIcons(INSTANCE, ICONS_DIR, true);
+  if (done) console.log(`wrote ${done.files} files to frontend/.generated/public/ (ignored by git) from ${done.source} on ${done.accent}`);
 }
 
 if (import.meta.main) main();

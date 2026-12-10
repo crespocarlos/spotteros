@@ -4,6 +4,8 @@ __pycache__/
 node_modules/
 frontend/node_modules/
 frontend/dist/
+# The icon set and favicon, rendered from the logo by the build and the dev server (scripts/icons.ts)
+frontend/.generated/
 docs/drafts/
 
 # A deployment's own name (instance/README.md): the template never tracks it. A deployment that wants it in

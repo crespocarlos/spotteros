@@ -68,4 +68,4 @@ A deleted person is gone from the live database at once, but a copy stays in eac
 - [ ] Download the latest artifact and decrypt it with the offline key. `pg_restore --list` shows the expected tables.
 - [ ] Restore into a throwaway Supabase branch. Row counts of `allowed_users`, `sessions` and `schedules` match production (within the week's changes), and the accounts are listed.
 - [ ] Write the date and the time it took here.
-- [ ] Then, and only then, edit the privacy notice's backup sentence.
+- [ ] Check that `operator.backups` in `instance/spotter.config.json` says what you keep: the privacy notice's backup sentence is built from it ([privacy-review.md](../privacy-review.md)).

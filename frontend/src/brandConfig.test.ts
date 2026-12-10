@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
 import { pathToFileURL } from 'node:url'
-import { loadBrand, parseBrand } from '../brand-config.ts'
+import { loadBrand, loadOperator, parseBrand } from '../brand-config.ts'
 import {
   applyTheme,
   contrast,
@@ -51,6 +51,63 @@ test('a bad file stops the build with a message that names the field', () => {
   ]
   for (const [raw, message] of bad) assert.throws(() => parseBrand(raw), message)
   assert.throws(() => loadBrand(dir({ 'spotter.config.example.json': '{' })), /cannot read/)
+})
+
+test('operator facts that differ from the ones people accepted stop the build until the notice version moves', () => {
+  const brand = { name: 'x', shortName: 'x' }
+  const load = (operator?: unknown) =>
+    loadOperator(dir({ 'spotter.config.example.json': JSON.stringify({ brand, operator }) }))
+  assert.equal(
+    load().noticeVersion,
+    '',
+    "no operator object: the template's facts, nothing to accept again",
+  )
+  assert.equal(
+    load({ mailProvider: '' }).facts.model.company,
+    'Anthropic',
+    'a key equal to the default is no change',
+  )
+
+  const own = { model: { company: 'Mistral AI' }, backups: { enabled: false } }
+  // The error tells the operator both keys to set, with the fingerprint to record.
+  let message = ''
+  try {
+    load(own)
+  } catch (error) {
+    message = (error as Error).message
+  }
+  const digest = /operator\.noticeVersion .* operator\.noticeDigest to "([0-9a-f]{8})"/.exec(
+    message,
+  )?.[1]
+  assert.ok(digest, message)
+  assert.throws(
+    () => load({ ...own, noticeDigest: digest }),
+    /the operator facts changed/,
+    'a fingerprint alone moves no version',
+  )
+  const accepted = load({ ...own, noticeVersion: '2027-03', noticeDigest: digest })
+  assert.equal(accepted.noticeVersion, '2027-03')
+  assert.deepEqual(
+    accepted.facts.model,
+    { company: 'Mistral AI', product: '' },
+    "the template's product name does not follow another company",
+  )
+  assert.equal(accepted.facts.backups.enabled, false)
+  // A later change of any fact, with the old fingerprint still in the file.
+  assert.throws(
+    () => load({ ...own, hosting: 'Cloudflare', noticeVersion: '2027-03', noticeDigest: digest }),
+    /the operator facts changed/,
+  )
+
+  const bad: [unknown, RegExp][] = [
+    [{ model: { company: '' } }, /operator\.model\.company must be a non-empty string/],
+    [{ model: { name: 'x' } }, /unknown key "operator\.model\.name"/],
+    [{ backups: { enabled: 'no' } }, /operator\.backups\.enabled must be true or false/],
+    [{ backups: { retentionDays: 0 } }, /operator\.backups\.retentionDays must be a whole number/],
+    [{ description: 'An app.' }, /must not end with a full stop/],
+    [{ noticeVersion: '2027-13' }, /operator\.noticeVersion must be a month/],
+  ]
+  for (const [raw, message] of bad) assert.throws(() => load(raw), message)
 })
 
 test('a theme replaces only the tokens it names, derives the hover and pressed shades, and is built into the CSS', () => {

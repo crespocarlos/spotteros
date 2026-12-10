@@ -26,12 +26,12 @@ The app needs a Supabase project ([docs/runbooks/supabase-cutover.md](docs/runbo
 
 ## Documentation
 
-Stack, commands and conventions: [AGENTS.md](AGENTS.md). Architecture map: [docs/architecture.md](docs/architecture.md).
+Stack, commands and conventions: [AGENTS.md](AGENTS.md). Architecture map: [docs/architecture.md](docs/architecture.md). What you can configure, what you can only patch and what is not supported: [docs/customization-surface.md](docs/customization-surface.md#what-is-supported).
 
 | Topic | Where |
 |---|---|
 | Set up your deployment, environment variables, operating it | [docs/self-hosting.md](docs/self-hosting.md) |
-| Name, colours, logo | [instance/README.md](instance/README.md) |
+| Name, colours, logo, operator facts in the privacy notice | [instance/README.md](instance/README.md) |
 | First launch; all workflows and runbooks | [docs/runbooks/launch.md](docs/runbooks/launch.md), [docs/runbooks/README.md](docs/runbooks/README.md) |
 | Sign-in design; Supabase project setup | [docs/auth.md](docs/auth.md), [docs/runbooks/supabase-cutover.md](docs/runbooks/supabase-cutover.md) |
 | Row-level security | [docs/rls.md](docs/rls.md) |

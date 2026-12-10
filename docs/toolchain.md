@@ -42,7 +42,7 @@ Migrations run in the Netlify build before the frontend is built, so the previou
 ### Precache
 
 - Precached: the app shell and what Today needs (built JS, CSS, HTML, manifest, favicon), so the app opens and shows the saved block offline.
-- Not precached: PNG icons (the OS reads them at install; `frontend/src/manifestIcons.test.ts` checks each manifest icon exists) and every lazy chunk. A lazy chunk is cached on first use by a `CacheFirst` runtime route (`lazy-chunks`). Offline, a lazy screen never opened on the device needs the network once.
+- Not precached: PNG icons (the OS reads them at install; the build renders them from the logo into the ignored `frontend/.generated/public/`, Vite's public directory, and `scripts/icons.test.ts` fails when the manifest or the page names one the generator does not produce) and every lazy chunk. A lazy chunk is cached on first use by a `CacheFirst` runtime route (`lazy-chunks`). Offline, a lazy screen never opened on the device needs the network once.
 - A chunk shared by two lazy chunks is named after one of its modules, so list it too. Check `dist/assets` when adding code.
 - `scripts/check-budget.ts` fails the build when `index.html`, the entry script, its modulepreloads or its stylesheets are missing from the precache.
 

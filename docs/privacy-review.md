@@ -2,15 +2,18 @@
 
 `frontend/src/content/privacy.ts` holds the text at `#/privacy` and the text the terms gate asks people to accept. It is a draft written from what the code does. The owner reads every sentence, because it is a promise to friends. Not legal advice.
 
-When a change must be seen again, bump `TERMS_VERSION` in `frontend/src/constants/copy.ts`. Everyone is asked on their next visit.
+The facts about your deployment are configuration, not text to edit: who runs the app, the model company, the host, the database company, the mail provider and your backups come from the `operator` object of `instance/spotter.config.json` ([instance/README.md](../instance/README.md)). Every other sentence is the template's wording in `privacy.ts`; changing one is an edit to a tracked file ([customization-surface.md](customization-surface.md)).
+
+People are asked to accept again, on their next visit, when either version moves: `operator.noticeVersion` in your config (the build stops and asks for it when an operator fact changes) or the template's `TEMPLATE_TERMS_VERSION` in `frontend/src/constants/copy.ts` (for a change to the wording).
 
 ## What to confirm
 
 - [ ] Contact. `VITE_SUPPORT_EMAIL` at build time; while unset the page says "Ask the person who invited you". Set it in Netlify before calling the notice final.
 - [ ] Supabase region. The text does not name it. Check Project Settings, General, and add it if it matters to your friends.
-- [ ] Anthropic receives the profile answers (experience, goal, days, equipment, injuries, free-text notes), recent workout facts and session notes. Not the name or email (`coach/model/prompt.ts` builds the message; re-read it if the prompt changes). Check Anthropic's current data-retention terms for the API key's organisation.
-- [ ] Retention sentence. The notice and the delete sheet say, from one constant (`DELETION_RETENTION` in `constants/copy.ts`; a test keeps this line equal to it): Supabase keeps its own backups of the database, and the owner keeps an encrypted weekly backup for 30 days; copies of deleted data may remain there for a limited time set by Supabase's plan and, in the owner's backup, for up to 30 days. Check what your Supabase plan keeps (Project Settings, Database, Backups).
-- [ ] Sign-in email provider. With custom SMTP, set `MAIL_PROVIDER` in `constants/copy.ts` to its name. Empty means the built-in Supabase mailer.
+- [ ] Who runs it. The first sentence says the app is "a small, invite-only training app run by one person for friends". Set `operator.description` if that is not you.
+- [ ] Model company. The notice names `operator.model.company` (Anthropic by default) as the company that receives the profile answers (experience, goal, days, equipment, injuries, free-text notes), recent workout facts and session notes. Not the name or email (`coach/model/prompt.ts` builds the message; re-read it if the prompt changes). It must be the company `COACH_PROVIDER` sends to: `npm run doctor` fails when the provider is not `anthropic` and the key is unset. Check that company's current data-retention terms for the API key's organisation.
+- [ ] Retention sentence. The notice and the delete sheet say one sentence, built from `operator.database` and `operator.backups` (`deletionRetention` in `frontend/src/operatorFacts.ts`). By default it says the database company keeps its own backups and the owner keeps an encrypted weekly backup for 30 days. If you do not run `backup.yml`, set `operator.backups.enabled` to `false`: the sentence then promises no backup of yours. If you keep copies for another number of days, set `operator.backups.retentionDays`. Check what your Supabase plan keeps (Project Settings, Database, Backups).
+- [ ] Sign-in email provider. With custom SMTP, set `operator.mailProvider` to its name. Empty means the built-in Supabase mailer.
 - [ ] Google. The text says Google is contacted when the sign-in screen opens, to draw the button (`googleSignIn.ts`). Re-check if that screen changes.
 - [ ] Netlify logs. The text says Netlify sees technical details of each request, such as the IP address. Check the site's log retention.
 - [ ] No analytics or advertising. True today. Keep it true or change the text.
@@ -24,8 +27,8 @@ When a change must be seen again, bump `TERMS_VERSION` in `frontend/src/constant
 
 ## Pending item: the restore drill
 
-The retention sentence names the owner's 30-day weekly backup (`backup.yml`), but no backup has been restored yet. Before inviting friends, run the first backup and the drill ([runbooks/restore.md](runbooks/restore.md)). Then:
+With `operator.backups.enabled` left at `true`, the retention sentence names the owner's weekly backup (`backup.yml`), but no backup has been restored yet. Before inviting friends, run the first backup and the drill ([runbooks/restore.md](runbooks/restore.md)), or set `operator.backups.enabled` to `false`. Then:
 
 1. Check what your Supabase plan keeps and that the sentence is still true.
-2. If the plan keeps backups for a known number of days, say it. Change `DELETION_RETENTION`, the checklist line above and the test expectation together (`copyDocs.test.ts` keeps them equal; `termsText.test.tsx` will ask for a `TERMS_VERSION` bump).
+2. The sentence gives no number of days for Supabase's own backups. Saying one is a change to the template's wording (`deletionRetention`), not a config key.
 3. Record the drill date here. Drill done: not yet.

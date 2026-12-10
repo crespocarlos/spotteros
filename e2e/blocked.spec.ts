@@ -1,4 +1,5 @@
 import { loadBrand } from '../frontend/brand-config.ts'
+import { TERMS_VERSION } from './support/fixtures.ts'
 import {
   expectNoClipping,
   expectNoHorizontalOverflow,
@@ -65,7 +66,7 @@ test.describe('screens before the plan', () => {
     await page.getByRole('checkbox').check()
     await page.getByRole('button', { name: 'Continue' }).click()
     await expect.poll(() => fake.callsOf('accept_terms').length).toBe(1)
-    expect(fake.callsOf('accept_terms')[0]?.args.version).toBe('2026-12')
+    expect(fake.callsOf('accept_terms')[0]?.args.version).toBe(TERMS_VERSION)
     await expect(page.getByRole('heading', { name: 'Set up your training' })).toBeVisible()
   })
 

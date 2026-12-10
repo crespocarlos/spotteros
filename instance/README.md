@@ -8,7 +8,7 @@ What makes your deployment yours. The build reads `spotter.config.json` when it 
 npm run customize
 ```
 
-Open the printed address (`http://127.0.0.1:<port>/`), set the name, colours and logo, check the preview and press Save. The page applies the build's own checks: a colour that would make text unreadable is refused, with the numbers. Saving writes `instance/spotter.config.json`, `instance/logo.svg` and the icons in `frontend/public/`.
+Open the printed address (`http://127.0.0.1:<port>/`), set the name, colours and logo, check the preview and press Save. The page applies the build's own checks: a colour that would make text unreadable is refused, with the numbers. Saving writes `instance/spotter.config.json` and `instance/logo.svg`. The page does not edit the `operator` object (below) and keeps the one already in the file.
 
 It listens on localhost only, but another account on the same computer could reach it: run it on a computer you alone use. Stop it with Ctrl+C. If a saved file no longer passes the checks, the page opens with the template's values for that part and says what was wrong.
 
@@ -29,12 +29,46 @@ The template's `.gitignore` lists `spotter.config.json`, so it is never part of 
 
 ## Logo
 
-Put your logo in `instance/logo.svg` and run `npm run icons`. It writes the home-screen icons, the iOS touch icons and `favicon.ico` into `frontend/public/`. Commit them. Without your file it uses `logo.example.svg`. Run it again after you change the logo or `theme.accent`. Keep the logo in your repository with `git add -f instance/logo.svg`.
+Put your logo in `instance/logo.svg`. The build and `npm run dev` render the home-screen icons, the iOS touch icons and `favicon.ico` from it into `frontend/.generated/`, which git ignores: there is nothing to run and nothing to commit but the logo. Without your file they use `logo.example.svg`. They render again only when the logo or `theme.accent` changed; `npm run icons` renders at once. Keep the logo in your repository with `git add -f instance/logo.svg`.
 
 - Use a square SVG (`viewBox` with equal width and height) drawn with shapes and paths. Scripts, embedded images and links to other files are refused.
 - The plain icons are the logo as it is. The maskable icons (Android crops them) and the iOS icons need an opaque square, so the logo is drawn on your `theme.accent` (maskable at 80% size). A transparent logo, or one not in the accent colour, looks best.
 
-`npm run icons` needs the dev dependency `@resvg/resvg-js`. Nothing from it reaches the app or the build.
+The renderer is the dev dependency `@resvg/resvg-js`, installed by the same `npm ci` that installs Vite. It runs in the build; nothing from it reaches the app.
+
+## Operator facts in the privacy notice
+
+The privacy notice (`#/privacy`) and the delete sheet state facts about your deployment. They come from the optional `operator` object, so changing provider or backups needs no edit to a tracked file. Leave a key out to keep the template's fact. The notice is still a draft you must review: [docs/privacy-review.md](../docs/privacy-review.md).
+
+```json
+{
+  "operator": {
+    "model": { "company": "Mistral AI" },
+    "backups": { "enabled": false },
+    "noticeVersion": "2027-03",
+    "noticeDigest": "1a2b3c4d"
+  }
+}
+```
+
+| Field | What the notice says with it | Default |
+|---|---|---|
+| `operator.description` | "`<name>` is ...": who runs the app and for whom. No full stop, up to 160 characters | a small, invite-only training app run by one person for friends |
+| `operator.model.company` | The company that runs the AI model and receives people's training answers and notes. Set it when `COACH_PROVIDER` is not `anthropic` (`npm run doctor` fails otherwise) | Anthropic |
+| `operator.model.product` | The model's name, in brackets after the company. Left out when you set your own company without it | Claude |
+| `operator.hosting` | The company that serves the app | Netlify |
+| `operator.database` | The company that hosts the database and the sign-in, and keeps its own backups | Supabase |
+| `operator.mailProvider` | The company that sends the sign-in email with custom SMTP. Empty: the sentence is left out | empty |
+| `operator.backups.enabled` | `true`: you keep an encrypted weekly backup (`backup.yml`). `false`: the notice and the delete sheet promise no backup of yours | `true` |
+| `operator.backups.retentionDays` | How many days a backup copy is kept, 1 to 3650 | 30 |
+| `operator.noticeVersion` | The month, `YYYY-MM`, you last changed a fact. People who accepted an earlier version are asked to accept the notice again | none |
+| `operator.noticeDigest` | The fingerprint of the facts that version was set for. The build prints it | none |
+
+Names are 1 to 40 characters with no `<`, `>`, `&` or `"`.
+
+**Changing a fact asks people again.** People accepted the notice with the facts it stated. When your facts differ from the template's, or from the ones `noticeDigest` records, the build stops and its message gives the fingerprint to record. Set `noticeVersion` to the current month and `noticeDigest` to that value. The version must be later than the one in use: for a second change in the same month, use the next month. Before anyone has been invited, keeping the version and updating only the fingerprint is fine. The version people accept is the later of yours and the template's own (`TEMPLATE_TERMS_VERSION` in `frontend/src/constants/copy.ts`).
+
+`operator.hosting` and `operator.database` only change the names printed. The app still needs Netlify and Supabase ([docs/customization-surface.md](../docs/customization-surface.md)). The notice also names Google (the sign-in button) and YouTube (exercise videos): the app has no switch for either, so there is no key.
 
 ## Colours
 

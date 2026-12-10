@@ -24,7 +24,7 @@ People sign in with Google (Google Identity Services in the page, no redirect, s
 
 ## Terms, invites, leaving
 
-- Terms: a person on the list accepts the current privacy-notice version once (`accept_terms(version)`). A new `TERMS_VERSION` in `frontend/src/constants/copy.ts` re-asks everyone. The notice is public at `#/privacy`.
+- Terms: a person on the list accepts the current privacy-notice version once (`accept_terms(version)`). The version is the later of the template's (`TEMPLATE_TERMS_VERSION` in `frontend/src/constants/copy.ts`) and the deployment's `operator.noticeVersion`; a later one re-asks everyone. The notice is public at `#/privacy`.
 - Invites: an address not on the list can redeem a one-use code (`redeem_invite`, made with `scripts/admin/invite.ts`). Sign-up stays open (`shouldCreateUser` true); the list is the gate. Abuse limits: [runbooks/security.md](runbooks/security.md).
 - Leaving: Settings calls `export_my_data()` and `delete_my_account()`. After a delete the app signs out and clears every stored key and cache.
 

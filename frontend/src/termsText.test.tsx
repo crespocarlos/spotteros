@@ -3,31 +3,26 @@
 // that it need not (a typo), and records the new hash here. The test cannot tell which: it only makes sure
 // the question is asked.
 import { describe, expect, it } from 'vitest'
-import {
-  DELETION_RETENTION,
-  DISCLAIMER,
-  MAIL_PROVIDER,
-  TERMS_LABEL,
-  TERMS_VERSION,
-} from './constants/copy'
-import { PRIVACY_SECTIONS, PRIVACY_UPDATED } from './content/privacy'
+import { DISCLAIMER, TERMS_LABEL, TERMS_VERSION } from './constants/copy'
+import { PRIVACY_UPDATED, privacySections } from './content/privacy'
+import { DEFAULT_OPERATOR } from './operatorFacts'
 
 /**
  * The hash of the text below at the version recorded next to it. The test build's brand is "Spotter"
- * (vitest.config.ts), so the hash covers the template's wording; a deployment's own name changes no word
- * of the notice (the name only fills the same sentences), so it needs no version bump.
+ * (vitest.config.ts) and the facts are the template's (`DEFAULT_OPERATOR`), so the hash covers the template's
+ * wording and passes whatever a deployment's own config says. A deployment's name changes no word of the
+ * notice; its operator facts do, and `operator.noticeVersion` is their version (frontend/operator-config.ts).
  */
 const RECORDED = {
   version: '2026-12',
-  hash: '8daa7a32a99858ca6d1734f46653b16f9fb56a438958ef58b0c441e7a8c731df',
+  // Same version on purpose: "every month" became "every few weeks", no new processor or promise.
+  hash: 'fca8a60f819ae262038e999238d34c7607a4bf30dff7c8b3b0e21c90f5ebba5e',
 }
 
 const termsText = (): string =>
   [
     PRIVACY_UPDATED,
-    ...PRIVACY_SECTIONS.flatMap((s) => [s.title, ...s.body]),
-    DELETION_RETENTION,
-    MAIL_PROVIDER,
+    ...privacySections(DEFAULT_OPERATOR).flatMap((s) => [s.title, ...s.body]),
     DISCLAIMER,
     TERMS_LABEL,
   ].join('\n')
