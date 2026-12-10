@@ -4,6 +4,10 @@ What changed, in plain words, newest first. **This file is for the owner**: frie
 
 ## Unreleased
 
+### A light theme
+
+- `theme.mode: "light"` in `instance/spotter.config.json` (or the Theme choice in `npm run customize`) builds the app with light surfaces, dark text and darker status colours. Every colour pair is checked for contrast at build time and in a test; the accent and background stay yours to choose, and a background that does not suit the theme stops the build with the numbers. One build is one theme (no switch for the visitor's system setting). This deployment sets no mode, so nothing changes by default. The error text for an unsuitable background changed from "too light for the app's text" to "does not suit the dark theme".
+
 ### Customize without editing JSON
 
 - `npm run customize` opens a page on your own computer where you set the name, the two colours and the logo, see a live preview and the same colour checks the build uses, and save. It writes `instance/spotter.config.json`, `instance/logo.svg` and the home-screen icons. Nothing leaves your computer and nothing of it reaches the app. See `instance/README.md`.

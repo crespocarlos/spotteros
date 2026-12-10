@@ -5,7 +5,7 @@ import { defineConfig, loadEnv } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
 import { loadBrand, loadTheme } from './brand-config'
 import { launchWarnings } from './build-warnings'
-import { applyTheme } from './theme-config'
+import { applyTheme, tokenOverrides } from './theme-config'
 
 // Vendor chunks: the framework and the Supabase auth and data clients. A named chunk keeps them
 // cacheable across app releases.
@@ -32,7 +32,7 @@ const LAZY_CHUNK_NAMES: string[] = JSON.parse(
 // The deployment's own `theme.appBg` replaces it (and the other colour tokens are rewritten, see `theme-tokens`).
 const theme = loadTheme(new URL('../instance/', import.meta.url))
 const appBg =
-  theme.appBg ??
+  tokenOverrides(theme)['--color-app-bg'] ??
   /--color-app-bg:\s*(#[0-9a-fA-F]{6})\s*;/.exec(
     readFileSync(new URL('./src/index.css', import.meta.url), 'utf8'),
   )?.[1]

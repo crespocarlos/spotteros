@@ -37,15 +37,16 @@ Put your logo in `instance/logo.svg` and run `npm run icons`. It writes the home
 
 ## Colours
 
-An optional `theme` object changes the two colours a deployment usually wants to own. Leave a key out to keep the template's value.
+An optional `theme` object chooses the theme and the two colours a deployment usually wants to own. Leave a key out to keep the template's value.
 
 ```json
-{ "theme": { "accent": "#0f766e", "appBg": "#0a0f0e" } }
+{ "theme": { "mode": "light", "accent": "#0f766e", "appBg": "#fafaf9" } }
 ```
 
 | Field | Meaning | Rule |
 |---|---|---|
-| `theme.accent` | Primary buttons, selected states, links. The hover and pressed shades are derived from it | Six hex digits. White text on it needs a contrast of at least 4, and its lighter hover shade needs at least 4.5 against the background |
-| `theme.appBg` | The page background, the browser's theme colour and the installed app's splash | Six hex digits. The app has a dark theme only: the faintest text (`#8493a8`) needs a contrast of at least 4.5 on it, so a light colour stops the build |
+| `theme.mode` | `"dark"` (the default) or `"light"`: which set of surface, text and status colours the app is built with | One of the two words |
+| `theme.accent` | Primary buttons, selected states, links. The hover and pressed shades are derived from it (lighter on the dark theme, darker on the light one) | Six hex digits. White text on it needs a contrast of at least 4, and its hover shade needs at least 4.5 against the background |
+| `theme.appBg` | The page background, the browser's theme colour and the installed app's splash. Without it each theme uses its own (`#111318` dark, `#f6f7f9` light) | Six hex digits. The faintest text of the theme needs a contrast of at least 4.5 on it, so a light colour stops a dark build and a dark colour stops a light one |
 
-The build rewrites the colour tokens in `frontend/src/index.css` while it reads them, so the built stylesheet already holds your colours: nothing runs in the browser and the bundle does not grow. A colour that fails the contrast rule stops the build with the field and the numbers. The config file is read when the dev server starts, so restart `npm run dev` after editing it. Other colours (surfaces, text, success, danger) are not configurable yet; a light theme comes after the first release.
+The build rewrites the colour tokens in `frontend/src/index.css` while it reads them, so the built stylesheet already holds your colours: nothing runs in the browser and the bundle does not grow. A colour that fails the contrast rule stops the build with the field and the numbers. The config file is read when the dev server starts, so restart `npm run dev` after editing it. The light theme's surface, text and status colours are fixed (`LIGHT_TOKENS` in `frontend/theme-config.ts`), checked for contrast by `frontend/src/lightTheme.test.ts`; only the accent and the background are yours to choose. There is no automatic switch to the visitor's system theme: one build is one theme.

@@ -11,13 +11,17 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
+        "mode": {
+          "description": "\"dark\" (the default) or \"light\": which set of surface, text and status colours the app is built with.",
+          "enum": ["dark", "light"]
+        },
         "accent": {
           "description": "The one accent: primary buttons, selected states, links. Six hex digits. White text must stay readable on it (contrast at least 4).",
           "type": "string",
           "pattern": "^#[0-9a-fA-F]{6}$"
         },
         "appBg": {
-          "description": "The page background, the browser theme colour and the installed app splash. Six hex digits. Keep it dark: the app has a dark theme only.",
+          "description": "The page background, the browser theme colour and the installed app splash. Six hex digits. It must suit the theme: dark enough for the dark theme, light enough for the light one.",
           "type": "string",
           "pattern": "^#[0-9a-fA-F]{6}$"
         }
