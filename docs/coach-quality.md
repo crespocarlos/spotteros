@@ -4,7 +4,7 @@ How the planner is measured, what still fails and what nobody has measured. The 
 
 ## Results
 
-27 profiles, 17 validators, run against the deterministic planner (`--fallback-only`, also what a model run falls back to). Regenerate with `SPOTTER_NO_DOTENV=1 npm run coach:eval`. `coach/evals/report.md` has every per-validator number; a test fails when it is stale. The counts below are copied from it by hand.
+27 profiles, 17 validators, run against the deterministic planner (`--fallback-only`, also what a model run falls back to). Regenerate with `SPOTTER_NO_DOTENV=1 npm run coach:eval`. `coach/evals/report.md` has every per-validator number; a test fails when it is stale.
 
 Validators are split by `independence` in `coach/evals/validators.ts`:
 

@@ -13,7 +13,7 @@ node scripts/admin/invite.ts reset-attempts --email <their address>  # locked ou
 node scripts/admin/invite.ts revoke <id>                             # expired or lost
 ```
 
-By hand. They sign in later with this address. `enroll` exits 1 for an address that already has a row.
+By hand. They sign in later with this address. `enroll` writes at once (it only adds a row; there is no dry run) and exits 1 for an address that already has a row.
 
 ```bash
 node scripts/admin/people.ts enroll --email <email> --name <name>

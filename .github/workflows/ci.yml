@@ -86,7 +86,7 @@ jobs:
   # and the archive must match the sha256 from that release's checksums file (tag v1.7.12 is commit
   # 914e7df21a07ef503a81201c76d2b11c789d3fca of rhysd/actionlint). Dependabot does not see it: to update, change
   # the version and copy the linux_amd64 line of the new actionlint_<version>_checksums.txt.
-  # shellcheck and pyflakes are switched off: it checks the workflow syntax, expressions and action inputs only.
+  # shellcheck (preinstalled on the runner) checks the `run:` scripts; pyflakes is off, there is no Python.
   actionlint:
     name: Lint workflows
     runs-on: ubuntu-latest
@@ -102,9 +102,9 @@ jobs:
         run: |
           set -euo pipefail
           archive="actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
-          curl --fail --silent --show-error --location --output "$RUNNER_TEMP/$archive" "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/$archive"
+          curl --fail --silent --show-error --location --retry 3 --output "$RUNNER_TEMP/$archive" "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/$archive"
           echo "$ACTIONLINT_SHA256  $RUNNER_TEMP/$archive" | sha256sum --check -
           tar -xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP" actionlint
       - name: Lint the workflows
         run: |
-          "$RUNNER_TEMP/actionlint" -color -shellcheck= -pyflakes=
+          "$RUNNER_TEMP/actionlint" -color -pyflakes=

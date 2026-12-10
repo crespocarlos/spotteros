@@ -12,7 +12,7 @@
  * that has one, like `invite.ts create`. Erasing a person is purge.ts; freeing a row for another account is
  * release.ts. Requires DATABASE_URL.
  */
-import type { Db } from '../../lib/db/client.ts';
+import type { Db, Queryable } from '../../lib/db/client.ts';
 import { createDb } from '../../lib/db/client.ts';
 import { loadLocalEnv } from '../../lib/env/load-env.ts';
 import { resolveUser, shortId } from '../../lib/identity/resolve.ts';
@@ -26,7 +26,9 @@ const normaliseEmail = (value: string): string => value.trim().toLowerCase();
 const isUniqueViolation = (err: unknown): boolean => typeof err === 'object' && err !== null && 'code' in err && err.code === '23505';
 
 /** The short id of a row (other than `exceptId`) whose address is the same once trimmed and lower-cased, or null. */
-async function emailOwner(db: Pick<Db, 'query'>, email: string, exceptId: string | null = null): Promise<string | null> {
+const EMAIL_SHAPE = /^\S+@\S+$/;
+
+async function emailOwner(db: Queryable, email: string, exceptId: string | null = null): Promise<string | null> {
   const { rows } = await db.query('SELECT id FROM allowed_users WHERE lower(btrim(email)) = $1 AND id IS DISTINCT FROM $2::uuid LIMIT 1', [email, exceptId]);
   return rows[0] ? shortId(String(rows[0].id)) : null;
 }
@@ -52,7 +54,13 @@ export async function enroll(db: Db, { name, email }: { name: string; email: str
 }
 
 export type EmailSet =
-  | { ok: true; email: string; changed: boolean /** Bound to an account after a move: a different account now gets `account_conflict` until release.ts frees the row. */; movedOnce: boolean }
+  | {
+      ok: true;
+      email: string;
+      changed: boolean;
+      /** Bound to an account after a move: a different account now gets `account_conflict` until release.ts frees the row. */
+      movedOnce: boolean;
+    }
   | { ok: false; reason: 'unknown_person' }
   | { ok: false; reason: 'email_in_use'; email: string; owner: string | null };
 
@@ -178,6 +186,13 @@ async function main(): Promise<void> {
       const person = await resolveUser(db, args.user);
       const label = shortId(person.id);
       console.log(`target:   ${label}  ${person.name}  email ${person.email}${person.removed ? '  (removed)' : ''}`);
+      if (command === 'set-email') {
+        // The dry run refuses what the write would refuse; the check inside the transaction stays the authority.
+        const clean = normaliseEmail(args.email);
+        if (!EMAIL_SHAPE.test(clean)) fail('--email must be an email address');
+        const owner = await emailOwner(db, clean, person.id);
+        if (owner) fail(inUse({ email: clean, owner }));
+      }
       if (!args.yes) {
         console.log(`dry run: nothing was changed. Run again with --yes to ${command === 'remove' ? 'remove this person (the data stays)' : `set the email to ${normaliseEmail(args.email)}`}.`);
         return;
