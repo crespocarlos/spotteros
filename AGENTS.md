@@ -148,6 +148,7 @@ lib/                  shared Node modules, tests beside them
 scripts/
   admin/              operator CLIs: admin.ts (list, grant, revoke the in-app admin flag; dry run unless `--yes`), enroll_user.py, list_users.py, db.py, invite.ts (create, list, revoke, reset-attempts), release.ts and purge.ts (dry run unless `--yes`; they print the database host first; helpers in target.ts), claim-null-sessions.ts (+ tests)
   exercises/          vocab.ts, validate.ts, guidance.ts (the guidance rules), check-videos.ts (injectable fetch), tests, legacy-names.json
+  customize.ts, customize-page.ts (+ test)   `npm run customize`: a page on 127.0.0.1 (token and Host checked) that edits `instance/spotter.config.json`, `instance/logo.svg` and the icons through the build's own checks (`parseBrand`, `parseTheme`, `checkLogo`); development only
   icons.ts (+ test)   `npm run icons`: the icon set and favicon.ico from `instance/logo.svg` (else `logo.example.svg`) with `@resvg/resvg-js`; the maskable and iOS icons sit on `theme.accent`; development only
   check-suites.ts, check-budget.ts (+ test), gen-db-types.ts, gen-exercise-ids.ts (+ test), smoke.ts (injectable fetch), workflows.test.ts (pins, timeouts, backup and migrate promises); admin/errors.ts (list|summary)
 frontend/             Vite + Preact app (package "frontend"; vite.config.ts, vitest.config.ts, tsconfig.app.json)

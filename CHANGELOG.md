@@ -4,6 +4,10 @@ What changed, in plain words, newest first. **This file is for the owner**: frie
 
 ## Unreleased
 
+### Customize without editing JSON
+
+- `npm run customize` opens a page on your own computer where you set the name, the two colours and the logo, see a live preview and the same colour checks the build uses, and save. It writes `instance/spotter.config.json`, `instance/logo.svg` and the home-screen icons. Nothing leaves your computer and nothing of it reaches the app. See `instance/README.md`.
+
 ### The coach's memory, checked
 
 - Audited every signal the coach learns from (ratings, never-again, hard workouts, missed workouts, skipped and stalled exercises, logged sets, swaps). Each already changes the next block; the table in [docs/coach.md](docs/coach.md) names the test for each, and a new end-to-end test covers the one that had none (never-again plus two hard workouts). No behaviour changed.

@@ -1,0 +1,97 @@
+import assert from 'node:assert/strict';
+import { cpSync, existsSync, mkdtempSync, readFileSync } from 'node:fs';
+import { request } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import test, { after } from 'node:test';
+import { pathToFileURL } from 'node:url';
+import { type Customization, configFrom, createCustomizeServer, current, type Dirs, save } from './customize.ts';
+
+const EXAMPLE_INSTANCE = new URL('../instance/', import.meta.url);
+const GOOD: Customization = { name: 'Atlas', shortName: 'Atlas', accent: '#0f766e', appBg: '#0a0f0e' };
+const LOGO = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="10" height="10" fill="#fff"/></svg>';
+
+/** A scratch instance folder (a copy of the template's example files) and an empty icon folder. */
+function scratch(): Dirs {
+  const root = mkdtempSync(join(tmpdir(), 'customize-'));
+  cpSync(new URL('spotter.config.example.json', EXAMPLE_INSTANCE), join(root, 'spotter.config.example.json'));
+  cpSync(new URL('logo.example.svg', EXAMPLE_INSTANCE), join(root, 'logo.example.svg'));
+  return { instance: pathToFileURL(`${root}/`), publicDir: pathToFileURL(`${root}/public/`) };
+}
+
+test('a good submission writes the config, the logo and the icons, and the page reads them back', () => {
+  const dirs = scratch();
+  const wrote = save({ ...GOOD, logo: LOGO }, dirs);
+  assert.deepEqual(wrote, ['spotter.config.json', 'logo.svg', '16 icons']);
+  const config = JSON.parse(readFileSync(new URL('spotter.config.json', dirs.instance), 'utf8'));
+  assert.deepEqual(config.brand, { name: 'Atlas', shortName: 'Atlas' });
+  assert.deepEqual(config.theme, { accent: '#0f766e', appBg: '#0a0f0e' });
+  assert.equal(readFileSync(new URL('logo.svg', dirs.instance), 'utf8'), LOGO);
+  assert.ok(existsSync(new URL('icon-512x512.png', dirs.publicDir)));
+  assert.deepEqual({ ...current(dirs), logo: undefined }, { ...GOOD, logo: undefined });
+});
+
+test('the template defaults are left out of the config, so it stays the smallest file that says what you chose', () => {
+  const config = configFrom({ name: 'Atlas', shortName: 'Atlas', accent: '#6366f1', appBg: '#111318' });
+  assert.equal('theme' in config, false);
+});
+
+test('what the build would refuse is refused before anything is written', () => {
+  const dirs = scratch();
+  const bad: [Partial<Customization>, RegExp][] = [
+    [{ name: '' }, /brand\.name/],
+    [{ name: 'A<b>' }, /must not contain/],
+    [{ accent: '#ffff00' }, /too light for white button text/],
+    [{ appBg: '#ffffff' }, /too light for the app's text/],
+    [{ accent: 'teal' }, /six hex digits/],
+    [{ logo: '<svg viewBox="0 0 10 5"/>' }, /must be a square/],
+    [{ logo: '<svg viewBox="0 0 10 10"><script/></svg>' }, /not allowed/],
+  ];
+  for (const [change, message] of bad) assert.throws(() => save({ ...GOOD, ...change }, dirs), message);
+  assert.equal(existsSync(new URL('spotter.config.json', dirs.instance)), false, 'nothing was written');
+  assert.equal(existsSync(new URL('public/', dirs.instance)), false, 'no icons either');
+});
+
+test('the server only answers this computer, with the token, and saves through the same checks', async () => {
+  const dirs = scratch();
+  const { server, token } = createCustomizeServer(dirs, 'secret-token');
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  after(() => server.close());
+  const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  const post = (path: string, init: { token?: string; host?: string; origin?: string; body?: unknown } = {}) =>
+    fetch(base + path, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', ...(init.token ? { 'x-customize-token': init.token } : {}), ...(init.origin ? { origin: init.origin } : {}) },
+      body: JSON.stringify(init.body ?? GOOD),
+    });
+
+  const page = await (await fetch(`${base}/`)).text();
+  assert.match(page, /Customize your deployment/);
+  assert.ok(page.includes(token), 'the page carries the token');
+  assert.ok(!page.includes('__TOKEN__') && !page.includes('__STATE__'));
+
+  assert.equal((await post('/save')).status, 403, 'no token');
+  assert.equal((await post('/save', { token: 'wrong-token!' })).status, 403, 'wrong token');
+  assert.equal((await post('/save', { token, origin: 'http://evil.example' })).status, 403, 'another origin');
+  assert.equal(existsSync(new URL('spotter.config.json', dirs.instance)), false);
+
+  const refused = await post('/check', { token, body: { ...GOOD, appBg: '#ffffff' } });
+  assert.equal(refused.status, 400);
+  assert.match(((await refused.json()) as { error: string }).error, /too light/);
+
+  const saved = await post('/save', { token, body: { ...GOOD, logo: LOGO } });
+  assert.equal(saved.status, 200);
+  assert.equal(readFileSync(new URL('logo.svg', dirs.instance), 'utf8'), LOGO);
+
+  // fetch will not set a Host header, so a rebound DNS name is sent with node:http.
+  const status = await new Promise<number>((resolve, reject) => {
+    request({ host: '127.0.0.1', port: (server.address() as AddressInfo).port, path: '/', headers: { host: 'evil.example' } }, (res) => {
+      res.resume();
+      resolve(res.statusCode ?? 0);
+    })
+      .on('error', reject)
+      .end();
+  });
+  assert.equal(status, 403, 'a rebound DNS name is refused');
+});
