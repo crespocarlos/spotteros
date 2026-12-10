@@ -88,10 +88,11 @@ test('files that run with your credentials are flagged for a read before the mer
 
 test('a file both sides changed outside the customization surface is warned about as a likely conflict; the surface never is', () => {
   const both = divergedOutsideSurface(
-    ['frontend/src/App.tsx', 'instance/spotter.config.json', 'frontend/public/icon.png', 'README.md'],
-    ['frontend/src/App.tsx', 'instance/spotter.config.json', 'frontend/public/icon.png', 'CHANGELOG.md'],
+    ['frontend/src/App.tsx', 'instance/spotter.config.json', 'frontend/public/icon-192x192.png', 'README.md'],
+    ['frontend/src/App.tsx', 'instance/spotter.config.json', 'frontend/public/icon-192x192.png', 'CHANGELOG.md'],
   );
-  assert.deepEqual(both, ['frontend/src/App.tsx']);
+  // The icons are tracked by the template, so they can conflict; instance/ is not tracked, so it cannot.
+  assert.deepEqual(both, ['frontend/src/App.tsx', 'frontend/public/icon-192x192.png']);
   assert.match(planUpgrade(state({ divergedFiles: both })).lines.join('\n'), /outside the customization surface.*App\.tsx/);
 });
 

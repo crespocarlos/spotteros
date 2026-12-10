@@ -37,8 +37,8 @@ export interface UpgradeState {
   divergedFiles: string[];
 }
 
-/** The files a deployment is meant to own (docs/customization-surface.md); the template never ships them, so they never conflict. */
-const SURFACE = [/^instance\//, /^frontend\/public\//, /^docs\/drafts\//, /^\.env/];
+/** The files a deployment is meant to own and the template does not track (docs/customization-surface.md), so they never conflict. */
+const SURFACE = [/^instance\//, /^docs\/drafts\//, /^\.env$/, /^\.env\.local$/];
 
 /** The files both sides changed, minus the surface: what a merge will have to reconcile. */
 export function divergedOutsideSurface(ours: string[], theirs: string[]): string[] {
@@ -161,8 +161,14 @@ function gather(): UpgradeState {
   if (!state.related) return state;
   state.behind = Number(git(['rev-list', '--count', `HEAD..${UPSTREAM_REMOTE}/main`]));
   state.sensitiveFiles = sensitiveChanges(lines(git(['diff', '--name-only', '--no-renames', `HEAD...${UPSTREAM_REMOTE}/main`])));
-  const base = git(['merge-base', 'HEAD', `${UPSTREAM_REMOTE}/main`]);
-  state.divergedFiles = divergedOutsideSurface(lines(git(['diff', '--name-only', '--no-renames', base, 'HEAD'])), lines(git(['diff', '--name-only', '--no-renames', base, `${UPSTREAM_REMOTE}/main`])));
+  try {
+    const base = git(['merge-base', 'HEAD', `${UPSTREAM_REMOTE}/main`]);
+    // quotePath=false keeps non-ASCII names unquoted, so the surface patterns and the two lists compare as written.
+    const changed = (to: string): string[] => lines(git(['-c', 'core.quotePath=false', 'diff', '--name-only', '--no-renames', base, to]));
+    state.divergedFiles = divergedOutsideSurface(changed('HEAD'), changed(`${UPSTREAM_REMOTE}/main`));
+  } catch (error) {
+    fail(`could not compare your changes with the template's: ${stderrOf(error)}`, 'run git fetch upstream and try again');
+  }
   for (const change of lines(git(['diff', '--name-status', '--no-renames', `HEAD...${UPSTREAM_REMOTE}/main`, '--', 'db/migrations']))) {
     const [status, file] = change.split('\t');
     if (!file) continue;

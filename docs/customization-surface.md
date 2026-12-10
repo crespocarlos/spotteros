@@ -8,11 +8,14 @@ What a deployment may change without ever conflicting with a template update, an
 |---|---|
 | `instance/spotter.config.json` | Name, short name, theme (`mode`, `accent`, `appBg`). Schema: `instance/spotter.config.schema.json` |
 | `instance/logo.svg` | Your logo; `npm run icons` (or `npm run customize`) renders the icon set from it |
-| `frontend/public/` | The generated icons and favicon (committed by you) |
 | `.env`, repository and Netlify variables | Keys, database, Supabase project, support address |
 | `docs/drafts/` | Ignored notes |
 
-The template ships none of these (it ships `*.example.*` files), so a merge never touches them. `npm run customize` edits all of them through the build's own checks.
+The template does not track these (it ships `*.example.*` files), so a merge never touches them. `npm run customize` edits them through the build's own checks.
+
+## Yours to change, but tracked by the template (can conflict)
+
+`frontend/public/` holds the icon set and favicon. `npm run icons` (or `npm run customize`) regenerates it from your logo and you commit the result, but the template tracks its own icons there too, so a template change to them conflicts. Resolve it by keeping your version (`git checkout --ours frontend/public`).
 
 ## Supported but shared
 
