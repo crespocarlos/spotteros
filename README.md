@@ -7,28 +7,26 @@
 
 A self-hosted fitness PWA with an AI workout planner. The coach writes a new training block (4 weeks by default, `COACH_BLOCK_WEEKS`) from each person's history, preferences and session feedback. You host your own copy: your Supabase project, your Netlify site, your model API key.
 
-> **Bring your own key.** The project ships no model key. Create an API key with your model provider (Anthropic by default, see [docs/coach.md](docs/coach.md)) and add it as the `COACH_API_KEY` secret. You pay the provider for the calls (one plan per person per block), so set a spend limit with the provider before you invite anyone. Without a key only a manual run with the deterministic fallback planner works (`coach:run -- --fallback-only`). The scheduled workflow needs the key.
+> **Bring your own key.** The project ships no model key. Create one with your model provider (Anthropic by default, [docs/coach.md](docs/coach.md)) and add it as the `COACH_API_KEY` secret. You pay for the calls, so set a spend limit before you invite anyone. Without a key only a manual `coach:run -- --fallback-only` works; the scheduled workflow needs it.
 
 ## Quick start
 
 ```bash
 git clone <this repository> && cd spotteros
 nvm use                        # Node 22.18 or newer (.nvmrc)
-npm ci                         # one install for every package
+npm ci
 npm test                       # needs no database, key or .env
 cp .env.example .env           # fill the three VITE_* lines to run against your own Supabase project
 npm run dev                    # http://localhost:5173
 ```
 
-`npm test` and `npm run build -w frontend` work without a `.env`. The app needs a Supabase project ([docs/runbooks/supabase-cutover.md](docs/runbooks/supabase-cutover.md)) and, for plans, `COACH_API_KEY`.
+The app needs a Supabase project ([docs/runbooks/supabase-cutover.md](docs/runbooks/supabase-cutover.md)) and, for plans, `COACH_API_KEY`.
 
 **The repository's `.env` is the production configuration.** Do not run `npm run migrate`, `coach:run` or the admin scripts with it unless you mean to change production. `CEBOLA_NO_DOTENV=1` makes every command ignore it.
 
-## Stack
-
-Vite, Preact, TypeScript and Tailwind CSS v4 (PWA via `vite-plugin-pwa`); Supabase for Postgres and sign-in (Google or an email code), reached from the app under row-level security; any LLM provider for the planner (Anthropic by default); Netlify for hosting. Details: [AGENTS.md](AGENTS.md), [docs/architecture.md](docs/architecture.md).
-
 ## Documentation
+
+Stack, commands and conventions: [AGENTS.md](AGENTS.md). Architecture map: [docs/architecture.md](docs/architecture.md).
 
 | Topic | Where |
 |---|---|
@@ -45,7 +43,6 @@ Vite, Preact, TypeScript and Tailwind CSS v4 (PWA via `vite-plugin-pwa`); Supaba
 | Backups and restore | [docs/runbooks/restore.md](docs/runbooks/restore.md) |
 | Releases | [docs/runbooks/releases.md](docs/runbooks/releases.md), [CHANGELOG.md](CHANGELOG.md) |
 | GitHub repository settings | [docs/runbooks/github-settings.md](docs/runbooks/github-settings.md) |
-| Moving from Turso (history only) | [docs/runbooks/turso-cutover.md](docs/runbooks/turso-cutover.md) |
 
 ## Contributing
 
