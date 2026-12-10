@@ -43,5 +43,3 @@ Triage after launch changes are merged, one pull request at a time, CI green. Pa
 - preact 11: needs its own migration and a bundle-budget check.
 
 If Dependabot opens one anyway, comment exactly `@dependabot ignore this major version` on it and close it.
-
-Tags and the changelog: [releases.md](releases.md).

@@ -87,7 +87,7 @@ The Netlify production command is `npm ci && npm run migrate && npm run build -w
 ## Areas
 
 - **Admin.** `#/admin`; `allowed_users.is_admin` is set only by `scripts/admin/admin.ts grant|revoke <person> [--yes]`. [docs/admin.md](docs/admin.md)
-- **Enrollment.** A person must be in `allowed_users`: invite code or by hand. [docs/runbooks/enrollment.md](docs/runbooks/enrollment.md)
+- **Enrollment.** A person must be in `allowed_users`: invite code or by hand. [docs/runbooks/people.md](docs/runbooks/people.md)
 - **Authentication.** [docs/auth.md](docs/auth.md), [docs/runbooks/supabase-cutover.md](docs/runbooks/supabase-cutover.md)
 - **Row-level security.** `db/tests/inventory-lib.ts` (`EXPECTED`) is the contract, enforced by `npm run test:db`. [docs/rls.md](docs/rls.md)
 - **Coach and exercise bank.** [docs/coach.md](docs/coach.md), [docs/coach-quality.md](docs/coach-quality.md)

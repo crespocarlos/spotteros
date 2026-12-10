@@ -162,7 +162,7 @@ Results and what is unmeasured: [coach-quality.md](coach-quality.md).
 | Question | Page |
 |---|---|
 | How do I run my own copy? | [self-hosting.md](self-hosting.md) |
-| How does sign-in and enrollment work? | [auth.md](auth.md), [runbooks/enrollment.md](runbooks/enrollment.md) |
+| How does sign-in and enrollment work? | [auth.md](auth.md), [runbooks/people.md](runbooks/people.md) |
 | What does RLS allow, table by table? | [rls.md](rls.md) |
 | How are plans built and judged? | [coach.md](coach.md), [coach-quality.md](coach-quality.md) |
 | What are the build, test and CI rules? | [toolchain.md](toolchain.md) |

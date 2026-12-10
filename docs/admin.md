@@ -36,4 +36,4 @@ Not in the page, on purpose: purge (`purge.ts`), release (`release.ts`), the exe
 ## Elsewhere
 
 - Studio: protect the account with a hardware key or authenticator app.
-- Restore: [runbooks/restore.md](runbooks/restore.md). Enrollment, release, purge: [runbooks/enrollment.md](runbooks/enrollment.md). Errors: [runbooks/errors.md](runbooks/errors.md). Security settings: [runbooks/security.md](runbooks/security.md).
+- Restore: [runbooks/restore.md](runbooks/restore.md). Enrollment, release, purge: [runbooks/people.md](runbooks/people.md). Errors: [runbooks/errors.md](runbooks/errors.md). Security settings: [runbooks/security.md](runbooks/security.md).

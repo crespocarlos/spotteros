@@ -11,7 +11,7 @@ node scripts/admin/invite.ts revoke <id>
 node scripts/admin/invite.ts reset-attempts --email <address>      # clears a lockout (prints how many rows)
 ```
 
-The walk-through for a friend is [onboarding-a-friend.md](onboarding-a-friend.md). `redeem_invite` consumes the code and creates the `allowed_users` row in one transaction.
+The walk-through is [people.md](people.md). `redeem_invite` consumes the code and creates the `allowed_users` row in one transaction.
 
 - A code is 128 random bits, expires (default 7 days, at most 30), works once and is never stored in the clear.
 - **Failed attempts are limited per person and per mailbox.** Five in an hour from one sign-in account, or from one normalised address (lower case, `+tag` removed, dots removed for `gmail.com` and `googlemail.com`), lock that person out for the hour, even for a correct code. `reset-attempts` unlocks. The counter is `invite_attempts`, cleared after a day.
@@ -36,7 +36,7 @@ Both are the person's buttons in Settings ("Export my data", "Delete my account"
 - **Export** returns one JSON document: the account row, every row of every table with a `user_id` column, and the exercises of their blocks.
 - **Delete** runs in one transaction: every table with a `user_id` (the list comes from the catalog, and a test fails when one is left out), `allowed_users`, the invite they redeemed and the failed redemptions recorded for their address. Then it deletes the `auth.users` row inside an exception block. The answer is `auth_deleted: true`, or `auth_deleted: false` plus `auth_error` when the database may not delete the sign-in account. The data is already gone in that case.
 
-When `auth_deleted` is false the person sees a screen telling them to contact support. Finish with `purge.ts` or the Supabase dashboard: [removal.md](removal.md).
+When `auth_deleted` is false the person sees a screen telling them to contact support. Finish with `purge.ts` or the Supabase dashboard: [people.md](people.md).
 
 ### First delete on the real project
 
@@ -45,7 +45,7 @@ The code assumes a `SECURITY DEFINER` function owned by `postgres` on Supabase m
 1. Create a throwaway account: invite, sign in, onboard, log a workout.
 2. Delete it from Settings.
 3. Check that the person is signed out, `allowed_users` and every table have no row for the id, and Authentication, Users no longer lists it.
-4. If `auth_deleted` is `false`, run `purge` ([removal.md](removal.md)). Nothing else is lost.
+4. If `auth_deleted` is `false`, run `purge` ([people.md](people.md)).
 
 ### Backups
 

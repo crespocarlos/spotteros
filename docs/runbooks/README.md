@@ -8,9 +8,7 @@ Every command that writes (`migrate`, `coach:run`, the admin scripts, `pg_restor
 |---|---|
 | First time, before inviting anyone | [launch.md](launch.md) |
 | Invite, list or remove people without a terminal | [../admin.md](../admin.md) |
-| A friend wants in | [onboarding-a-friend.md](onboarding-a-friend.md) (invite codes), [enrollment.md](enrollment.md) (by hand, and the states) |
-| Someone leaves or asks to be erased | [removal.md](removal.md) |
-| A screen says "can't", "not on the list", "deactivated" | [blocked-screens.md](blocked-screens.md) |
+| A friend wants in, a screen says "not on the list" or "deactivated", someone leaves or asks to be erased | [people.md](people.md) |
 | The monthly run opened an issue, or the model is down | [model-down.md](model-down.md) |
 | The app crashed for someone | [errors.md](errors.md) |
 | A migration is ready, or failed in the build | [migrations.md](migrations.md) |

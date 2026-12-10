@@ -7,7 +7,7 @@ People sign in with Google (Google Identity Services in the page, no redirect, s
 - `enrollment()` (`db/migrations/004_enrollment.sql`) finds the `allowed_users` row by id, then by email (case-insensitive, trimmed; Gmail dots and plus-aliases are not equal). `app_metadata.provider` must be `google` or `email`. `user_metadata` is editable by the person and never trusted.
 - Before it binds or remaps a row by email, it reads `auth.users` and `auth.identities`: `email_confirmed_at` must be set and, for Google, the identity's `email_verified` true. Otherwise it returns `email_not_verified` and writes nothing. A person already bound by id is not checked again.
 - The first call of an enrolled person sets `allowed_users.user_id` and creates their empty `preferences` row. A row bound to an older id (Netlify Identity) has its data moved to the new id in the same transaction; the old id stays in `previous_user_id`. A test fails if a table with a `user_id` column is missing from the move. A removed row is never bound.
-- A row bound to a live account answers `account_conflict` to any other sign-in with the same email. To let the new sign-in in, run `node scripts/admin/release.ts <person>` ([runbooks/enrollment.md](runbooks/enrollment.md)); the next sign-in takes the row.
+- A row bound to a live account answers `account_conflict` to any other sign-in with the same email. To let the new sign-in in, run `node scripts/admin/release.ts <person>` ([runbooks/people.md](runbooks/people.md)); the next sign-in takes the row.
 
 ## What the app does with the result
 

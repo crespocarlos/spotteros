@@ -58,8 +58,7 @@ Bringing data back into production is a decision, not a script. Restore into a s
 
 ## Deleted data and backups
 
-A deleted person is gone from the live database at once, but a copy stays in each backup until it ages out: the weekly artifacts for 30 days, Supabase's own for as long as its plan keeps them. The privacy notice's wording is a pending edit for after the drill: [../privacy-review.md](../privacy-review.md).
-
+A deleted person is gone from the live database at once, but a copy stays in each backup until it ages out: the weekly artifacts for 30 days, Supabase's own for as long as its plan keeps them.
 **Restoring an old backup brings deleted people back.** After any restore, run the deletions again. Keep a list of who asked (short id and date) in your own notes.
 
 ## Restore drill

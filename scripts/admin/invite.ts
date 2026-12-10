@@ -10,7 +10,7 @@
  * The friend signs in (Google or an email code: the sign-in page is open to any address, the list is what
  * keeps strangers out) and enters the code under "Have an invite code?" on the not-enrolled screen; the
  * database function `redeem_invite` enrols the address they signed in with. Requires DATABASE_URL.
- * Docs: docs/runbooks/enrollment.md and docs/runbooks/security.md.
+ * Docs: docs/runbooks/people.md and docs/runbooks/security.md.
  */
 import { createHash, randomBytes } from 'node:crypto';
 import type { Db } from '../../lib/db/client.ts';

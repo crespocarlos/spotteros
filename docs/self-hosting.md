@@ -46,7 +46,7 @@ python3 scripts/admin/enroll_user.py remove --user <person>
 python3 scripts/admin/enroll_user.py set-email --user <person> --email <new>
 ```
 
-The person signs in with Google or an email code using that email, then completes onboarding. States and steps: [runbooks/enrollment.md](runbooks/enrollment.md). `set-email` trims and lower-cases the address. Data stays attached when the person keeps the same Supabase account; the command warns, with the fix, when a different account would be refused.
+The person signs in with Google or an email code using that email, then completes onboarding. States and steps: [runbooks/people.md](runbooks/people.md). `set-email` trims and lower-cases the address. Data stays attached when the person keeps the same Supabase account; the command warns, with the fix, when a different account would be refused.
 
 ### Monthly cycle
 

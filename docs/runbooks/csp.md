@@ -63,4 +63,4 @@ The built page must carry `<meta name="build">`.
 
 Fastest: Netlify, Deploys, the last good deploy, **Publish deploy**. No commit needed.
 
-In the repository: use the report-only key and `CSP_MODE` as above. On main the test insists on enforcing and fails on purpose: fix the policy and restore the key within the day.
+In the repository, the report-only key fails the test on main on purpose: fix the policy and restore the key within the day.
