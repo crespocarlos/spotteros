@@ -40,10 +40,11 @@ The person signs in, taps **Have an invite code?** on the "isn't on the list" sc
 `<person>` is an id, the first 8 or more hex characters of one, or an email.
 
 ```bash
-python3 scripts/admin/enroll_user.py enroll --email <email> --name <name>   # the id is bound when they first sign in
-npm run coach:run -- --user <person>                                         # first block (--dry-run to preview)
-python3 scripts/admin/enroll_user.py remove --user <person>
-python3 scripts/admin/enroll_user.py set-email --user <person> --email <new>
+node scripts/admin/people.ts enroll --email <email> --name <name>          # the id is bound when they first sign in
+node scripts/admin/people.ts list --all                                    # everyone on the list, with short ids
+npm run coach:run -- --user <person>                                       # first block (--dry-run to preview)
+node scripts/admin/people.ts remove --user <person> [--yes]                # a dry run without --yes
+node scripts/admin/people.ts set-email --user <person> --email <new> [--yes]
 ```
 
 The person signs in with Google or an email code using that email, then completes onboarding. States and steps: [runbooks/people.md](runbooks/people.md). `set-email` trims and lower-cases the address. Data stays attached when the person keeps the same Supabase account; the command warns, with the fix, when a different account would be refused.

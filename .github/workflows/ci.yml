@@ -81,3 +81,30 @@ jobs:
       - run: npm ci
       - name: Component tests
         run: npm run test:ui
+
+  # actionlint is a release binary, not an action, so there is no `uses:` to pin by SHA: the version is fixed
+  # and the archive must match the sha256 from that release's checksums file (tag v1.7.12 is commit
+  # 914e7df21a07ef503a81201c76d2b11c789d3fca of rhysd/actionlint). Dependabot does not see it: to update, change
+  # the version and copy the linux_amd64 line of the new actionlint_<version>_checksums.txt.
+  # shellcheck and pyflakes are switched off: it checks the workflow syntax, expressions and action inputs only.
+  actionlint:
+    name: Lint workflows
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Download actionlint and check its sha256
+        env:
+          ACTIONLINT_VERSION: 1.7.12
+          ACTIONLINT_SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
+        run: |
+          set -euo pipefail
+          archive="actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+          curl --fail --silent --show-error --location --output "$RUNNER_TEMP/$archive" "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/$archive"
+          echo "$ACTIONLINT_SHA256  $RUNNER_TEMP/$archive" | sha256sum --check -
+          tar -xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP" actionlint
+      - name: Lint the workflows
+        run: |
+          "$RUNNER_TEMP/actionlint" -color -shellcheck= -pyflakes=

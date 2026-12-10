@@ -1,6 +1,5 @@
 /**
- * Load the repository's `.env` into process.env for a command-line script, the way the Python admin
- * scripts do with python-dotenv.
+ * Load the repository's `.env` into process.env for a command-line script.
  *
  * - A variable that is already set (even to an empty string) is never overridden, so Netlify, CI and
  *   an explicit `VAR=x node ...` always win over the file.

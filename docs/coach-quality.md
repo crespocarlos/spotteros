@@ -4,7 +4,7 @@ How the planner is measured, what still fails and what nobody has measured. The 
 
 ## Results
 
-27 profiles, 17 validators, run against the deterministic planner (`--fallback-only`, also what a model run falls back to). Regenerate with `SPOTTER_NO_DOTENV=1 npm run coach:eval`. `coach/evals/report.md` has every per-validator number; tests fail when it is stale or when the counts below stop matching it.
+27 profiles, 17 validators, run against the deterministic planner (`--fallback-only`, also what a model run falls back to). Regenerate with `SPOTTER_NO_DOTENV=1 npm run coach:eval`. `coach/evals/report.md` has every per-validator number; a test fails when it is stale. The counts below are copied from it by hand.
 
 Validators are split by `independence` in `coach/evals/validators.ts`:
 
@@ -61,7 +61,7 @@ The volume drop against earlier runs is deliberate: caps on sets per exercise, n
 - `run.ts`, `report.ts`: generate, score, write `report.md`. `replay.ts` runs a recorded answer through the real `generateBlock` with a fake client.
 - `judge.ts`, `rubric.md`: the opt-in live judge, six criteria scored 1 to 5.
 
-Tests fail when `report.md` is stale, when this file's counts drift, when an independent validator fails anywhere except the one named failure, and when volume, frequency or push-pull fall below their floors (`coach/evals/run.test.ts`).
+Tests fail when `report.md` is stale, when an independent validator fails anywhere except the one named failure, and when volume, frequency or push-pull fall below their floors (`coach/evals/run.test.ts`). The counts written in this file are copied from `report.md` by hand: update them when the report changes.
 
 ## What is unmeasured
 

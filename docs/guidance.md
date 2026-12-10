@@ -30,7 +30,7 @@ A person who watched the video records it in `verified_by` and `verified_at`. Ne
 - Nothing loads from YouTube until the person taps "Play video". The embed is `https://www.youtube-nocookie.com/embed/<id>?rel=0`. "Open on YouTube" opens a new tab (`target="_blank" rel="noopener noreferrer"`); nothing navigates the installed window away (a test fails on `_self`).
 - With no verified video the button reads "Search YouTube" and says it is a search, not a checked video.
 - `frontend/src/utils/youtube.ts` accepts only `https` links to YouTube hosts.
-- `npm run check:videos` (`scripts/exercises/check-videos.ts`) asks YouTube's oEmbed about every verified id. It exits 1 when a video is removed, private, not embeddable, or its live title no longer matches the recorded one. A lookup that keeps failing on the network, 429 or 5xx is a warning, not a failure. `.github/workflows/videos.yml` runs it every Monday, needs no secret and opens or updates one `video-check` issue.
+- Nothing checks that a recorded video still exists on YouTube. When one is reported gone, remove it.
 - Removing a bad video: delete it from the entry in `data/exercises.json`, run `npm run validate:exercises` and `node db/gen-guidance-migration.ts --next`, and merge to the production branch. The Netlify build migrates before the deploy and the sheet downloads the new row on its next visit.
 
 ## Content Security Policy
