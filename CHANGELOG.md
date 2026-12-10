@@ -4,6 +4,8 @@ What changed, in plain words, newest first. **This file is for the owner**: frie
 
 ## Unreleased
 
+## v0.2.0 (2026-12-10): a choice of model provider
+
 ### A choice of model provider
 
 - **Required action before taking this release:** the model key now has one name for every provider, `COACH_API_KEY`, and `ANTHROPIC_API_KEY` is no longer read (no fallback). GitHub cannot rename a secret, so add a new secret named `COACH_API_KEY` with the same key value, then delete `ANTHROPIC_API_KEY`; change the line in your local `.env` the same way. Without it the scheduled run fails at once with "COACH_API_KEY is required" (and opens the alert issue); it does not silently fall back to plain plans. This breaks the configuration surface; while the template is 0.x such a break ships in a minor bump.
