@@ -75,14 +75,13 @@ describe('the design tokens', () => {
     assert.match(css, /\.page-header\s*{[^}]*padding-top:\s*var\(--safe-top\)/)
   })
 
-  it('keeps raw palette colours and the background literal out of components and screens', () => {
-    const dir = new URL('.', import.meta.url)
-    const files = ['components', 'screens', 'ui'].flatMap((folder) =>
-      readdirSync(new URL(`${folder}/`, dir))
-        .filter((name) => name.endsWith('.tsx') && !name.includes('.test.'))
-        .map((name) => `${folder}/${name}`),
-    )
-    assert.ok(files.length > 20)
+  it('keeps raw palette colours and the background literal out of every component under src', () => {
+    // Every .tsx under src, at any depth: a fixed folder list once missed utils/ and the nested folders.
+    const files = readdirSync(new URL('.', import.meta.url), { recursive: true, encoding: 'utf8' })
+      .map((name) => name.replaceAll('\\', '/'))
+      .filter((name) => name.endsWith('.tsx') && !name.includes('.test.'))
+    assert.ok(files.some((name) => name.startsWith('utils/')))
+    assert.ok(files.some((name) => name.split('/').length > 2))
     for (const file of files) {
       const source = read(`./${file}`)
       assert.equal(source.includes('#111318'), false, `${file} spells out the background`)

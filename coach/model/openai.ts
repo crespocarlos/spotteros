@@ -40,7 +40,8 @@ export function openaiCompatibleClient({
           max_completion_tokens: maxTokens,
           messages: [{ role: 'system', content: system }, ...messages],
           tools: [{ type: 'function', function: { name: tool.name, description: tool.description, parameters: tool.input_schema } }],
-          tool_choice: 'auto',
+          // Forced: the one function is the only answer the loop reads.
+          tool_choice: { type: 'function', function: { name: tool.name } },
         }),
         signal: AbortSignal.timeout(timeoutMs),
       });

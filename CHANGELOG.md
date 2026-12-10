@@ -4,6 +4,9 @@ Owner-facing, newest first. Friends never see it and the app does not link it. R
 
 ## Unreleased
 
+- Fixed: deleting an account can no longer reopen its invite code. When the invite row could not be deleted, `delete_my_account()` cleared `used_at`, so an unexpired code worked again for anyone holding it; it now revokes the row instead [017].
+- Changed: the OpenAI-compatible client forces the one function call (`tool_choice` names `submit_block`) instead of `auto`. A server that rejects a forced tool choice now answers with an HTTP error. Anthropic is unchanged.
+- Fixed: `docs/self-hosting.md` no longer tells every deployment to edit `connect-src` in `netlify.toml` (only a custom Supabase domain needs it); the Google authorised origin for development is `http://localhost:5173`.
 - Added `COACH_BLOCK_WEEKS` (2 to 8, default 4; a repository variable for the Action): the length of every new training block. The last week is always the deload, the app reads the length from the block's own dates, and blocks already saved keep theirs. Unset behaves as before.
 - Added `docs/maintaining-a-downstream.md`: how a deployment takes template releases, what goes to the template and what stays in `instance/`, how to check an update before merging.
 

@@ -19,7 +19,7 @@ The template ships `*.example.*` files and does not track these, so a merge neve
 
 ## Supported but shared
 
-Settings you make by variable, not by editing: the variables in [AGENTS.md](../AGENTS.md#environment-variables), `ENABLE_SCHEDULED`, and the Supabase origin in `netlify.toml` `connect-src` (`lib/headers.test.ts` checks it).
+Settings you make by variable, not by editing: the variables in [AGENTS.md](../AGENTS.md#environment-variables) and `ENABLE_SCHEDULED`. The Supabase origin in `netlify.toml` `connect-src` (`https://*.supabase.co`) already covers a hosted project; only a custom Supabase domain replaces it, there and in `lib/headers.test.ts` ([runbooks/csp.md](runbooks/csp.md)).
 
 ## Everything else is the template's
 

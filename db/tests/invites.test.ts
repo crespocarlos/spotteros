@@ -226,3 +226,21 @@ test('deleting the account removes the redeemed invite and the attempts, by id a
   assert.equal(await attempts(who), 0);
   assert.equal(await attempts(other), 0, 'the same mailbox under another account is cleared too');
 });
+
+test('an invite row that cannot be deleted with the account is revoked: nobody else can redeem its code', async () => {
+  const who = await newcomer();
+  const code = await invite('Leaving Too');
+  assert.equal((await redeem(who, code)).ok, true);
+  // Something that points at the row, so the delete breaks a constraint and the fallback runs.
+  await db.query('create table invite_refs (invite_id bigint references invites (id))');
+  try {
+    await db.query('insert into invite_refs (invite_id) select id from invites where code_hash = $1', [hashOf(code)]);
+    await asUser(db, who, (c) => c.query('select public.delete_my_account()'));
+    const row = (await db.query('select name, used_by, used_at, revoked_at from invites where code_hash = $1', [hashOf(code)])).rows[0];
+    assert.equal(row?.name, 'deleted', 'the row is kept, without the name');
+    assert.equal(row?.used_by, null);
+    assert.deepEqual(await redeem(await newcomer(), code), { ok: false, error: 'invalid_code' });
+  } finally {
+    await db.query('drop table invite_refs');
+  }
+});
