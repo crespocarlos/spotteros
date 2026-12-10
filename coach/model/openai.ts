@@ -1,6 +1,5 @@
 import { MAX_OUTPUT_TOKENS, REQUEST_TIMEOUT_MS } from '../config.ts';
 import type { ModelClient, ModelReply, ModelRequest } from './llm.ts';
-import { TOOL_NAME } from './schema.ts';
 
 /** The slice of `fetch` this module uses, so a test can pass a fake transport. */
 export type Fetch = (url: string, init: { method: string; headers: Record<string, string>; body: string; signal: AbortSignal }) => Promise<{ ok: boolean; status: number; text(): Promise<string> }>;
@@ -54,7 +53,7 @@ export function openaiCompatibleClient({
         throw new Error(`model API returned a body that is not JSON: ${text.slice(0, 200)}`);
       }
       const choice = reply.choices?.[0];
-      const call = choice?.message?.tool_calls?.find((c) => c.function?.name === TOOL_NAME);
+      const call = choice?.message?.tool_calls?.find((c) => c.function?.name === tool.name);
       let toolInput: unknown | null = null;
       if (call?.function?.arguments) {
         try {

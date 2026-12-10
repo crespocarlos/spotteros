@@ -1,7 +1,6 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { MAX_OUTPUT_TOKENS, modelEffort, REQUEST_TIMEOUT_MS } from '../config.ts';
 import type { ToolDefinition } from './schema.ts';
-import { TOOL_NAME } from './schema.ts';
 
 export interface ModelMessage {
   role: 'user' | 'assistant';
@@ -17,7 +16,7 @@ export interface ModelRequest {
 }
 
 export interface ModelReply {
-  /** The `input` of the first `submit_block` tool call, or null when the model made none. */
+  /** The `input` of the first call of the requested tool (`submit_block` for a block), or null when the model made none. */
   toolInput: unknown | null;
   usage: { inputTokens: number; outputTokens: number };
   stopReason: string | null;
@@ -67,7 +66,7 @@ export function anthropicClient({
         tool_choice: { type: 'auto' },
         ...(effort ? { output_config: { effort } } : {}),
       });
-      const call = reply.content.find((block): block is Anthropic.ToolUseBlock => block.type === 'tool_use' && block.name === TOOL_NAME);
+      const call = reply.content.find((block): block is Anthropic.ToolUseBlock => block.type === 'tool_use' && block.name === tool.name);
       return {
         toolInput: call ? call.input : null,
         usage: { inputTokens: reply.usage.input_tokens, outputTokens: reply.usage.output_tokens },

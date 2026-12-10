@@ -79,10 +79,11 @@ The deployment's own settings live in `instance/`: `spotter.config.json` (this d
 ## Environment variables
 
 ```
-COACH_API_KEY           # the model key, whatever the provider: coach:run and coach:generate (also a GitHub Actions secret); the judge eval (Anthropic-only, refuses when `COACH_PROVIDER` is another provider) needs an Anthropic key in it
+COACH_API_KEY           # the model key, whatever the provider: coach:run and coach:generate (also a GitHub Actions secret); the judge eval uses the same provider and key
 ENABLE_SCHEDULED        # repository variable: 'true' turns on the scheduled workflows (coach run, smoke, backup, video check); unset in a fresh fork
 COACH_MODEL             # optional: model for coach:generate (default claude-sonnet-5-5; required with COACH_PROVIDER=openai-compatible)
 COACH_PROVIDER          # optional: `anthropic` (default) or `openai-compatible` (then COACH_BASE_URL and COACH_MODEL too; docs/coach.md "Other providers"; `coach/model/provider.ts`)
+COACH_PRICE_INPUT_PER_MTOK / COACH_PRICE_OUTPUT_PER_MTOK   # optional: USD per million tokens, both together, to price a model that is not in `coach/model/prices.ts` (the judge eval refuses an unpriced model); a listed model keeps its listed price
 COACH_MAX_USERS_PER_RUN   # optional: `coach:run --all-expired` refuses to start above this many people (default 25; GitHub repository variable for the Action)
 COACH_EFFORT            # optional: thinking effort of the model call: low, medium (default), high, or off (send none)
 DATABASE_URL            # Postgres on Supabase, the transaction pooler (port 6543): Python and Node admin scripts, coach CLIs, the monthly Action

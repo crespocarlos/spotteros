@@ -5,10 +5,12 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { DEFAULT_MODEL, MAX_ATTEMPTS } from '../config.ts';
 import { legacyUserMessage } from '../fixtures/legacy/prompt-2.0.2/user-message.ts';
+import { anthropicClient, type MessagesApi, type ModelClient, type ModelRequest } from '../model/llm.ts';
+import { type Fetch, openaiCompatibleClient } from '../model/openai.ts';
 import { buildUserMessage } from '../model/prompt.ts';
 import { loadCases } from './cases.ts';
 import { generateCase } from './generate.ts';
-import { attemptsAllowed, CRITERIA, describeForJudge, dollars, estimateCost, judgeGate, PRICES, parseJudgeAnswer, priceOf, renderComparison, resolvePrompt, runJudge } from './judge.ts';
+import { attemptsAllowed, CRITERIA, describeForJudge, dollars, estimateCost, judgeGate, makeJudge, PRICES, parseJudgeAnswer, priceOf, renderComparison, resolvePrompt, runJudge } from './judge.ts';
 import { evaluate } from './report.ts';
 import { parseArgs } from './run.ts';
 
@@ -21,7 +23,7 @@ test('the gate needs --judge, --yes-spend and a key in the environment, and neve
   assert.equal(judgeGate(on, KEY).ok, true);
   assert.match(judgeGate({ judge: false, yesSpend: true }, KEY).reason, /--judge/);
   assert.match(judgeGate({ judge: true, yesSpend: false }, KEY).reason, /--yes-spend/);
-  assert.match(judgeGate(on, { ...KEY, COACH_PROVIDER: 'openai-compatible' }).reason, /Anthropic-only/);
+  assert.equal(judgeGate(on, { ...KEY, COACH_PROVIDER: 'openai-compatible' }).ok, true);
   assert.equal(judgeGate(on, { ...KEY, COACH_PROVIDER: 'anthropic' }).ok, true);
   assert.match(judgeGate(on, {}).reason, /COACH_API_KEY must be set in the shell/);
   assert.match(judgeGate(on, { COACH_API_KEY: '   ' }).reason, /COACH_API_KEY/);
@@ -36,9 +38,92 @@ test('the real process environment of this test run is refused: tests cannot spe
 
 test('prices: known models only, so an unknown one cannot make a free-looking estimate', () => {
   assert.deepEqual(priceOf('claude-sonnet-5-5'), PRICES['claude-sonnet-5-5']);
-  assert.throws(() => priceOf('claude-unknown'), /no price known for claude-unknown/);
+  assert.throws(() => priceOf('claude-unknown', {}), /no price known for claude-unknown/);
   assert.equal(dollars(1_000_000, 0, { input: 2, output: 10 }), 2);
   assert.equal(dollars(0, 1_000_000, { input: 2, output: 10 }), 10);
+});
+
+test('prices: an unlisted model is priced only from both owner variables, a listed one keeps its price, a bad value throws', () => {
+  const both = { COACH_PRICE_INPUT_PER_MTOK: '0.5', COACH_PRICE_OUTPUT_PER_MTOK: '1.5' };
+  assert.deepEqual(priceOf('my-local-model', both), { input: 0.5, output: 1.5 });
+  assert.deepEqual(priceOf('claude-sonnet-5-5', both), PRICES['claude-sonnet-5-5'], 'a listed model ignores the variables');
+  assert.throws(() => priceOf('my-local-model', { COACH_PRICE_INPUT_PER_MTOK: '0.5' }), /no price known for my-local-model/);
+  assert.throws(() => priceOf('my-local-model', { ...both, COACH_PRICE_OUTPUT_PER_MTOK: 'free' }), /COACH_PRICE_OUTPUT_PER_MTOK must be a positive number/);
+  assert.throws(() => priceOf('my-local-model', { ...both, COACH_PRICE_INPUT_PER_MTOK: '0' }), /COACH_PRICE_INPUT_PER_MTOK must be a positive number/);
+  assert.throws(() => priceOf('my-local-model', { ...both, COACH_PRICE_INPUT_PER_MTOK: '-1' }), /positive number/);
+  const e = estimateCost([{ inputText: 'x'.repeat(3000), typicalOutput: 500, maxOutput: 1500, model: 'my-local-model' }], both);
+  assert.ok(Math.abs(e.typicalUsd - (1000 * 0.5 + 500 * 1.5) / 1e6) < 1e-12);
+});
+
+test('the judge runs through a ModelClient: a submit_scores call in, parsed scores and token cost out', async () => {
+  const answer = { scores: Object.fromEntries(CRITERIA.map((k) => [k, { score: 4, justification: 'ok' }])), summary: 'fine' };
+  const requests: ModelRequest[] = [];
+  const client: ModelClient = {
+    async createMessage(request) {
+      requests.push(request);
+      return { toolInput: answer, usage: { inputTokens: 1000, outputTokens: 200 }, stopReason: 'tool_use' };
+    },
+  };
+  const cost = { inputTokens: 0, outputTokens: 0, usd: 0 };
+  const judged = await makeJudge(client, 'some-model', 'RUBRIC', { input: 2, output: 10 }, cost)('the block');
+  assert.equal(judged?.scores.safety.score, 4);
+  assert.equal(judged?.summary, 'fine');
+  assert.equal(requests[0]?.tool.name, 'submit_scores');
+  assert.equal(requests[0]?.model, 'some-model');
+  assert.match(requests[0]?.system ?? '', /^RUBRIC[\s\S]*submit_scores/);
+  assert.deepEqual(cost, { inputTokens: 1000, outputTokens: 200, usd: (1000 * 2 + 200 * 10) / 1e6 });
+
+  const bad = { ...answer, scores: { ...answer.scores, safety: { score: 9, justification: '' } } };
+  const badClient: ModelClient = { createMessage: async () => ({ toolInput: bad, usage: { inputTokens: 1, outputTokens: 1 }, stopReason: null }) };
+  assert.equal(await makeJudge(badClient, 'm', 'R', { input: 1, output: 1 }, { inputTokens: 0, outputTokens: 0, usd: 0 })('x'), null);
+  const noCall: ModelClient = { createMessage: async () => ({ toolInput: null, usage: { inputTokens: 1, outputTokens: 1 }, stopReason: 'end_turn' }) };
+  assert.equal(await makeJudge(noCall, 'm', 'R', { input: 1, output: 1 }, { inputTokens: 0, outputTokens: 0, usd: 0 })('x'), null);
+});
+
+test('both real clients hand back the tool call of the requested name, so a judge call is not lost to the block tool name', async () => {
+  const tool = { name: 'submit_scores', description: 'd', input_schema: { type: 'object' } };
+  const sdk = {
+    messages: {
+      create: async () =>
+        ({ content: [{ type: 'tool_use', id: 't', name: 'submit_scores', input: { a: 1 } }], usage: { input_tokens: 3, output_tokens: 4 }, stop_reason: 'tool_use' }) as unknown as Awaited<
+          ReturnType<MessagesApi['messages']['create']>
+        >,
+    },
+  };
+  const a = await anthropicClient({ apiKey: 'k', sdk, effort: null }).createMessage({ system: 's', messages: [{ role: 'user', content: 'u' }], tool, model: 'm' });
+  assert.deepEqual(a.toolInput, { a: 1 });
+  const fetchImpl: Fetch = async () => ({
+    ok: true,
+    status: 200,
+    text: async () =>
+      JSON.stringify({
+        choices: [{ finish_reason: 'tool_calls', message: { tool_calls: [{ type: 'function', function: { name: 'submit_scores', arguments: '{"a":2}' } }] } }],
+        usage: { prompt_tokens: 1, completion_tokens: 2 },
+      }),
+  });
+  const o = await openaiCompatibleClient({ apiKey: 'k', baseUrl: 'http://x/v1', fetchImpl }).createMessage({ system: 's', messages: [{ role: 'user', content: 'u' }], tool, model: 'm' });
+  assert.deepEqual(o.toolInput, { a: 2 });
+});
+
+test('a provider with no default model stops before any spend and names the flags', async () => {
+  const env = { COACH_PROVIDER: 'openai-compatible', COACH_API_KEY: 'k', COACH_BASE_URL: 'http://localhost:1/v1' };
+  const out = await captured(() => runJudge({ generated, rows: [], options: parseArgs(['--judge', '--yes-spend'], ''), env }));
+  assert.equal(process.exitCode, 2);
+  process.exitCode = 0;
+  assert.match(out, /Not running: .*--judge-model.*--model.*COACH_MODEL/);
+  assert.doesNotMatch(out, /Estimate for/);
+  // With models given but no base URL, the provider's own setup problem stops it, after the estimate and before any client exists.
+  const noUrl = await captured(() =>
+    runJudge({
+      generated,
+      rows: [],
+      options: parseArgs(['--judge', '--yes-spend', '--model', 'm', '--judge-model', 'm'], ''),
+      env: { COACH_PROVIDER: 'openai-compatible', COACH_API_KEY: 'k', COACH_PRICE_INPUT_PER_MTOK: '1', COACH_PRICE_OUTPUT_PER_MTOK: '2' },
+    }),
+  );
+  process.exitCode = 0;
+  assert.match(noUrl, /Estimate for 1 profile/);
+  assert.match(noUrl, /Not running: COACH_BASE_URL is required with COACH_PROVIDER=openai-compatible/);
 });
 
 test('the estimate counts three characters a token and prices the worst case at every output cap', () => {
