@@ -1,4 +1,4 @@
-process.env.CEBOLA_NO_DOTENV = '1'; // a real .env must not fill in what a test removed on purpose
+process.env.SPOTTER_NO_DOTENV = '1'; // a real .env must not fill in what a test removed on purpose
 
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
@@ -264,7 +264,7 @@ test('with a key the real SDK client calls the API, and nothing is written', asy
   }
 });
 
-// coach:run — the monthly command (coach/cli/run.ts), over a real child process.
+// coach:run — the scheduled command (coach/cli/run.ts), over a real child process.
 const RUN_CLI = fileURLToPath(new URL('./run.ts', import.meta.url));
 const runCli = (args: string[], url: string, extra: Record<string, string> = {}) =>
   new Promise<{ status: number | null; stdout: string; stderr: string }>((resolve) => {
@@ -476,7 +476,7 @@ test('coach:run with nobody due exits 0', async () => {
   assert.match(run.stderr, /nothing to do/);
 });
 
-const outDir = () => mkdtempSync(join(tmpdir(), 'cebola-run-'));
+const outDir = () => mkdtempSync(join(tmpdir(), 'coach-run-'));
 
 test('coach:run writes the markdown summary and the alert payload: a failed person alerts by short id, a clean run does not', async () => {
   const { url } = await world(async (d) => {

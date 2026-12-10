@@ -1,5 +1,5 @@
 // invite.ts, release.ts and purge.ts against a scratch database with the full auth schema.
-process.env.CEBOLA_NO_DOTENV = '1';
+process.env.SPOTTER_NO_DOTENV = '1';
 
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
@@ -113,7 +113,7 @@ test('the invite CLI works end to end over the wire', async () => {
   const server = await serveScratchDb(db);
   const run = (args: string[]) =>
     new Promise<{ status: number | null; stdout: string; stderr: string }>((resolve) => {
-      const child = spawn(process.execPath, [join(ROOT, 'scripts', 'admin', 'invite.ts'), ...args], { env: { ...process.env, DATABASE_URL: server.url, CEBOLA_NO_DOTENV: '1' } });
+      const child = spawn(process.execPath, [join(ROOT, 'scripts', 'admin', 'invite.ts'), ...args], { env: { ...process.env, DATABASE_URL: server.url, SPOTTER_NO_DOTENV: '1' } });
       let stdout = '';
       let stderr = '';
       child.stdout.on('data', (c: Buffer) => (stdout += c));
@@ -170,7 +170,7 @@ test('purge and release are a dry run without --yes and act with it', async () =
   const server = await serveScratchDb(d);
   const run = (script: string, args: string[]) =>
     new Promise<{ status: number | null; stdout: string; stderr: string }>((resolve) => {
-      const child = spawn(process.execPath, [join(ROOT, 'scripts', 'admin', script), ...args], { env: { ...process.env, DATABASE_URL: server.url, CEBOLA_NO_DOTENV: '1' } });
+      const child = spawn(process.execPath, [join(ROOT, 'scripts', 'admin', script), ...args], { env: { ...process.env, DATABASE_URL: server.url, SPOTTER_NO_DOTENV: '1' } });
       let stdout = '';
       let stderr = '';
       child.stdout.on('data', (c: Buffer) => (stdout += c));

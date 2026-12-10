@@ -1,5 +1,5 @@
 // The workflow files are code that holds secrets: pin what they run, bound how long they run, and keep the
-// promises the runbooks make (the monthly run alerts and times out, the backup never writes plaintext, the
+// promises the runbooks make (the block run alerts and times out, the backup never writes plaintext, the
 // migration waits for an approval). Text checks: no YAML parser is a dependency.
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
@@ -39,7 +39,7 @@ test('no workflow interpolates an input or a secret straight into a shell script
   }
 });
 
-test('the monthly run times out the generator step at 30 minutes (the job at 45, so the issue steps still run), takes a person id and may write issues', () => {
+test('the block run times out the generator step at 30 minutes (the job at 45, so the issue steps still run), takes a person id and may write issues', () => {
   const w = code('generate-workout.yml');
   assert.match(w, /id: run\s*\n\s+continue-on-error: true\s*\n\s+timeout-minutes: 30/);
   assert.match(w, /generate:\s*\n\s+runs-on: ubuntu-latest\s*\n\s+timeout-minutes: 45/);
@@ -50,7 +50,7 @@ test('the monthly run times out the generator step at 30 minutes (the job at 45,
   assert.match(w, /--all-expired/);
 });
 
-test('the monthly run takes an enrich_only input, passed through the environment as --enrich-only, and such a run never edits or closes the issue', () => {
+test('the block run takes an enrich_only input, passed through the environment as --enrich-only, and such a run never edits or closes the issue', () => {
   const w = code('generate-workout.yml');
   assert.match(w, /workflow_dispatch:[\s\S]*inputs:[\s\S]*\n {6}enrich_only:\s*\n[\s\S]*?type: boolean/);
   assert.match(w, /ENRICH_ONLY: \$\{\{ inputs\.enrich_only \}\}[\s\S]*if \[ "\$ENRICH_ONLY" = "true" \]; then args\+=\(--enrich-only\); fi/);
@@ -123,7 +123,9 @@ test('the smoke check runs daily, by hand and on repository_dispatch, never canc
   assert.match(w, /VITE_SUPABASE_URL: \$\{\{ secrets\.VITE_SUPABASE_URL \}\}/);
   assert.match(w, /VITE_SUPABASE_ANON_KEY: \$\{\{ secrets\.VITE_SUPABASE_ANON_KEY \}\}/);
   assert.ok(!/DATABASE_URL|ANTHROPIC/.test(w), 'no database or model secret');
-  assert.match(w, /backup-check:[\s\S]*actions: read[\s\S]*startswith\("cebola-backup-"\)/);
+  // The check counts the artifacts backup.yml uploads.
+  assert.match(code('backup.yml'), /name: db-backup-\$\{\{ steps\.dump\.outputs\.stamp \}\}/);
+  assert.match(w, /backup-check:[\s\S]*actions: read[\s\S]*startswith\("db-backup-"\)/);
   assert.match(w, /\[ "\$age_days" -le 10 \]/);
 });
 

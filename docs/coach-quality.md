@@ -4,7 +4,7 @@ How the planner is measured, what still fails and what nobody has measured. The 
 
 ## Results
 
-27 profiles, 17 validators, run against the deterministic planner (`--fallback-only`, also what a model run falls back to). Regenerate with `CEBOLA_NO_DOTENV=1 npm run coach:eval`. `coach/evals/report.md` has every per-validator number; tests fail when it is stale or when the counts below stop matching it.
+27 profiles, 17 validators, run against the deterministic planner (`--fallback-only`, also what a model run falls back to). Regenerate with `SPOTTER_NO_DOTENV=1 npm run coach:eval`. `coach/evals/report.md` has every per-validator number; tests fail when it is stale or when the counts below stop matching it.
 
 Validators are split by `independence` in `coach/evals/validators.ts`:
 
@@ -39,7 +39,7 @@ The volume drop against earlier runs is deliberate: caps on sets per exercise, n
 
 - Selection ranks by novelty, rating and recency, then a seeded draw. `fatigue` and `unilateral` in the bank are read only for beginner and returning mains.
 - `experience` scales the volume bands only. Sets per exercise, rep ranges and exercise choice are the same for a beginner and an advanced lifter.
-- `NOVELTY_MIN` applies to everyone. Rotating most slots monthly interrupts a beginner's practice of the main lifts. The product treats variety as a goal.
+- `NOVELTY_MIN` applies to everyone. Rotating most slots every block interrupts a beginner's practice of the main lifts. The product treats variety as a goal.
 - The coach computes no progression across weeks. The schedule carries the week-1 prescription and `week_plan`; the app does not read `week_plan`.
 - The injury table is only as good as the bank's `contra` tags ([coach.md](coach.md) "Choosing exercises").
 - The deterministic fallback writes no briefs or note, cannot read free text, ignores favourites beyond ranking and breaks ties by a seeded draw. Those are the model's real contribution, so the prompt spends its words there.

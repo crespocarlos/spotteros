@@ -24,7 +24,7 @@ How the repository is built, checked and guarded. Commands: [AGENTS.md](../AGENT
 
 | Command | Runs |
 |---|---|
-| `npm test` | `test:node`, `test:ui`, `typecheck`, with `CEBOLA_NO_DOTENV=1` |
+| `npm test` | `test:node`, `test:ui`, `typecheck`, with `SPOTTER_NO_DOTENV=1` |
 | `npm run test:node` | `check:suites`, `gen:types --check`, `test:db`, `test:lib`, `test:scripts`, `test:coach`, `test:frontend` (Node's runner, PGlite, no database or key) |
 | `npm run test:ui` | Vitest with happy-dom and `@testing-library/preact`; own `frontend/vitest.config.ts` |
 | `npm run check:suites` | fails when a `test:*` glob matches no file (`node --test` exits 0 on an empty match) or a `node --test` script is not run from `test:node` |

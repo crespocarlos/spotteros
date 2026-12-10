@@ -3,27 +3,59 @@ import { logger } from '../logger.ts'
 // Per-user data kept in the browser: the plan cache, workout progress, the timer. None of it may
 // survive a change of person, so it is cleared on sign-out and whenever a different person signs in.
 
-export const USER_ID_KEY = 'cebola_user_id'
+export const USER_ID_KEY = 'spotter_user_id'
 export const SCHEDULE_CACHE = 'schedule-cache'
 /**
  * The last schedule saved on this device, one key per person. The key holds the user id, so a
  * different person never reads it, and clearUserData removes every key that is not the session's.
  */
-const SCHEDULE_CACHE_PREFIX = 'cebola_schedule_cache:'
+const SCHEDULE_CACHE_PREFIX = 'spotter_schedule_cache:'
 export const scheduleCacheKey = (userId: string): string => `${SCHEDULE_CACHE_PREFIX}${userId}`
 /**
  * The how-to text cached on the device (public content, but it is only meant for enrolled people, so
  * it goes with the rest on sign-out and on a change of person: `clearUserData` removes every key).
  */
-export const GUIDANCE_CACHE_KEY = 'cebola_guidance_cache'
+export const GUIDANCE_CACHE_KEY = 'spotter_guidance_cache'
 /**
- * The time zone the server last accepted for a person, one key per person (`cebola_timezone:<userId>`), and the
+ * The time zone the server last accepted for a person, one key per person (`spotter_timezone:<userId>`), and the
  * device zone it refused (`:refused`, so a name Postgres lacks is not retried every launch). A different person
  * on the same device never reads them, and `clearUserData` removes every key but the session's, these included.
  */
-const ZONE_PREFIX = 'cebola_timezone:'
+const ZONE_PREFIX = 'spotter_timezone:'
 export const zoneKey = (userId: string): string => `${ZONE_PREFIX}${userId}`
 export const zoneRefusedKey = (userId: string): string => `${ZONE_PREFIX}${userId}:refused`
+
+/**
+ * One-time carry-over: earlier builds stored the app's keys under `cebola_`. Each is copied to its `spotter_`
+ * twin (unless that already exists) and removed, so a device keeps its plan, drafts and running workout. Runs at
+ * startup before anything reads storage (`main.tsx`). The old owner marker is copied first and left in place: an
+ * earlier build still open in another window, or a rollback, would otherwise find no owner and clear the device.
+ * Remove in the next major, with `LEGACY_TIMER_KEY` in `useActiveWorkout.ts`.
+ */
+const OLD_PREFIX = 'cebola_'
+const OLD_USER_ID_KEY = `${OLD_PREFIX}user_id`
+
+export function migrateStorageKeys(storage: StorageLike): void {
+  const old: string[] = []
+  try {
+    for (let i = 0; i < storage.length; i++) {
+      const key = storage.key(i)
+      if (key?.startsWith(OLD_PREFIX) && key !== OLD_USER_ID_KEY) old.push(key)
+    }
+  } catch (error) {
+    logger.warn('storage-keys', error)
+  }
+  for (const key of [OLD_USER_ID_KEY, ...old]) {
+    try {
+      const twin = `spotter_${key.slice(OLD_PREFIX.length)}`
+      const value = storage.getItem(key)
+      if (value !== null && storage.getItem(twin) === null) storage.setItem(twin, value)
+      if (key !== OLD_USER_ID_KEY) storage.removeItem(key)
+    } catch (error) {
+      logger.warn('storage-keys', error)
+    }
+  }
+}
 
 /**
  * The zone remembered for the person who owns this device's data, read synchronously so the very first render

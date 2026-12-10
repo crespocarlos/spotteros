@@ -1,10 +1,10 @@
-# The model is down, and the monthly run's issues
+# The model is down, and the block run's issues
 
 Use this when the `coach-run` issue opens or the model looks down.
 
 ## How the run tells you
 
-`generate-workout.yml` runs `npm run coach:run -- --all-expired` daily and writes a summary on its job page. When anything needs a look, it opens or updates **one** issue labelled `coach-run` ("Monthly workout run needs attention").
+`generate-workout.yml` runs `npm run coach:run -- --all-expired` daily and writes a summary on its job page. When anything needs a look, it opens or updates **one** issue labelled `coach-run` ("Training block run needs attention").
 
 - When the set of reasons changes it posts a **new comment** (GitHub notifies for a comment, not an edit). Otherwise it edits the body.
 - The issue closes only when a **full, real run** (no `user`, no dry run) reports nothing and the issue is more than 3 days old.
@@ -42,4 +42,4 @@ Signs: several `skipped ... model is unavailable` lines, or `fallback` lines nam
 
 ## Try the alert
 
-Actions, Generate Monthly Workout, Run workflow with `dry_run` ticked and `user` set to an id that does not exist (such as `deadbeef`). The run stops before building anything and the issue appears with the "run died before its report" reason. A clean full run closes it.
+Actions, Generate Training Blocks, Run workflow with `dry_run` ticked and `user` set to an id that does not exist (such as `deadbeef`). The run stops before building anything and the issue appears with the "run died before its report" reason. A clean full run closes it.

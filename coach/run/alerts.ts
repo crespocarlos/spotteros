@@ -4,7 +4,7 @@ import type { Db } from '../types.ts';
 import type { Summary } from './batch.ts';
 
 /**
- * What the monthly run tells the owner: a markdown summary for the job page and a JSON alert payload
+ * What the block run tells the owner: a markdown summary for the job page and a JSON alert payload
  * for the workflow step that opens or updates ONE GitHub issue. Everything printed here may end up in a
  * public issue, so nothing person-derived goes in except the short id: no emails, no names, and text that
  * comes from a database error or from the model (a failure reason, a fallback reason) is cleaned first
@@ -35,7 +35,7 @@ export interface AlertPayload {
   dryRun: boolean;
 }
 
-export const ALERT_TITLE = 'Monthly workout run needs attention';
+export const ALERT_TITLE = 'Training block run needs attention';
 const MAX_DETAIL = 240;
 const MAX_REASONS = 50;
 const KIND_WORDS: Record<AlertKind, string> = {
@@ -152,7 +152,7 @@ export function buildAlert(summary: Summary | null, ctx: AlertContext = {}): Ale
   };
   const shown = reasons.slice(0, MAX_REASONS);
   const body = [
-    `The monthly workout run${summary?.dryRun ? ' (a dry run, nothing was saved)' : ''} found ${reasons.length} thing${reasons.length === 1 ? '' : 's'} to look at.`,
+    `The training block run${summary?.dryRun ? ' (a dry run, nothing was saved)' : ''} found ${reasons.length} thing${reasons.length === 1 ? '' : 's'} to look at.`,
     '',
     ...shown.map(line),
     ...(reasons.length > shown.length ? [`- and ${reasons.length - shown.length} more (see the run)`] : []),
@@ -169,7 +169,7 @@ const usd = (v: number | null): string => (v === null ? 'unknown' : `$${v.toFixe
 
 /** The markdown for the job summary page: one table of what was saved, then everything that needs a look. */
 export function renderSummary(summary: Summary | null, ctx: AlertContext = {}): string {
-  const out: string[] = [`## Monthly workout run${summary?.dryRun ? ' (dry run: nothing saved)' : ''}`, ''];
+  const out: string[] = [`## Training block run${summary?.dryRun ? ' (dry run: nothing saved)' : ''}`, ''];
   if (!summary) {
     out.push('The run stopped before it had a summary.', '');
   } else {

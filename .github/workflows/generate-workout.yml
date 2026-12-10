@@ -1,4 +1,4 @@
-name: Generate Monthly Workout
+name: Generate Training Blocks
 
 # Scheduled runs are off until the repository variable ENABLE_SCHEDULED is 'true' (Settings, Secrets and
 # variables, Actions, Variables). A fork or template copy has no secrets, so a daily run would fail and open
@@ -114,7 +114,7 @@ jobs:
           DRY_RUN: ${{ inputs.dry_run }}
           ENRICH_ONLY: ${{ inputs.enrich_only }}
         run: |
-          gh label create coach-run --description "The monthly workout run needs attention" --color D93F0B 2>/dev/null || true
+          gh label create coach-run --description "The training block run needs attention" --color D93F0B 2>/dev/null || true
           existing="$(gh issue list --label coach-run --state open --json number --jq '.[0].number // empty')"
           age_days="$(gh issue list --label coach-run --state open --json createdAt --jq '.[0].createdAt // empty | fromdateiso8601 | (now - .) / 86400 | floor' 2>/dev/null || true)"
           runbook="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/blob/main/docs/runbooks/model-down.md"
@@ -122,7 +122,7 @@ jobs:
           # An enrich-only run builds no block: like a dry or one-person run it never edits or closes the issue.
           if [ -n "$PERSON" ] || [ "$DRY_RUN" = "true" ] || [ "$ENRICH_ONLY" = "true" ]; then manual=true; fi
           file="$RUNNER_TEMP/run-alert.json"
-          title="Monthly workout run needs attention"
+          title="Training block run needs attention"
           alert=false
           parsed=false
           reasons=none
@@ -135,7 +135,7 @@ jobs:
           elif [ "$RUN_OUTCOME" != "success" ]; then
             alert=true
             reasons=nofile
-            printf 'The monthly workout run stopped before it could write its report (run %s/%s/actions/runs/%s, outcome: %s).\n\nOpen the run to read the log. %s has the steps.\n' "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" "$RUN_OUTCOME" "$runbook" > "$RUNNER_TEMP/run-issue.md"
+            printf 'The training block run stopped before it could write its report (run %s/%s/actions/runs/%s, outcome: %s).\n\nOpen the run to read the log. %s has the steps.\n' "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" "$RUN_OUTCOME" "$runbook" > "$RUNNER_TEMP/run-issue.md"
           fi
           if [ "$alert" = "true" ]; then
             if [ "$manual" = "true" ]; then

@@ -2,7 +2,7 @@ import { useCallback, useState } from 'preact/hooks'
 import { readJson, removeKey, writeJson } from '../utils/storage'
 
 /** The localStorage key of one person's onboarding draft: the person is part of the key. */
-export const draftKey = (userId: string): string => `cebola_onboarding_draft:${userId}`
+export const draftKey = (userId: string): string => `spotter_onboarding_draft:${userId}`
 
 /**
  * A draft kept in `localStorage` through `utils/storage.ts`. With no key (nobody signed in, or a

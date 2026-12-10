@@ -15,7 +15,7 @@ On GitHub: Actions, "E2E (phones)", Run workflow (`.github/workflows/e2e.yml`, m
 
 ## Setup
 
-No `.env`, no secret, no network. `playwright.config.ts` builds the app (`npm run build -w frontend`, which overwrites `frontend/dist`) with dummy `VITE_*` settings and serves it with `vite preview` on `127.0.0.1:4173`. The scripts set `CEBOLA_NO_DOTENV=1`. Projects (browser and viewport) are defined in `playwright.config.ts`; touch, mobile emulation and reduced motion are on. A test that needs another width calls `page.setViewportSize`.
+No `.env`, no secret, no network. `playwright.config.ts` builds the app (`npm run build -w frontend`, which overwrites `frontend/dist`) with dummy `VITE_*` settings and serves it with `vite preview` on `127.0.0.1:4173`. The scripts set `SPOTTER_NO_DOTENV=1`. Projects (browser and viewport) are defined in `playwright.config.ts`; touch, mobile emulation and reduced motion are on. A test that needs another width calls `page.setViewportSize`.
 
 ## Nothing leaves the machine
 

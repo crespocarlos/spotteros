@@ -13,7 +13,7 @@ Legacy history is not in the repo: `backfill:blocks --dir <folder>` imports it f
 One `npm ci` at the root installs every package. `frontend` is the one npm workspace; `coach/`, `lib/`, `db/` and `scripts/` belong to the root package. Node 22.18+ runs the `.ts` files directly ([docs/toolchain.md](docs/toolchain.md)). Script names are in `package.json`.
 
 ```bash
-# What the CI runs (CEBOLA_NO_DOTENV=1 so a .env is never read)
+# What the CI runs (SPOTTER_NO_DOTENV=1 so a .env is never read)
 npm test                            # test:node, test:ui, typecheck
 npx biome ci .                      # lint and format check
 npm run knip
@@ -27,7 +27,7 @@ npm run gen:exercise-ids [-- --check]  # rerun after editing data/exercises.json
 npm run validate:exercises
 npm run check:videos                # needs the network
 
-# Database (these write: only against the database you mean to change; the repo .env is production)
+# Database (these write: only against the database you mean to change; your .env holds production values)
 npm run migrate                     # pending migrations (DATABASE_URL_DIRECT, else DATABASE_URL)
 node db/gen-equipment-migration.ts --next   # after editing data/equipment.json
 node db/gen-guidance-migration.ts --next    # after editing a `guidance` in data/exercises.json
@@ -50,7 +50,7 @@ node scripts/admin/errors.ts list|summary [--days 7]  # read only, prints the ho
 VITE_SUPABASE_URL=... VITE_SUPABASE_ANON_KEY=... node scripts/smoke.ts   # live check, never reads .env
 ```
 
-The Node CLIs (`db/migrate.ts`, the admin scripts, `coach:*`, `backfill:blocks`) load the repo's `.env` themselves, so they act on the database named there from any directory. A variable already set in the shell wins. `CEBOLA_NO_DOTENV=1` skips the file. Tests never need a database or a key.
+The Node CLIs (`db/migrate.ts`, the admin scripts, `coach:*`, `backfill:blocks`) load the repo's `.env` themselves, so they act on the database named there from any directory. A variable already set in the shell wins. `SPOTTER_NO_DOTENV=1` skips the file. Tests never need a database or a key.
 
 ## Instance configuration
 

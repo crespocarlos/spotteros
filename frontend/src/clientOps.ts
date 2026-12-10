@@ -58,7 +58,7 @@ const usable = (tz: string | null): string | null => {
 
 /**
  * Keep the stored zone equal to the device's: the last zone the server accepted is remembered on this device
- * FOR THIS PERSON (`cebola_timezone:<userId>`), and `set_timezone` is called only when the device's zone differs
+ * FOR THIS PERSON (`spotter_timezone:<userId>`), and `set_timezone` is called only when the device's zone differs
  * from it (a new phone, a trip, the first launch, a different person on the same phone). The days of the app
  * follow the zone the server holds: the device's once it is accepted, the remembered one while it cannot be
  * sent (offline), the device's when there is neither. A zone the server refuses is remembered as refused and

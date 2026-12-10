@@ -24,7 +24,7 @@ Other headers:
 
 1. Edit the `Content-Security-Policy` line in `netlify.toml`. It is one line; Netlify's toml cannot read environment variables.
 2. If you add or change an origin, change `REQUIRED_ORIGINS` (or the expected lists) in `lib/headers.test.ts` in the same commit.
-3. Run `CEBOLA_NO_DOTENV=1 npm run test:lib`, then the checklist below on the deploy.
+3. Run `SPOTTER_NO_DOTENV=1 npm run test:lib`, then the checklist below on the deploy.
 
 **Custom Supabase domain:** in `connect-src` replace `https://*.supabase.co` with `https://<your-domain>`; set `REQUIRED_ORIGINS.supabase` in `lib/headers.test.ts` to the same value; put the new URL in `VITE_SUPABASE_URL` in `.env.example`.
 

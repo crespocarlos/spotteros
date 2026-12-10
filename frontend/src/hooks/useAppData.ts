@@ -9,7 +9,7 @@ import { failureAction } from './failureAction'
 import type { AuthState } from './useAuthSession'
 
 /**
- * The plan saved on this device, read before the session is known: `cebola_user_id` names the
+ * The plan saved on this device, read before the session is known: `spotter_user_id` names the
  * person the stored data belongs to (it is cleared on sign-out and when another person signs in).
  */
 const readOwnCachedSchedule = (): { owner: string; schedule: Schedule } | null => {

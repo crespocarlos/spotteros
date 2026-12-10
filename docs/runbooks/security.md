@@ -51,7 +51,7 @@ The code assumes a `SECURITY DEFINER` function owned by `postgres` on Supabase m
 
 The notice says only that Supabase keeps its own backups and that copies of deleted data may remain for a limited time set by Supabase's plan (`DELETION_RETENTION` in `constants/copy.ts`). It promises no number of days until the owner has run the restore drill ([restore.md](restore.md)). The pending edit is in [../privacy-review.md](../privacy-review.md).
 
-## Monthly run cost guard
+## Block run cost guard
 
 `npm run coach:run -- --all-expired` exits 1 before building anything when more than `COACH_MAX_USERS_PER_RUN` people are due, so the workflow fails visibly. A spike usually means schedules were deleted by mistake. If many blocks are really due, raise the limit for that run:
 

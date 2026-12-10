@@ -8,7 +8,7 @@ const ctx = { hash: '#/plan', build: 'abc123' }
 test('a report holds the route, the scope and kind, a short stack and the build', () => {
   const error = new TypeError("Cannot read properties of undefined (reading 'days')")
   error.stack =
-    "TypeError: Cannot read properties of undefined (reading 'days')\n    at f (https://cebola.example/assets/index-x.js:1:2345)\n    at g (https://cebola.example/assets/index-x.js:1:99)"
+    "TypeError: Cannot read properties of undefined (reading 'days')\n    at f (https://app.example/assets/index-x.js:1:2345)\n    at g (https://app.example/assets/index-x.js:1:99)"
   const report = buildReport('render', error, ctx)
   assert.deepEqual(report, {
     route: '#/plan',
