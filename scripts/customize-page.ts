@@ -1,6 +1,8 @@
 // The page `npm run customize` serves. Plain HTML with inline script and style: it runs on this computer only and is not part of the app.
 // `__TOKEN__` and `"__STATE__"` are replaced by the server (the request token, and the saved settings as JSON).
 
+import { DEFAULT_APP_BG, LIGHT_APP_BG } from '../frontend/theme-config.ts';
+
 export const PAGE = `<!doctype html>
 <html lang="en">
 <head>
@@ -81,7 +83,7 @@ export const PAGE = `<!doctype html>
 
   function say(text, kind) { status.textContent = text; status.className = kind || ""; }
   function logoUrl() { return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(state.logo); }
-  var BG = { dark: "#111318", light: "#f6f7f9" };
+  var BG = { dark: "${DEFAULT_APP_BG}", light: "${LIGHT_APP_BG}" };
   // The hover shade: lighter on the dark theme, darker on the light one (as the build derives it).
   function hover(hex, mode) {
     var out = "#";
