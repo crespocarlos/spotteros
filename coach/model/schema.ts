@@ -1,7 +1,7 @@
 import { FLAG_CODES, MAX_BRIEF_CHARS, MAX_FLAG_CHARS, MAX_FLAGS, MAX_NOTE_CHARS } from '../config.ts';
 import type { CandidateMap, Violation } from '../types.ts';
 
-export const TOOL_NAME = 'submit_block';
+const TOOL_NAME = 'submit_block';
 
 export interface ToolDefinition {
   name: string;

@@ -13,7 +13,7 @@ const USAGE = `usage: coach:eval [--case <name>] [--out <file>] [--print] [--rec
        coach:eval --judge --yes-spend [--max-usd <n>] [--model <id>] [--judge-model <id>] [--prompt-a <file> --prompt-b <file>]
 
 Without --judge the run is offline: no key, no database, no model call, and it writes coach/evals/report.md.
---judge sends the generated plans to a model and spends money: it needs ANTHROPIC_API_KEY set in the shell, --yes-spend, and prints an estimate first (hard cap --max-usd, default 2).`;
+--judge sends the generated plans to a model and spends money: it needs COACH_API_KEY set in the shell, --yes-spend, and prints an estimate first (hard cap --max-usd, default 2).`;
 
 export interface Options {
   caseName: string | null;

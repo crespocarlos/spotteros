@@ -57,7 +57,7 @@ async function seed(profile: Record<string, unknown> | null = PROFILE) {
 }
 
 const env = (url: string, extra: Record<string, string> = {}) => {
-  const { ANTHROPIC_API_KEY: _key, COACH_MODEL: _model, ...rest } = process.env;
+  const { COACH_API_KEY: _key, COACH_MODEL: _model, ...rest } = process.env;
   return { ...rest, DATABASE_URL: url, ...extra };
 };
 /** Run the CLI as a child process. Asynchronous: the database server lives in this process, so a blocking spawn would deadlock. */
@@ -142,7 +142,7 @@ test('without a key and without --fallback-only it exits 1 with a clear message'
   const { url } = await seed();
   const run = await cli(['--user', PERSON], url);
   assert.equal(run.status, 1);
-  assert.match(run.stderr, /ANTHROPIC_API_KEY is required/);
+  assert.match(run.stderr, /COACH_API_KEY is required/);
   assert.equal(run.stdout, '');
 });
 
@@ -230,7 +230,7 @@ test('with a key the real SDK client calls the API, and nothing is written', asy
   const api = await fakeApi();
   try {
     const before = await counts(db);
-    const child = spawn('node', [CLI, '--user', PERSON, '--model', 'test-model'], { env: env(url, { ANTHROPIC_API_KEY: 'sk-test-key', ANTHROPIC_BASE_URL: api.url }) });
+    const child = spawn('node', [CLI, '--user', PERSON, '--model', 'test-model'], { env: env(url, { COACH_API_KEY: 'sk-test-key', ANTHROPIC_BASE_URL: api.url }) });
     let stdout = '';
     let stderr = '';
     child.stdout.on('data', (c) => (stdout += c));
@@ -377,7 +377,7 @@ test('coach:run with a model saves the model, and with a refused model falls bac
   const { db, url } = await world();
   const api = await fakeApi();
   try {
-    const run = await runCli(['--user', personIdOf('due_a'), '--model', 'test-model'], url, { ANTHROPIC_API_KEY: 'sk-test-key', ANTHROPIC_BASE_URL: api.url });
+    const run = await runCli(['--user', personIdOf('due_a'), '--model', 'test-model'], url, { COACH_API_KEY: 'sk-test-key', ANTHROPIC_BASE_URL: api.url });
     assert.equal(run.status, 0, run.stderr);
     const out = JSON.parse(run.stdout) as Summary;
     assert.deepEqual([out.saved[0]?.person, out.saved[0]?.model, out.saved[0]?.fallbackUsed], [personOf('due_a'), 'test-model', false]);
@@ -386,7 +386,7 @@ test('coach:run with a model saves the model, and with a refused model falls bac
   } finally {
     api.close();
   }
-  const dead = await runCli(['--user', personIdOf('due_b')], url, { ANTHROPIC_API_KEY: 'sk-test-key', ANTHROPIC_BASE_URL: 'http://127.0.0.1:1' });
+  const dead = await runCli(['--user', personIdOf('due_b')], url, { COACH_API_KEY: 'sk-test-key', ANTHROPIC_BASE_URL: 'http://127.0.0.1:1' });
   assert.equal(dead.status, 0, dead.stderr);
   const out = JSON.parse(dead.stdout) as Summary & { saved: { fallbackReason: string }[] };
   assert.equal(out.saved[0]?.fallbackUsed, true);
@@ -402,7 +402,11 @@ test('coach:run argument and environment errors exit 1 and write nothing', async
   assert.match((await runCli(['--all-expired', '--nope'], url)).stderr, /unknown argument: --nope/);
   const noKey = await runCli(['--all-expired'], url);
   assert.equal(noKey.status, 1);
-  assert.match(noKey.stderr, /ANTHROPIC_API_KEY is required/);
+  assert.match(noKey.stderr, /COACH_API_KEY is required/);
+  const typo = await runCli(['--all-expired'], url, { COACH_PROVIDER: 'openai' });
+  assert.equal(typo.status, 1);
+  assert.match(typo.stderr, /COACH_PROVIDER must be one of anthropic, openai-compatible/);
+  assert.ok(!/at .*\.ts:\d+/.test(typo.stderr), 'a message, not a stack');
   const noDb = await new Promise<{ status: number | null; stderr: string }>((resolve) => {
     const child = spawn('node', [RUN_CLI, '--all-expired', '--fallback-only'], { env: { ...process.env, DATABASE_URL: '' } });
     let stderr = '';

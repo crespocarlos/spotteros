@@ -368,7 +368,6 @@ test('a fallback is reported at warn level with its cause and reason, and the mo
     allExpired: false,
     personId: personIdOf('expired'),
     fallbackOnly: false,
-    apiKey: 'k',
     client: down,
     log: (m) => logs.push(m),
     warn: (m) => warnings.push(m),

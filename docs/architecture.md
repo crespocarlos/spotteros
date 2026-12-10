@@ -63,7 +63,7 @@ flowchart LR
 | Auth | Supabase Auth issues a JWT. The app never sees a password. | [auth.md](auth.md) |
 | Data access | PostgREST under row-level security, plus SQL functions for the rules that need more than a policy. | `db/migrations/`, [rls.md](rls.md) |
 | Coach | A TypeScript planner that builds a 30-day block and saves it in one transaction. | `coach/`, [coach.md](coach.md) |
-| Model | Any LLM behind the `ModelClient` interface, called only by the coach, with the deployer's own key. The one implementation today is Anthropic's (`anthropicClient`, key `ANTHROPIC_API_KEY`). | `coach/model/llm.ts`, [the model call](#the-model-call) |
+| Model | Any LLM behind the `ModelClient` interface, called only by the coach, with the deployer's own key. Two implementations, chosen by `COACH_PROVIDER` (`coach/model/provider.ts`): Anthropic's (`anthropicClient`, the default) and any OpenAI-compatible server (`openaiCompatibleClient`). The key is `COACH_API_KEY` for both. | `coach/model/llm.ts`, [the model call](#the-model-call) |
 | Hosting | Netlify serves a static build. The build runs the migrations first. | `netlify.toml` |
 | Operations | Scheduled workflows: coach run, smoke check, backup, video check. Off until `ENABLE_SCHEDULED` is `true`. | `.github/workflows/`, [runbooks/](runbooks/README.md) |
 
@@ -113,9 +113,9 @@ It is a planner with a language model inside it, not a chatbot. Code decides eve
 The coach asks the model to choose, not to design. Everything the model may pick from is prepared by code first, and everything it returns is checked by code afterwards.
 
 - **Input:** a system prompt (`coach/model/prompts/system.md`) and one user message built by `coach/model/prompt.ts`: the person's profile and free-text notes, the facts of their last blocks, their ratings and exclusions, and, for every slot of the block skeleton, a short list of ranked candidate exercises with `liked` and `disliked` marks.
-- **Output:** one tool call, `submit_block`, whose arguments are validated against `coach/model/schema.ts`. A request that makes no call, or an invalid one, is retried by the generation loop (the SDK's own retries are off, so there is one retry policy).
+- **Output:** one tool call, `submit_block`, whose arguments are validated against `coach/model/schema.ts`. A request that makes no call, or an invalid one, is retried by the generation loop (the clients make no retries of their own, so there is one retry policy).
 - **After the answer:** set sizes are rebalanced to the chosen exercises, hard validators and the repair step run, and a plan that still breaks a rule is replaced by the deterministic fallback, which is also what a `--fallback-only` run uses (a run without that flag and without a key refuses to start). The run summary and the alert issue say which people got a fallback.
-- **The seam:** the coach depends on the `ModelClient` interface (`createMessage`) and nothing else about the provider. Tests pass a fake client. Only the Anthropic implementation exists, so today the key is `ANTHROPIC_API_KEY` and the model ids are Anthropic's; supporting another provider means writing another `ModelClient` and choosing it by configuration, not changing the planner.
+- **The seam:** the coach depends on the `ModelClient` interface (`createMessage`) and nothing else about the provider. Tests pass a fake client. Two implementations exist and `COACH_PROVIDER` picks one ([coach.md](coach.md) "Other providers"): `anthropic` (default) and `openai-compatible`. A third provider means writing another `ModelClient` and registering it in `provider.ts`, not changing the planner. The prompt and the eval baseline were measured on Claude only.
 - **Cost and control:** one call per person per block. `COACH_MAX_USERS_PER_RUN` caps a run, `COACH_MODEL` and `COACH_EFFORT` pick the model and thinking effort, and token prices for the cost estimate are in `coach/model/prices.ts`.
 
 ### The learning loop

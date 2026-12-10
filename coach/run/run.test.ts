@@ -137,7 +137,7 @@ test('an excluded anchored main lift is replaced, never offered as a swap, and t
 test('no client and no key, or an unknown person, are errors', async () => {
   const db = await open();
   await seedPerson(db, { name: 'ana', userId: USER });
-  await assert.rejects(buildForUser(db, { personId: personIdOf('ana'), fallbackOnly: false, model: 'm' }), /ANTHROPIC_API_KEY is required/);
+  await assert.rejects(buildForUser(db, { personId: personIdOf('ana'), fallbackOnly: false, model: 'm', env: {} }), /COACH_API_KEY is required/);
   await assert.rejects(buildForUser(db, { personId: personIdOf('nobody'), ...opts }), /no one matches that reference/);
   await db.query("INSERT INTO allowed_users (id, name, email, enrolled_at) VALUES ($1, 'W', 'w@example.com', '2026-11-01')", [personIdOf('waiting')]);
   await assert.rejects(buildForUser(db, { personId: personIdOf('waiting'), ...opts }), new RegExp(`"${personOf('waiting')}" has not signed in yet`));

@@ -9,7 +9,7 @@ import { lastTimeFor } from '../history/sets.ts';
 import type { GenerateResult } from '../model/generate.ts';
 import { generateBlock } from '../model/generate.ts';
 import type { ModelClient } from '../model/llm.ts';
-import { anthropicClient } from '../model/llm.ts';
+import { createModelClient, modelSetupProblem } from '../model/provider.ts';
 import { adapt } from '../plan/adapt.ts';
 import { nextPhase } from '../plan/phase.ts';
 import { buildSkeleton } from '../plan/skeleton.ts';
@@ -116,8 +116,8 @@ export async function buildForUser(
     personId,
     fallbackOnly,
     model,
-    apiKey,
     client,
+    env = process.env,
     log = () => {},
     warn = log,
   }: {
@@ -125,8 +125,10 @@ export async function buildForUser(
     personId: string;
     fallbackOnly: boolean;
     model: string;
-    apiKey?: string | undefined;
+    /** A model client to use instead of the one `COACH_PROVIDER` selects (tests). */
     client?: ModelClient | undefined;
+    /** Where `COACH_PROVIDER`, the key and the base URL are read from; a test passes its own so a developer's shell cannot change the result. */
+    env?: Record<string, string | undefined>;
     log?: (message: string) => void;
     /** Where a fallback is reported (warn level); defaults to `log`. */
     warn?: (message: string) => void;
@@ -240,7 +242,8 @@ export async function buildForUser(
     };
   }
 
-  if (!client && !apiKey) throw new Error('ANTHROPIC_API_KEY is required (or use --fallback-only to skip the model)');
+  const problem = client ? null : modelSetupProblem(env, model);
+  if (problem) throw new Error(problem);
   log(`asking ${model}`);
   const generated = await generateBlock({
     skeleton: prepared.skeleton,
@@ -254,7 +257,7 @@ export async function buildForUser(
       facts.setHistory,
       Object.values(prepared.candidates).flatMap((list) => list.map((c) => c.id)),
     ),
-    client: client ?? anthropicClient({ apiKey }),
+    client: client ?? createModelClient(env, model),
     model,
     seed,
     preferences,

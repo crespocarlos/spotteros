@@ -22,7 +22,7 @@ Cost and tokens per person are in the job summary; the Anthropic Console has the
 Signs: several `skipped ... model is unavailable` lines, or `fallback` lines naming an HTTP error, and [status.anthropic.com](https://status.anthropic.com) shows an incident.
 
 - **Do nothing** while everybody's block still has days left. The run is daily; people whose block has ended get the deterministic fallback plan (a valid block with no coach briefs) rather than nothing, so nobody is left without a workout.
-- To make plans **without** the model on purpose: `npm run coach:run -- --all-expired --fallback-only` (add `--dry-run` first). It needs no `ANTHROPIC_API_KEY`. Those plans are not alerts (you asked for them).
+- To make plans **without** the model on purpose: `npm run coach:run -- --all-expired --fallback-only` (add `--dry-run` first). It needs no `COACH_API_KEY`. Those plans are not alerts (you asked for them).
 - When the model is back, there is no need to redo anything: the next block uses it. To upgrade one person's fallback block now, run `npm run coach:run -- --user <person>` (it replaces the live block with a new one, number and all: do it only when the person has barely started).
 - A key that stopped working (401) looks the same: check [secret-rotation.md](secret-rotation.md).
 - The workflow's own timeout is 30 minutes; a hang ends in a red run and the "stopped before it could write its report" issue.

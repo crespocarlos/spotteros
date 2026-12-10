@@ -2,7 +2,8 @@ import { writeFileSync } from 'node:fs';
 import { createDb } from '../../lib/db/client.ts';
 import { loadLocalEnv } from '../../lib/env/load-env.ts';
 import { resolveUser } from '../../lib/identity/resolve.ts';
-import { DEFAULT_MODEL, maxUsersPerRun } from '../config.ts';
+import { maxUsersPerRun } from '../config.ts';
+import { defaultModelOf, modelSetupProblem, providerOf } from '../model/provider.ts';
 import { buildAlert, onboardedWithoutSchedule, renderSummary, unknownZones } from '../run/alerts.ts';
 import type { Summary } from '../run/batch.ts';
 import { messageOf, runBatch } from '../run/batch.ts';
@@ -38,7 +39,7 @@ function value(flag: string, next: string | undefined): string {
 }
 
 function parseArgs(argv: string[]): Args {
-  const args: Args = { allExpired: false, user: '', fallbackOnly: false, model: process.env.COACH_MODEL || DEFAULT_MODEL, dryRun: false, enrichOnly: false, summaryFile: '', alertFile: '' };
+  const args: Args = { allExpired: false, user: '', fallbackOnly: false, model: defaultModelOf(process.env), dryRun: false, enrichOnly: false, summaryFile: '', alertFile: '' };
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
     if (arg === '--all-expired') args.allExpired = true;
@@ -86,13 +87,18 @@ function writeOutputs(summary: Summary | null, ctx: { noSchedule?: string[]; bad
 
 async function main(): Promise<void> {
   loadLocalEnv();
+  try {
+    providerOf(process.env);
+  } catch (error) {
+    fail((error as Error).message);
+  }
   const args = parseArgs(process.argv.slice(2));
   outputs.summaryFile = args.summaryFile;
   outputs.alertFile = args.alertFile;
   const url = process.env.DATABASE_URL;
   if (!url) fail('DATABASE_URL is required');
-  const apiKey = process.env.ANTHROPIC_API_KEY;
-  if (!args.enrichOnly && !args.fallbackOnly && !apiKey) fail('ANTHROPIC_API_KEY is required (or use --fallback-only to skip the model)');
+  const setupProblem = args.enrichOnly || args.fallbackOnly ? null : modelSetupProblem(process.env, args.model);
+  if (setupProblem) fail(setupProblem);
 
   const db = createDb(url);
   let summary: Summary;
@@ -100,7 +106,7 @@ async function main(): Promise<void> {
   let badZones: string[] = [];
   try {
     const personId = args.user ? (await resolveUser(db, args.user)).id : '';
-    summary = await runBatch(db, { ...args, personId, maxUsers: args.allExpired ? maxUsersPerRun(process.env.COACH_MAX_USERS_PER_RUN) : undefined, apiKey, log: say, warn });
+    summary = await runBatch(db, { ...args, personId, maxUsers: args.allExpired ? maxUsersPerRun(process.env.COACH_MAX_USERS_PER_RUN) : undefined, log: say, warn });
     // After the run, each in its own try: a failed side query must not lose the summary of blocks already saved.
     // Someone who finished onboarding and still has no block (a dry run saved nothing, so those it would have saved are not counted as missing).
     // An enrich-only run builds no block, so it looks for neither: only a refused or failed enrichment alerts.

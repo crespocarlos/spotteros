@@ -4,6 +4,12 @@ What changed, in plain words, newest first. **This file is for the owner**: frie
 
 ## Unreleased
 
+### A choice of model provider
+
+- **Required action before taking this release:** the model key now has one name for every provider, `COACH_API_KEY`, and `ANTHROPIC_API_KEY` is no longer read (no fallback). GitHub cannot rename a secret, so add a new secret named `COACH_API_KEY` with the same key value, then delete `ANTHROPIC_API_KEY`; change the line in your local `.env` the same way. Without it the scheduled run fails at once with "COACH_API_KEY is required" (and opens the alert issue); it does not silently fall back to plain plans. This breaks the configuration surface; while the template is 0.x such a break ships in a minor bump.
+- `COACH_PROVIDER=openai-compatible` (with `COACH_API_KEY`, `COACH_BASE_URL` and `COACH_MODEL`) runs the coach against any server that speaks the OpenAI chat-completions protocol, with no new dependency. The default is unchanged: Anthropic with `COACH_API_KEY`. The validators, the retry loop and the fallback apply to every provider; the plan quality was measured on Claude only, and the privacy notice must name the provider you use. See `docs/coach.md` "Other providers".
+- The judge eval (`npm run coach:eval -- --judge`) now follows `COACH_PROVIDER` (it asks for its scores through a tool call), and prices for models that are not listed come from `COACH_PRICE_INPUT_PER_MTOK` and `COACH_PRICE_OUTPUT_PER_MTOK`. Judge scores recorded before this change (forced JSON schema, low effort, the SDK's retry) are not strictly comparable to later ones.
+
 ## v0.1.0 (2026-12-10): the first template release
 
 The first public tag of the SpotterOS template. Everything below it is the history this release starts from.

@@ -1,11 +1,11 @@
 import { readFileSync } from 'node:fs';
-import Anthropic from '@anthropic-ai/sdk';
-import { DEFAULT_MODEL, MAX_ATTEMPTS, MAX_OUTPUT_TOKENS } from '../config.ts';
+import { MAX_ATTEMPTS, MAX_OUTPUT_TOKENS } from '../config.ts';
 import { legacyUserMessage } from '../fixtures/legacy/prompt-2.0.2/user-message.ts';
 import { generateBlock } from '../model/generate.ts';
-import { anthropicClient } from '../model/llm.ts';
+import type { ModelClient } from '../model/llm.ts';
 import { dollars, PRICES, priceOf } from '../model/prices.ts';
 import { buildUserMessage } from '../model/prompt.ts';
+import { createModelClient, defaultModelOf, modelSetupProblem } from '../model/provider.ts';
 import { buildToolSchema } from '../model/schema.ts';
 import type { Schedule } from '../run/schedule.ts';
 import { loadEquipmentLabels, planToSchedule } from '../run/schedule.ts';
@@ -69,7 +69,7 @@ export function judgeGate(options: Pick<Options, 'judge' | 'yesSpend'>, env: Rec
   if (env.CI || env.GITHUB_ACTIONS) return { ok: false, reason: 'the judge spends money and never runs in CI' };
   if (env.NODE_TEST_CONTEXT) return { ok: false, reason: 'the judge never runs inside a test' };
   if (!options.yesSpend) return { ok: false, reason: 'this run spends money: add --yes-spend after reading the estimate (run without it to see the estimate only)' };
-  if (!env.ANTHROPIC_API_KEY?.trim()) return { ok: false, reason: 'ANTHROPIC_API_KEY must be set in the shell for this command (the repo .env is not read)' };
+  if (!env.COACH_API_KEY?.trim()) return { ok: false, reason: 'COACH_API_KEY must be set in the shell for this command (the repo .env is not read)' };
   return { ok: true, reason: '' };
 }
 
@@ -87,16 +87,19 @@ export interface Estimate {
 /**
  * What a run will cost, from the text it will send. `worstCaseUsd` assumes every call writes its full output cap, and a
  * call with `attempts` above 1 (a generation that may be sent back) sends its input and writes its cap that many times.
- * An unknown model throws (`priceOf`), so a missing price can never look like a free run.
+ * An unknown model throws (`priceOf`) unless the owner set both price variables, so a missing price can never look like a free run.
  */
-export function estimateCost(calls: { inputText: string; typicalOutput: number; maxOutput: number; model: string; attempts?: number }[]): Estimate {
+export function estimateCost(
+  calls: { inputText: string; typicalOutput: number; maxOutput: number; model: string; attempts?: number }[],
+  env: Record<string, string | undefined> = process.env,
+): Estimate {
   let inputTokens = 0;
   let typical = 0;
   let max = 0;
   let typicalUsd = 0;
   let worstCaseUsd = 0;
   for (const c of calls) {
-    const price = priceOf(c.model);
+    const price = priceOf(c.model, env);
     const attempts = c.attempts ?? 1;
     const input = estimateTokens(c.inputText);
     inputTokens += input * attempts;
@@ -140,6 +143,11 @@ export function describeForJudge(c: { name: string; profile: Profile; phase: str
   return lines.join('\n');
 }
 
+/** Also named in rubric.md, which is the system text unchanged. */
+const JUDGE_TOOL_NAME = 'submit_scores';
+/** HTTP statuses after which the judge call is tried once more. */
+const RETRYABLE_STATUS = [429, 500, 529];
+
 const JUDGE_SCHEMA = {
   type: 'object',
   additionalProperties: false,
@@ -173,6 +181,11 @@ export function parseJudgeAnswer(text: string): JudgeScores | null {
   } catch {
     return null;
   }
+  return parseJudgeValue(value);
+}
+
+/** The same check for an answer that already arrived as an object (a tool call's input). */
+function parseJudgeValue(value: unknown): JudgeScores | null {
   const scores = (value as { scores?: Record<string, { score?: unknown; justification?: unknown }> } | null)?.scores;
   if (!scores || typeof scores !== 'object') return null;
   const out = {} as JudgeScores['scores'];
@@ -250,21 +263,25 @@ export function renderComparison(variants: readonly Variant[]): string {
   return [head, sep, ...rowsOut].join('\n');
 }
 
-function makeJudge(client: Anthropic, model: string, system: string, price: { input: number; output: number }, cost: Cost) {
+/** One judge call through the provider seam: a `submit_scores` tool call whose input is checked by `parseJudgeValue`. Runs at the provider's default effort. */
+export function makeJudge(client: ModelClient, model: string, system: string, price: { input: number; output: number }, cost: Cost) {
+  const tool = { name: JUDGE_TOOL_NAME, description: 'Submit the six scores and a one-sentence summary for the block.', input_schema: JUDGE_SCHEMA as unknown as Record<string, unknown> };
+  const attempt = async (text: string): Promise<unknown | null> => {
+    try {
+      const reply = await client.createMessage({ system, messages: [{ role: 'user', content: text }], tool, model, maxTokens: JUDGE_MAX_TOKENS });
+      cost.inputTokens += reply.usage.inputTokens;
+      cost.outputTokens += reply.usage.outputTokens;
+      cost.usd += dollars(reply.usage.inputTokens, reply.usage.outputTokens, price);
+      return reply.toolInput;
+    } catch (error) {
+      // Rate limit, server error and overload are worth one more try; anything else propagates.
+      if (RETRYABLE_STATUS.includes((error as { status?: number } | null)?.status ?? 0)) return null;
+      throw error;
+    }
+  };
   return async (text: string): Promise<JudgeScores | null> => {
-    const reply = await client.messages.create({
-      model,
-      max_tokens: JUDGE_MAX_TOKENS,
-      system,
-      messages: [{ role: 'user', content: text }],
-      // Judging is classification against a rubric: low effort. The schema keeps the answer to the one JSON shape.
-      output_config: { effort: 'low', format: { type: 'json_schema', schema: JUDGE_SCHEMA as unknown as Record<string, unknown> } },
-    });
-    cost.inputTokens += reply.usage.input_tokens;
-    cost.outputTokens += reply.usage.output_tokens;
-    cost.usd += dollars(reply.usage.input_tokens, reply.usage.output_tokens, price);
-    const block = reply.content.find((b): b is Anthropic.TextBlock => b.type === 'text');
-    return block ? parseJudgeAnswer(block.text) : null;
+    const input = (await attempt(text)) ?? (await attempt(text));
+    return input === null ? null : parseJudgeValue(input);
   };
 }
 
@@ -282,10 +299,17 @@ const generationInput = (p: PromptVariant, g: Generated): string =>
  */
 export async function runJudge({ generated, options, env }: { generated: readonly Generated[]; rows: readonly EvalRow[]; options: Options; env: Record<string, string | undefined> }): Promise<void> {
   const rubric = readFileSync(RUBRIC, 'utf8').trim();
-  const judgeModel = options.judgeModel ?? DEFAULT_MODEL;
-  const genModel = options.model ?? DEFAULT_MODEL;
-  const judgePrice = priceOf(judgeModel);
-  const genPrice = priceOf(genModel);
+  const judgeModel = options.judgeModel ?? defaultModelOf(env);
+  const genModel = options.model ?? defaultModelOf(env);
+  if (!judgeModel || !genModel) {
+    console.log(
+      `Not running: ${[judgeModel ? '' : 'the judge model', genModel ? '' : 'the generation model'].filter(Boolean).join(' and ')} not set: this provider has no default model, so pass --judge-model and --model or set COACH_MODEL.`,
+    );
+    process.exitCode = 2;
+    return;
+  }
+  const judgePrice = priceOf(judgeModel, env);
+  const genPrice = priceOf(genModel, env);
   const prompts = options.promptA && options.promptB ? ([options.promptA, options.promptB] as const) : null;
   const variantsOfPrompt = prompts ? prompts.map(resolvePrompt) : [];
 
@@ -301,7 +325,7 @@ export async function runJudge({ generated, options, env }: { generated: readonl
       }
     }
   }
-  const est = estimateCost(calls);
+  const est = estimateCost(calls, env);
   console.log(
     [
       `Estimate for ${generated.length} profile${generated.length === 1 ? '' : 's'}${prompts ? ` with two prompts (${prompts.join(' vs ')})` : ' (deterministic plans only)'}:`,
@@ -324,7 +348,19 @@ export async function runJudge({ generated, options, env }: { generated: readonl
     return;
   }
 
-  const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY, maxRetries: 1, timeout: 120_000 });
+  for (const model of new Set([judgeModel, genModel])) {
+    const problem = modelSetupProblem(env, model);
+    if (problem) {
+      console.log(`\nNot running: ${problem}.`);
+      process.exitCode = 2;
+      return;
+    }
+  }
+  // One client per model; the judge and the generation may be the same model.
+  const clients = new Map<string, ModelClient>();
+  for (const model of [judgeModel, genModel]) if (!clients.has(model)) clients.set(model, createModelClient(env, model));
+  const judgeClient = clients.get(judgeModel) as ModelClient; // set by the loop above
+  const genClient = clients.get(genModel) as ModelClient; // set by the loop above
   const total: Cost = { inputTokens: 0, outputTokens: 0, usd: 0 };
   const overCap = () => total.usd > options.maxUsd;
   const variants: Variant[] = [];
@@ -334,7 +370,7 @@ export async function runJudge({ generated, options, env }: { generated: readonl
   try {
     for (let v = 0; v < variantsCount; v++) {
       const cost: Cost = { inputTokens: 0, outputTokens: 0, usd: 0 };
-      const judge = makeJudge(client, judgeModel, rubric, judgePrice, cost);
+      const judge = makeJudge(judgeClient, judgeModel, rubric, judgePrice, cost);
       const variant: Variant = { label: labels[v] as string, rows: [], judged: new Map(), cost, attempts: 0, fallbacks: 0 };
       variants.push(variant);
       for (const g of generated) {
@@ -357,7 +393,7 @@ export async function runJudge({ generated, options, env }: { generated: readonl
               bank: g.bank,
               history: g.history,
               facts: { lines: [] },
-              client: anthropicClient({ apiKey: env.ANTHROPIC_API_KEY }),
+              client: genClient,
               model: genModel,
               seed: seedFor(g.case.name, g.case.blockNumber),
               systemPrompt: prompt.system,

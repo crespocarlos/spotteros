@@ -52,7 +52,7 @@ test('a repository with no shared history is pointed at the one-time bridge inst
 test('doctor fails only on an old Node or a bad instance config, and advises on the rest without printing values', () => {
   const ok = {
     nodeVersion: '22.18.0',
-    env: { VITE_SUPABASE_URL: 'https://x.supabase.co', VITE_SUPABASE_ANON_KEY: 'anon-secret', VITE_SUPPORT_EMAIL: 'a@b.co', DATABASE_URL: 'postgres://u:pw@h/db', ANTHROPIC_API_KEY: 'sk-secret' },
+    env: { VITE_SUPABASE_URL: 'https://x.supabase.co', VITE_SUPABASE_ANON_KEY: 'anon-secret', VITE_SUPPORT_EMAIL: 'a@b.co', DATABASE_URL: 'postgres://u:pw@h/db', COACH_API_KEY: 'sk-secret' },
     instance: { brand: 'Spotter', source: 'template example' as const },
     remotes: ['origin', 'upstream'],
   };
@@ -65,9 +65,13 @@ test('doctor fails only on an old Node or a bad instance config, and advises on 
     bad.filter((c) => c.level === 'fail').map((c) => c.name),
     ['node', 'instance config'],
   );
-  const key = bad.find((c) => c.name === 'ANTHROPIC_API_KEY');
+  const key = bad.find((c) => c.name === 'COACH_API_KEY');
   assert.equal(key?.level, 'warn');
   assert.match(key?.detail ?? '', /bring your own key/);
+  // One key name for every provider.
+  const keyLevel = (env: Record<string, string>) => diagnose({ ...ok, env: { ...ok.env, COACH_API_KEY: '', ...env } }).find((c) => c.name === 'COACH_API_KEY')?.level;
+  assert.equal(keyLevel({ COACH_API_KEY: 'k' }), 'ok');
+  assert.equal(keyLevel({ COACH_API_KEY: 'k', COACH_PROVIDER: 'openai-compatible' }), 'ok');
   assert.equal(bad.find((c) => c.name === 'template remote')?.level, 'warn');
   assert.equal(
     diagnose({ ...ok, remotes: null }).some((c) => c.name === 'template remote'),
