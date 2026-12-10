@@ -1,4 +1,4 @@
-process.env.CEBOLA_NO_DOTENV = '1';
+process.env.SPOTTER_NO_DOTENV = '1';
 
 import assert from 'node:assert/strict';
 import { after, test } from 'node:test';

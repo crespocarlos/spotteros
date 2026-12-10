@@ -12,7 +12,7 @@ You run your own copy: your database, your site, your model key. Nothing talks t
 | [Google Cloud](https://console.cloud.google.com) (optional) | "Sign in with Google"; the email code works without it | free |
 | GitHub | the Actions that run the coach, the smoke check and the backup | free for a private repository within the monthly minutes |
 
-**Bring your own key.** The project ships no model key and no shared account. The coach calls your provider with your key (`COACH_API_KEY`): Anthropic by default, or any server that speaks the OpenAI protocol (`COACH_PROVIDER`, [coach.md](coach.md) "Other providers"). People you invite send their training answers and notes to that provider through your account, and the privacy notice must name it (it names Anthropic today). `npm run coach:run -- --user <person> --fallback-only` writes a plainer plan with no model call. The scheduled **Generate Monthly Workout** workflow has no such mode: without the key the run fails and opens an alert issue.
+**Bring your own key.** The project ships no model key and no shared account. The coach calls your provider with your key (`COACH_API_KEY`): Anthropic by default, or any server that speaks the OpenAI protocol (`COACH_PROVIDER`, [coach.md](coach.md) "Other providers"). People you invite send their training answers and notes to that provider through your account, and the privacy notice must name it (it names Anthropic today). `npm run coach:run -- --user <person> --fallback-only` writes a plainer plan with no model call. The scheduled **Generate Training Blocks** workflow has no such mode: without the key the run fails and opens an alert issue.
 
 ## Steps
 
@@ -20,10 +20,10 @@ You run your own copy: your database, your site, your model key. Nothing talks t
 2. **Name it.** `cp instance/spotter.config.example.json instance/spotter.config.json`, then edit `brand.name` and `brand.shortName` ([instance/README.md](../instance/README.md)). Keep that file in your own repository.
 3. **Supabase.** Create a project, enable the Google and Email providers, set the Email OTP length, and collect the URL, the anon key and the two database URLs. [runbooks/supabase-cutover.md](runbooks/supabase-cutover.md) lists every setting.
 4. **Netlify.** Connect your repository. `netlify.toml` holds the build command (migrate, then build). Set the variables from the table in [AGENTS.md](../AGENTS.md#environment-variables) (`DATABASE_URL_DIRECT`, the three `VITE_*` values, `VITE_SUPPORT_EMAIL`, `VITE_OTP_LENGTH`). In `netlify.toml`, change the Supabase origin in the `connect-src` directive to yours: [runbooks/csp.md](runbooks/csp.md).
-5. **GitHub.** Add the secrets `COACH_API_KEY` and `DATABASE_URL` (the transaction pooler URL), and the variables from [runbooks/launch.md](runbooks/launch.md). Scheduled workflows stay off until you set the repository variable `ENABLE_SCHEDULED` to `true`. Set it last, once a manual run of **Generate Monthly Workout** with `dry_run` works.
+5. **GitHub.** Add the secrets `COACH_API_KEY` and `DATABASE_URL` (the transaction pooler URL), and the variables from [runbooks/launch.md](runbooks/launch.md). Scheduled workflows stay off until you set the repository variable `ENABLE_SCHEDULED` to `true`. Set it last, once a manual run of **Generate Training Blocks** with `dry_run` works.
 6. **Invite yourself.** `node scripts/admin/invite.ts create --name "Your Name"`, sign in, enter the code, finish onboarding. [runbooks/launch.md](runbooks/launch.md) has the full first-time checklist, including the backup and the restore drill.
 
-Variables for local runs go in `.env` at the repository root (the repository's own `.env` is production: see the [README](../README.md)). Workflows, triggers and the secrets each needs: [runbooks/README.md](runbooks/README.md). Dev server, tests and the size budget: [toolchain.md](toolchain.md).
+Variables for local runs go in `.env` at the repository root (it holds your production values: see the [README](../README.md)). Workflows, triggers and the secrets each needs: [runbooks/README.md](runbooks/README.md). Dev server, tests and the size budget: [toolchain.md](toolchain.md).
 
 ## Operating it
 
@@ -48,11 +48,11 @@ python3 scripts/admin/enroll_user.py set-email --user <person> --email <new>
 
 The person signs in with Google or an email code using that email, then completes onboarding. States and steps: [runbooks/people.md](runbooks/people.md). `set-email` trims and lower-cases the address. Data stays attached when the person keeps the same Supabase account; the command warns, with the fix, when a different account would be refused.
 
-### Monthly cycle
+### Block cycle
 
 A GitHub Action runs daily and generates a block only for people whose schedule has expired or ends tomorrow. `npm run coach:run -- --all-expired` saves each plan in one transaction: the new block is live at once and the old one is archived. A person whose old history was not imported with `npm run backfill:blocks -- --user <person> --dir <folder>` is refused until it is.
 
-Run it by hand under **Actions, Generate Monthly Workout, Run workflow** (`dry_run` saves nothing; `user` limits it to one person), or locally with `npm run coach:run -- --user <person> --dry-run`.
+Run it by hand under **Actions, Generate Training Blocks, Run workflow** (`dry_run` saves nothing; `user` limits it to one person), or locally with `npm run coach:run -- --user <person> --dry-run`.
 
 When anyone failed, was skipped, got a fallback plan or has no block, the run opens or updates one GitHub issue (label `coach-run`, short ids only): [runbooks/model-down.md](runbooks/model-down.md).
 

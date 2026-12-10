@@ -1,5 +1,5 @@
 // admin.ts against a scratch database: only a signed-in, not removed person can be made an admin.
-process.env.CEBOLA_NO_DOTENV = '1';
+process.env.SPOTTER_NO_DOTENV = '1';
 
 import assert from 'node:assert/strict';
 import test from 'node:test';

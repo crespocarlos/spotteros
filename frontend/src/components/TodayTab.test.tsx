@@ -292,6 +292,6 @@ describe('the new block banner', () => {
 
   it('writes nothing while the saved plan is still unconfirmed', () => {
     render(view({ readOnly: true }))
-    expect(localStorage.getItem('cebola_blocks_seen')).toBeNull()
+    expect(localStorage.getItem('spotter_blocks_seen')).toBeNull()
   })
 })

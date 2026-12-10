@@ -1059,7 +1059,7 @@ const brokenRow = (version: string) => ({
   content_version: version,
   content: '{not json',
 })
-const CACHE_KEY = 'cebola_guidance_cache'
+const CACHE_KEY = 'spotter_guidance_cache'
 
 test('loadGuidance downloads the rows when nothing is cached, skips a row that is not JSON, and caches it as partial', async () => {
   const t = make({

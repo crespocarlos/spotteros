@@ -11,7 +11,7 @@ const importFresh = async () => {
   return import('./clientOps')
 }
 
-const KEY = 'cebola_timezone:u'
+const KEY = 'spotter_timezone:u'
 
 beforeEach(() => {
   loadSession.mockResolvedValue({ user: { id: 'u' } })
@@ -150,7 +150,7 @@ describe('syncTimezone', () => {
     loadSession.mockResolvedValue({ user: { id: 'v' } })
     await syncTimezone()
     expect(rpc).toHaveBeenCalledTimes(2)
-    expect(JSON.parse(localStorage.getItem('cebola_timezone:v') ?? 'null')).toBe(device)
+    expect(JSON.parse(localStorage.getItem('spotter_timezone:v') ?? 'null')).toBe(device)
     await syncTimezone()
     expect(rpc).toHaveBeenCalledTimes(2)
   })

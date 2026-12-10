@@ -5,6 +5,7 @@ import {
   clearUserData,
   GUIDANCE_CACHE_KEY,
   LEGACY_FUNCTIONS_CACHE,
+  migrateStorageKeys,
   rememberedZone,
   SCHEDULE_CACHE,
   type StorageLike,
@@ -43,8 +44,8 @@ function fakeCaches(): CachesLike & { deleted: string[] } {
 }
 
 const progress = {
-  cebola_schedule_cache: '{"title":"Workout 27"}',
-  cebola_timer_started_at: '123',
+  spotter_schedule_cache: '{"title":"Workout 27"}',
+  spotter_timer_started_at: '123',
   workout_27: '{"0-1":true}',
   'sb-abc-auth-token': '{"access_token":"x"}',
 }
@@ -183,6 +184,41 @@ test('the time zone is remembered per person: another person signing in on the d
   assert.equal(rememberedZone(storage), 'Asia/Tokyo')
   await clearUserData({ storage })
   assert.deepEqual(storage.dump(), {})
+})
+
+test('a device holding the keys of earlier builds keeps every value under the new names, the same person stays the owner, and no old key is left', async () => {
+  const active = '{"day":0,"startedAt":1,"clientId":"c1"}'
+  const storage = fakeStorage({
+    cebola_user_id: 'ana',
+    'cebola_schedule_cache:ana': '{"title":"Block 3"}',
+    'cebola_timezone:ana': '"Europe/Lisbon"',
+    cebola_guidance_cache: '{"schema":2}',
+    cebola_blocks_seen: '["Block 3"]',
+    cebola_timer_started_at: '123',
+    'cebola_onboarding_draft:ana': '{"step":2}',
+    // A key the new build already wrote wins over the old one.
+    cebola_changes_seen: '["old"]',
+    spotter_changes_seen: '["new"]',
+    // Not prefixed: the workout in progress and the session stay as they are.
+    'block_3::active': active,
+    'sb-x-auth-token': 'session',
+  })
+  migrateStorageKeys(storage)
+  assert.deepEqual(storage.dump(), {
+    [USER_ID_KEY]: 'ana',
+    [scheduleCacheKey('ana')]: '{"title":"Block 3"}',
+    [zoneKey('ana')]: '"Europe/Lisbon"',
+    [GUIDANCE_CACHE_KEY]: '{"schema":2}',
+    spotter_blocks_seen: '["Block 3"]',
+    spotter_timer_started_at: '123',
+    'spotter_onboarding_draft:ana': '{"step":2}',
+    spotter_changes_seen: '["new"]',
+    'block_3::active': active,
+    'sb-x-auth-token': 'session',
+  })
+  // The owner marker moved with the rest, so the next session load clears nothing.
+  assert.equal(await syncUserData({ storage, userId: 'ana' }), false)
+  assert.equal(storage.getItem('block_3::active'), active)
 })
 
 test('a remembered value that is not a zone, or not JSON, reads as none', () => {

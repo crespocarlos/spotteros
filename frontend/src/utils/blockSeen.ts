@@ -2,7 +2,7 @@
 // list is kept on the device with the rest of the person's local data (it is cleared on sign-out).
 import { readJson, writeJson } from './storage'
 
-const KEY = 'cebola_blocks_seen'
+const KEY = 'spotter_blocks_seen'
 const isStrings = (v: unknown): v is string[] =>
   Array.isArray(v) && v.every((x) => typeof x === 'string')
 
@@ -26,7 +26,7 @@ export const markBlockSeen = (title: string): void => {
   if (!seen.includes(title)) writeJson(KEY, [...seen, title].slice(-20))
 }
 
-const SWIPE_HINT_KEY = 'cebola_swipe_hint_seen'
+const SWIPE_HINT_KEY = 'spotter_swipe_hint_seen'
 
 /** The one-time swipe hint: true the first time it is asked for, false ever after. */
 export const takeSwipeHint = (): boolean => {
@@ -36,7 +36,7 @@ export const takeSwipeHint = (): boolean => {
   return true
 }
 
-const CHANGES_KEY = 'cebola_changes_seen'
+const CHANGES_KEY = 'spotter_changes_seen'
 
 /** True once the person dismissed the "what changed" card of this block. */
 export const changesSeen = (title: string): boolean =>

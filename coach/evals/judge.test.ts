@@ -248,7 +248,7 @@ test('two prompts are estimated for generation as well as judging', async () => 
 });
 
 test('started from the command line: --judge alone, or with no key, estimates and exits 2 without calling anything', () => {
-  const env: Record<string, string | undefined> = { ...process.env, CEBOLA_NO_DOTENV: '1' };
+  const env: Record<string, string | undefined> = { ...process.env, SPOTTER_NO_DOTENV: '1' };
   delete env.COACH_API_KEY;
   delete env.NODE_TEST_CONTEXT;
   // GitHub Actions sets both CI and GITHUB_ACTIONS; the gate refuses on either, so a clean run needs both gone.

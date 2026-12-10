@@ -107,7 +107,7 @@ export function modelEffort(value: string | undefined = undefined): (typeof EFFO
   if (!found) throw new Error(`COACH_EFFORT must be one of low, medium, high or off (got "${value}")`);
   return found;
 }
-/** The monthly run builds at most this many blocks in one run (COACH_MAX_USERS_PER_RUN overrides it): a spike means something is wrong, not that everyone needs a block. */
+/** The scheduled run builds at most this many blocks in one run (COACH_MAX_USERS_PER_RUN overrides it): a spike means something is wrong, not that everyone needs a block. */
 export const DEFAULT_MAX_USERS_PER_RUN = 25;
 /** The limit from `COACH_MAX_USERS_PER_RUN` (a whole number of at least 1); unset or empty gives the default. */
 export function maxUsersPerRun(value: string | undefined = undefined): number {

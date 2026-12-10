@@ -1,5 +1,5 @@
 // errors.ts against a scratch database with the full auth schema: only reads, shows short ids, never names or emails.
-process.env.CEBOLA_NO_DOTENV = '1';
+process.env.SPOTTER_NO_DOTENV = '1';
 
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
@@ -71,7 +71,7 @@ test('it writes nothing: the report count is the same after a run, and the CLI p
   const server = await serveScratchDb(db);
   try {
     const out = await new Promise<{ status: number | null; stdout: string }>((resolve) => {
-      const child = spawn(process.execPath, [join(ROOT, 'scripts/admin/errors.ts'), 'list', '--days', '7'], { env: { ...process.env, CEBOLA_NO_DOTENV: '1', DATABASE_URL: server.url } });
+      const child = spawn(process.execPath, [join(ROOT, 'scripts/admin/errors.ts'), 'list', '--days', '7'], { env: { ...process.env, SPOTTER_NO_DOTENV: '1', DATABASE_URL: server.url } });
       let stdout = '';
       child.stdout.on('data', (c: Buffer) => (stdout += c));
       child.on('close', (status) => resolve({ status, stdout }));

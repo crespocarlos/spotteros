@@ -123,7 +123,7 @@ test.describe('onboarding, four steps', () => {
       .poll(() =>
         page.evaluate(() => {
           const key = Object.keys(localStorage).find((k) =>
-            k.startsWith('cebola_onboarding_draft:'),
+            k.startsWith('spotter_onboarding_draft:'),
           )
           return key
             ? (JSON.parse(localStorage.getItem(key) ?? '{}').values?.equipment?.length ?? 0)

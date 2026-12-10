@@ -308,10 +308,10 @@ describe('restoring a workout', () => {
 
   it('carries over a workout begun by the earlier build (ticks and the global timer)', () => {
     localStorage.setItem(KEY, JSON.stringify({ 'day-0-ex-0': '2026-01-05T10:00:00.000Z' }))
-    localStorage.setItem('cebola_timer_started_at', String(Date.now() - 60_000))
+    localStorage.setItem('spotter_timer_started_at', String(Date.now() - 60_000))
     render(<Harness />)
     expect(state()).toBe('0|true')
-    expect(localStorage.getItem('cebola_timer_started_at')).toBeNull()
+    expect(localStorage.getItem('spotter_timer_started_at')).toBeNull()
   })
 })
 

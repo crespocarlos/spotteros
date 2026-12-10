@@ -27,7 +27,7 @@ import { useWakeLock } from './useWakeLock'
  * The global timer key of earlier builds: read once to carry a workout in progress over.
  * Remove this carry-over (and the tick-based day detection below) after 2027-03-01.
  */
-const LEGACY_TIMER_KEY = 'cebola_timer_started_at'
+const LEGACY_TIMER_KEY = 'spotter_timer_started_at'
 
 interface Options {
   auth: AuthData | null

@@ -22,7 +22,7 @@ npm run dev                    # http://localhost:5173
 
 The app needs a Supabase project ([docs/runbooks/supabase-cutover.md](docs/runbooks/supabase-cutover.md)) and, for plans, `COACH_API_KEY`.
 
-**The repository's `.env` is the production configuration.** Do not run `npm run migrate`, `coach:run` or the admin scripts with it unless you mean to change production. `CEBOLA_NO_DOTENV=1` makes every command ignore it.
+**The `.env` you create holds your real, production values.** The command-line tools read it from any directory, so do not run `npm run migrate`, `coach:run` or the admin scripts unless you mean to change production. `SPOTTER_NO_DOTENV=1` makes every command ignore the file.
 
 ## Documentation
 

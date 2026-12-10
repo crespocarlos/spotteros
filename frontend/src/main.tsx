@@ -4,7 +4,7 @@ import { ErrorBoundary } from './components/ErrorBoundary'
 import './index.css'
 import { logger, setErrorReporter } from './logger'
 import { setDayZone } from './stats/localDay'
-import { rememberedZone } from './utils/userData'
+import { migrateStorageKeys, rememberedZone } from './utils/userData'
 
 // Errors leave the page through one lazy chunk: it sends nothing while signed out and never throws.
 setErrorReporter((scope, error) => {
@@ -16,7 +16,9 @@ window.addEventListener('unhandledrejection', (e) => logger.error('reject', e.re
 
 // The days of the app follow the zone the server holds for the person: read the remembered one now, so the
 // first render is not drawn in the device's zone and corrected later (syncTimezone confirms it once signed in).
+// The key carry-over comes first: nothing has read storage yet (every read is inside a function).
 try {
+  migrateStorageKeys(localStorage)
   setDayZone(rememberedZone(localStorage))
 } catch (error) {
   logger.warn('zone', error)
