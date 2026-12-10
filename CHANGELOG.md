@@ -4,6 +4,10 @@ What changed, in plain words, newest first. **This file is for the owner**: frie
 
 ## Unreleased
 
+### A written customization surface
+
+- `docs/customization-surface.md` lists what a deployment owns (`instance/`, the icons, variables) and what stays the template's. `npm run upgrade` now warns about files you and the template both changed outside that surface, and turns on `git rerere` for the merge so a conflict resolved once is resolved the same way next time.
+
 ### A light theme
 
 - `theme.mode: "light"` in `instance/spotter.config.json` (or the Theme choice in `npm run customize`) builds the app with light surfaces, dark text and darker status colours. Every colour pair is checked for contrast at build time and in a test; the accent and background stay yours to choose, and a background that does not suit the theme stops the build with the numbers. One build is one theme (no switch for the visitor's system setting). This deployment sets no mode, so nothing changes by default. The error text for an unsuitable background changed from "too light for the app's text" to "does not suit the dark theme".

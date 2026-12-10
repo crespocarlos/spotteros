@@ -33,6 +33,17 @@ export interface UpgradeState {
   changedMigrations: string[];
   /** Files the merge would change that run with your credentials or build: workflows, package files, netlify.toml, hooks. */
   sensitiveFiles: string[];
+  /** Files outside the customization surface that both this branch and the template changed since they diverged: the likely conflicts. */
+  divergedFiles: string[];
+}
+
+/** The files a deployment is meant to own and the template does not track (docs/customization-surface.md), so they never conflict. */
+const SURFACE = [/^instance\//, /^docs\/drafts\//, /^\.env$/, /^\.env\.local$/];
+
+/** The files both sides changed, minus the surface: what a merge will have to reconcile. */
+export function divergedOutsideSurface(ours: string[], theirs: string[]): string[] {
+  const theirSet = new Set(theirs);
+  return ours.filter((file) => theirSet.has(file) && !SURFACE.some((pattern) => pattern.test(file)));
 }
 
 /** Paths whose content runs on your machine (`npm ci`), in your CI with your secrets, or in your production build. */
@@ -77,6 +88,11 @@ export function planUpgrade(state: UpgradeState): UpgradePlan {
   }
   if (state.sensitiveFiles.length > 0) {
     lines.push(`review before merging: these files run with your credentials or in your build (npm ci, CI with your secrets, the production build): ${state.sensitiveFiles.join(', ')}`);
+  }
+  if (state.divergedFiles.length > 0) {
+    lines.push(
+      `warning: you and the template both changed ${state.divergedFiles.length} file${state.divergedFiles.length === 1 ? '' : 's'} outside the customization surface (docs/customization-surface.md); expect conflicts: ${state.divergedFiles.join(', ')}`,
+    );
   }
   return { blockers, lines };
 }
@@ -127,6 +143,7 @@ function gather(): UpgradeState {
     newMigrations: [],
     changedMigrations: [],
     sensitiveFiles: [],
+    divergedFiles: [],
   };
   if (!hasUpstream || dirty || state.branch === null) return state;
   if (git(['rev-parse', '--is-shallow-repository']) === 'true') fail('this is a shallow clone, so the shared history cannot be checked', 'git fetch --unshallow, then run this again');
@@ -144,6 +161,14 @@ function gather(): UpgradeState {
   if (!state.related) return state;
   state.behind = Number(git(['rev-list', '--count', `HEAD..${UPSTREAM_REMOTE}/main`]));
   state.sensitiveFiles = sensitiveChanges(lines(git(['diff', '--name-only', '--no-renames', `HEAD...${UPSTREAM_REMOTE}/main`])));
+  try {
+    const base = git(['merge-base', 'HEAD', `${UPSTREAM_REMOTE}/main`]);
+    // quotePath=false keeps non-ASCII names unquoted, so the surface patterns and the two lists compare as written.
+    const changed = (to: string): string[] => lines(git(['-c', 'core.quotePath=false', 'diff', '--name-only', '--no-renames', base, to]));
+    state.divergedFiles = divergedOutsideSurface(changed('HEAD'), changed(`${UPSTREAM_REMOTE}/main`));
+  } catch (error) {
+    fail(`could not compare your changes with the template's: ${stderrOf(error)}`, 'run git fetch upstream and try again');
+  }
   for (const change of lines(git(['diff', '--name-status', '--no-renames', `HEAD...${UPSTREAM_REMOTE}/main`, '--', 'db/migrations']))) {
     const [status, file] = change.split('\t');
     if (!file) continue;
@@ -155,7 +180,8 @@ function gather(): UpgradeState {
 
 function merge(args: string[]): void {
   try {
-    git(['merge', '--no-edit', ...args]);
+    // rerere remembers how a conflict was resolved, so the same conflict is not solved by hand on every upgrade.
+    git(['-c', 'rerere.enabled=true', 'merge', '--no-edit', ...args]);
   } catch (error) {
     const conflicts = lines(git(['diff', '--name-only', '--diff-filter=U']));
     if (conflicts.length === 0) {
