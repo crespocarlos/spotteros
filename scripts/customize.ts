@@ -56,24 +56,45 @@ function currentLogo(dirs: Dirs, fresh: string | undefined): string {
   return checkLogo(readFileSync(existsSync(own) ? own : new URL(EXAMPLE_LOGO, dirs.instance), 'utf8'));
 }
 
-/** Validates, then writes the config, the logo when one was given, and the icons. Nothing is written when a check fails. */
-export function save(input: Customization, dirs: Dirs): string[] {
+/** Everything a save does short of writing: the checks, the logo to use and the rendered icons. Both routes run it, so "Looks good" means a save will work. */
+export function prepare(input: Customization, dirs: Dirs): { config: Record<string, unknown>; icons: Map<string, Buffer> } {
   const config = configFrom(input);
   const icons = renderIcons(currentLogo(dirs, input.logo), (config.theme as { accent?: string } | undefined)?.accent ?? DEFAULT_ACCENT);
+  return { config, icons };
+}
+
+/** Validates and renders first (nothing is written when that fails), then writes the logo and the icons, and the config last so a half-finished save never leaves a config the icons do not match. */
+export function save(input: Customization, dirs: Dirs): string[] {
+  const { config, icons } = prepare(input, dirs);
   mkdirSync(dirs.publicDir, { recursive: true });
-  writeFileSync(new URL(CONFIG, dirs.instance), `${JSON.stringify(config, null, 2)}\n`);
   if (input.logo !== undefined) writeFileSync(new URL(LOGO, dirs.instance), input.logo);
   for (const [name, data] of icons) writeFileSync(new URL(name, dirs.publicDir), data);
+  writeFileSync(new URL(CONFIG, dirs.instance), `${JSON.stringify(config, null, 2)}\n`);
   return [CONFIG, ...(input.logo !== undefined ? [LOGO] : []), `${icons.size} icons`];
 }
 
-/** What the page starts with: the saved config (or the example) and the logo in use. */
-export function current(dirs: Dirs): Customization {
+/**
+ * What the page starts with: the saved config (or the example) and the logo in use. A file that no longer passes the build's checks
+ * must not lock the page out of fixing it: that part falls back to the template's values and `warning` says what was wrong.
+ */
+export function current(dirs: Dirs): Customization & { warning?: string } {
+  const warnings: string[] = [];
+  const attempt = <T>(fallback: T, read: () => T): T => {
+    try {
+      return read();
+    } catch (error) {
+      warnings.push((error as Error).message);
+      return fallback;
+    }
+  };
   const own = new URL(CONFIG, dirs.instance);
-  const raw = JSON.parse(readFileSync(existsSync(own) ? own : new URL('spotter.config.example.json', dirs.instance), 'utf8')) as Record<string, unknown>;
-  const brand = parseBrand(raw);
-  const theme = parseTheme(raw.theme);
-  return { ...brand, accent: theme.accent ?? DEFAULT_ACCENT, appBg: theme.appBg ?? DEFAULT_APP_BG, logo: currentLogo(dirs, undefined) };
+  const file = existsSync(own) ? own : new URL('spotter.config.example.json', dirs.instance);
+  const raw = attempt<Record<string, unknown>>({}, () => JSON.parse(readFileSync(file, 'utf8')) as Record<string, unknown>);
+  const brand = attempt({ name: 'Spotter', shortName: 'Spotter' }, () => parseBrand(raw));
+  const theme = attempt({} as { accent?: string; appBg?: string }, () => parseTheme(raw.theme));
+  const logo = attempt(readFileSync(new URL(EXAMPLE_LOGO, dirs.instance), 'utf8'), () => currentLogo(dirs, undefined));
+  const warning = warnings.length > 0 ? `The saved settings had a problem, so the template's values are shown for it: ${warnings.join('; ')}` : undefined;
+  return { ...brand, accent: theme.accent ?? DEFAULT_ACCENT, appBg: theme.appBg ?? DEFAULT_APP_BG, logo, ...(warning ? { warning } : {}) };
 }
 
 function parseInput(text: string): Customization {
@@ -134,7 +155,7 @@ export function createCustomizeServer(dirs: Dirs, token: string = randomBytes(24
         if (typeof given !== 'string' || !sameToken(given, token)) return send(res, 403, { error: 'missing or wrong token' });
         const input = parseInput(await readBody(req));
         if (req.url === '/check') {
-          configFrom(input);
+          prepare(input, dirs);
           return send(res, 200, { ok: true });
         }
         return send(res, 200, { ok: true, wrote: save(input, dirs) });

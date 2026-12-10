@@ -8,7 +8,7 @@ This folder holds what makes your deployment yours. The template reads `spotter.
 npm run customize
 ```
 
-It prints an address such as `http://127.0.0.1:51234/`. Open it, set the name, the accent and background colours and the logo, watch the preview, and press Save. The page applies the same checks as the build (a colour that would make text unreadable is refused with the numbers), and saving writes `instance/spotter.config.json`, `instance/logo.svg` and the icons in `frontend/public/`. It listens on your computer only and stops with Ctrl+C. The rest of this file is what it writes, if you prefer to edit by hand.
+It prints an address such as `http://127.0.0.1:51234/`. Open it, set the name, the accent and background colours and the logo, watch the preview, and press Save. The page applies the same checks as the build (a colour that would make text unreadable is refused with the numbers), and saving writes `instance/spotter.config.json`, `instance/logo.svg` and the icons in `frontend/public/`. It listens on your computer only (any other account on the same computer could still reach it, so run it on a computer you alone use) and stops with Ctrl+C. If a saved file no longer passes the checks, the page opens with the template's values for that part and tells you what was wrong. The rest of this file is what it writes, if you prefer to edit by hand.
 
 ## By hand
 

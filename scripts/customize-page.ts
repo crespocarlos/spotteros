@@ -61,6 +61,7 @@ export const PAGE = `<!doctype html>
 
   <div id="preview" aria-label="Preview"><strong id="previewName"></strong><div class="card">A card on your background</div><button type="button" id="previewButton">Start workout</button><span class="link" id="previewLink">A link</span></div>
 
+  <p id="warning" class="hint" role="alert"></p>
   <p id="status" role="status"></p>
   <div><button id="save" type="button" disabled>Save</button></div>
 </main>
@@ -138,6 +139,7 @@ export const PAGE = `<!doctype html>
       else { say(r.error, "bad"); }
     }).catch(function (e) { say("Could not save: " + e.message, "bad"); });
   });
+  if (state.warning) $("warning").textContent = state.warning;
   paint();
   recheck();
 })();

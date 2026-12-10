@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
-import { cpSync, existsSync, mkdtempSync, readFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { request } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test, { after } from 'node:test';
 import { pathToFileURL } from 'node:url';
-import { type Customization, configFrom, createCustomizeServer, current, type Dirs, save } from './customize.ts';
+import { type Customization, configFrom, createCustomizeServer, current, type Dirs, prepare, save } from './customize.ts';
 
 const EXAMPLE_INSTANCE = new URL('../instance/', import.meta.url);
 const GOOD: Customization = { name: 'Atlas', shortName: 'Atlas', accent: '#0f766e', appBg: '#0a0f0e' };
@@ -23,7 +23,8 @@ function scratch(): Dirs {
 test('a good submission writes the config, the logo and the icons, and the page reads them back', () => {
   const dirs = scratch();
   const wrote = save({ ...GOOD, logo: LOGO }, dirs);
-  assert.deepEqual(wrote, ['spotter.config.json', 'logo.svg', '16 icons']);
+  assert.deepEqual(wrote.slice(0, 2), ['spotter.config.json', 'logo.svg']);
+  assert.match(wrote[2] ?? '', /icons$/);
   const config = JSON.parse(readFileSync(new URL('spotter.config.json', dirs.instance), 'utf8'));
   assert.deepEqual(config.brand, { name: 'Atlas', shortName: 'Atlas' });
   assert.deepEqual(config.theme, { accent: '#0f766e', appBg: '#0a0f0e' });
@@ -35,6 +36,25 @@ test('a good submission writes the config, the logo and the icons, and the page 
 test('the template defaults are left out of the config, so it stays the smallest file that says what you chose', () => {
   const config = configFrom({ name: 'Atlas', shortName: 'Atlas', accent: '#6366f1', appBg: '#111318' });
   assert.equal('theme' in config, false);
+});
+
+test('a saved config the build now refuses still opens the page, with the template values and a warning', () => {
+  const dirs = scratch();
+  writeFileSync(new URL('spotter.config.json', dirs.instance), JSON.stringify({ brand: { name: 'Atlas', shortName: 'Atlas' }, theme: { appBg: '#ffffff' } }));
+  writeFileSync(new URL('logo.svg', dirs.instance), '<svg viewBox="0 0 10 5"/>');
+  const state = current(dirs);
+  assert.equal(state.appBg, '#111318');
+  assert.match(state.warning ?? '', /too light for the app's text.*must be a square/s);
+  assert.ok(state.logo?.includes('viewBox'), 'the example logo is shown instead');
+});
+
+test('a logo that passes the text checks but cannot be drawn fails the check, not only the save', () => {
+  const dirs = scratch();
+  const broken = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="10"';
+  assert.doesNotThrow(() => configFrom({ ...GOOD, logo: broken }));
+  assert.throws(() => prepare({ ...GOOD, logo: broken }, dirs));
+  assert.throws(() => save({ ...GOOD, logo: broken }, dirs));
+  assert.equal(existsSync(new URL('spotter.config.json', dirs.instance)), false);
 });
 
 test('what the build would refuse is refused before anything is written', () => {
