@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { loadBank } from '../bank.ts';
 import { PROFILES, runPipeline } from '../fixtures.ts';
@@ -60,6 +61,10 @@ test('an injected closing tag cannot end a block early', () => {
     assert.equal((m[key] as string).split(`</${key}>`).length, 2, `${key}: only the real closing tag`);
   }
   assert.ok((m.exercise_feedback as string).includes('&lt;/exercise_feedback&gt;'));
+});
+
+test('the system prompt stays under 5000 characters, so the deciding rules are not diluted', () => {
+  assert.ok(readFileSync(new URL('./prompts/system.md', import.meta.url), 'utf8').trim().length < 5000);
 });
 
 test('the athlete object has no free text, only enumerated and numeric fields', () => {
