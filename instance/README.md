@@ -2,6 +2,16 @@
 
 This folder holds what makes your deployment yours. The template reads `spotter.config.json` when it exists and `spotter.config.example.json` otherwise, so a fresh clone builds with the default name "Spotter".
 
+## The easy way: a page
+
+```bash
+npm run customize
+```
+
+It prints an address such as `http://127.0.0.1:51234/`. Open it, set the name, the accent and background colours and the logo, watch the preview, and press Save. The page applies the same checks as the build (a colour that would make text unreadable is refused with the numbers), and saving writes `instance/spotter.config.json`, `instance/logo.svg` and the icons in `frontend/public/`. It listens on your computer only (any other account on the same computer could still reach it, so run it on a computer you alone use) and stops with Ctrl+C. If a saved file no longer passes the checks, the page opens with the template's values for that part and tells you what was wrong. The rest of this file is what it writes, if you prefer to edit by hand.
+
+## By hand
+
 ```bash
 cp instance/spotter.config.example.json instance/spotter.config.json
 ```
@@ -38,4 +48,4 @@ An optional `theme` object changes the two colours a deployment usually wants to
 | `theme.accent` | Primary buttons, selected states, links. The hover and pressed shades are derived from it | Six hex digits. White text on it needs a contrast of at least 4, and its lighter hover shade needs at least 4.5 against the background |
 | `theme.appBg` | The page background, the browser's theme colour and the installed app's splash | Six hex digits. The app has a dark theme only: the faintest text (`#8493a8`) needs a contrast of at least 4.5 on it, so a light colour stops the build |
 
-The build rewrites the colour tokens in `frontend/src/index.css` while it reads them, so the built stylesheet already holds your colours: nothing runs in the browser and the bundle does not grow. A colour that fails the contrast rule stops the build with the field and the numbers. The config file is read when the dev server starts, so restart `npm run dev` after editing it. Other colours (surfaces, text, success, danger) are not configurable yet; a light theme and a settings screen for all of this come after the first release.
+The build rewrites the colour tokens in `frontend/src/index.css` while it reads them, so the built stylesheet already holds your colours: nothing runs in the browser and the bundle does not grow. A colour that fails the contrast rule stops the build with the field and the numbers. The config file is read when the dev server starts, so restart `npm run dev` after editing it. Other colours (surfaces, text, success, danger) are not configurable yet; a light theme comes after the first release.
