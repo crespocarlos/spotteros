@@ -63,7 +63,7 @@ npm run backfill:blocks -- --user <id|prefix|email> --dir <folder> [--dry-run] #
 # Setup and updates from the template (docs/self-hosting.md)
 npm run doctor                      # read only: Node, the instance config, the variables you need, the template remote (names, never values); --strict fails on warnings
 npm run upstream:link [-- <github-url>]   # adds the git remote `upstream`
-npm run upgrade [-- --apply | --bridge]   # preview what the template changed; --apply merges it; --bridge once for a repository with no shared history
+npm run upgrade [-- --apply | --bridge]   # preview what the template changed (and warn about files you edited outside docs/customization-surface.md); --apply merges it (git rerere on); --bridge once for a repository with no shared history
 
 # Operations
 node scripts/admin/errors.ts list|summary [--days 7]  # the app's error reports; read only, prints the host first
