@@ -1,0 +1,71 @@
+[build]
+  publish = "frontend/dist"
+
+[build.environment]
+  NODE_VERSION = "22.18.0"
+  # Set in Netlify dashboard → Site settings → Environment variables:
+  #   DATABASE_URL_DIRECT  Supabase SESSION pooler (port 5432, IPv4): used by `npm run migrate` in the build below
+  #   DATABASE_CA          optional: Supabase CA (PEM); verifies the server certificate in the migrate step
+  #   VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY, VITE_GOOGLE_CLIENT_ID   frontend build
+
+[context.production]
+  command = "npm ci && npm run migrate && npm run build -w frontend"
+
+[context.deploy-preview]
+  ignore = "true"
+
+[context.branch-deploy]
+  ignore = "true"
+
+# ---------------------------------------------------------------------------------------------------
+# Response headers (docs/runbooks/csp.md has the why of every directive, the post-deploy checklist and
+# the one-line revert; lib/headers.test.ts parses this file and fails when a header or an origin is missing).
+#
+# The policy is ENFORCING (to stage a change, rename the key to Content-Security-Policy-Report-Only and
+# set CSP_MODE in lib/headers.test.ts; the production branch must stay enforcing: the test says so).
+# The one value that belongs to this project is the Supabase origin in `connect-src`: toml cannot read
+# an environment variable, so `https://*.supabase.co` covers the project URL in VITE_SUPABASE_URL (the
+# test checks it does). With a custom Supabase domain, replace that one origin by your own (one line, and
+# REQUIRED_ORIGINS.supabase in lib/headers.test.ts). HSTS has no includeSubDomains: the owner does not
+# control the parent domain of a netlify.app site.
+# ---------------------------------------------------------------------------------------------------
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    Content-Security-Policy = "default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client; style-src 'self' https://accounts.google.com/gsi/style; style-src-attr 'unsafe-inline'; img-src 'self' data: https://*.googleusercontent.com; font-src 'self'; connect-src 'self' https://*.supabase.co https://accounts.google.com/gsi/; frame-src https://www.youtube-nocookie.com https://accounts.google.com/gsi/; worker-src 'self'; manifest-src 'self'; media-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+    Permissions-Policy = "accelerometer=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=(), screen-wake-lock=(self)"
+    Strict-Transport-Security = "max-age=31536000"
+
+# The files that decide which version of the app runs are never served stale; the content-hashed assets never change.
+[[headers]]
+  for = "/"
+  [headers.values]
+    Cache-Control = "no-cache"
+
+[[headers]]
+  for = "/index.html"
+  [headers.values]
+    Cache-Control = "no-cache"
+
+[[headers]]
+  for = "/sw.js"
+  [headers.values]
+    Cache-Control = "no-cache"
+
+[[headers]]
+  for = "/registerSW.js"
+  [headers.values]
+    Cache-Control = "no-cache"
+
+[[headers]]
+  for = "/manifest.webmanifest"
+  [headers.values]
+    Cache-Control = "no-cache"
+
+[[headers]]
+  for = "/assets/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"

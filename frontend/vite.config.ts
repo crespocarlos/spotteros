@@ -1,0 +1,228 @@
+import { readFileSync } from 'node:fs'
+import preact from '@preact/preset-vite'
+import tailwindcss from '@tailwindcss/vite'
+import { defineConfig, loadEnv } from 'vite'
+import { VitePWA } from 'vite-plugin-pwa'
+import { loadBrand, loadTheme } from './brand-config'
+import { launchWarnings } from './build-warnings'
+import { applyTheme } from './theme-config'
+
+// Vendor chunks: the framework and the Supabase auth and data clients. A named chunk keeps them
+// cacheable across app releases.
+const vendorChunk = (id: string): string | undefined => {
+  if (!id.includes('node_modules')) return undefined
+  if (/node_modules\/(preact|@preact)\//.test(id)) return 'preact'
+  if (/node_modules\/@supabase\//.test(id)) return 'supabase'
+  return undefined
+}
+
+// The chunks loaded on demand (the first-run form, the Progress tab with its calendar and hand-built
+// SVG charts, the sets panel, the exercise-id map old blocks need): not precached, cached when first
+// used. `Select` is the one small component the first-run form and Progress share. Progress is ONE
+// chunk on purpose: a second lazy import inside it would split the code they share into a chunk
+// named after one of its modules, which would be precached by accident.
+// The list is `lazy-chunks.json`, which `scripts/check-budget.ts` reads too: a built chunk that is neither
+// precached nor listed there fails the budget check.
+const LAZY_CHUNK_NAMES: string[] = JSON.parse(
+  readFileSync(new URL('./lazy-chunks.json', import.meta.url), 'utf8'),
+)
+
+// The one background colour: `--color-app-bg` in src/index.css. The page, the manifest and the
+// `theme-color` meta need a literal value, so they read it from there instead of repeating it.
+// The deployment's own `theme.appBg` replaces it (and the other colour tokens are rewritten, see `theme-tokens`).
+const theme = loadTheme(new URL('../instance/', import.meta.url))
+const appBg =
+  theme.appBg ??
+  /--color-app-bg:\s*(#[0-9a-fA-F]{6})\s*;/.exec(
+    readFileSync(new URL('./src/index.css', import.meta.url), 'utf8'),
+  )?.[1]
+if (!appBg) throw new Error('--color-app-bg is missing from src/index.css')
+
+// The deployment's name: `instance/spotter.config.json`, else the example beside it (instance/README.md).
+const brand = loadBrand(new URL('../instance/', import.meta.url))
+
+// Shown in Settings; the one place the number lives is this package's own version.
+const appVersion = (
+  JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as {
+    version: string
+  }
+).version
+
+// Stamped into index.html (a `<meta name="build">`): a deploy that only changes the response headers
+// would otherwise leave the precached index.html byte-identical, and the installed app would keep the
+// document it already has. Netlify sets COMMIT_REF; locally the time of the build stands in.
+const buildStamp = process.env.COMMIT_REF?.trim() || new Date().toISOString()
+
+export default defineConfig({
+  define: { __APP_VERSION__: JSON.stringify(appVersion), __BRAND__: JSON.stringify(brand) },
+  // The repository keeps one .env at its root (see .env.example); only VITE_-prefixed names reach the
+  // bundle, so the server-side secrets in the same file stay out of it.
+  envDir: '..',
+  build: {
+    // iOS 16 is the oldest Safari the app supports.
+    target: ['es2022', 'safari16'],
+    rollupOptions: { output: { manualChunks: vendorChunk } },
+  },
+  plugins: [
+    {
+      // Node needs `{ with: { type: 'json' } }` on a JSON import (the data tests run under Node), but the dev server
+      // serves JSON as JavaScript, and a browser then refuses a dynamic import that asks for a JSON module ("Expected
+      // a JSON module script"). Vite already drops the attribute from static imports; this drops it from dynamic ones.
+      name: 'dev-json-import',
+      apply: 'serve',
+      enforce: 'pre',
+      transform: (code, id) =>
+        /\.tsx?$/.test(id) && !id.includes('node_modules')
+          ? code.replace(
+              /(import\(\s*['"][^'"]+\.json['"])\s*,\s*\{\s*with:\s*\{\s*type:\s*['"]json['"]\s*\}\s*\}\s*\)/g,
+              '$1)',
+            )
+          : null,
+    },
+    {
+      // Rewrites the colour tokens of `src/index.css` to the deployment's `theme` while the CSS is read, so the
+      // built stylesheet already holds them: no inline style (the CSP forbids it), no runtime code, no bytes.
+      // Keep this ahead of `tailwindcss()` in the plugins array: once Tailwind has consumed the CSS the rewrite
+      // would silently stop applying.
+      name: 'theme-tokens',
+      enforce: 'pre',
+      transform: (code, id) =>
+        id.split('?')[0]?.endsWith('/src/index.css') ? applyTheme(code, theme) : null,
+    },
+    {
+      name: 'app-bg',
+      transformIndexHtml: (html) => html.replaceAll('__APP_BG__', appBg),
+    },
+    {
+      name: 'brand-name',
+      transformIndexHtml: (html) => html.replaceAll('__BRAND_NAME__', () => brand.name),
+    },
+    {
+      // A production build without VITE_SUPPORT_EMAIL still builds (a person can use the app), but says so loudly
+      // in the Netlify log: the support links and the crash screen's contact line would be missing.
+      name: 'launch-warnings',
+      apply: 'build',
+      configResolved(config) {
+        if (config.mode !== 'production') return
+        const env = { ...loadEnv(config.mode, config.envDir, 'VITE_'), ...process.env }
+        for (const line of launchWarnings(env)) console.warn(line)
+      },
+    },
+    {
+      name: 'build-stamp',
+      transformIndexHtml: () => [
+        { tag: 'meta', attrs: { name: 'build', content: buildStamp }, injectTo: 'head' },
+      ],
+    },
+    tailwindcss(),
+    preact(),
+    VitePWA({
+      registerType: 'autoUpdate',
+      // Precached besides the code: the favicon only. The home-screen icons (the 192 px icon, the 180 px
+      // apple-touch icon and the larger manifest icons) are read by the OS at install time, so they stay out of
+      // the precache (about 95 KiB of the 400 KiB budget, see docs/toolchain.md and scripts/check-budget.ts); they
+      // stay in public/ and the manifest below lists them (manifestIcons.test.ts checks every file exists).
+      includeManifestIcons: false,
+      includeAssets: ['favicon.ico'],
+      manifest: {
+        name: brand.name,
+        short_name: brand.shortName,
+        display: 'standalone',
+        background_color: appBg,
+        theme_color: appBg,
+        icons: [
+          {
+            src: '/icon-72x72.png',
+            sizes: '72x72',
+            type: 'image/png',
+            purpose: 'any',
+          },
+          {
+            src: '/icon-96x96.png',
+            sizes: '96x96',
+            type: 'image/png',
+            purpose: 'any',
+          },
+          {
+            src: '/icon-128x128.png',
+            sizes: '128x128',
+            type: 'image/png',
+            purpose: 'any',
+          },
+          {
+            src: '/icon-144x144.png',
+            sizes: '144x144',
+            type: 'image/png',
+            purpose: 'any',
+          },
+          {
+            src: '/icon-152x152.png',
+            sizes: '152x152',
+            type: 'image/png',
+            purpose: 'any',
+          },
+          {
+            src: '/icon-192x192.png',
+            sizes: '192x192',
+            type: 'image/png',
+            purpose: 'any',
+          },
+          {
+            src: '/maskable-icon-192x192.png',
+            sizes: '192x192',
+            type: 'image/png',
+            purpose: 'maskable',
+          },
+          {
+            src: '/icon-384x384.png',
+            sizes: '384x384',
+            type: 'image/png',
+            purpose: 'any',
+          },
+          {
+            src: '/maskable-icon-384x384.png',
+            sizes: '384x384',
+            type: 'image/png',
+            purpose: 'maskable',
+          },
+          {
+            src: '/icon-512x512.png',
+            sizes: '512x512',
+            type: 'image/png',
+            purpose: 'any',
+          },
+          {
+            src: '/maskable-icon-512x512.png',
+            sizes: '512x512',
+            type: 'image/png',
+            purpose: 'maskable',
+          },
+        ],
+      },
+      workbox: {
+        globPatterns: ['**/*.{js,css,html}'],
+        // Only the shell (the entry, the vendor chunks, the CSS) and what Today needs are precached,
+        // so the app opens and shows the saved block offline. Every lazy chunk (a route or a sheet
+        // that is not the first screen) stays out and is cached when it is first used, below. When a
+        // lazy chunk is added, it is named in `LAZY_CHUNK_NAMES`; scripts/check-budget.ts fails the
+        // build if the shell or the entry's own files stop being precached (docs/toolchain.md).
+        globIgnores: LAZY_CHUNK_NAMES.map((name) => `assets/${name}-*.js`),
+        // Lazy chunks have content-hashed names, so a cached one never goes stale: cache on first use.
+        // This is code only; nothing from Supabase is cached (see below).
+        runtimeCaching: [
+          {
+            urlPattern: new RegExp(`/assets/(?:${LAZY_CHUNK_NAMES.join('|')})-[^/]+\\.js$`),
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'lazy-chunks',
+              expiration: { maxEntries: LAZY_CHUNK_NAMES.length },
+            },
+          },
+        ],
+        // No runtime caching of data: the app talks to Supabase, and a cached Supabase response is keyed by
+        // URL, not by person. The last schedule is kept in localStorage under the person's own id
+        // (see src/data.ts), which is cleared on sign-out and when a different person signs in.
+      },
+    }),
+  ],
+})

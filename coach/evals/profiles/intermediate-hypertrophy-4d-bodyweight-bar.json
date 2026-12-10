@@ -1,0 +1,17 @@
+{
+  "name": "intermediate-hypertrophy-4d-bodyweight-bar",
+  "description": "Intermediate hypertrophy, four days, bodyweight plus a pull-up and dip station, variation phase.",
+  "profile": {
+    "experience": "intermediate",
+    "goal": "hypertrophy",
+    "days_min": 4,
+    "days_max": 4,
+    "session_minutes": 60,
+    "equipment": ["floor_mat", "no_equipment", "pullup_dip_station"],
+    "avoid_equipment": [],
+    "injuries": []
+  },
+  "phase": "variation",
+  "blockNumber": 1,
+  "priorBlocks": 0
+}

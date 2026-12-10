@@ -1,0 +1,21 @@
+{
+  "name": "returning-from-break-3d",
+  "description": "Intermediate hypertrophy back after a long break: two earlier blocks, almost no sessions logged.",
+  "profile": {
+    "experience": "intermediate",
+    "goal": "hypertrophy",
+    "days_min": 3,
+    "days_max": 3,
+    "session_minutes": 60,
+    "equipment": ["@all"],
+    "avoid_equipment": [],
+    "injuries": []
+  },
+  "phase": "volume",
+  "blockNumber": 3,
+  "priorBlocks": 2,
+  "facts": {
+    "adherence": 0.1,
+    "recentEfforts": []
+  }
+}

@@ -1,0 +1,291 @@
+import type { JSX } from 'preact'
+import { useState } from 'preact/hooks'
+import { useControl, useSetsRow } from '../hooks/useSetsRow'
+import type { Exercise, LoggingKind, SetRow } from '../types'
+import {
+  type Control,
+  clampReps,
+  clampSeconds,
+  clampWeight,
+  controlKey,
+  lastSummary,
+  REPS_MAX,
+  REPS_MIN,
+  SECONDS_MAX,
+  SECONDS_MIN,
+  type SetEntry,
+  stepReps,
+  stepSeconds,
+  stepWeight,
+  targetLabel,
+  WEIGHT_MAX,
+  WEIGHT_MIN,
+} from '../utils/setEntries'
+import { setsStore } from '../utils/setsStore'
+
+const LABELS: Record<string, string> = { weight: 'Weight in kg', reps: 'Reps', seconds: 'Seconds' }
+
+/** The steppers of the editor sheet are bigger than the ones that correct a confirmed set. */
+const LARGE_STEP = 'min-h-14 min-w-14 text-2xl'
+const LARGE_INPUT = 'min-h-14 text-2xl'
+
+const STEP_CLASS =
+  'flex min-h-11 min-w-11 items-center justify-center text-lg font-semibold text-text-primary transition-colors duration-(--duration-fast) ease-out focus-visible:ring-2 focus-visible:ring-accent-hover active:bg-border/60 disabled:text-text-muted disabled:opacity-50'
+
+/** "62.5" or "8": typed text as a number, or null while it is not one yet ("", ".", "6,"). */
+const parseNumber = (text: string): number | null => {
+  const t = text.trim().replace(',', '.')
+  return /^(\d+\.?\d*|\.\d+)$/.test(t) ? Number(t) : null
+}
+
+interface StepperProps {
+  /** "weight" or "reps"; names the buttons and the input. */
+  what: string
+  /** The exercise and set, for the accessible names. */
+  who: string
+  value: number
+  min: number
+  max: number
+  /** The keyboard the phone shows. */
+  mode: 'decimal' | 'numeric'
+  step: (value: number, direction: 1 | -1) => number
+  clamp: (value: number) => number
+  onChange: (value: number) => void
+  large?: boolean
+}
+
+/** A minus button, a number input and a plus button: direct typing and 44 px steps. */
+const Stepper = ({
+  what,
+  who,
+  value,
+  min,
+  max,
+  mode,
+  step,
+  clamp,
+  onChange,
+  large = false,
+}: StepperProps): JSX.Element => {
+  // The text while the input has focus, so "6." can be typed; the stored number otherwise.
+  const [text, setText] = useState<string | null>(null)
+  return (
+    <div class="flex w-full items-stretch overflow-hidden rounded-control border border-border bg-surface">
+      <button
+        type="button"
+        class={`${STEP_CLASS} ${large ? LARGE_STEP : ''}`}
+        aria-label={`Decrease ${what} for ${who}`}
+        disabled={value <= min}
+        onClick={() => onChange(step(value, -1))}
+      >
+        <span aria-hidden="true">−</span>
+      </button>
+      <input
+        type="text"
+        inputMode={mode}
+        enterKeyHint="done"
+        autoComplete="off"
+        aria-label={`${LABELS[what] ?? what} for ${who}`}
+        placeholder={what === 'weight' ? 'kg' : undefined}
+        class={`min-h-11 min-w-0 flex-1 bg-transparent text-center text-input font-semibold text-text-primary focus-visible:ring-2 focus-visible:ring-accent-hover ${large ? LARGE_INPUT : ''}`}
+        value={text ?? (what === 'weight' && value === 0 ? '' : String(value))}
+        onFocus={(e) => e.currentTarget.select()}
+        onInput={(e) => {
+          const typed = e.currentTarget.value
+          setText(typed)
+          const n = parseNumber(typed)
+          if (n === null) return
+          const clamped = clamp(n)
+          if (clamped !== n) setText(String(clamped))
+          onChange(clamped)
+        }}
+        onBlur={() => setText(null)}
+      />
+      <button
+        type="button"
+        class={`${STEP_CLASS} ${large ? LARGE_STEP : ''}`}
+        aria-label={`Increase ${what} for ${who}`}
+        disabled={value >= max}
+        onClick={() => onChange(step(value, 1))}
+      >
+        <span aria-hidden="true">+</span>
+      </button>
+    </div>
+  )
+}
+
+type Patch = Partial<Pick<Control, 'weight' | 'reps' | 'seconds' | 'weighted'>>
+
+/**
+ * The steppers of one set or of the whole exercise, by kind: weight and reps; reps alone for a
+ * bodyweight exercise (with an "Add weight" toggle for a weighted variation); seconds alone for a
+ * hold. They wrap onto two lines on a narrow screen.
+ */
+const Steppers = ({
+  who,
+  kind,
+  value,
+  showWeight,
+  onChange,
+  large = false,
+}: {
+  who: string
+  kind: LoggingKind
+  value: Control
+  /** The weight stepper is on: always for weight and reps, by the toggle for bodyweight, never for a hold. */
+  showWeight: boolean
+  onChange: (patch: Patch) => void
+  /** One large stepper per line (the editor sheet); otherwise the steppers share a row. */
+  large?: boolean
+}): JSX.Element => (
+  <div
+    class={`grid items-end gap-x-3 gap-y-2 ${
+      large
+        ? 'grid-cols-1'
+        : showWeight
+          ? 'grid-cols-[repeat(auto-fit,minmax(8.5rem,1fr))]'
+          : 'grid-cols-2'
+    }`}
+  >
+    {showWeight && (
+      <div class="flex flex-col gap-1 text-caption text-text-secondary">
+        <span>Weight (kg)</span>
+        <Stepper
+          what="weight"
+          who={who}
+          value={value.weight}
+          min={WEIGHT_MIN}
+          max={WEIGHT_MAX}
+          mode="decimal"
+          step={stepWeight}
+          clamp={clampWeight}
+          large={large}
+          onChange={(v) => onChange({ weight: v })}
+        />
+      </div>
+    )}
+    {kind === 'time' ? (
+      <div class="flex flex-col gap-1 text-caption text-text-secondary">
+        <span>Seconds</span>
+        <Stepper
+          what="seconds"
+          who={who}
+          value={value.seconds}
+          min={SECONDS_MIN}
+          max={SECONDS_MAX}
+          mode="numeric"
+          step={stepSeconds}
+          clamp={clampSeconds}
+          large={large}
+          onChange={(v) => onChange({ seconds: v })}
+        />
+      </div>
+    ) : (
+      <div class="flex flex-col gap-1 text-caption text-text-secondary">
+        <span>Reps</span>
+        <Stepper
+          what="reps"
+          who={who}
+          value={value.reps}
+          min={REPS_MIN}
+          max={REPS_MAX}
+          mode="numeric"
+          step={stepReps}
+          clamp={clampReps}
+          large={large}
+          onChange={(v) => onChange({ reps: v })}
+        />
+      </div>
+    )}
+  </div>
+)
+
+interface SetsPanelProps {
+  storageKey: string
+  rowKey: string
+  exercise: Exercise
+  last: readonly SetRow[] | undefined
+}
+
+/**
+ * The controls of one exercise, in the editor sheet the value pill opens: one set of steppers for the
+ * whole exercise (prefilled from last time) by kind, the target and last time. They change only the
+ * sets not confirmed yet. "Edit a set" is the quiet way to correct a confirmed set.
+ */
+export const SetsPanel = ({ storageKey, rowKey, exercise, last }: SetsPanelProps): JSX.Element => {
+  const row = useSetsRow(storageKey, rowKey)
+  const { kind, ctl } = useControl(storageKey, rowKey, exercise, last)
+  const [editing, setEditing] = useState(false)
+  const target = targetLabel(exercise, kind)
+  const previous = lastSummary(last, kind)
+  const confirmed = row.flatMap((entry, i) => (entry?.done ? [{ entry, i }] : []))
+  const showWeight = kind === 'weight_reps' || (kind === 'reps' && ctl.weighted)
+
+  const setControl = (patch: Patch): void =>
+    setsStore.update(controlKey(rowKey), (prev) => [
+      { ...ctl, ...(prev[0] ?? {}), ...patch, done: false },
+    ])
+  const editSet = (index: number, patch: Patch): void =>
+    setsStore.update(rowKey, (prev) =>
+      prev.map((e, i): SetEntry | null => {
+        if (i !== index || !e) return e
+        const { weighted: _ignored, ...rest } = patch
+        return { ...e, ...rest }
+      }),
+    )
+
+  return (
+    <section class="flex flex-col gap-2" aria-label={`Weight and reps for ${exercise.name}`}>
+      <Steppers
+        who={exercise.name}
+        kind={kind}
+        value={ctl}
+        showWeight={showWeight}
+        onChange={setControl}
+        large
+      />
+      {kind === 'reps' && (
+        <button
+          type="button"
+          aria-pressed={ctl.weighted}
+          onClick={() => setControl({ weighted: !ctl.weighted })}
+          class="min-h-11 self-start rounded-control px-1 text-sm font-semibold text-accent-hover focus-visible:ring-2 focus-visible:ring-accent-hover active:bg-border/60"
+        >
+          {ctl.weighted ? 'Remove weight' : 'Add weight'}
+        </button>
+      )}
+      <p class="text-caption text-text-secondary">
+        {target && `Target ${target} · `}
+        {previous ? `Last time: ${previous}` : 'First time: no history yet'}
+      </p>
+      {confirmed.length > 0 && (
+        <button
+          type="button"
+          aria-expanded={editing}
+          onClick={() => setEditing((v) => !v)}
+          class="min-h-11 self-start rounded-control px-1 text-sm font-semibold text-accent-hover focus-visible:ring-2 focus-visible:ring-accent-hover active:bg-border/60"
+        >
+          {editing ? 'Done editing' : 'Edit a set'}
+        </button>
+      )}
+      {editing &&
+        confirmed.map(({ entry, i }) => (
+          <div key={i} class="flex flex-col gap-1">
+            <p class="text-caption font-semibold text-text-primary">Set {i + 1}</p>
+            <Steppers
+              who={`${exercise.name}, set ${i + 1}`}
+              kind={kind}
+              value={{
+                weight: entry.weight,
+                reps: entry.reps,
+                seconds: entry.seconds ?? 0,
+                weighted: entry.weight > 0,
+              }}
+              showWeight={kind === 'weight_reps' || (kind === 'reps' && entry.weight > 0)}
+              onChange={(patch) => editSet(i, patch)}
+            />
+          </div>
+        ))}
+    </section>
+  )
+}

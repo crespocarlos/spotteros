@@ -1,0 +1,22 @@
+{
+  "description": "Intermediate hypertrophy back after four weeks away: two earlier blocks, 10% of the sessions made and the last workout 28 days ago, so week 1 starts lighter and the main lifts are stable ones.",
+  "profile": {
+    "experience": "intermediate",
+    "goal": "hypertrophy",
+    "days_min": 4,
+    "days_max": 4,
+    "session_minutes": 60,
+    "equipment": ["@all"],
+    "avoid_equipment": [],
+    "injuries": []
+  },
+  "phase": "intensity",
+  "blockNumber": 3,
+  "priorBlocks": 2,
+  "facts": {
+    "adherence": 0.1,
+    "recentEfforts": [],
+    "daysSinceLastSession": 28
+  },
+  "name": "returning-from-break-4wk-away-4d"
+}

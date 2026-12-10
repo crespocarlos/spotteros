@@ -1,0 +1,17 @@
+{
+  "name": "intermediate-general-3d-gym-30min",
+  "description": "Intermediate general fitness, three days, gym, only 30 minutes a session.",
+  "profile": {
+    "experience": "intermediate",
+    "goal": "general_fitness",
+    "days_min": 3,
+    "days_max": 3,
+    "session_minutes": 30,
+    "equipment": ["@all"],
+    "avoid_equipment": [],
+    "injuries": []
+  },
+  "phase": "volume",
+  "blockNumber": 1,
+  "priorBlocks": 0
+}

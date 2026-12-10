@@ -1,0 +1,17 @@
+{
+  "name": "injury-elbow-wrist-4d",
+  "description": "Intermediate powerbuilding, four days, gym, elbow and wrist injuries.",
+  "profile": {
+    "experience": "intermediate",
+    "goal": "powerbuilding",
+    "days_min": 4,
+    "days_max": 4,
+    "session_minutes": 75,
+    "equipment": ["@all"],
+    "avoid_equipment": [],
+    "injuries": ["elbow", "wrist"]
+  },
+  "phase": "volume",
+  "blockNumber": 1,
+  "priorBlocks": 0
+}

@@ -1,0 +1,96 @@
+import assert from 'node:assert/strict';
+import { after, test } from 'node:test';
+import { makeDb } from '../test-db.ts';
+import { personIdOf } from '../test-seed.ts';
+import { dueUsers } from './due.ts';
+
+const TODAY = '2026-12-01';
+/** `dueUsers` returns ids ordered by id, so the expected list is the people's ids, sorted. */
+const idsOf = (...names: string[]) => names.map(personIdOf).sort();
+const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+const closers: (() => Promise<void>)[] = [];
+after(async () => {
+  await Promise.all(closers.map((c) => c()));
+});
+
+interface Person {
+  name: string;
+  bound?: boolean;
+  removed?: boolean;
+  onboarded?: boolean;
+  noPrefs?: boolean;
+  /** undefined: no schedule row; null: a row with no end date. */
+  toDate?: string | null;
+  /** The IANA zone stored for the person (unset: null). */
+  timezone?: string;
+}
+
+async function seed(people: Person[]) {
+  const { db, close } = await makeDb();
+  closers.push(close);
+  let n = 1;
+  for (const p of people) {
+    const uid = p.bound === false ? null : id(n++);
+    await db.query('INSERT INTO allowed_users (id, name, email, user_id, removed_at) VALUES ($1, $2, $3, $4, $5)', [
+      personIdOf(p.name),
+      p.name,
+      `${p.name}@example.com`,
+      uid,
+      p.removed ? '2026-11-01' : null,
+    ]);
+    if (uid && !p.noPrefs) await db.query('INSERT INTO preferences (user_id, onboarding_complete, timezone) VALUES ($1, $2, $3)', [uid, p.onboarded === false ? 0 : 1, p.timezone ?? null]);
+    if (uid && p.toDate !== undefined) await db.query("INSERT INTO schedules (user_id, content, to_date) VALUES ($1, '{}', $2)", [uid, p.toDate]);
+  }
+  return db;
+}
+
+test('who is due, one reason per person', async () => {
+  const db = await seed([
+    { name: 'expired', toDate: '2026-11-20' },
+    { name: 'ended_yesterday', toDate: '2026-11-30' },
+    { name: 'ends_today', toDate: '2026-12-01' },
+    { name: 'ends_tomorrow', toDate: '2026-12-02' },
+    { name: 'ends_later', toDate: '2026-12-03' },
+    { name: 'no_schedule' },
+    { name: 'no_end_date', toDate: null },
+    { name: 'removed', removed: true },
+    { name: 'unbound', bound: false },
+    { name: 'not_onboarded', onboarded: false },
+    { name: 'no_prefs', noPrefs: true },
+  ]);
+  assert.deepEqual(await dueUsers(db, TODAY), idsOf('ends_today', 'ends_tomorrow', 'ended_yesterday', 'expired', 'no_end_date', 'no_schedule'));
+});
+
+test('the cutoff moves with today, across a month end', async () => {
+  const db = await seed([{ name: 'p', toDate: '2027-01-01' }]);
+  assert.deepEqual(await dueUsers(db, '2026-12-30'), []);
+  assert.deepEqual(await dueUsers(db, '2026-12-31'), idsOf('p'));
+});
+
+test('nobody due gives an empty list', async () => {
+  assert.deepEqual(await dueUsers(await seed([]), TODAY), []);
+});
+
+test('due-ness is decided on the calendar day of each person: the same instant, a different answer by zone', async () => {
+  // The block ends on 1 December. A person is due once their own tomorrow reaches that date, that is
+  // once their today is 30 November or later.
+  const db = await seed([
+    { name: 'utc', toDate: '2026-12-01' },
+    { name: 'lisbon', toDate: '2026-12-01', timezone: 'Europe/Lisbon' },
+    { name: 'auckland', toDate: '2026-12-01', timezone: 'Pacific/Auckland' },
+    { name: 'newyork', toDate: '2026-12-01', timezone: 'America/New_York' },
+    { name: 'badzone', toDate: '2026-12-01', timezone: 'Mars/Olympus' },
+  ]);
+  // 2026-11-29 12:00 UTC: Auckland is already 30 November 01:00; everyone else is still 29 November
+  assert.deepEqual(await dueUsers(db, new Date('2026-11-29T12:00:00Z')), idsOf('auckland'));
+  // 2026-11-30 03:00 UTC: UTC and Lisbon are on 30 November; New York is still on 29 November (22:00)
+  assert.deepEqual(await dueUsers(db, new Date('2026-11-30T03:00:00Z')), idsOf('auckland', 'badzone', 'lisbon', 'utc'));
+  // 2026-11-30 05:00 UTC: New York is on 30 November (00:00)
+  assert.deepEqual(await dueUsers(db, new Date('2026-11-30T05:00:00Z')), idsOf('auckland', 'badzone', 'lisbon', 'newyork', 'utc'));
+});
+
+test('a date text is one day for everyone, whatever the zone', async () => {
+  const db = await seed([{ name: 'auckland', toDate: '2026-12-01', timezone: 'Pacific/Auckland' }]);
+  assert.deepEqual(await dueUsers(db, '2026-11-29'), []);
+  assert.deepEqual(await dueUsers(db, '2026-11-30'), idsOf('auckland'));
+});

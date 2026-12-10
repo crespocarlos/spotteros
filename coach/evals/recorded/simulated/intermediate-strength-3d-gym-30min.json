@@ -1,0 +1,32 @@
+{
+  "days": [
+    {
+      "index": 0,
+      "coach_brief": "Focus on Full Body A. Keep two reps in reserve."
+    },
+    {
+      "index": 1,
+      "coach_brief": "Focus on Full Body B. Keep two reps in reserve."
+    },
+    {
+      "index": 2,
+      "coach_brief": "Focus on Full Body C. Keep two reps in reserve."
+    }
+  ],
+  "choices": {
+    "0:0": "barbell-back-squat",
+    "0:1": "assisted-dip",
+    "0:2": "bicycle-crunch",
+    "0:3": "ab-wheel-rollout-with-support",
+    "1:0": "barbell-rack-pull",
+    "1:1": "kettlebell-overhead-press",
+    "1:2": "renegade-row",
+    "1:3": "low-side-plank",
+    "2:0": "flat-barbell-bench-press",
+    "2:1": "45-degree-leg-press",
+    "2:2": "bicycle-crunch",
+    "2:3": "ab-wheel-rollout-with-support"
+  },
+  "coach_note": "Variety is up this block.\nSets and reps follow the plan.",
+  "flags": []
+}

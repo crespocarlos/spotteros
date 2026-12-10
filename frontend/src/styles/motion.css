@@ -1,0 +1,240 @@
+/* The motion system. The durations and easings are the tokens in index.css (`@theme`:
+   --duration-fast/base/slow, --ease-out, --ease-in-out); nothing here repeats their values.
+   Only `transform` and `opacity` are animated, except the grid track of a collapsible panel. Where `@starting-style` or
+   `transition-behavior: allow-discrete` is missing, a sheet simply opens and closes at once. */
+
+/* Sheets: the dialog fades and the panel slides over the same token (--duration-slow), which is also
+   how long SheetHost keeps the content drawn while it leaves (utils/motion.ts, sheetExitMs).
+   The native <dialog> (see components/BottomSheet.tsx) fades and its panel slides up.
+   `display` and `overlay` are discrete: with allow-discrete the dialog stays rendered, in the top
+   layer, until the exit transition ends, so closing from JS (Back, Escape, backdrop) needs no
+   timing code and the history entry pops at once. */
+.sheet-dialog {
+  opacity: 0;
+  transition:
+    opacity var(--duration-slow) var(--ease-out),
+    display var(--duration-slow) allow-discrete,
+    overlay var(--duration-slow) allow-discrete;
+}
+.sheet-dialog[open] {
+  opacity: 1;
+}
+.sheet-dialog:not([open]) {
+  pointer-events: none;
+}
+.sheet-dialog::backdrop {
+  background: rgb(0 0 0 / 0.5);
+  opacity: 0;
+  transition:
+    opacity var(--duration-slow) var(--ease-out),
+    display var(--duration-slow) allow-discrete,
+    overlay var(--duration-slow) allow-discrete;
+}
+.sheet-dialog[open]::backdrop {
+  opacity: 1;
+}
+
+.sheet-panel {
+  transform: translateY(100%);
+  transition: transform var(--duration-slow) var(--ease-out);
+}
+.sheet-dialog[open] .sheet-panel {
+  transform: translateY(0);
+}
+
+@starting-style {
+  .sheet-dialog[open] {
+    opacity: 0;
+  }
+  .sheet-dialog[open]::backdrop {
+    opacity: 0;
+  }
+  .sheet-dialog[open] .sheet-panel {
+    transform: translateY(100%);
+  }
+}
+
+/* Collapsible panels (ui/Collapsible.tsx): the grid track grows from 0fr to 1fr while the content
+   fades in. The one deliberate exception to "only transform and opacity", limited to small panels;
+   the browser animates it without any measuring in JavaScript. */
+.collapsible {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows var(--duration-base) var(--ease-out),
+    opacity var(--duration-base) var(--ease-out);
+}
+.collapsible[data-open='true'] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+/* The content of a panel is contained: a frame of the animation lays out the track, never the whole
+   page, and nothing inside paints outside it. Rows inside skip layout and paint while they are
+   off screen or the panel is closed (content-visibility), with a remembered size so the track
+   does not jump. will-change is set from script only while a transition runs. */
+.collapsible-inner {
+  contain: layout paint style;
+}
+.row-cv {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 4.5rem;
+}
+
+/* The one-time hint that a row can be swiped, one calm run of 1.3 s: the row eases left 4 rem
+   (about 64 px) in 500 ms, holds 300 ms, eases back in 500 ms; the green reveal underneath fades in
+   and out at the same pace. */
+@keyframes swipe-peek {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  38.5%,
+  61.5% {
+    transform: translateX(-4rem);
+  }
+}
+@keyframes swipe-peek-reveal {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  38.5%,
+  61.5% {
+    opacity: 1;
+  }
+}
+@keyframes summary-in {
+  from {
+    transform: translateY(0.5rem);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+.motion-swipe-peek {
+  animation: swipe-peek 1300ms var(--ease-in-out) 1 backwards;
+}
+.motion-swipe-peek-reveal {
+  animation: swipe-peek-reveal 1300ms var(--ease-in-out) 1 backwards;
+}
+.motion-summary-in {
+  animation: summary-in var(--duration-slow) var(--ease-out) both;
+}
+/* The rest bar fill: the width never changes, only its scale, once a second, linearly. */
+.motion-rest-progress {
+  transform-origin: left center;
+  transition: transform 1s linear;
+  will-change: transform;
+}
+
+/* A tap on a set that is not next yet: the circle to tap instead blinks (opacity only, so nothing
+   grows past the card's clipped edge). Under reduced motion it does not blink; the brighter border
+   and fill (classes on the circle) are the whole cue. */
+@keyframes set-nudge {
+  35% {
+    opacity: 0.35;
+  }
+}
+.motion-set-nudge {
+  animation: set-nudge var(--duration-slow) var(--ease-out) 1;
+}
+
+/* Tab and day-detail changes (document.startViewTransition, see utils/motion.ts): a short crossfade. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: var(--duration-base);
+  animation-timing-function: var(--ease-out);
+}
+
+/* The tab bar is fixed chrome with its own layer (index.css): it is never captured in the root
+   snapshot and never cross-fades, so it cannot vanish or flash while a tab or a day changes. */
+::view-transition-group(tab-bar),
+::view-transition-old(tab-bar),
+::view-transition-new(tab-bar) {
+  animation: none;
+}
+::view-transition-old(tab-bar) {
+  display: none;
+}
+
+/* Charts (src/charts): bars grow from their base and everything else fades in, once, when a chart
+   first draws. Only transform and opacity; a chart that updates (a selection) does not replay it. */
+@keyframes chart-grow-y {
+  from {
+    opacity: 0;
+    transform: scaleY(0);
+  }
+}
+@keyframes chart-grow-x {
+  from {
+    opacity: 0;
+    transform: scaleX(0);
+  }
+}
+@keyframes chart-fade {
+  from {
+    opacity: 0;
+  }
+}
+.motion-chart-bar {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: chart-grow-y var(--duration-slow) var(--ease-out) both;
+}
+.motion-chart-bar-x {
+  transform-box: fill-box;
+  transform-origin: 0 50%;
+  animation: chart-grow-x var(--duration-slow) var(--ease-out) both;
+}
+.motion-chart-fade {
+  animation: chart-fade var(--duration-slow) var(--ease-out) both;
+}
+
+/* Reduced motion: no movement and no animation. Durations collapse to nothing, transforms stay at
+   their resting value, and the view transition does not run. */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --duration-fast: 0.01ms;
+    --duration-base: 0.01ms;
+    --duration-slow: 0.01ms;
+  }
+  *,
+  ::before,
+  ::after {
+    /* biome-ignore lint/complexity/noImportantStyles: reduced motion must beat every utility */
+    animation-duration: 0.01ms !important;
+    /* biome-ignore lint/complexity/noImportantStyles: reduced motion must beat every utility */
+    animation-iteration-count: 1 !important;
+    /* biome-ignore lint/complexity/noImportantStyles: reduced motion must beat every utility */
+    transition-duration: 0.01ms !important;
+    /* biome-ignore lint/complexity/noImportantStyles: reduced motion must beat every utility */
+    scroll-behavior: auto !important;
+  }
+  .sheet-panel,
+  .sheet-dialog[open] .sheet-panel {
+    /* biome-ignore lint/complexity/noImportantStyles: reduced motion must beat every utility */
+    transform: none !important;
+  }
+  .motion-set-nudge,
+  .motion-swipe-peek,
+  .motion-swipe-peek-reveal,
+  .motion-summary-in,
+  .motion-chart-bar,
+  .motion-chart-bar-x,
+  .motion-chart-fade {
+    animation: none;
+  }
+  .motion-rest-progress,
+  .collapsible {
+    transition: none;
+  }
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    /* biome-ignore lint/complexity/noImportantStyles: reduced motion must beat every utility */
+    animation: none !important;
+  }
+}

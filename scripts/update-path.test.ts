@@ -1,0 +1,162 @@
+import assert from 'node:assert/strict';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import test from 'node:test';
+import { diagnose } from './doctor.ts';
+import { planUpgrade, sensitiveChanges, type UpgradeState } from './upgrade.ts';
+import { isTemplateUrl } from './upstream.ts';
+
+const state = (over: Partial<UpgradeState> = {}): UpgradeState => ({
+  dirty: false,
+  branch: 'main',
+  hasUpstream: true,
+  related: true,
+  behind: 3,
+  newMigrations: [],
+  changedMigrations: [],
+  sensitiveFiles: [],
+  ...over,
+});
+
+test('upstream:link accepts only GitHub repository addresses, never a flag or another host', () => {
+  assert.ok(isTemplateUrl('https://github.com/crespocarlos/spotteros.git'));
+  assert.ok(isTemplateUrl('https://github.com/someone/their-fork'));
+  assert.ok(isTemplateUrl('git@github.com:someone/their-fork.git'));
+  for (const bad of ['--upload-pack=touch x', 'https://example.com/a/b.git', '../local', 'file:///tmp/repo', 'https://github.com/a/b/c.git', '']) assert.ok(!isTemplateUrl(bad), bad);
+});
+
+test('upgrade refuses before it touches anything: no remote, detached HEAD or a dirty tree', () => {
+  const plan = planUpgrade(state({ hasUpstream: false, branch: null, dirty: true }));
+  assert.equal(plan.blockers.length, 3);
+  assert.deepEqual(plan.lines, []);
+});
+
+test('upgrade tells new migrations apart from changed ones, and says when there is nothing to do', () => {
+  const plan = planUpgrade(state({ behind: 1, newMigrations: ['016_x.sql'], changedMigrations: ['014_allowed_users_id.sql'] }));
+  assert.match(plan.lines.join('\n'), /1 new commit\b/);
+  assert.match(plan.lines.join('\n'), /1 new migration .*016_x\.sql/);
+  assert.match(plan.lines.join('\n'), /warning: .* changed migrations you already have: 014_allowed_users_id\.sql/);
+  assert.deepEqual(planUpgrade(state({ behind: 0 })).lines, ['already up to date with the template']);
+});
+
+test('a repository with no shared history is pointed at the one-time bridge instead of a merge', () => {
+  const plan = planUpgrade(state({ related: false, behind: 40 }));
+  assert.deepEqual(plan.blockers, []);
+  assert.match(plan.lines.join('\n'), /shares no history/);
+  assert.match(plan.lines.join('\n'), /--bridge/);
+});
+
+test('doctor fails only on an old Node or a bad instance config, and advises on the rest without printing values', () => {
+  const ok = {
+    nodeVersion: '22.18.0',
+    env: { VITE_SUPABASE_URL: 'https://x.supabase.co', VITE_SUPABASE_ANON_KEY: 'anon-secret', VITE_SUPPORT_EMAIL: 'a@b.co', DATABASE_URL: 'postgres://u:pw@h/db', ANTHROPIC_API_KEY: 'sk-secret' },
+    instance: { brand: 'Spotter', source: 'template example' as const },
+    remotes: ['origin', 'upstream'],
+  };
+  const clean = diagnose(ok);
+  assert.ok(clean.every((c) => c.level === 'ok'));
+  assert.ok(!JSON.stringify(clean).includes('secret') && !JSON.stringify(clean).includes('pw@'));
+
+  const bad = diagnose({ ...ok, nodeVersion: '20.11.0', env: {}, instance: { error: 'instance config: brand.name must be a non-empty string' }, remotes: ['origin'] });
+  assert.deepEqual(
+    bad.filter((c) => c.level === 'fail').map((c) => c.name),
+    ['node', 'instance config'],
+  );
+  const key = bad.find((c) => c.name === 'ANTHROPIC_API_KEY');
+  assert.equal(key?.level, 'warn');
+  assert.match(key?.detail ?? '', /bring your own key/);
+  assert.equal(bad.find((c) => c.name === 'template remote')?.level, 'warn');
+  assert.equal(
+    diagnose({ ...ok, remotes: null }).some((c) => c.name === 'template remote'),
+    false,
+  );
+});
+
+test('files that run with your credentials are flagged for a read before the merge', () => {
+  assert.deepEqual(sensitiveChanges(['frontend/src/App.tsx', 'package.json', '.github/workflows/ci.yml', 'netlify.toml', '.husky/pre-commit', 'package-lock.json', 'docs/x.md']), [
+    'package.json',
+    '.github/workflows/ci.yml',
+    'netlify.toml',
+    '.husky/pre-commit',
+    'package-lock.json',
+  ]);
+  assert.match(planUpgrade(state({ sensitiveFiles: ['package.json'] })).lines.join('\n'), /review before merging: .*package\.json/);
+});
+
+// The one-time bridge and the git parsing, against two real repositories in a temporary folder.
+const UPGRADE = join(import.meta.dirname, 'upgrade.ts');
+const ENV = { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t' };
+const git = (cwd: string, ...args: string[]): string => execFileSync('git', args, { cwd, env: ENV, encoding: 'utf8' }).trim();
+const commit = (cwd: string, message: string): void => {
+  git(cwd, 'add', '-A');
+  git(cwd, 'commit', '-q', '-m', message);
+};
+const upgrade = (cwd: string, ...args: string[]) => {
+  const result = spawnSync('node', [UPGRADE, ...args], { cwd, env: ENV, encoding: 'utf8' });
+  return { code: result.status, out: result.stdout + result.stderr };
+};
+
+test('bridge needs --yes, then a later apply merges only what the template changed afterwards; renames and deletes of applied migrations are flagged', () => {
+  const root = mkdtempSync(join(tmpdir(), 'upgrade-'));
+  try {
+    const template = join(root, 'template');
+    const mine = join(root, 'mine');
+    for (const dir of [template, mine]) {
+      mkdirSync(join(dir, 'db', 'migrations'), { recursive: true });
+      git(dir, 'init', '-q', '-b', 'main');
+      writeFileSync(join(dir, 'f.txt'), 'a\n');
+      writeFileSync(join(dir, 'db', 'migrations', '001.sql'), 'm1\n');
+      writeFileSync(join(dir, 'db', 'migrations', '002.sql'), 'm2\n');
+    }
+    commit(template, 'one');
+    writeFileSync(join(mine, 'own.txt'), 'mine\n');
+    commit(mine, 'own');
+    git(mine, 'remote', 'add', 'upstream', template);
+
+    assert.match(upgrade(mine).out, /shares no history/);
+    const preview = upgrade(mine, '--bridge');
+    assert.match(preview.out, /none of those differences will ever be merged/);
+    assert.equal(git(mine, 'rev-list', '--count', 'HEAD'), '1', 'a bare --bridge must not merge');
+    assert.match(upgrade(mine, '--bridge', '--yes').out, /bridged/);
+    assert.equal(readFileSync(join(mine, 'own.txt'), 'utf8'), 'mine\n');
+
+    renameSync(join(template, 'db', 'migrations', '001.sql'), join(template, 'db', 'migrations', '001_renamed.sql'));
+    rmSync(join(template, 'db', 'migrations', '002.sql'));
+    writeFileSync(join(template, 'db', 'migrations', '003.sql'), 'm3\n');
+    writeFileSync(join(template, 'f.txt'), 'a\nb\n');
+    writeFileSync(join(template, 'package.json'), '{}\n');
+    commit(template, 'two');
+
+    const planned = upgrade(mine);
+    assert.match(planned.out, /1 new commit\b/);
+    assert.match(planned.out, /new migrations? .*001_renamed\.sql, 003\.sql/);
+    assert.match(planned.out, /changed migrations you already have: 001\.sql, 002\.sql/);
+    assert.match(planned.out, /review before merging: .*package\.json/);
+
+    assert.equal(upgrade(mine, '--apply').code, 0);
+    assert.equal(readFileSync(join(mine, 'f.txt'), 'utf8'), 'a\nb\n');
+    assert.match(upgrade(mine).out, /already up to date/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('a failed merge-base that is not "no common ancestor" is an error, never a bridge hint', () => {
+  const root = mkdtempSync(join(tmpdir(), 'upgrade-'));
+  try {
+    const mine = join(root, 'mine');
+    mkdirSync(mine);
+    git(mine, 'init', '-q', '-b', 'main');
+    writeFileSync(join(mine, 'f.txt'), 'a\n');
+    commit(mine, 'one');
+    git(mine, 'remote', 'add', 'upstream', join(root, 'missing'));
+    const result = upgrade(mine);
+    assert.equal(result.code, 1);
+    assert.match(result.out, /git fetch upstream failed/);
+    assert.doesNotMatch(result.out, /--bridge/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});

@@ -1,0 +1,30 @@
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 10
+    # Majors the owner will take on purpose, one deliberate migration each (docs/runbooks/github-settings.md).
+    ignore:
+      - dependency-name: vite
+        update-types: ["version-update:semver-major"]
+      - dependency-name: preact
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
+    groups:
+      biome:
+        patterns: ["@biomejs/*"]
+      vite:
+        patterns: ["vite", "vite-plugin-*", "@vitejs/*", "@preact/preset-vite"]
+      supabase:
+        patterns: ["@supabase/*"]
+      tailwind:
+        patterns: ["tailwindcss", "@tailwindcss/*"]
+      testing:
+        patterns: ["vitest", "happy-dom", "@testing-library/*", "@electric-sql/*"]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly

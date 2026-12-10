@@ -1,0 +1,17 @@
+{
+  "description": "Strength lifter with 30-minute workouts: the heavy lifts and their rests cannot all fit, so the block runs long and says so.",
+  "profile": {
+    "experience": "intermediate",
+    "goal": "strength",
+    "days_min": 3,
+    "days_max": 3,
+    "session_minutes": 30,
+    "equipment": ["@all"],
+    "avoid_equipment": [],
+    "injuries": []
+  },
+  "phase": "volume",
+  "blockNumber": 1,
+  "priorBlocks": 0,
+  "name": "intermediate-strength-3d-gym-30min"
+}

@@ -1,0 +1,168 @@
+name: Generate Monthly Workout
+
+# Scheduled runs are off until the repository variable ENABLE_SCHEDULED is 'true' (Settings, Secrets and
+# variables, Actions, Variables). A fork or template copy has no secrets, so a daily run would fail and open
+# an issue. Every job carries the gate; a manual run (workflow_dispatch) needs no variable.
+
+on:
+  schedule:
+    - cron: "0 8 * * *" # daily at 8am UTC — only generates for users with expired/expiring schedules
+  workflow_dispatch: # allow manual trigger from GitHub UI
+    inputs:
+      dry_run:
+        description: "Dry run: build every plan but save nothing"
+        type: boolean
+        default: false
+      user:
+        description: "One person (their id, or the first 8 or more hex characters of it, as the run summary shows it), due or not. Empty: everyone whose block has expired or ends tomorrow"
+        type: string
+        default: ""
+      enrich_only:
+        description: "Only add ids, slots and swap options to live schedules saved before them: no new block, no model call"
+        type: boolean
+        default: false
+
+# One run at a time: a manual dispatch that overlaps the daily run would pay for the model calls twice.
+concurrency:
+  group: generate-workout
+  cancel-in-progress: false
+
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    # Larger than the generator step's own 30: when that step times out, the summary and issue steps still run.
+    timeout-minutes: 45
+    if: github.event_name != 'schedule' || vars.ENABLE_SCHEDULED == 'true'
+
+    # `issues: write` lets the last steps open or update ONE issue when anyone failed, was skipped, got a
+    # fallback plan, or is onboarded without a schedule; `contents: read` is the checkout.
+    permissions:
+      contents: read
+      issues: write
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+
+      - name: Install dependencies
+        run: npm ci
+
+      # The step never fails the job by itself: the summary and the issue come first, then the last step
+      # turns a failure into a red run. The inputs reach the shell as environment variables, never as
+      # text in the script.
+      - name: Generate workout blocks
+        id: run
+        continue-on-error: true
+        timeout-minutes: 30
+        env:
+          PERSON: ${{ inputs.user }}
+          DRY_RUN: ${{ inputs.dry_run }}
+          ENRICH_ONLY: ${{ inputs.enrich_only }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          DATABASE_CA: ${{ secrets.DATABASE_CA }} # optional; empty behaves like unset
+          COACH_MAX_USERS_PER_RUN: ${{ vars.COACH_MAX_USERS_PER_RUN }} # optional repository variable; empty means the default (25)
+        run: |
+          args=()
+          if [ -n "$PERSON" ]; then
+            PERSON="$(printf %s "$PERSON" | tr A-F a-f)"
+            case "$PERSON" in
+              *[!0-9a-f-]*) echo "The person is an id or an id prefix: lowercase hex digits and - only (never an email)." >&2; exit 2 ;;
+            esac
+            args+=(--user "$PERSON")
+          elif [ "$ENRICH_ONLY" != "true" ]; then
+            args+=(--all-expired)
+          fi
+          if [ "$ENRICH_ONLY" = "true" ]; then args+=(--enrich-only); fi
+          if [ "$DRY_RUN" = "true" ]; then args+=(--dry-run); fi
+          npm run coach:run -- "${args[@]}" --summary-file "$RUNNER_TEMP/run-summary.md" --alert-file "$RUNNER_TEMP/run-alert.json"
+
+      - name: Write the job summary
+        if: always()
+        run: |
+          if [ -s "$RUNNER_TEMP/run-summary.md" ]; then
+            cat "$RUNNER_TEMP/run-summary.md" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "The run wrote no summary (it stopped before it could)." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      # run-alert.json is written by coach/cli/run.ts (coach/run/alerts.ts): { alert, title, reasons, body }, with
+      # the text already cleaned (no backticks, mentions, links or emails; short ids only). When the file is
+      # missing and the generator did not succeed (an earlier step failed, the step timed out, the file could
+      # not be written), that is itself an alert. Rules:
+      #  - a full, real run (no person, no dry run) opens, edits and closes the issue; a dry or one-person run
+      #    never edits or closes it, it may only add a comment starting "manual run:";
+      #  - when the SET of reasons changes, a new comment is posted (GitHub notifies for a comment, not for an
+      #    edit) and the body is edited; otherwise only the body is edited;
+      #  - the issue closes only when the alert file exists, parses and says alert:false after a full run that
+      #    succeeded, and the issue is more than 3 days old (a fallback or skip is not forgotten by the next clean day).
+      - name: Open or update the issue when something needs attention
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_OUTCOME: ${{ steps.run.outcome }}
+          PERSON: ${{ inputs.user }}
+          DRY_RUN: ${{ inputs.dry_run }}
+          ENRICH_ONLY: ${{ inputs.enrich_only }}
+        run: |
+          gh label create coach-run --description "The monthly workout run needs attention" --color D93F0B 2>/dev/null || true
+          existing="$(gh issue list --label coach-run --state open --json number --jq '.[0].number // empty')"
+          age_days="$(gh issue list --label coach-run --state open --json createdAt --jq '.[0].createdAt // empty | fromdateiso8601 | (now - .) / 86400 | floor' 2>/dev/null || true)"
+          runbook="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/blob/main/docs/runbooks/model-down.md"
+          manual=false
+          # An enrich-only run builds no block: like a dry or one-person run it never edits or closes the issue.
+          if [ -n "$PERSON" ] || [ "$DRY_RUN" = "true" ] || [ "$ENRICH_ONLY" = "true" ]; then manual=true; fi
+          file="$RUNNER_TEMP/run-alert.json"
+          title="Monthly workout run needs attention"
+          alert=false
+          parsed=false
+          reasons=none
+          if [ -s "$file" ] && [ "$(jq -r '.alert | type' "$file" 2>/dev/null)" = "boolean" ]; then
+            parsed=true
+            alert="$(jq -r '.alert' "$file")"
+            title="$(jq -r '.title' "$file")"
+            jq -r '.body' "$file" > "$RUNNER_TEMP/run-issue.md"
+            reasons="$(jq -r '[.reasons[] | "\(.kind):\(.person)"] | sort | join(",")' "$file" | sha256sum | cut -c1-12)"
+          elif [ "$RUN_OUTCOME" != "success" ]; then
+            alert=true
+            reasons=nofile
+            printf 'The monthly workout run stopped before it could write its report (run %s/%s/actions/runs/%s, outcome: %s).\n\nOpen the run to read the log. %s has the steps.\n' "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" "$RUN_OUTCOME" "$runbook" > "$RUNNER_TEMP/run-issue.md"
+          fi
+          if [ "$alert" = "true" ]; then
+            if [ "$manual" = "true" ]; then
+              if [ -n "$existing" ]; then
+                { printf 'manual run: a dry or one-person run found this (it does not change the issue above).\n\n'; cat "$RUNNER_TEMP/run-issue.md"; } > "$RUNNER_TEMP/run-comment.md"
+                gh issue comment "$existing" --body-file "$RUNNER_TEMP/run-comment.md"
+              fi
+            else
+              marker="<!-- reasons:$reasons -->"
+              printf '\n%s\n' "$marker" >> "$RUNNER_TEMP/run-issue.md"
+              if [ -n "$existing" ]; then
+                old="$(gh issue view "$existing" --json body --jq .body)"
+                case "$old" in
+                  *"$marker"*) ;;
+                  *)
+                    { printf 'The reasons changed in the latest run:\n\n'; cat "$RUNNER_TEMP/run-issue.md"; } > "$RUNNER_TEMP/run-comment.md"
+                    gh issue comment "$existing" --body-file "$RUNNER_TEMP/run-comment.md"
+                    ;;
+                esac
+                gh issue edit "$existing" --title "$title" --body-file "$RUNNER_TEMP/run-issue.md"
+              else
+                gh issue create --label coach-run --title "$title" --body-file "$RUNNER_TEMP/run-issue.md"
+              fi
+            fi
+          elif [ "$parsed" = "true" ] && [ "$manual" = "false" ] && [ "$RUN_OUTCOME" = "success" ] && [ -n "$existing" ]; then
+            # Only a full, real run whose own report says "nothing", on an issue older than 3 days, closes it.
+            if [ "${age_days:-0}" -ge 3 ]; then
+              gh issue close "$existing" --comment "The latest full run found nothing to look at."
+            fi
+          fi
+
+      # Keep the run red when the generator failed, after the issue is written.
+      - name: Fail the run when the generator failed
+        if: steps.run.outcome == 'failure'
+        run: exit 1

@@ -1,0 +1,41 @@
+{
+  "days": [
+    {
+      "index": 0,
+      "coach_brief": "Focus on Full Body A. Keep two reps in reserve."
+    },
+    {
+      "index": 1,
+      "coach_brief": "Focus on Full Body B. Keep two reps in reserve."
+    },
+    {
+      "index": 2,
+      "coach_brief": "Focus on Full Body C. Keep two reps in reserve."
+    }
+  ],
+  "choices": {
+    "0:1": "incline-barbell-bench-press",
+    "0:2": "close-grip-straight-bar-pulldown",
+    "0:3": "stability-ball-hamstring-curl",
+    "0:4": "leaning-single-arm-dumbbell-lateral-raise",
+    "0:5": "concentration-curl",
+    "0:6": "lower-abs-with-legs-extended",
+    "0:7": "dead-bug",
+    "1:1": "machine-shoulder-press-neutral",
+    "1:2": "seated-cable-row-neutral-grip",
+    "1:3": "barbell-reverse-lunge",
+    "1:4": "bent-over-dumbbell-rear-delt-fly",
+    "1:5": "overhead-tricep-extension-with-rope",
+    "1:6": "band-pallof-press",
+    "1:7": "cable-side-bend",
+    "2:1": "kettlebell-goblet-squat",
+    "2:2": "chest-supported-dumbbell-row",
+    "2:3": "stability-ball-hamstring-curl",
+    "2:4": "cable-fly-low-to-high",
+    "2:5": "band-biceps-curl",
+    "2:6": "hanging-leg-raise",
+    "2:7": "dead-bug"
+  },
+  "coach_note": "Variety is up this block.\nSets and reps follow the plan.",
+  "flags": []
+}

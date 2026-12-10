@@ -1,0 +1,46 @@
+{
+  "days": [
+    {
+      "index": 0,
+      "coach_brief": "Focus on Upper A. Keep two reps in reserve."
+    },
+    {
+      "index": 1,
+      "coach_brief": "Focus on Lower A. Keep two reps in reserve."
+    },
+    {
+      "index": 2,
+      "coach_brief": "Focus on Upper B. Keep two reps in reserve."
+    },
+    {
+      "index": 3,
+      "coach_brief": "Focus on Lower B. Keep two reps in reserve."
+    }
+  ],
+  "choices": {
+    "0:1": "machine-row-neutral-grip",
+    "0:2": "cable-triceps-kickback",
+    "0:3": "standing-hammer-curl",
+    "0:4": "captains-chair-knee-raise",
+    "0:5": "stability-ball-plank-rocking",
+    "1:1": "dumbbell-hip-thrust",
+    "1:2": "leg-extension",
+    "1:3": "dumbbell-calf-raise",
+    "1:4": "band-pallof-press",
+    "1:5": "dumbbell-side-bend",
+    "2:1": "machine-chest-press",
+    "2:2": "lateral-raise-with-dumbbells",
+    "2:3": "cable-rear-delt-row",
+    "2:4": "cable-fly-high-to-low",
+    "2:5": "band-triceps-pushdown",
+    "2:6": "captains-chair-knee-raise",
+    "2:7": "suspension-body-saw",
+    "3:1": "goblet-squat",
+    "3:2": "barbell-reverse-lunge",
+    "3:3": "standing-hammer-curl",
+    "3:4": "band-pallof-press",
+    "3:5": "cable-side-bend"
+  },
+  "coach_note": "Variety is up this block.\nSets and reps follow the plan.",
+  "flags": []
+}

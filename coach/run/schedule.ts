@@ -1,0 +1,212 @@
+import { readFileSync } from 'node:fs';
+import type { LoggingKind } from '../../lib/logging/kind.ts';
+import { loggingKind } from '../../lib/logging/kind.ts';
+import { HOLD_SECONDS } from '../config.ts';
+import { addDays } from '../dates.ts';
+import { adaptReasons, blockReasons } from '../plan/adapt.ts';
+import { repRange, restSeconds } from '../plan/phase.ts';
+import { slotKey } from '../select/candidates.ts';
+import type { SwapContext, SwapMatch, SwapOption } from '../select/swapOptions.ts';
+import { swapOptionsFor } from '../select/swapOptions.ts';
+import type { AdaptResult, BankEntry, Phase, Plan, Profile, Skeleton, Slot } from '../types.ts';
+
+/** The schedule JSON the app reads (`frontend/src/types.ts`), with the optional block note. */
+interface ScheduleExercise {
+  name: string;
+  prescription: string;
+  rest: string;
+  machine?: string;
+  cues?: string;
+  youtube_url?: string;
+  /** The bank id: what a logged set is keyed by. */
+  id: string;
+  /** The prescription as numbers; `prescription` stays for blocks the app already holds. */
+  sets: number;
+  rep_min: number;
+  rep_max: number;
+  rest_s: number;
+  /** The bank's primary muscles. */
+  muscle_groups: string[];
+  /** How its sets are logged: weight and reps, reps only (bodyweight) or seconds (a hold). */
+  logging: LoggingKind;
+  /** The bank's secondary muscles; the Progress chart credits them half a set, like the coach. */
+  secondary_muscles: string[];
+  /** The slot this exercise fills: the same numbers as its `block_exercises` row. A swap addresses the slot by these. */
+  day_index: number;
+  slot_index: number;
+}
+/** An alternative of a slot: a schedule exercise and why it is offered ("Same movement", "Same muscles" in the app). */
+export interface ScheduleOption extends ScheduleExercise {
+  match: SwapMatch;
+}
+/** A schedule exercise of a slot, with the alternatives the app may swap it to (each one carries the slot's indexes). */
+interface ScheduleSlotExercise extends ScheduleExercise {
+  swapOptions: ScheduleOption[];
+}
+interface ScheduleDay {
+  title: string;
+  coach_brief?: string;
+  /** The coach's estimate for the day, from the same model that trims a day to the session length. */
+  estimated_minutes: number;
+  exercises: ScheduleSlotExercise[];
+}
+export interface Schedule {
+  title: string;
+  from_date: string;
+  to_date: string;
+  days: ScheduleDay[];
+  coach_note?: string;
+  /** `blocks.id` of the saved block; written by `saveBlock`, which knows it only after the insert. */
+  block_id?: number;
+  /** Why the coach changed the block after the last one, in plain words. Absent when nothing changed. */
+  adaptations?: AdaptationReason[];
+  /** The 1-based weeks of the block that are lighter (week 4, and week 3 after an early deload). */
+  deload_weeks?: number[];
+  /** What each week asks, so a lighter week is a prescription and not only a label: sets and load against week 1. */
+  week_plan?: WeekEntry[];
+}
+interface WeekEntry {
+  week: number;
+  kind: 'build' | 'deload';
+  sets_multiplier: number;
+  load_multiplier: number;
+}
+interface AdaptationReason {
+  code: string;
+  text: string;
+}
+
+/** A block is 28 days: the last day is 27 days after the first. */
+const BLOCK_LAST_DAY_OFFSET = 27;
+
+/** Equipment key to display label, from `data/equipment.json`. */
+export function loadEquipmentLabels(): Record<string, string> {
+  const items = JSON.parse(readFileSync(new URL('../../data/equipment.json', import.meta.url), 'utf8')) as { key: string; label: string }[];
+  return Object.fromEntries(items.map((i) => [i.key, i.label]));
+}
+
+/** `4 / 6 to 8`, or `4 / 8` when the range is one number; `3 / 20 to 40 seconds` for a hold. */
+export function formatPrescription(sets: number, repMin: number, repMax: number, unit?: 'seconds'): string {
+  const range = repMin === repMax ? `${repMin}` : `${repMin} to ${repMax}`;
+  return `${sets} / ${range}${unit ? ` ${unit}` : ''}`;
+}
+
+/** One bank entry as a schedule exercise of a slot: the slot's prescription (a hold's in seconds), its indexes and the bank's details. */
+function scheduleExercise(entry: BankEntry, slot: Slot, dayIndex: number, phase: Skeleton['phase'], equipmentLabels: Readonly<Record<string, string>>): ScheduleExercise {
+  const machine = entry.equipment.map((k) => equipmentLabels[k] ?? k).join(' + ');
+  const logging = loggingKind({ equipment: entry.equipment, id: entry.id });
+  // A hold is counted in seconds, so the role's rep range is replaced by the hold range.
+  const [low, high] = logging === 'time' ? HOLD_SECONDS[phase === 'intensity' ? 'intensity' : 'default'] : [slot.repMin, slot.repMax];
+  const out: ScheduleExercise = {
+    name: entry.name,
+    prescription: formatPrescription(slot.sets, low, high, logging === 'time' ? 'seconds' : undefined),
+    rest: `${slot.restSeconds}s`,
+    id: entry.id,
+    sets: slot.sets,
+    rep_min: low,
+    rep_max: high,
+    rest_s: slot.restSeconds,
+    muscle_groups: [...entry.primary],
+    secondary_muscles: [...entry.secondary],
+    logging,
+    day_index: dayIndex,
+    slot_index: slot.slot,
+  };
+  if (machine) out.machine = machine;
+  if (entry.cues) out.cues = entry.cues;
+  if (entry.video_id) out.youtube_url = `https://www.youtube.com/watch?v=${entry.video_id}`;
+  return out;
+}
+
+/**
+ * A swap option as a schedule exercise of its slot: the slot's indexes and set count, sized by the option's own role
+ * (`SwapOption.role`) with the coach's rep range and rest for the phase and the person's goal and session length, and
+ * why it is offered (`match`).
+ */
+export function optionExercise({
+  option,
+  slot,
+  dayIndex,
+  phase,
+  profile,
+  equipmentLabels,
+}: {
+  option: SwapOption;
+  slot: Pick<Slot, 'slot' | 'sets'>;
+  dayIndex: number;
+  phase: Phase;
+  profile: Pick<Profile, 'goal' | 'session_minutes'>;
+  equipmentLabels: Readonly<Record<string, string>>;
+}): ScheduleOption {
+  const [repMin, repMax] = repRange(option.role, phase, profile.goal);
+  const sized: Slot = {
+    slot: slot.slot,
+    sets: slot.sets,
+    role: option.role,
+    pattern: option.entry.pattern,
+    repMin,
+    repMax,
+    restSeconds: restSeconds(option.role, phase, profile.goal, profile.session_minutes),
+    rotation: 'rotate',
+  };
+  return { ...scheduleExercise(option.entry, sized, dayIndex, phase, equipmentLabels), match: option.match };
+}
+
+/**
+ * The plan as the schedule the app reads. The schedule carries the week-1 prescription of the
+ * skeleton. Every exercise carries its slot's `day_index` and `slot_index` and `swapOptions`: the
+ * alternatives of `swapOptionsFor` when `swap` is given (an empty list without it). Throws when a slot
+ * has no exercise or when two exercises of a day share a name.
+ */
+export function planToSchedule({
+  skeleton,
+  plan,
+  bank,
+  equipmentLabels,
+  fromDate,
+  adjustments,
+  swap,
+}: {
+  skeleton: Skeleton;
+  plan: Plan;
+  bank: readonly BankEntry[];
+  equipmentLabels: Readonly<Record<string, string>>;
+  fromDate: string;
+  /** What `adapt` asked for this block; its reasons are stored on the schedule. */
+  adjustments?: AdaptResult | undefined;
+  /** The filters the swap options are chosen with; without it no slot stores an alternative. */
+  swap?: SwapContext | undefined;
+}): Schedule {
+  const byId = new Map(bank.map((e) => [e.id, e]));
+  const options = swap ? swapOptionsFor({ skeleton, plan, bank, context: swap }) : {};
+  const days: ScheduleDay[] = skeleton.days.map((day) => {
+    const names = new Set<string>();
+    const exercises = day.slots.map((slot): ScheduleSlotExercise => {
+      const id = plan.slots.find((p) => p.day === day.index && p.slot === slot.slot)?.exerciseId;
+      if (!id) throw new Error(`day ${day.index} slot ${slot.slot} has no exercise in the plan`);
+      const entry = byId.get(id);
+      if (!entry) throw new Error(`exercise "${id}" is not in the bank`);
+      if (names.has(entry.name)) throw new Error(`day ${day.index} ("${day.title}") has "${entry.name}" twice`);
+      names.add(entry.name);
+      const alternatives = swap
+        ? (options[slotKey(day.index, slot.slot)] ?? []).map((option) => optionExercise({ option, slot, dayIndex: day.index, phase: skeleton.phase, profile: swap.profile, equipmentLabels }))
+        : [];
+      return { ...scheduleExercise(entry, slot, day.index, skeleton.phase, equipmentLabels), swapOptions: alternatives };
+    });
+    const brief = plan.briefs?.[day.index];
+    return { title: day.title, ...(brief ? { coach_brief: brief } : {}), estimated_minutes: day.estimatedMinutes, exercises };
+  });
+  const schedule: Schedule = {
+    title: `Workout ${skeleton.blockNumber}`,
+    from_date: fromDate,
+    to_date: addDays(fromDate, BLOCK_LAST_DAY_OFFSET),
+    days,
+  };
+  if (plan.note) schedule.coach_note = plan.note;
+  const deloadWeeks = skeleton.weeks.filter((w) => w.kind === 'deload').map((w) => w.week);
+  if (deloadWeeks.length > 0) schedule.deload_weeks = deloadWeeks;
+  if (skeleton.weeks.length > 0) schedule.week_plan = skeleton.weeks.map((w) => ({ week: w.week, kind: w.kind, sets_multiplier: w.setsMultiplier, load_multiplier: w.loadMultiplier }));
+  const reasons = [...(adjustments ? adaptReasons(adjustments, bank, skeleton.applied, deloadWeeks) : []), ...blockReasons(skeleton)];
+  if (reasons.length > 0) schedule.adaptations = reasons;
+  return schedule;
+}

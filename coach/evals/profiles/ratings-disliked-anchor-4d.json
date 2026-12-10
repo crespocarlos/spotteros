@@ -1,0 +1,24 @@
+{
+  "name": "ratings-disliked-anchor-4d",
+  "description": "Intermediate strength, four days, gym, in an intensity phase after a volume block: the main lift the block would anchor is rated Not for me (released, not anchored), a chosen press is disliked too, and two other exercises are liked.",
+  "profile": {
+    "experience": "intermediate",
+    "goal": "strength",
+    "days_min": 4,
+    "days_max": 4,
+    "session_minutes": 75,
+    "equipment": ["@all"],
+    "avoid_equipment": [],
+    "injuries": []
+  },
+  "phase": "intensity",
+  "blockNumber": 2,
+  "priorBlocks": 1,
+  "ratings": {
+    "flat-barbell-bench-press": -1,
+    "close-grip-barbell-bench-press": -1,
+    "machine-chest-press": 1,
+    "incline-dumbbell-curl": 1,
+    "kettlebell-swing": 0
+  }
+}

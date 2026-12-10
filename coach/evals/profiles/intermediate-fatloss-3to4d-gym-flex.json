@@ -1,0 +1,17 @@
+{
+  "name": "intermediate-fatloss-3to4d-gym-flex",
+  "description": "Intermediate fat loss, three to four days a week (flexible), gym.",
+  "profile": {
+    "experience": "intermediate",
+    "goal": "fat_loss",
+    "days_min": 3,
+    "days_max": 4,
+    "session_minutes": 45,
+    "equipment": ["@all"],
+    "avoid_equipment": [],
+    "injuries": []
+  },
+  "phase": "volume",
+  "blockNumber": 1,
+  "priorBlocks": 0
+}

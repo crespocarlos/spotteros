@@ -1,0 +1,130 @@
+name: Backup Database
+
+# Scheduled runs are off until the repository variable ENABLE_SCHEDULED is 'true' (Settings, Secrets and
+# variables, Actions, Variables). A fork or template copy has no secrets, so a weekly run would fail and open
+# an issue. Every job carries the gate; a manual run (workflow_dispatch) needs no variable.
+
+# A weekly, encrypted copy of the database that the owner holds, apart from Supabase's own backups.
+# `pg_dump` streams into `age` encrypted to a PUBLIC key, so the dump never exists unencrypted on the
+# runner's disk, and the private key (which can decrypt it) is never on GitHub: it stays offline with the
+# owner. The encrypted file is kept as a workflow artifact for 30 days.
+# Restore: docs/runbooks/restore.md (the drill has NOT been done yet: do it once before trusting this).
+# The dump is checked BEFORE it is encrypted (the private key is not here, so it cannot be opened afterwards):
+# the stream is tee'd into `pg_restore --list`, which must name public.sessions and public.allowed_users.
+# No plaintext reaches the disk: only that table of contents (object names, no data) is kept for the check.
+# Do not deploy during the backup window (Sunday 03:30 UTC): a migration waits behind pg_dump's locks.
+#
+# BACKUP_DATABASE_URL belongs to the GitHub environment named `backup` (Settings, Environments): deployment
+# branches limited to `main`, NO reviewers (a scheduled job would wait for an approval nobody is awake to give).
+# That keeps the owner-level URL away from workflow files on other branches. The two other secrets may be repository secrets.
+#   BACKUP_DATABASE_URL    (environment `backup`) the SESSION pooler URL (aws-0-<region>.pooler.supabase.com:5432):
+#                          pg_dump needs a session connection, not the transaction pooler on 6543. The same value as
+#                          DATABASE_URL_DIRECT; a read-only role works too if it can read the public and auth schemas.
+#                          It must NOT carry `sslmode=`: TLS is set by the environment below (the job refuses it)
+#   DATABASE_CA            optional: the Supabase CA (PEM, `\n` for a newline); set, the certificate is verified
+#   BACKUP_AGE_PUBLIC_KEY  the owner's age PUBLIC key ("age1..."), made with `age-keygen`; never the private one
+# A weekly check (smoke.yml, job backup-check) opens an issue when the newest cebola-backup-* artifact is older than 10 days.
+
+on:
+  schedule:
+    - cron: "30 3 * * 0" # Sundays at 03:30 UTC
+  workflow_dispatch: # take one now, for example before a risky migration
+
+concurrency:
+  group: backup-database
+  cancel-in-progress: false
+
+env:
+  # The pg_dump major version must be at least the server's (Supabase, Project Settings, Database).
+  PG_MAJOR: "17"
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    if: github.event_name != 'schedule' || vars.ENABLE_SCHEDULED == 'true'
+    environment: backup
+
+    # `issues: write` opens one issue when a backup fails; the job does not check out the repository.
+    permissions:
+      contents: read
+      issues: write
+
+    steps:
+      - name: Install pg_dump and age
+        run: |
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y --no-install-recommends "postgresql-client-${PG_MAJOR}" age
+
+      # The dump is piped, never written: `pipefail` makes a failed pg_dump fail the step (without it a
+      # dump that died halfway would leave a valid-looking, truncated encrypted file). A named pipe feeds a copy
+      # of the stream to `pg_restore --list` (the table of contents), which then drains the rest so pg_dump never
+      # sees a closed pipe.
+      - name: Dump, check, encrypt, stream to a file
+        id: dump
+        env:
+          BACKUP_DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
+          DATABASE_CA: ${{ secrets.DATABASE_CA }}
+          BACKUP_AGE_PUBLIC_KEY: ${{ secrets.BACKUP_AGE_PUBLIC_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "$BACKUP_DATABASE_URL" ]; then echo "BACKUP_DATABASE_URL is not set" >&2; exit 1; fi
+          case "$BACKUP_DATABASE_URL" in
+            *sslmode=*) echo "BACKUP_DATABASE_URL must not contain sslmode=: a URL setting overrides the verification this job sets from DATABASE_CA. Remove it." >&2; exit 1 ;;
+          esac
+          case "$BACKUP_AGE_PUBLIC_KEY" in
+            age1*) ;;
+            *) echo "BACKUP_AGE_PUBLIC_KEY must be an age PUBLIC key (it starts with age1)" >&2; exit 1 ;;
+          esac
+          export PGSSLMODE=require
+          if [ -n "$DATABASE_CA" ]; then
+            printf '%b' "$DATABASE_CA" > "$RUNNER_TEMP/supabase-ca.pem" # a public certificate, not a secret
+            export PGSSLMODE=verify-full PGSSLROOTCERT="$RUNNER_TEMP/supabase-ca.pem"
+          fi
+          stamp="$(date -u +%Y-%m-%dT%H%MZ)"
+          out="$RUNNER_TEMP/cebola-backup-$stamp.dump.age"
+          toc="$RUNNER_TEMP/dump-toc.txt"
+          fifo="$RUNNER_TEMP/dump.fifo"
+          mkfifo "$fifo"
+          { pg_restore --list > "$toc"; cat > /dev/null; } < "$fifo" &
+          lister=$!
+          # public: the app's data; auth: the sign-in accounts (without them every friend would sign up anew).
+          pg_dump --format=custom --no-owner --no-privileges --schema=public --schema=auth "$BACKUP_DATABASE_URL" \
+            | tee "$fifo" \
+            | age --recipient "$BACKUP_AGE_PUBLIC_KEY" --output "$out"
+          wait "$lister"
+          # An age file starts with its version line; an empty or tiny file means the pipe produced nothing.
+          head -c 21 "$out" | grep -q '^age-encryption.org/v1' || { echo "the output is not an age file" >&2; exit 1; }
+          size="$(wc -c < "$out")"
+          if [ "$size" -lt 10000 ]; then echo "the backup is only $size bytes: refusing to keep it" >&2; exit 1; fi
+          # The table of contents of a custom dump lists `TABLE DATA public <name>`: a schema-only or wrong-project dump fails here.
+          for table in sessions allowed_users; do
+            grep -Eq "TABLE DATA public $table( |$)" "$toc" || { echo "the dump does not contain the data of public.$table: refusing to keep it" >&2; exit 1; }
+          done
+          rm -f "$toc" "$fifo"
+          echo "backup: $size bytes encrypted"
+          echo "file=$out" >> "$GITHUB_OUTPUT"
+          echo "stamp=$stamp" >> "$GITHUB_OUTPUT"
+
+      - name: Keep the encrypted file for 30 days
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cebola-backup-${{ steps.dump.outputs.stamp }}
+          path: ${{ steps.dump.outputs.file }}
+          retention-days: 30
+          if-no-files-found: error
+
+      - name: Open or update an issue when the backup failed
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh label create backup --description "The weekly database backup failed" --color D93F0B 2>/dev/null || true
+          printf 'The weekly database backup failed (run %s/%s/actions/runs/%s).\n\nOpen the run to read the log; docs/runbooks/restore.md says what the job needs. Take one by hand with Actions, Backup Database, Run workflow, once it is fixed.\n' "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" > "$RUNNER_TEMP/backup-issue.md"
+          existing="$(gh issue list --label backup --state open --json number --jq '.[0].number // empty')"
+          if [ -n "$existing" ]; then
+            gh issue edit "$existing" --body-file "$RUNNER_TEMP/backup-issue.md"
+          else
+            gh issue create --label backup --title "The weekly database backup failed" --body-file "$RUNNER_TEMP/backup-issue.md"
+          fi

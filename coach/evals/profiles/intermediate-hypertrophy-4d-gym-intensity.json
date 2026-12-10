@@ -1,0 +1,17 @@
+{
+  "name": "intermediate-hypertrophy-4d-gym-intensity",
+  "description": "Intermediate hypertrophy, four days, gym, in an intensity phase.",
+  "profile": {
+    "experience": "intermediate",
+    "goal": "hypertrophy",
+    "days_min": 4,
+    "days_max": 4,
+    "session_minutes": 75,
+    "equipment": ["@all"],
+    "avoid_equipment": [],
+    "injuries": []
+  },
+  "phase": "intensity",
+  "blockNumber": 1,
+  "priorBlocks": 0
+}

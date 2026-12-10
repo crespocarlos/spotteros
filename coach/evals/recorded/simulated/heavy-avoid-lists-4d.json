@@ -1,0 +1,51 @@
+{
+  "days": [
+    {
+      "index": 0,
+      "coach_brief": "Focus on Upper A. Keep two reps in reserve."
+    },
+    {
+      "index": 1,
+      "coach_brief": "Focus on Lower A. Keep two reps in reserve."
+    },
+    {
+      "index": 2,
+      "coach_brief": "Focus on Upper B. Keep two reps in reserve."
+    },
+    {
+      "index": 3,
+      "coach_brief": "Focus on Lower B. Keep two reps in reserve."
+    }
+  ],
+  "choices": {
+    "0:1": "machine-row-neutral-grip",
+    "0:2": "kettlebell-overhead-press",
+    "0:3": "band-triceps-pushdown",
+    "0:4": "band-biceps-curl",
+    "0:5": "bicycle-crunch",
+    "0:6": "ab-wheel-rollout-with-support",
+    "1:1": "dumbbell-romanian-deadlift",
+    "1:2": "glute-ham-raise",
+    "1:3": "leg-extension",
+    "1:4": "dumbbell-calf-raise",
+    "1:5": "band-pallof-press",
+    "1:6": "dumbbell-side-bend",
+    "2:0": "chin-up",
+    "2:1": "machine-chest-press",
+    "2:2": "lateral-raise-with-dumbbells",
+    "2:3": "band-face-pull",
+    "2:4": "decline-dumbbell-fly",
+    "2:5": "band-triceps-pushdown",
+    "2:6": "bicycle-crunch",
+    "2:7": "ab-wheel-rollout-with-support",
+    "3:0": "machine-hip-thrust",
+    "3:1": "goblet-squat",
+    "3:2": "bodyweight-reverse-lunge",
+    "3:3": "glute-ham-raise",
+    "3:4": "band-biceps-curl",
+    "3:5": "band-pallof-press",
+    "3:6": "dumbbell-side-bend"
+  },
+  "coach_note": "Variety is up this block.\nSets and reps follow the plan.",
+  "flags": []
+}

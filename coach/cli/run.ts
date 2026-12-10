@@ -1,0 +1,148 @@
+import { writeFileSync } from 'node:fs';
+import { createDb } from '../../lib/db/client.ts';
+import { loadLocalEnv } from '../../lib/env/load-env.ts';
+import { resolveUser } from '../../lib/identity/resolve.ts';
+import { DEFAULT_MODEL, maxUsersPerRun } from '../config.ts';
+import { buildAlert, onboardedWithoutSchedule, renderSummary, unknownZones } from '../run/alerts.ts';
+import type { Summary } from '../run/batch.ts';
+import { messageOf, runBatch } from '../run/batch.ts';
+
+const USAGE =
+  'usage: run (--all-expired | --user <id|id-prefix|email> | --enrich-only [--user <id|id-prefix|email>]) [--fallback-only] [--model <id>] [--dry-run] [--summary-file <path>] [--alert-file <path>]';
+
+function fail(message: string): never {
+  console.error(`${message}\n${USAGE}`);
+  process.exit(1);
+}
+const say = (message: string) => console.error(message);
+const warn = (message: string) => console.warn(`warning: ${message}`);
+
+interface Args {
+  allExpired: boolean;
+  /** What `--user` was given: an id, an id prefix or an email (`resolveUser`); empty when not given. */
+  user: string;
+  fallbackOnly: boolean;
+  model: string;
+  dryRun: boolean;
+  /** Only enrich the live schedules: no block, no model, no key needed (everyone, or the one `--user`). */
+  enrichOnly: boolean;
+  /** Where to write the markdown summary and the JSON alert payload (the workflow reads them); empty: not written. */
+  summaryFile: string;
+  alertFile: string;
+}
+
+/** The value after a flag. A missing value, or another flag, is an error: swallowing `--dry-run` as a model name would turn a preview into a save. */
+function value(flag: string, next: string | undefined): string {
+  if (next === undefined || next.startsWith('--')) fail(`${flag} needs a value`);
+  return next;
+}
+
+function parseArgs(argv: string[]): Args {
+  const args: Args = { allExpired: false, user: '', fallbackOnly: false, model: process.env.COACH_MODEL || DEFAULT_MODEL, dryRun: false, enrichOnly: false, summaryFile: '', alertFile: '' };
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i];
+    if (arg === '--all-expired') args.allExpired = true;
+    else if (arg === '--enrich-only') args.enrichOnly = true;
+    else if (arg === '--fallback-only') args.fallbackOnly = true;
+    else if (arg === '--dry-run') args.dryRun = true;
+    else if (arg === '--user') args.user = value(arg, argv[++i]);
+    else if (arg === '--model') args.model = value(arg, argv[++i]);
+    else if (arg === '--summary-file') args.summaryFile = value(arg, argv[++i]);
+    else if (arg === '--alert-file') args.alertFile = value(arg, argv[++i]);
+    else fail(`unknown argument: ${arg}`);
+  }
+  if (args.enrichOnly) {
+    if (args.allExpired) fail('--enrich-only enriches every live schedule already; leave out --all-expired');
+  } else if (args.allExpired === Boolean(args.user)) fail('pass exactly one of --all-expired and --user <id|id-prefix|email>');
+  if (!args.model) fail('--model needs an id');
+  return args;
+}
+
+/** Where the workflow reads the summary and the alert from; set once the arguments are parsed. */
+const outputs = { summaryFile: '', alertFile: '' };
+
+/** GitHub's own address of the run, when this is a workflow; undefined on a laptop. */
+function runUrl(): string | undefined {
+  const { GITHUB_SERVER_URL: server, GITHUB_REPOSITORY: repo, GITHUB_RUN_ID: id } = process.env;
+  return server && repo && id ? `${server}/${repo}/actions/runs/${id}` : undefined;
+}
+
+/** The full URL of the model-down runbook on the default branch, when this is a workflow. */
+function runbookUrl(): string | undefined {
+  const { GITHUB_SERVER_URL: server, GITHUB_REPOSITORY: repo } = process.env;
+  return server && repo ? `${server}/${repo}/blob/main/docs/runbooks/model-down.md` : undefined;
+}
+
+/** The markdown summary and the alert payload, for the workflow. A failure to write them must not hide the run's own result. */
+function writeOutputs(summary: Summary | null, ctx: { noSchedule?: string[]; badZones?: string[]; runError?: string }): void {
+  try {
+    const full = { ...ctx, runUrl: runUrl(), runbookUrl: runbookUrl() };
+    if (outputs.summaryFile) writeFileSync(outputs.summaryFile, renderSummary(summary, full));
+    if (outputs.alertFile) writeFileSync(outputs.alertFile, `${JSON.stringify(buildAlert(summary, full), null, 2)}\n`);
+  } catch (error) {
+    warn(`could not write the summary or the alert: ${messageOf(error)}`);
+  }
+}
+
+async function main(): Promise<void> {
+  loadLocalEnv();
+  const args = parseArgs(process.argv.slice(2));
+  outputs.summaryFile = args.summaryFile;
+  outputs.alertFile = args.alertFile;
+  const url = process.env.DATABASE_URL;
+  if (!url) fail('DATABASE_URL is required');
+  const apiKey = process.env.ANTHROPIC_API_KEY;
+  if (!args.enrichOnly && !args.fallbackOnly && !apiKey) fail('ANTHROPIC_API_KEY is required (or use --fallback-only to skip the model)');
+
+  const db = createDb(url);
+  let summary: Summary;
+  let noSchedule: string[] = [];
+  let badZones: string[] = [];
+  try {
+    const personId = args.user ? (await resolveUser(db, args.user)).id : '';
+    summary = await runBatch(db, { ...args, personId, maxUsers: args.allExpired ? maxUsersPerRun(process.env.COACH_MAX_USERS_PER_RUN) : undefined, apiKey, log: say, warn });
+    // After the run, each in its own try: a failed side query must not lose the summary of blocks already saved.
+    // Someone who finished onboarding and still has no block (a dry run saved nothing, so those it would have saved are not counted as missing).
+    // An enrich-only run builds no block, so it looks for neither: only a refused or failed enrichment alerts.
+    if (!args.enrichOnly) {
+      try {
+        noSchedule = await onboardedWithoutSchedule(
+          db,
+          summary.saved.map((b) => b.person),
+        );
+      } catch (error) {
+        warn(`could not look for people onboarded without a schedule: ${messageOf(error)}`);
+      }
+      try {
+        badZones = await unknownZones(db);
+      } catch (error) {
+        warn(`could not check the stored time zones: ${messageOf(error)}`);
+      }
+    }
+  } finally {
+    await db.close();
+  }
+  console.log(JSON.stringify(summary, null, 2));
+  say(`${summary.dryRun ? 'dry run, nothing saved: ' : ''}${summary.saved.length} ${summary.dryRun ? 'would be saved' : 'saved'}, ${summary.skipped.length} skipped, ${summary.failed.length} failed`);
+  say(`live schedules ${summary.dryRun ? 'that would be ' : ''}enriched: ${summary.enriched.length}, not enriched: ${summary.enrichSkipped.length}`);
+  for (const f of summary.failed) say(`failed ${f.person}: ${f.reason}`);
+  for (const e of summary.enrichSkipped) say(`not enriched (${e.status}) ${e.person || 'everyone'}: ${e.reason}`);
+  const { inputTokens, outputTokens, estimatedUsd } = summary.usage;
+  say(
+    `model use: ${inputTokens} input and ${outputTokens} output tokens, ${estimatedUsd === null ? 'cost unknown (no price for the model)' : `about $${estimatedUsd.toFixed(4)}`} (an estimate: the Anthropic console has the bill)`,
+  );
+  writeOutputs(summary, { noSchedule, badZones });
+  if (noSchedule.length > 0) warn(`onboarded without a schedule: ${noSchedule.join(', ')}`);
+  if (badZones.length > 0) warn(`unknown time zone stored for: ${badZones.join(', ')}`);
+  // Enriching is all an enrich-only run does: one it could not do is its failure.
+  if (summary.failed.length > 0 || (args.enrichOnly && summary.enrichSkipped.length > 0)) process.exit(1);
+}
+
+try {
+  await main();
+} catch (error) {
+  console.error(`error: ${messageOf(error)}`);
+  // A run that died before it had a summary (a refused limit, no database) still alerts.
+  writeOutputs(null, { runError: messageOf(error) });
+  process.exit(1);
+}

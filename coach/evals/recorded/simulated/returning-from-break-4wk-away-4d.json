@@ -1,0 +1,50 @@
+{
+  "days": [
+    {
+      "index": 0,
+      "coach_brief": "Focus on Upper A. Keep two reps in reserve."
+    },
+    {
+      "index": 1,
+      "coach_brief": "Focus on Lower A. Keep two reps in reserve."
+    },
+    {
+      "index": 2,
+      "coach_brief": "Focus on Upper B. Keep two reps in reserve."
+    },
+    {
+      "index": 3,
+      "coach_brief": "Focus on Lower B. Keep two reps in reserve."
+    }
+  ],
+  "choices": {
+    "0:1": "chest-supported-dumbbell-row",
+    "0:2": "kettlebell-overhead-press",
+    "0:3": "unilateral-tricep-pushdown-high-pulley-neutral-grip",
+    "0:4": "cable-curl",
+    "0:5": "hanging-leg-raise",
+    "0:6": "hollow-body-hold",
+    "1:1": "kettlebell-swing",
+    "1:2": "glute-ham-raise",
+    "1:3": "unilateral-leg-extension",
+    "1:4": "45-degree-leg-press-calf-raise",
+    "1:5": "pallof-press",
+    "1:6": "cable-side-bend",
+    "2:1": "assisted-dip",
+    "2:2": "lateral-raise-with-dumbbells",
+    "2:3": "bent-over-dumbbell-rear-delt-fly",
+    "2:4": "cable-fly-high-to-low",
+    "2:5": "dumbbell-lying-triceps-extension",
+    "2:6": "lower-abs-with-legs-extended",
+    "2:7": "hollow-body-hold",
+    "3:0": "barbell-romanian-deadlift",
+    "3:1": "45-degree-leg-press",
+    "3:2": "barbell-reverse-lunge",
+    "3:3": "glute-ham-raise",
+    "3:4": "cable-curl",
+    "3:5": "pallof-press",
+    "3:6": "cable-side-bend"
+  },
+  "coach_note": "Variety is up this block.\nSets and reps follow the plan.",
+  "flags": []
+}

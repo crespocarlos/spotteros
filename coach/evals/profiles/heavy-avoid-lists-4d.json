@@ -1,0 +1,17 @@
+{
+  "name": "heavy-avoid-lists-4d",
+  "description": "Intermediate hypertrophy, four days, gym, but avoids the barbell, Smith machine, cables, leg presses and the adjustable bench.",
+  "profile": {
+    "experience": "intermediate",
+    "goal": "hypertrophy",
+    "days_min": 4,
+    "days_max": 4,
+    "session_minutes": 60,
+    "equipment": ["@all"],
+    "avoid_equipment": ["barbell", "smith_machine", "cable_system", "cable_crossover", "leg_press", "leg_press_45", "adjustable_bench"],
+    "injuries": []
+  },
+  "phase": "volume",
+  "blockNumber": 1,
+  "priorBlocks": 0
+}

@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Spotter instance configuration",
+  "description": "Your deployment's own settings. Copy spotter.config.example.json to spotter.config.json and edit it. See instance/README.md.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "$schema": { "type": "string" },
+    "theme": {
+      "description": "Optional colours. Leave a key out to keep the template colour. A colour that makes button text or links unreadable stops the build.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "accent": {
+          "description": "The one accent: primary buttons, selected states, links. Six hex digits. White text must stay readable on it (contrast at least 4).",
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$"
+        },
+        "appBg": {
+          "description": "The page background, the browser theme colour and the installed app splash. Six hex digits. Keep it dark: the app has a dark theme only.",
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$"
+        }
+      }
+    },
+    "brand": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "description": "The name shown in the app, the browser tab, the installed app, the privacy notice and support emails.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 30,
+          "pattern": "^[^<>&\"\\u0000-\\u001f]+$"
+        },
+        "shortName": {
+          "description": "The label under the home-screen icon. Phones cut it at about 12 characters.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 12,
+          "pattern": "^[^<>&\"\\u0000-\\u001f]+$"
+        }
+      }
+    }
+  }
+}

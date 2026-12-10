@@ -1,0 +1,33 @@
+{
+  "days": [
+    {
+      "index": 0,
+      "coach_brief": "Focus on Upper A. Keep two reps in reserve."
+    },
+    {
+      "index": 1,
+      "coach_brief": "Focus on Lower A. Keep two reps in reserve."
+    },
+    {
+      "index": 2,
+      "coach_brief": "Focus on Upper B. Keep two reps in reserve."
+    },
+    {
+      "index": 3,
+      "coach_brief": "Focus on Lower B. Keep two reps in reserve."
+    }
+  ],
+  "choices": {
+    "0:1": "bicycle-crunch",
+    "0:2": "dead-bug",
+    "1:2": "sissy-squat",
+    "1:5": "low-side-plank",
+    "2:0": "chin-up",
+    "2:1": "parallel-bar-dip",
+    "2:2": "bicycle-crunch",
+    "2:3": "dead-bug",
+    "3:4": "low-side-plank"
+  },
+  "coach_note": "Variety is up this block.\nSets and reps follow the plan.",
+  "flags": []
+}

@@ -1,0 +1,119 @@
+#!/usr/bin/env node
+/**
+ * Checks that this checkout is set up to build and run, and says what is missing. Read only: it prints names of
+ * variables, never their values, and changes nothing.
+ *
+ *   npm run doctor                 # exits 1 only for a failure; warnings are advice
+ *   npm run doctor -- --strict     # warnings fail too
+ *
+ * Like the other command-line tools it reads the repository's `.env` (`CEBOLA_NO_DOTENV=1` skips it).
+ */
+import { execFileSync } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import { loadBrand } from '../frontend/brand-config.ts';
+import { loadLocalEnv } from '../lib/env/load-env.ts';
+import { UPSTREAM_REMOTE } from './upstream.ts';
+
+export type Level = 'ok' | 'warn' | 'fail';
+export interface Check {
+  level: Level;
+  name: string;
+  detail: string;
+}
+
+export interface DoctorInput {
+  nodeVersion: string;
+  env: Record<string, string | undefined>;
+  /** The brand and where it came from, or the message of the error that stopped loading it. */
+  instance: { brand: string; source: 'own file' | 'template example' } | { error: string };
+  /** The git remotes, or null when this is not a git checkout. */
+  remotes: string[] | null;
+}
+
+const MIN_NODE_MAJOR = 22;
+const MIN_NODE_MINOR = 18;
+
+/** Variables the app build needs, and variables only the coach and the operator tools need. */
+const BUILD_ENV: [string, string][] = [
+  ['VITE_SUPABASE_URL', 'the app cannot reach your Supabase project'],
+  ['VITE_SUPABASE_ANON_KEY', 'the app cannot reach your Supabase project'],
+  ['VITE_SUPPORT_EMAIL', 'launch-blocking: the support links and the crash screen lose their contact'],
+];
+const OPERATOR_ENV: [string, string][] = [['DATABASE_URL', 'the coach and the admin tools cannot reach the database']];
+
+/** The checks for one checkout. Pure, so a test can run it. */
+export function diagnose(input: DoctorInput): Check[] {
+  const checks: Check[] = [];
+  const [major = 0, minor = 0] = input.nodeVersion.split('.').map(Number);
+  const nodeOk = major > MIN_NODE_MAJOR || (major === MIN_NODE_MAJOR && minor >= MIN_NODE_MINOR);
+  checks.push({
+    level: nodeOk ? 'ok' : 'fail',
+    name: 'node',
+    detail: nodeOk ? `Node ${input.nodeVersion}` : `Node ${input.nodeVersion} is too old: this project needs ${MIN_NODE_MAJOR}.${MIN_NODE_MINOR} or newer (.nvmrc)`,
+  });
+
+  if ('error' in input.instance) {
+    checks.push({ level: 'fail', name: 'instance config', detail: input.instance.error });
+  } else {
+    checks.push({ level: 'ok', name: 'instance config', detail: `brand "${input.instance.brand}" from the ${input.instance.source}` });
+  }
+
+  for (const [name, consequence] of BUILD_ENV) {
+    const set = (input.env[name] ?? '').trim() !== '';
+    checks.push({ level: set ? 'ok' : 'warn', name, detail: set ? 'set' : `not set: ${consequence}` });
+  }
+  for (const [name, consequence] of OPERATOR_ENV) {
+    const set = (input.env[name] ?? '').trim() !== '';
+    checks.push({ level: set ? 'ok' : 'warn', name, detail: set ? 'set' : `not set: ${consequence}` });
+  }
+  const hasKey = (input.env.ANTHROPIC_API_KEY ?? '').trim() !== '';
+  checks.push({
+    level: hasKey ? 'ok' : 'warn',
+    name: 'ANTHROPIC_API_KEY',
+    detail: hasKey ? 'set' : 'not set: you bring your own key. Without it only a manual `coach:run --fallback-only` works; the scheduled run needs it (docs/self-hosting.md)',
+  });
+
+  if (input.remotes !== null) {
+    const linked = input.remotes.includes(UPSTREAM_REMOTE);
+    checks.push({
+      level: linked ? 'ok' : 'warn',
+      name: 'template remote',
+      detail: linked ? `"${UPSTREAM_REMOTE}" is set` : `no "${UPSTREAM_REMOTE}" remote: run npm run upstream:link to be able to take template updates`,
+    });
+  }
+  return checks;
+}
+
+function gatherInstance(): DoctorInput['instance'] {
+  const dir = new URL('../instance/', import.meta.url);
+  try {
+    const brand = loadBrand(dir);
+    return { brand: brand.name, source: existsSync(new URL('spotter.config.json', dir)) ? 'own file' : 'template example' };
+  } catch (error) {
+    return { error: (error as Error).message };
+  }
+}
+
+function gatherRemotes(): string[] | null {
+  try {
+    return execFileSync('git', ['remote'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })
+      .split('\n')
+      .filter((r) => r !== '');
+  } catch {
+    return null;
+  }
+}
+
+function main(): void {
+  loadLocalEnv();
+  const strict = process.argv.includes('--strict');
+  const checks = diagnose({ nodeVersion: process.versions.node, env: process.env, instance: gatherInstance(), remotes: gatherRemotes() });
+  const mark: Record<Level, string> = { ok: 'ok  ', warn: 'warn', fail: 'FAIL' };
+  for (const check of checks) console.log(`${mark[check.level]}  ${check.name}: ${check.detail}`);
+  const failed = checks.filter((c) => c.level === 'fail').length;
+  const warned = checks.filter((c) => c.level === 'warn').length;
+  console.log(`${failed} failure${failed === 1 ? '' : 's'}, ${warned} warning${warned === 1 ? '' : 's'}`);
+  if (failed > 0 || (strict && warned > 0)) process.exit(1);
+}
+
+if (import.meta.main) main();

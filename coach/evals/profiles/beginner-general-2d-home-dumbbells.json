@@ -1,0 +1,17 @@
+{
+  "name": "beginner-general-2d-home-dumbbells",
+  "description": "Beginner, general fitness, two days a week, home dumbbells and a bench.",
+  "profile": {
+    "experience": "beginner",
+    "goal": "general_fitness",
+    "days_min": 2,
+    "days_max": 2,
+    "session_minutes": 45,
+    "equipment": ["dumbbells", "adjustable_bench", "floor_mat"],
+    "avoid_equipment": [],
+    "injuries": []
+  },
+  "phase": "volume",
+  "blockNumber": 1,
+  "priorBlocks": 0
+}

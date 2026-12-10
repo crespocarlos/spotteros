@@ -1,0 +1,17 @@
+{
+  "name": "intermediate-maintenance-2d-home",
+  "description": "Intermediate keeping what they have, two days, home dumbbells, bench and a pull-up bar.",
+  "profile": {
+    "experience": "intermediate",
+    "goal": "maintenance",
+    "days_min": 2,
+    "days_max": 2,
+    "session_minutes": 45,
+    "equipment": ["dumbbells", "adjustable_bench", "floor_mat", "pullup_dip_station"],
+    "avoid_equipment": [],
+    "injuries": []
+  },
+  "phase": "volume",
+  "blockNumber": 1,
+  "priorBlocks": 0
+}

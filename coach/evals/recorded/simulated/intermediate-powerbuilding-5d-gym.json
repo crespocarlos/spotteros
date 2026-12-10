@@ -1,0 +1,62 @@
+{
+  "days": [
+    {
+      "index": 0,
+      "coach_brief": "Focus on Upper A. Keep two reps in reserve."
+    },
+    {
+      "index": 1,
+      "coach_brief": "Focus on Lower A. Keep two reps in reserve."
+    },
+    {
+      "index": 2,
+      "coach_brief": "Focus on Push A. Keep two reps in reserve."
+    },
+    {
+      "index": 3,
+      "coach_brief": "Focus on Pull A. Keep two reps in reserve."
+    },
+    {
+      "index": 4,
+      "coach_brief": "Focus on Legs. Keep two reps in reserve."
+    }
+  ],
+  "choices": {
+    "0:0": "flat-barbell-bench-press",
+    "0:1": "chest-supported-dumbbell-row",
+    "0:2": "arnold-press",
+    "0:3": "band-triceps-pushdown",
+    "0:4": "band-biceps-curl",
+    "0:5": "bicycle-crunch",
+    "0:6": "ab-wheel-rollout-with-support",
+    "1:0": "barbell-back-squat",
+    "1:1": "barbell-hip-thrust",
+    "1:2": "glute-ham-raise",
+    "1:3": "leg-extension",
+    "1:4": "45-degree-leg-press-calf-raise",
+    "1:5": "band-pallof-press",
+    "1:6": "cable-side-bend",
+    "2:0": "flat-barbell-bench-press",
+    "2:1": "kettlebell-overhead-press",
+    "2:2": "cable-fly-high-to-low",
+    "2:3": "cable-lateral-raise",
+    "2:4": "band-triceps-pushdown",
+    "2:5": "bicycle-crunch",
+    "2:6": "ab-wheel-rollout-with-support",
+    "3:0": "chin-up",
+    "3:1": "chest-supported-dumbbell-row",
+    "3:2": "band-face-pull",
+    "3:3": "band-biceps-curl",
+    "3:4": "band-pallof-press",
+    "3:5": "cable-side-bend",
+    "4:0": "barbell-hip-thrust",
+    "4:1": "45-degree-leg-press",
+    "4:2": "barbell-reverse-lunge",
+    "4:3": "glute-ham-raise",
+    "4:4": "45-degree-leg-press-calf-raise",
+    "4:5": "band-pallof-press",
+    "4:6": "cable-side-bend"
+  },
+  "coach_note": "Variety is up this block.\nSets and reps follow the plan.",
+  "flags": []
+}

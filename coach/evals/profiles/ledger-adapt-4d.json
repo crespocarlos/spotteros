@@ -1,0 +1,24 @@
+{
+  "name": "ledger-adapt-4d",
+  "description": "Intermediate hypertrophy, four days, three earlier blocks; last block went badly (low adherence, very hard sessions, long workouts, skipped and stalled lifts).",
+  "profile": {
+    "experience": "intermediate",
+    "goal": "hypertrophy",
+    "days_min": 4,
+    "days_max": 4,
+    "session_minutes": 60,
+    "equipment": ["@all"],
+    "avoid_equipment": [],
+    "injuries": []
+  },
+  "phase": "volume",
+  "blockNumber": 4,
+  "priorBlocks": 3,
+  "facts": {
+    "adherence": 0.5,
+    "avgSessionMinutes": 80,
+    "recentEfforts": [4.6, 4.7],
+    "skippedCount": 2,
+    "stalledCount": 2
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "days": [
+    {
+      "index": 0,
+      "coach_brief": "Focus on Full Body A. Keep two reps in reserve."
+    },
+    {
+      "index": 1,
+      "coach_brief": "Focus on Full Body B. Keep two reps in reserve."
+    },
+    {
+      "index": 2,
+      "coach_brief": "Focus on Full Body C. Keep two reps in reserve."
+    }
+  ],
+  "choices": {
+    "0:2": "bicycle-crunch",
+    "0:3": "dead-bug",
+    "1:2": "low-side-plank",
+    "2:2": "bicycle-crunch",
+    "2:3": "dead-bug"
+  },
+  "coach_note": "Variety is up this block.\nSets and reps follow the plan.",
+  "flags": []
+}

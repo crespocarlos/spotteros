@@ -1,0 +1,17 @@
+{
+  "name": "advanced-hypertrophy-6d-gym-90min",
+  "description": "Advanced hypertrophy, six days, gym, long 90-minute sessions, variation phase.",
+  "profile": {
+    "experience": "advanced",
+    "goal": "hypertrophy",
+    "days_min": 6,
+    "days_max": 6,
+    "session_minutes": 90,
+    "equipment": ["@all"],
+    "avoid_equipment": [],
+    "injuries": []
+  },
+  "phase": "variation",
+  "blockNumber": 1,
+  "priorBlocks": 0
+}

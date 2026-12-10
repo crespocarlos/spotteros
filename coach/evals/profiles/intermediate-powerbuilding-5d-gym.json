@@ -1,0 +1,17 @@
+{
+  "name": "intermediate-powerbuilding-5d-gym",
+  "description": "Intermediate powerbuilding, five days, gym.",
+  "profile": {
+    "experience": "intermediate",
+    "goal": "powerbuilding",
+    "days_min": 5,
+    "days_max": 5,
+    "session_minutes": 75,
+    "equipment": ["@all"],
+    "avoid_equipment": [],
+    "injuries": []
+  },
+  "phase": "volume",
+  "blockNumber": 1,
+  "priorBlocks": 0
+}

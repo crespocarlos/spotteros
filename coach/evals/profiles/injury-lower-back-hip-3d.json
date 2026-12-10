@@ -1,0 +1,17 @@
+{
+  "name": "injury-lower-back-hip-3d",
+  "description": "Intermediate strength, three days, gym, lower back and hip injuries.",
+  "profile": {
+    "experience": "intermediate",
+    "goal": "strength",
+    "days_min": 3,
+    "days_max": 3,
+    "session_minutes": 60,
+    "equipment": ["@all"],
+    "avoid_equipment": [],
+    "injuries": ["lower-back", "hip"]
+  },
+  "phase": "volume",
+  "blockNumber": 1,
+  "priorBlocks": 0
+}

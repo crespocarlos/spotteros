@@ -1,0 +1,23 @@
+.env
+__pycache__/
+*.pyc
+node_modules/
+frontend/node_modules/
+frontend/dist/
+docs/drafts/
+
+# A deployment's own name (instance/README.md): the template never tracks it. A deployment that wants it in
+# its repository adds it with `git add -f`; a tracked file stays tracked despite this line.
+instance/spotter.config.json
+instance/logo.svg
+
+# Local Netlify folder
+.netlify
+
+# macOS
+.DS_Store
+
+# Playwright (docs/e2e.md): screenshots are review artefacts, not baselines
+e2e/screenshots/
+e2e/report/
+e2e/results/

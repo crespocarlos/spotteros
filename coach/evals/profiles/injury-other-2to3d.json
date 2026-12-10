@@ -1,0 +1,17 @@
+{
+  "name": "injury-other-2to3d",
+  "description": "Intermediate hypertrophy, two to three days (flexible), gym, an injury tagged other (which blocks nothing by tag).",
+  "profile": {
+    "experience": "intermediate",
+    "goal": "hypertrophy",
+    "days_min": 2,
+    "days_max": 3,
+    "session_minutes": 60,
+    "equipment": ["@all"],
+    "avoid_equipment": [],
+    "injuries": ["other"]
+  },
+  "phase": "volume",
+  "blockNumber": 1,
+  "priorBlocks": 0
+}

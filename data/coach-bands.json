@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "volume": {
+    "note": "Hard sets per week per muscle group, for an intermediate lifter. The coach scales them by experience and goal; the app draws the same scaled bands.",
+    "groups": {
+      "Chest": { "min": 10, "max": 16 },
+      "Back": { "min": 10, "max": 16 },
+      "Quads": { "min": 10, "max": 16 },
+      "Hamstrings": { "min": 8, "max": 16 },
+      "Glutes": { "min": 8, "max": 18 },
+      "Side+Rear-Delts": { "min": 8, "max": 14 },
+      "Biceps": { "min": 8, "max": 14 },
+      "Triceps": { "min": 8, "max": 14 },
+      "Abs": { "min": 6, "max": 16 },
+      "Calves": { "min": 0, "max": 10 }
+    },
+    "groupMuscles": {
+      "Chest": ["Chest"],
+      "Back": ["Lats", "Upper-Back"],
+      "Quads": ["Quads"],
+      "Hamstrings": ["Hamstrings"],
+      "Glutes": ["Glutes"],
+      "Side+Rear-Delts": ["Side-Delts", "Rear-Delts"],
+      "Biceps": ["Biceps"],
+      "Triceps": ["Triceps"],
+      "Abs": ["Abs"],
+      "Calves": ["Calves"]
+    },
+    "unscaledGroups": ["Abs", "Calves"],
+    "experienceMultiplier": { "beginner": 0.6, "intermediate": 1, "advanced": 1.2 },
+    "maintenanceMultiplier": 0.7
+  },
+  "adherence": {
+    "floor": 0.7
+  },
+  "effort": {
+    "high": 4.3,
+    "low": 2.5,
+    "recentCount": 4
+  },
+  "skips": {
+    "rateLimit": 0.3,
+    "minWorkouts": 4
+  },
+  "durations": {
+    "maxSeconds": 21600
+  }
+}

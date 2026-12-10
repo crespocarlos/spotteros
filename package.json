@@ -1,0 +1,68 @@
+{
+  "name": "cebola-fit",
+  "private": true,
+  "license": "MIT",
+  "scripts": {
+    "dev": "npm run dev -w frontend",
+    "licenses": "node scripts/licenses.ts",
+    "icons": "node scripts/icons.ts",
+    "doctor": "node scripts/doctor.ts",
+    "upstream:link": "node scripts/upstream.ts",
+    "upgrade": "node scripts/upgrade.ts",
+    "migrate": "node db/migrate.ts",
+    "prepare": "husky",
+    "test": "export CEBOLA_NO_DOTENV=1 && npm run test:node && npm run test:ui && npm run typecheck",
+    "test:db": "node --test \"db/tests/*.test.ts\"",
+    "test:lib": "node --test \"lib/**/*.test.ts\"",
+    "test:scripts": "node --test \"scripts/**/*.test.ts\"",
+    "validate:exercises": "node scripts/exercises/validate.ts",
+    "check:videos": "node scripts/exercises/check-videos.ts",
+    "test:coach": "node --test \"coach/**/*.test.ts\"",
+    "test:frontend": "node --test \"frontend/src/**/*.test.ts\"",
+    "backfill:blocks": "node coach/cli/backfill-blocks.ts",
+    "coach:generate": "node coach/cli/generate.ts",
+    "coach:run": "node coach/cli/run.ts",
+    "coach:eval": "node coach/evals/run.ts",
+    "typecheck": "tsc -p tsconfig.json && tsc -p coach/tsconfig.json && tsc -p frontend/tsconfig.app.json && tsc -p frontend/tsconfig.node.json && tsc -p frontend/tsconfig.test.json && tsc -p e2e/tsconfig.json",
+    "lint": "biome ci .",
+    "check": "biome check --write .",
+    "check:suites": "node scripts/check-suites.ts",
+    "test:ui": "npm run test:ui -w frontend",
+    "gen:types": "node scripts/gen-db-types.ts",
+    "gen:exercise-ids": "node scripts/gen-exercise-ids.ts",
+    "check:budget": "node scripts/check-budget.ts",
+    "knip": "knip",
+    "test:e2e": "CEBOLA_NO_DOTENV=1 playwright test",
+    "test:e2e:update": "rm -rf e2e/screenshots && CEBOLA_NO_DOTENV=1 playwright test",
+    "test:node": "export CEBOLA_NO_DOTENV=1 && npm run check:suites && npm run gen:types -- --check && npm run gen:exercise-ids -- --check && npm run test:db && npm run test:lib && npm run test:scripts && npm run test:coach && npm run test:frontend"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "1.12.0",
+    "pg": "^8.23.1"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.9",
+    "@electric-sql/pglite": "^0.6.0",
+    "@electric-sql/pglite-socket": "^0.3.0",
+    "@playwright/test": "^1.65.1",
+    "@resvg/resvg-js": "^2.6.2",
+    "@types/node": "^24",
+    "@types/pg": "^8.23.1",
+    "husky": "^9.1.7",
+    "knip": "^6.48.0",
+    "lint-staged": "^16.4.0",
+    "typescript": "~7.0.2"
+  },
+  "workspaces": [
+    "frontend"
+  ],
+  "engines": {
+    "node": ">=22.18"
+  },
+  "lint-staged": {
+    "*.{ts,tsx,js,json,css}": [
+      "biome check --write --no-errors-on-unmatched"
+    ]
+  },
+  "type": "module"
+}

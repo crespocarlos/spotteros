@@ -1,0 +1,65 @@
+import type { Db, Plan, Skeleton } from '../types.ts';
+import type { Schedule } from './schedule.ts';
+
+/** What produced the plan, kept on the block row. All null for a run without a model. */
+export interface SaveAudit {
+  model: string | null;
+  promptVersion: string | null;
+  inputHash: string | null;
+}
+
+/**
+ * Save a generated block as the person's live block, in one transaction (the stored schedule gets the new block's id as `block_id`): archive the active
+ * block, insert `blocks` and `block_exercises`, upsert `schedules`, add a `schedule_history` row,
+ * mark the pending `session_notes` consumed and reset `preferences.resubmit_count`. If any
+ * statement fails nothing changes. A second save of the same block number fails on
+ * `UNIQUE (user_id, number)`. `noteIds` limits which notes are consumed to the ones the run
+ * read, so a note written while the plan was being built stays pending; without it every pending
+ * note is consumed. Returns the block number.
+ */
+export async function saveBlock(
+  db: Db,
+  { userId, skeleton, plan, schedule, result, noteIds }: { userId: string; skeleton: Skeleton; plan: Plan; schedule: Schedule; result: SaveAudit; noteIds?: readonly number[] },
+): Promise<number> {
+  const now = "to_char(now() at time zone 'utc', 'YYYY-MM-DD HH24:MI:SS')";
+  return db.tx(async (c) => {
+    await c.query("UPDATE blocks SET status = 'archived' WHERE user_id = $1 AND status = 'active'", [userId]);
+    const header = await c.query(
+      "INSERT INTO blocks (user_id, number, phase, from_date, to_date, status, source, coach_note, model, prompt_version, input_hash) VALUES ($1, $2, $3, $4, $5, 'active', 'coach', $6, $7, $8, $9) RETURNING id::int AS id",
+      [userId, skeleton.blockNumber, skeleton.phase, schedule.from_date, schedule.to_date, schedule.coach_note ?? null, result.model, result.promptVersion, result.inputHash],
+    );
+    const blockId = Number(header.rows[0]?.id);
+    // The app keys a logged session to the block, and the id exists only now.
+    const content = JSON.stringify({ ...schedule, block_id: blockId });
+    for (const day of skeleton.days) {
+      for (const slot of day.slots) {
+        const exerciseId = plan.slots.find((p) => p.day === day.index && p.slot === slot.slot)?.exerciseId;
+        if (!exerciseId) throw new Error(`day ${day.index} slot ${slot.slot} has no exercise in the plan`);
+        await c.query('INSERT INTO block_exercises (block_id, day_index, slot_index, exercise_id, role, pattern, sets, rep_min, rep_max, rest_s) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)', [
+          blockId,
+          day.index,
+          slot.slot,
+          exerciseId,
+          slot.role,
+          slot.pattern,
+          slot.sets,
+          slot.repMin,
+          slot.repMax,
+          slot.restSeconds,
+        ]);
+      }
+    }
+    await c.query(
+      `INSERT INTO schedules (user_id, content, from_date, to_date, updated_at) VALUES ($1, $2, $3, $4, ${now}) ON CONFLICT (user_id) DO UPDATE SET content = EXCLUDED.content, from_date = EXCLUDED.from_date, to_date = EXCLUDED.to_date, updated_at = EXCLUDED.updated_at`,
+      [userId, content, schedule.from_date, schedule.to_date],
+    );
+    await c.query('INSERT INTO schedule_history (user_id, content) VALUES ($1, $2)', [userId, content]);
+    if (noteIds) {
+      await c.query(`UPDATE session_notes SET consumed_at = ${now} WHERE user_id = $1 AND consumed_at IS NULL AND id = ANY($2::bigint[])`, [userId, [...noteIds]]);
+    } else {
+      await c.query(`UPDATE session_notes SET consumed_at = ${now} WHERE user_id = $1 AND consumed_at IS NULL`, [userId]);
+    }
+    await c.query('UPDATE preferences SET resubmit_count = 0 WHERE user_id = $1', [userId]);
+    return skeleton.blockNumber;
+  });
+}

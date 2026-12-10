@@ -1,0 +1,17 @@
+{
+  "description": "A brand-new person, just invited: no earlier block, no logged workout, nothing for the coach to adapt to.",
+  "profile": {
+    "experience": "intermediate",
+    "goal": "hypertrophy",
+    "days_min": 3,
+    "days_max": 3,
+    "session_minutes": 60,
+    "equipment": ["@all"],
+    "avoid_equipment": [],
+    "injuries": []
+  },
+  "phase": "volume",
+  "blockNumber": 1,
+  "priorBlocks": 0,
+  "name": "new-person-no-history-3d"
+}

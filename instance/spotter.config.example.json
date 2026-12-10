@@ -1,0 +1,7 @@
+{
+  "$schema": "./spotter.config.schema.json",
+  "brand": {
+    "name": "Spotter",
+    "shortName": "Spotter"
+  }
+}

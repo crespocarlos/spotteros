@@ -1,0 +1,214 @@
+@import 'tailwindcss';
+@import './styles/motion.css';
+
+/* Design tokens. `static` keeps every variable in the output so CSS and inline styles can read it.
+   One background and one accent (indigo) for the whole app; dark theme only. */
+@theme static {
+  /* The one background colour. index.html (body and theme-color) and the web manifest read it from
+     here at build time (vite.config.ts); the app uses `bg-app-bg`. */
+  --color-app-bg: #111318;
+
+  /* Surfaces, lines and text (utilities: bg-surface, border-border, text-text-primary, ...). */
+  --color-surface: #0f172a;
+  --color-surface-2: #1e293b;
+  --color-border: #334155;
+  /* Chart grid lines and the empty track of a bar: decorative, every value is also written out. */
+  --color-grid: #475569;
+  --color-text-primary: #f1f5f9;
+  --color-text-secondary: #a3b0c2;
+  --color-text-muted: #8493a8;
+
+  /* The accent and the status colours; `-soft` is the lighter shade for text on dark. */
+  --color-accent: #6366f1;
+  --color-accent-hover: #818cf8;
+  --color-accent-pressed: #4f46e5;
+  /* The floating layer (rest bar, timer pill, toast): a dark teal, clearly neither the indigo of the
+     actions nor the grey-blue of the rows; cyan (`time`) is its edge, glow and progress. */
+  --color-surface-float: #134850;
+  --color-time: #22d3ee;
+  --color-success: #10b981;
+  --color-success-soft: #6ee7b7;
+  /* A solid dark green for white text ("Rest over"): 5.5:1 against white. */
+  --color-success-strong: #047857;
+  --color-danger: #dc2626;
+  --color-danger-soft: #fca5a5;
+  --color-warning: #f59e0b;
+  --color-warning-soft: #fcd34d;
+
+  /* Radius: controls (buttons, inputs), cards and sheets, pills. */
+  --radius-control: 0.75rem;
+  --radius-card: 1rem;
+  --radius-pill: 9999px;
+
+  /* Type scale: 12px is the smallest supporting text, 16px keeps iOS from zooming into inputs, and
+     the exercise name in a row is 15px, the prescription ("3 x 8") 16px. */
+  --text-caption: 0.75rem;
+  --text-caption--line-height: 1rem;
+  --text-input: 1rem;
+  --text-input--line-height: 1.5rem;
+  --text-prescription: 1rem;
+  --text-prescription--line-height: 1.5rem;
+  /* The exercise name on its card and the "How to" beside it: 14 px, one line box of 17.5 px, so the two
+     share a baseline. */
+  --text-card-title: 0.875rem;
+  --text-card-title--line-height: 1.25;
+  --text-card-title--font-weight: 600;
+  --text-row-title: 0.9375rem;
+  --text-row-title--line-height: 1.25;
+  --text-row-title--font-weight: 600;
+
+  /* Form spacing, one scale: label to control, control to hint, field to field, section to
+     section (utilities: mt-label-gap, mt-hint-gap, gap-field-gap, gap-section-gap). Forms never
+     hand-write a margin; `Field`, `FormSection` and the form's own gap use these. */
+  --spacing-label-gap: 0.375rem;
+  --spacing-hint-gap: 0.375rem;
+  --spacing-field-gap: 1.25rem;
+  --spacing-section-gap: 2rem;
+  /* The exercise card's grid: 16 px left and right, 12 px above the title and below the last line, 4 px
+     between the title and the meta line (utilities: px-card-x, py-card-y, mt-meta-gap). */
+  --spacing-card-x: 1rem;
+  --spacing-card-y: 0.75rem;
+  --spacing-meta-gap: 0.25rem;
+
+  /* Motion: three durations and two named easings. Animate transform and opacity only. */
+  --duration-fast: 120ms;
+  --duration-base: 200ms;
+  --duration-slow: 320ms;
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
+
+  /* The shadow of the floating layer. Every layer has a negative spread at least half its blur, so it
+     never reaches past the element's left and right edges. */
+  --shadow-floating: 0 10px 20px -12px rgb(0 0 0 / 0.6), 0 0 4px -2px rgb(34 211 238 / 0.35);
+
+  --animate-slide-up: slide-up var(--duration-base) var(--ease-out);
+}
+
+@keyframes slide-up {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
+/* The app owns scrolling: no pull-to-refresh (Android standalone would reload the page in the
+   middle of a workout) and no rubber-band past the page. */
+html,
+body {
+  overscroll-behavior: none;
+  background-color: var(--color-app-bg);
+}
+
+/* Safe areas (viewport-fit=cover in index.html lets the page reach the screen edges). */
+:root {
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+
+  /* Bottom stack, from the screen edge up: timer bar, rest bar, toast. Each sits above the one
+     below it by its height plus --bar-gap, so none can overlap another:
+       tab bar    bottom: 0 (56 px plus the inset); everything below sits above it
+       timer bar  bottom: --bar-bottom
+       rest bar   bottom: --bar-bottom + --timer-bar-h + --bar-gap
+       toast      bottom: --bar-bottom + (timer + gap) + (rest bar + gap), for the bars showing
+     (the toast offset is built in Toast.tsx). --bar-bottom carries the home-indicator inset. */
+  --bar-bottom: calc(var(--tab-bar-h) + var(--safe-bottom) + 0.75rem);
+  --tab-bar-h: 3.5rem;
+  --timer-bar-h: 2.75rem;
+  /* 12 px padding twice, the 44 px row, an 8 px gap and the 6 px progress track. */
+  --rest-bar-h: 5.25rem;
+  --bar-gap: 0.75rem;
+}
+
+/* Page wrapper: keeps content out of the notch, the home indicator and the landscape insets. */
+.app-shell {
+  /* A safety net: whatever a child does, the page never pans sideways. */
+  overflow-x: clip;
+  padding-top: var(--safe-top);
+  padding-right: var(--safe-right);
+  padding-bottom: var(--safe-bottom);
+  padding-left: var(--safe-left);
+}
+
+/* The bottom tab bar of the signed-in app: 56 px plus the home-indicator inset. */
+.tab-bar {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 30;
+  height: calc(var(--tab-bar-h) + var(--safe-bottom));
+  padding-bottom: var(--safe-bottom);
+  /* Its own View Transition layer, never cross-faded (styles/motion.css). */
+  view-transition-name: tab-bar;
+  /* An edge that stays solid over whatever scrolls beneath. */
+  box-shadow: 0 -1px 0 var(--color-border);
+  isolation: isolate;
+}
+/* The header of a full page (Preferences, Privacy): it stays at the top, and its own padding keeps
+   the back button below the notch (the page shell's top inset is taken back by the negative margin). */
+.page-header {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  margin-top: calc(var(--safe-top) * -1);
+  padding-top: var(--safe-top);
+  background-color: var(--color-app-bg);
+}
+
+/* The page content clears the tab bar. */
+.tab-pad {
+  padding-bottom: calc(var(--tab-bar-h) + 1rem);
+  /* Nothing scrolls past the bar's edge: the content ends where the bar starts. */
+  overscroll-behavior-y: contain;
+}
+
+.rest-bar {
+  left: max(0.75rem, var(--safe-left));
+  right: max(0.75rem, var(--safe-right));
+  bottom: calc(var(--bar-bottom) + var(--timer-bar-h) + var(--bar-gap));
+  min-height: var(--rest-bar-h);
+}
+
+.toast {
+  left: max(1rem, var(--safe-left));
+  right: max(1rem, var(--safe-right));
+}
+
+/* Bottom sheets: the last row clears the home indicator. */
+.sheet-pad {
+  padding-bottom: calc(2rem + var(--safe-bottom));
+}
+.sheet-pad-flat {
+  padding-bottom: var(--safe-bottom);
+}
+
+/* The page while a workout runs: on top of .tab-pad (always on, the tab bar), its bottom clears the
+   pinned stack (timer bar, rest bar and their gaps), so the Done button of the last card is never
+   under a bar. Additive: the tab bar's share never changes when a workout starts. */
+.workout-active-pad {
+  padding-bottom: calc(var(--timer-bar-h) + var(--bar-gap) + var(--rest-bar-h) + var(--bar-gap));
+}
+/* While a workout runs a control the page scrolls to (a focused circle, a row that opens) stops above
+   the pinned stack, never under the timer or the rest bar. */
+:root:has(.workout-active-pad) {
+  scroll-padding-bottom: calc(
+    var(--bar-bottom) +
+    var(--timer-bar-h) +
+    var(--bar-gap) +
+    var(--rest-bar-h) +
+    var(--bar-gap)
+  );
+}
+/* An exercise card that opens and is partly off screen is scrolled to with a small margin. */
+.card-scroll {
+  scroll-margin-top: 1rem;
+}
+
+/* The sticky action bar of a long form (ui/StickyActions.tsx): its buttons clear the home indicator. */
+.sticky-actions {
+  padding-bottom: calc(0.75rem + var(--safe-bottom));
+}

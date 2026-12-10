@@ -1,0 +1,17 @@
+{
+  "name": "intermediate-strength-3d-gym-intensity",
+  "description": "Intermediate strength, three days, gym, in an intensity phase.",
+  "profile": {
+    "experience": "intermediate",
+    "goal": "strength",
+    "days_min": 3,
+    "days_max": 3,
+    "session_minutes": 60,
+    "equipment": ["@all"],
+    "avoid_equipment": [],
+    "injuries": []
+  },
+  "phase": "intensity",
+  "blockNumber": 1,
+  "priorBlocks": 0
+}

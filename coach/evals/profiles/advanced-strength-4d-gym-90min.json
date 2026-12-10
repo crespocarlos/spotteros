@@ -1,0 +1,17 @@
+{
+  "name": "advanced-strength-4d-gym-90min",
+  "description": "Advanced strength, four days, gym, 90-minute sessions, intensity phase.",
+  "profile": {
+    "experience": "advanced",
+    "goal": "strength",
+    "days_min": 4,
+    "days_max": 4,
+    "session_minutes": 90,
+    "equipment": ["@all"],
+    "avoid_equipment": [],
+    "injuries": []
+  },
+  "phase": "intensity",
+  "blockNumber": 1,
+  "priorBlocks": 0
+}

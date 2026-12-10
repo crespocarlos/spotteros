@@ -1,0 +1,17 @@
+{
+  "name": "beginner-strength-3d-gym",
+  "description": "Beginner who wants strength, three days, commercial gym.",
+  "profile": {
+    "experience": "beginner",
+    "goal": "strength",
+    "days_min": 3,
+    "days_max": 3,
+    "session_minutes": 60,
+    "equipment": ["@all"],
+    "avoid_equipment": [],
+    "injuries": []
+  },
+  "phase": "volume",
+  "blockNumber": 1,
+  "priorBlocks": 0
+}

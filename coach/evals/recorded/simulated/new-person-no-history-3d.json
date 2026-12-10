@@ -1,0 +1,44 @@
+{
+  "days": [
+    {
+      "index": 0,
+      "coach_brief": "Focus on Full Body A. Keep two reps in reserve."
+    },
+    {
+      "index": 1,
+      "coach_brief": "Focus on Full Body B. Keep two reps in reserve."
+    },
+    {
+      "index": 2,
+      "coach_brief": "Focus on Full Body C. Keep two reps in reserve."
+    }
+  ],
+  "choices": {
+    "0:0": "barbell-back-squat",
+    "0:1": "decline-barbell-bench-press",
+    "0:2": "assisted-pull-up",
+    "0:3": "glute-ham-raise",
+    "0:4": "cable-lateral-raise",
+    "0:5": "band-biceps-curl",
+    "0:6": "bicycle-crunch",
+    "0:7": "ab-wheel-rollout-with-support",
+    "1:0": "barbell-hip-thrust",
+    "1:1": "kettlebell-overhead-press",
+    "1:2": "chest-supported-dumbbell-row",
+    "1:3": "barbell-reverse-lunge",
+    "1:4": "band-face-pull",
+    "1:5": "band-triceps-pushdown",
+    "1:6": "band-pallof-press",
+    "1:7": "cable-side-bend",
+    "2:0": "flat-barbell-bench-press",
+    "2:1": "45-degree-leg-press",
+    "2:2": "band-seated-row",
+    "2:3": "glute-ham-raise",
+    "2:4": "cable-fly-high-to-low",
+    "2:5": "band-biceps-curl",
+    "2:6": "bicycle-crunch",
+    "2:7": "ab-wheel-rollout-with-support"
+  },
+  "coach_note": "Variety is up this block.\nSets and reps follow the plan.",
+  "flags": []
+}

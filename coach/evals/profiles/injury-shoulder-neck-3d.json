@@ -1,0 +1,17 @@
+{
+  "name": "injury-shoulder-neck-3d",
+  "description": "Intermediate hypertrophy, three days, gym, shoulder and neck injuries.",
+  "profile": {
+    "experience": "intermediate",
+    "goal": "hypertrophy",
+    "days_min": 3,
+    "days_max": 3,
+    "session_minutes": 60,
+    "equipment": ["@all"],
+    "avoid_equipment": [],
+    "injuries": ["shoulder", "neck"]
+  },
+  "phase": "volume",
+  "blockNumber": 1,
+  "priorBlocks": 0
+}

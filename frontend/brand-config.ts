@@ -1,0 +1,76 @@
+import { existsSync, readFileSync } from 'node:fs'
+import { parseTheme, type Theme } from './theme-config.ts'
+
+// The deployment's own name, read at build time from `instance/spotter.config.json` (or the example beside it)
+// by vite.config.ts and the e2e config. Pure parsing plus one file read, so a node test can run it.
+
+export interface Brand {
+  name: string
+  shortName: string
+}
+
+const NAME_MAX = 30
+const SHORT_NAME_MAX = 12
+// No markup characters and no control characters: the name goes into HTML, the manifest and a mailto subject.
+const UNSAFE = /[<>&"]/
+const hasControlCharacter = (text: string): boolean => [...text].some((c) => c.charCodeAt(0) < 32)
+
+function field(brand: Record<string, unknown>, key: keyof Brand, max: number): string {
+  const value = brand[key]
+  if (typeof value !== 'string' || value.trim() === '') {
+    throw new Error(`instance config: brand.${key} must be a non-empty string`)
+  }
+  const text = value.trim()
+  if (text.length > max)
+    throw new Error(`instance config: brand.${key} is longer than ${max} characters`)
+  if (UNSAFE.test(text) || hasControlCharacter(text))
+    throw new Error(`instance config: brand.${key} must not contain < > & " or control characters`)
+  return text
+}
+
+/** Checks a parsed config file and returns its brand; throws a message that names the field. */
+export function parseBrand(raw: unknown): Brand {
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
+    throw new Error('instance config: the file must hold a JSON object')
+  }
+  const root = raw as Record<string, unknown>
+  for (const key of Object.keys(root)) {
+    if (key !== '$schema' && key !== 'brand' && key !== 'theme')
+      throw new Error(`instance config: unknown key "${key}"`)
+  }
+  const brand = root.brand
+  if (typeof brand !== 'object' || brand === null || Array.isArray(brand)) {
+    throw new Error('instance config: "brand" must be an object')
+  }
+  const fields = brand as Record<string, unknown>
+  for (const key of Object.keys(fields)) {
+    if (key !== 'name' && key !== 'shortName')
+      throw new Error(`instance config: unknown key "brand.${key}"`)
+  }
+  return {
+    name: field(fields, 'name', NAME_MAX),
+    shortName: field(fields, 'shortName', SHORT_NAME_MAX),
+  }
+}
+
+function readConfig(dir: URL): unknown {
+  const own = new URL('spotter.config.json', dir)
+  const file = existsSync(own) ? own : new URL('spotter.config.example.json', dir)
+  try {
+    return JSON.parse(readFileSync(file, 'utf8'))
+  } catch (error) {
+    throw new Error(`instance config: cannot read ${file.pathname}: ${(error as Error).message}`)
+  }
+}
+
+/** The brand of `<dir>/spotter.config.json`, else of `<dir>/spotter.config.example.json`. */
+export function loadBrand(dir: URL): Brand {
+  return parseBrand(readConfig(dir))
+}
+
+/** The theme of the same file; an empty theme keeps the template's colours. */
+export function loadTheme(dir: URL): Theme {
+  const raw = readConfig(dir)
+  parseBrand(raw) // the file's shape (root keys, brand) is checked in one place
+  return parseTheme((raw as Record<string, unknown>).theme)
+}

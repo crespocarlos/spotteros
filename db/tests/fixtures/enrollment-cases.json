@@ -1,0 +1,454 @@
+{
+ "states": [
+  {
+   "label": "no preferences row",
+   "seed": {},
+   "expected": {
+    "state": "needs_preferences",
+    "name": "Pat"
+   }
+  },
+  {
+   "label": "onboarding 0, no submission, no schedule",
+   "seed": {
+    "prefs": {
+     "onboarding_complete": 0
+    }
+   },
+   "expected": {
+    "state": "needs_preferences",
+    "name": "Pat"
+   }
+  },
+  {
+   "label": "onboarding 0 with a schedule, empty profile",
+   "seed": {
+    "prefs": {
+     "onboarding_complete": 0
+    },
+    "schedule": true
+   },
+   "expected": {
+    "state": "active",
+    "name": "Pat",
+    "incompletePreferences": true,
+    "profileIncomplete": true
+   }
+  },
+  {
+   "label": "onboarding 0 with a schedule, complete profile",
+   "seed": {
+    "prefs": {
+     "experience": "intermediate",
+     "goal": "powerbuilding",
+     "days_min": 3,
+     "days_max": 3,
+     "session_minutes": 60,
+     "equipment_json": "[\"dumbbells\",\"barbell\"]",
+     "equipment_catalog_size": "$catalog",
+     "onboarding_complete": 0
+    },
+    "schedule": true
+   },
+   "expected": {
+    "state": "active",
+    "name": "Pat"
+   }
+  },
+  {
+   "label": "onboarding 1, no submitted_at, no schedule (post_generation)",
+   "seed": {
+    "prefs": {
+     "onboarding_complete": 1
+    }
+   },
+   "expected": {
+    "state": "preferences_holding",
+    "name": "Pat",
+    "holdingSubState": "post_generation"
+   }
+  },
+  {
+   "label": "holding: waiting",
+   "seed": {
+    "prefs": {
+     "experience": "intermediate",
+     "goal": "powerbuilding",
+     "days_min": 3,
+     "days_max": 3,
+     "session_minutes": 60,
+     "equipment_json": "[\"dumbbells\",\"barbell\"]",
+     "equipment_catalog_size": "$catalog",
+     "onboarding_complete": 1,
+     "submitted_at": {
+      "$hoursAgo": 2
+     }
+    }
+   },
+   "expected": {
+    "state": "preferences_holding",
+    "name": "Pat",
+    "holdingSubState": "waiting"
+   }
+  },
+  {
+   "label": "holding: error",
+   "seed": {
+    "prefs": {
+     "experience": "intermediate",
+     "goal": "powerbuilding",
+     "days_min": 3,
+     "days_max": 3,
+     "session_minutes": 60,
+     "equipment_json": "[\"dumbbells\",\"barbell\"]",
+     "equipment_catalog_size": "$catalog",
+     "onboarding_complete": 1,
+     "submitted_at": {
+      "$hoursAgo": 60
+     },
+     "resubmit_count": 0
+    }
+   },
+   "expected": {
+    "state": "preferences_holding",
+    "name": "Pat",
+    "holdingSubState": "error"
+   }
+  },
+  {
+   "label": "holding: escalated_timeout",
+   "seed": {
+    "prefs": {
+     "experience": "intermediate",
+     "goal": "powerbuilding",
+     "days_min": 3,
+     "days_max": 3,
+     "session_minutes": 60,
+     "equipment_json": "[\"dumbbells\",\"barbell\"]",
+     "equipment_catalog_size": "$catalog",
+     "onboarding_complete": 1,
+     "submitted_at": {
+      "$hoursAgo": 60
+     },
+     "resubmit_count": 1
+    }
+   },
+   "expected": {
+    "state": "preferences_holding",
+    "name": "Pat",
+    "holdingSubState": "escalated_timeout"
+   }
+  },
+  {
+   "label": "holding: a malformed submitted_at",
+   "seed": {
+    "prefs": {
+     "experience": "intermediate",
+     "goal": "powerbuilding",
+     "days_min": 3,
+     "days_max": 3,
+     "session_minutes": 60,
+     "equipment_json": "[\"dumbbells\",\"barbell\"]",
+     "equipment_catalog_size": "$catalog",
+     "onboarding_complete": 1,
+     "submitted_at": "garbage",
+     "resubmit_count": 0
+    }
+   },
+   "expected": {
+    "state": "preferences_holding",
+    "name": "Pat",
+    "holdingSubState": "error"
+   }
+  },
+  {
+   "label": "active, complete and current",
+   "seed": {
+    "prefs": {
+     "experience": "intermediate",
+     "goal": "powerbuilding",
+     "days_min": 3,
+     "days_max": 3,
+     "session_minutes": 60,
+     "equipment_json": "[\"dumbbells\",\"barbell\"]",
+     "equipment_catalog_size": "$catalog",
+     "onboarding_complete": 1,
+     "submitted_at": {
+      "$hoursAgo": 100
+     }
+    },
+    "schedule": true
+   },
+   "expected": {
+    "state": "active",
+    "name": "Pat"
+   }
+  },
+  {
+   "label": "active, goal only: incomplete",
+   "seed": {
+    "prefs": {
+     "goal": "strength",
+     "onboarding_complete": 1,
+     "submitted_at": {
+      "$hoursAgo": 1
+     }
+    },
+    "schedule": true
+   },
+   "expected": {
+    "state": "active",
+    "name": "Pat",
+    "incompletePreferences": true,
+    "profileIncomplete": true
+   }
+  },
+  {
+   "label": "active, goal only, onboarding 0",
+   "seed": {
+    "prefs": {
+     "goal": "strength",
+     "onboarding_complete": 0,
+     "submitted_at": {
+      "$hoursAgo": 1
+     }
+    },
+    "schedule": true
+   },
+   "expected": {
+    "state": "active",
+    "name": "Pat",
+    "incompletePreferences": true,
+    "profileIncomplete": true
+   }
+  },
+  {
+   "label": "active, equipment from a smaller catalog",
+   "seed": {
+    "prefs": {
+     "experience": "intermediate",
+     "goal": "powerbuilding",
+     "days_min": 3,
+     "days_max": 3,
+     "session_minutes": 60,
+     "equipment_json": "[\"dumbbells\",\"barbell\"]",
+     "equipment_catalog_size": 34,
+     "onboarding_complete": 1
+    },
+    "schedule": true
+   },
+   "expected": {
+    "state": "active",
+    "name": "Pat",
+    "incompletePreferences": true,
+    "equipmentOutdated": true
+   }
+  },
+  {
+   "label": "active, equipment with no recorded catalog size",
+   "seed": {
+    "prefs": {
+     "experience": "intermediate",
+     "goal": "powerbuilding",
+     "days_min": 3,
+     "days_max": 3,
+     "session_minutes": 60,
+     "equipment_json": "[\"dumbbells\",\"barbell\"]",
+     "equipment_catalog_size": null,
+     "onboarding_complete": 1
+    },
+    "schedule": true
+   },
+   "expected": {
+    "state": "active",
+    "name": "Pat",
+    "incompletePreferences": true,
+    "equipmentOutdated": true
+   }
+  },
+  {
+   "label": "active, backfilled: equipment saved, no experience",
+   "seed": {
+    "prefs": {
+     "goal": "powerbuilding",
+     "days_min": 3,
+     "days_max": 3,
+     "session_minutes": 60,
+     "equipment_json": "[\"dumbbells\"]",
+     "equipment_catalog_size": 34,
+     "onboarding_complete": 1
+    },
+    "schedule": true
+   },
+   "expected": {
+    "state": "active",
+    "name": "Pat",
+    "incompletePreferences": true,
+    "profileIncomplete": true,
+    "equipmentOutdated": true
+   }
+  },
+  {
+   "label": "active, equipment of retired keys only",
+   "seed": {
+    "prefs": {
+     "experience": "intermediate",
+     "goal": "powerbuilding",
+     "days_min": 3,
+     "days_max": 3,
+     "session_minutes": 60,
+     "equipment_json": "[\"retired_gizmo\"]",
+     "equipment_catalog_size": "$catalog",
+     "onboarding_complete": 1
+    },
+    "schedule": true
+   },
+   "expected": {
+    "state": "active",
+    "name": "Pat",
+    "incompletePreferences": true,
+    "profileIncomplete": true
+   }
+  },
+  {
+   "label": "active, empty equipment",
+   "seed": {
+    "prefs": {
+     "experience": "intermediate",
+     "goal": "powerbuilding",
+     "days_min": 3,
+     "days_max": 3,
+     "session_minutes": 60,
+     "equipment_json": "[]",
+     "equipment_catalog_size": "$catalog",
+     "onboarding_complete": 1
+    },
+    "schedule": true
+   },
+   "expected": {
+    "state": "active",
+    "name": "Pat",
+    "incompletePreferences": true,
+    "profileIncomplete": true
+   }
+  },
+  {
+   "label": "active, equipment json not a list",
+   "seed": {
+    "prefs": {
+     "experience": "intermediate",
+     "goal": "powerbuilding",
+     "days_min": 3,
+     "days_max": 3,
+     "session_minutes": 60,
+     "equipment_json": "{\"a\":1}",
+     "equipment_catalog_size": "$catalog",
+     "onboarding_complete": 1
+    },
+    "schedule": true
+   },
+   "expected": {
+    "state": "active",
+    "name": "Pat",
+    "incompletePreferences": true,
+    "profileIncomplete": true
+   }
+  },
+  {
+   "label": "active, whitespace goal",
+   "seed": {
+    "prefs": {
+     "experience": "intermediate",
+     "goal": "   ",
+     "days_min": 3,
+     "days_max": 3,
+     "session_minutes": 60,
+     "equipment_json": "[\"dumbbells\",\"barbell\"]",
+     "equipment_catalog_size": "$catalog",
+     "onboarding_complete": 1
+    },
+    "schedule": true
+   },
+   "expected": {
+    "state": "active",
+    "name": "Pat",
+    "incompletePreferences": true,
+    "profileIncomplete": true
+   }
+  },
+  {
+   "label": "active, a catalog larger than the app's",
+   "seed": {
+    "prefs": {
+     "experience": "intermediate",
+     "goal": "powerbuilding",
+     "days_min": 3,
+     "days_max": 3,
+     "session_minutes": 60,
+     "equipment_json": "[\"dumbbells\",\"barbell\"]",
+     "equipment_catalog_size": "$catalog+5",
+     "onboarding_complete": 1
+    },
+    "schedule": true
+   },
+   "expected": {
+    "state": "active",
+    "name": "Pat"
+   }
+  },
+  {
+   "label": "onboarding_complete outside 0 and 1 (anomaly)",
+   "seed": {
+    "prefs": {
+     "experience": "intermediate",
+     "goal": "powerbuilding",
+     "days_min": 3,
+     "days_max": 3,
+     "session_minutes": 60,
+     "equipment_json": "[\"dumbbells\",\"barbell\"]",
+     "equipment_catalog_size": "$catalog",
+     "onboarding_complete": 2
+    }
+   },
+   "expected": {
+    "state": "needs_preferences",
+    "name": "Pat"
+   }
+  },
+  {
+   "label": "removed",
+   "seed": {
+    "removed": true
+   },
+   "expected": {
+    "state": "removed",
+    "name": "Pat"
+   }
+  }
+ ],
+ "unknown": {
+  "state": "unknown"
+ },
+ "extra": [
+  {
+   "label": "pending",
+   "local": "pend",
+   "bound": false,
+   "expected": {
+    "state": "needs_preferences",
+    "name": "N"
+   }
+  },
+  {
+   "label": "remapped",
+   "local": "rem",
+   "bound": true,
+   "expected": {
+    "state": "active",
+    "name": "N",
+    "incompletePreferences": true,
+    "profileIncomplete": true
+   }
+  }
+ ]
+}

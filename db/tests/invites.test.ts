@@ -1,0 +1,234 @@
+// redeem_invite(code): a one-use, hashed, expiring code lets a signed-in person onto the list.
+
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import test from 'node:test';
+import { addAuthUser, asAnon, asNobody, asUser } from '../testing/auth-stub.ts';
+import type { ScratchDb } from '../testing/scratch.ts';
+import { makeRlsDb, person, uid } from './fixtures.ts';
+
+let db: ScratchDb;
+test.before(async () => {
+  db = await makeRlsDb();
+});
+test.after(() => db.close());
+
+const hashOf = (code: string): string => createHash('sha256').update(code).digest('hex');
+let counter = 0;
+/** A fresh 32-hex code stored as the CLI stores it. */
+async function invite(name = 'Friend', { expiresInMs = 3600_000, revoked = false }: { expiresInMs?: number; revoked?: boolean } = {}): Promise<string> {
+  counter += 1;
+  const code = counter.toString(16).padStart(32, 'a');
+  await db.query('insert into invites (code_hash, name, expires_at, revoked_at) values ($1, $2, $3, $4)', [
+    hashOf(code),
+    name,
+    new Date(Date.now() + expiresInMs).toISOString(),
+    revoked ? new Date().toISOString() : null,
+  ]);
+  return code;
+}
+
+let next = 100;
+/** A signed-in person who is not on the list. */
+async function newcomer(email?: string, opts: { confirmed?: boolean; provider?: string } = {}): Promise<string> {
+  next += 1;
+  await addAuthUser(db, { id: uid(next), email: email ?? `new${next}@example.com`, ...opts });
+  return uid(next);
+}
+
+type Reply = { ok: boolean; error?: string; name?: string };
+const redeem = (who: string, code: unknown): Promise<Reply> => asUser(db, who, async (c) => (await c.query('select public.redeem_invite($1) as r', [code])).rows[0]?.r);
+const attempts = async (who: string): Promise<number> => Number((await db.query('select count(*) as n from invite_attempts where user_id = $1', [who])).rows[0]?.n);
+
+test('a valid code lets a confirmed person in: the row is made from their address, bound, with an empty profile, and enrollment() lands on onboarding', async () => {
+  const who = await newcomer('  Mixed.Case@Example.COM ');
+  const code = await invite('Mia Costa');
+  assert.deepEqual(await redeem(who, code), { ok: true, name: 'Mia Costa' });
+  const row = (await db.query('select * from allowed_users where user_id = $1', [who])).rows[0];
+  assert.equal(row?.name, 'Mia Costa');
+  assert.match(String(row?.id), /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
+  assert.equal(row?.email, 'mixed.case@example.com');
+  assert.equal(row?.removed_at, null);
+  assert.equal(Number((await db.query('select count(*) as n from preferences where user_id = $1', [who])).rows[0]?.n), 1);
+  const state = await asUser(db, who, async (c) => (await c.query('select public.enrollment() as r')).rows[0]?.r);
+  assert.equal(state.state, 'needs_preferences');
+  const stored = (await db.query('select code_hash, used_by, used_at from invites where code_hash = $1', [hashOf(code)])).rows[0];
+  assert.equal(stored?.used_by, who);
+  assert.ok(stored?.used_at);
+  assert.ok(!JSON.stringify((await db.query('select * from invites')).rows).includes(code), 'the code itself is never stored');
+});
+
+test('a code works once: the second person gets invalid_code and the failure is counted', async () => {
+  const code = await invite();
+  const first = await newcomer();
+  const second = await newcomer();
+  assert.equal((await redeem(first, code)).ok, true);
+  assert.deepEqual(await redeem(second, code), { ok: false, error: 'invalid_code' });
+  assert.equal(await attempts(second), 1);
+  assert.equal(await attempts(first), 0);
+  assert.equal(Number((await db.query('select count(*) as n from allowed_users where user_id = $1', [second])).rows[0]?.n), 0);
+});
+
+test('two calls back to back with one code: exactly one wins', async () => {
+  const code = await invite('Twin');
+  const [a, b] = [await newcomer(), await newcomer()];
+  const results = await Promise.all([redeem(a, code), redeem(b, code)]);
+  assert.equal(results.filter((r) => r.ok).length, 1);
+  assert.equal(results.filter((r) => r.error === 'invalid_code').length, 1);
+});
+
+test('an expired, a revoked and an unknown code are all invalid_code, and nothing is consumed or created', async () => {
+  for (const code of [await invite('Old', { expiresInMs: -1000 }), await invite('Revoked', { revoked: true }), 'f'.repeat(32), 'not a code', '', null]) {
+    const who = await newcomer(); // one person per guess: the per-person limit is another test
+    assert.deepEqual(await redeem(who, code), { ok: false, error: 'invalid_code' }, String(code));
+    assert.equal(Number((await db.query('select count(*) as n from allowed_users where user_id = $1', [who])).rows[0]?.n), 0);
+  }
+  assert.equal(Number((await db.query('select count(*) as n from invites where used_at is not null and name in ($1, $2)', ['Old', 'Revoked'])).rows[0]?.n), 0);
+});
+
+test('the code may be typed with spaces, dashes and capitals', async () => {
+  const code = await invite('Typed');
+  const grouped =
+    code
+      .toUpperCase()
+      .match(/.{1,4}/g)
+      ?.join('-') ?? '';
+  assert.equal((await redeem(await newcomer(), ` ${grouped} `)).ok, true);
+});
+
+test('five failed attempts in an hour lock that person out, even for a correct code; another person is not affected', async () => {
+  const guesser = await newcomer();
+  for (let i = 0; i < 5; i++) assert.equal((await redeem(guesser, 'e'.repeat(32))).error, 'invalid_code');
+  const good = await invite('Locked');
+  assert.deepEqual(await redeem(guesser, good), { ok: false, error: 'too_many_attempts' });
+  assert.equal(await attempts(guesser), 5, 'a refused call is not counted again');
+  assert.equal((await redeem(await newcomer(), good)).ok, true, 'someone else may use that code');
+  // an attempt older than an hour no longer counts
+  await db.query("update invite_attempts set at = '2000-01-01T00:00:00.000Z' where user_id = $1", [guesser]);
+  assert.equal((await redeem(guesser, await invite('Later'))).ok, true);
+});
+
+test('the limit counts the normalised address too: throwaway accounts on one mailbox share the budget', async () => {
+  // plus tags, dots and googlemail.com are the same mailbox as far as Gmail is concerned
+  const variants = ['a.b.c@gmail.com', 'abc+1@gmail.com', 'ab.c+x@googlemail.com', 'A.BC+2@GMAIL.com', 'abc@gmail.com'];
+  for (const v of variants) {
+    const who = await newcomer(v);
+    assert.equal((await redeem(who, 'e'.repeat(32))).error, 'invalid_code', v);
+  }
+  const sixth = await newcomer('a.bc+late@gmail.com');
+  const good = await invite('Mailbox');
+  assert.deepEqual(await redeem(sixth, good), { ok: false, error: 'too_many_attempts' }, 'a sixth account on the same mailbox is refused, even with a correct code');
+  assert.equal(await attempts(sixth), 0, 'a refused call is not counted again');
+  // another mailbox is not affected
+  assert.equal((await redeem(await newcomer('other@gmail.com'), good)).ok, true);
+});
+
+test('plus tags are removed for every domain, dots only for Gmail; the key is stored lower case', async () => {
+  const keys = (await db.query("select public.normalise_email(a) as k from unnest(array[' Mia.Costa+x@Example.com ', 'mia.costa@example.com', 'M.i.a@googlemail.com', 'weird']) a")).rows.map(
+    (r) => r.k,
+  );
+  assert.deepEqual(keys, ['mia.costa@example.com', 'mia.costa@example.com', 'mia@gmail.com', 'weird']);
+  // dotted example.com addresses are different people
+  const a = await newcomer('x.y@example.org');
+  await redeem(a, 'e'.repeat(32));
+  const b = await newcomer('xy@example.org');
+  assert.equal((await redeem(b, 'e'.repeat(32))).error, 'invalid_code');
+  assert.equal(Number((await db.query("select count(*) as n from invite_attempts where email_key = 'x.y@example.org'")).rows[0]?.n), 1);
+});
+
+test('the all-people count is alert-only: 500 failures an hour never refuse anyone, and a correct code still works', async () => {
+  const d = await makeRlsDb();
+  try {
+    await addAuthUser(d, { id: uid(900), email: 'late@example.com' });
+    await d.query("insert into invite_attempts (user_id, email_key) select gen_random_uuid(), 'x' || g || '@example.com' from generate_series(1, 600) g");
+    const code = 'c'.repeat(32);
+    await d.query('insert into invites (code_hash, name, expires_at) values ($1, $2, $3)', [hashOf(code), 'X', new Date(Date.now() + 60000).toISOString()]);
+    const r = await asUser(d, uid(900), async (c) => (await c.query('select public.redeem_invite($1) as r', [code])).rows[0]?.r);
+    assert.equal(r.ok, true);
+    const wrong = await asUser(d, uid(900), async (c) => (await c.query('select public.redeem_invite($1) as r', ['0'.repeat(32)])).rows[0]?.r);
+    assert.notEqual(wrong.error, 'try_later');
+    const src = (await d.query("select prosrc from pg_proc where proname = 'redeem_invite'")).rows[0]?.prosrc as string;
+    assert.ok(!src.includes('try_later'), 'no global refusal');
+    assert.match(src, /raise warning/);
+  } finally {
+    await d.close();
+  }
+});
+
+test('two invites with the same name make two rows with distinct ids', async () => {
+  const people = [await newcomer(), await newcomer()];
+  for (const who of people) {
+    const r = await redeem(who, await invite('Ana Silva'));
+    assert.deepEqual(r, { ok: true, name: 'Ana Silva' });
+  }
+  const rows = (await db.query('select id, user_id from allowed_users where name = $1 and user_id = any($2::uuid[])', ['Ana Silva', people])).rows;
+  assert.equal(rows.length, 2);
+  assert.notEqual(rows[0]?.id, rows[1]?.id);
+});
+
+test('an existing row for the person or their address is answered without a change: already_enrolled, removed', async () => {
+  const code = await invite('Nope');
+  const enrolled = await person(db, 40, { email: 'enrolled@example.com' });
+  assert.deepEqual(await redeem(enrolled, code), { ok: false, error: 'already_enrolled' });
+  const removed = await person(db, 41, { email: 'removed@example.com', removed: true });
+  assert.deepEqual(await redeem(removed, code), { ok: false, error: 'removed' });
+  // a row waiting for this address, not yet bound
+  const pending = await newcomer('pending@example.com');
+  await db.query("insert into allowed_users (name, email) values ('Pend', 'Pending@Example.com')");
+  assert.deepEqual(await redeem(pending, code), { ok: false, error: 'already_enrolled' });
+  assert.equal((await db.query("select user_id from allowed_users where name = 'Pend'")).rows[0]?.user_id, null, 'not bound by a redeem');
+  assert.equal(Number((await db.query('select count(*) as n from invites where code_hash = $1 and used_at is null', [hashOf(code)])).rows[0]?.n), 1, 'the code is still there');
+  assert.equal(await attempts(enrolled), 0);
+});
+
+test('an unconfirmed address, or a provider that is not google or email, cannot redeem and consumes nothing', async () => {
+  const code = await invite('Unconfirmed');
+  assert.deepEqual(await redeem(await newcomer(undefined, { confirmed: false }), code), { ok: false, error: 'email_not_verified' });
+  assert.deepEqual(await redeem(await newcomer(undefined, { provider: 'github' }), code), { ok: false, error: 'email_not_verified' });
+  assert.equal((await redeem(await newcomer(), code)).ok, true, 'the code is intact');
+});
+
+test('after redeeming, enrollment() keeps the person and a second redeem says already_enrolled', async () => {
+  const who = await newcomer();
+  assert.equal((await redeem(who, await invite('Once'))).ok, true);
+  assert.deepEqual(await redeem(who, await invite('Twice')), { ok: false, error: 'already_enrolled' });
+});
+
+test('RLS: no table grant on invites or invite_attempts, anon cannot call, no subject is refused, and an unknown subject is refused', async () => {
+  for (const t of ['invites', 'invite_attempts']) {
+    await assert.rejects(
+      asUser(db, uid(1), (c) => c.query(`select * from ${t}`)),
+      /permission denied/,
+    );
+    await assert.rejects(
+      asAnon(db, (c) => c.query(`select * from ${t}`)),
+      /permission denied/,
+    );
+    await assert.rejects(
+      asUser(db, uid(1), (c) => c.query(`insert into ${t} default values`)),
+      /permission denied/,
+    );
+  }
+  await assert.rejects(
+    asAnon(db, (c) => c.query("select public.redeem_invite('x')")),
+    /permission denied for function/,
+  );
+  await assert.rejects(
+    asNobody(db, (c) => c.query("select public.redeem_invite('x')")),
+    /not signed in/,
+  );
+  await assert.rejects(redeem(uid(9999), 'x'), /not signed in/);
+});
+
+test('deleting the account removes the redeemed invite and the attempts, by id and by address', async () => {
+  const who = await newcomer('gone.person@gmail.com');
+  await redeem(who, 'd'.repeat(32));
+  const other = await newcomer('goneperson+x@gmail.com'); // a second account on the same mailbox
+  await redeem(other, 'd'.repeat(32));
+  const code = await invite('Leaving');
+  assert.equal((await redeem(who, code)).ok, true);
+  await asUser(db, who, (c) => c.query('select public.delete_my_account()'));
+  assert.equal(Number((await db.query('select count(*) as n from invites where code_hash = $1', [hashOf(code)])).rows[0]?.n), 0, 'the invite, with the name the owner typed, is gone');
+  assert.equal(await attempts(who), 0);
+  assert.equal(await attempts(other), 0, 'the same mailbox under another account is cleared too');
+});

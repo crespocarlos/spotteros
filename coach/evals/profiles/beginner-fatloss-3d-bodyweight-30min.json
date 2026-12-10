@@ -1,0 +1,17 @@
+{
+  "name": "beginner-fatloss-3d-bodyweight-30min",
+  "description": "Beginner, fat loss, three days, bodyweight only, 30-minute sessions.",
+  "profile": {
+    "experience": "beginner",
+    "goal": "fat_loss",
+    "days_min": 3,
+    "days_max": 3,
+    "session_minutes": 30,
+    "equipment": ["floor_mat", "no_equipment"],
+    "avoid_equipment": [],
+    "injuries": []
+  },
+  "phase": "volume",
+  "blockNumber": 1,
+  "priorBlocks": 0
+}

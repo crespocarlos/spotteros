@@ -1,0 +1,25 @@
+{
+  "name": "ratings-likes-dislikes-3d",
+  "description": "Intermediate hypertrophy, three days, a mid-size gym, a variation block after two others: dislikes on exercises the planner would choose (one in a slot with only recent options left), likes on a fresh row and curl, and a like on a recently used core exercise that rotation must still move.",
+  "profile": {
+    "experience": "intermediate",
+    "goal": "hypertrophy",
+    "days_min": 3,
+    "days_max": 3,
+    "session_minutes": 60,
+    "equipment": ["dumbbells", "barbell", "adjustable_bench", "cable_system", "leg_press", "leg_curl", "floor_mat", "pulldown_machine", "machine_row", "smith_machine", "lateral_raise_machine"],
+    "avoid_equipment": [],
+    "injuries": []
+  },
+  "phase": "variation",
+  "blockNumber": 3,
+  "priorBlocks": 2,
+  "ratings": {
+    "incline-barbell-bench-press": -1,
+    "dumbbell-curl": -1,
+    "goblet-squat": -1,
+    "spider-curl": 1,
+    "chest-supported-dumbbell-row": 1,
+    "dead-bug": 1
+  }
+}

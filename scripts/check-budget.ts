@@ -1,0 +1,136 @@
+#!/usr/bin/env node
+/**
+ * Fails when the built frontend grows past its budget.
+ *
+ *   node scripts/check-budget.ts [dist-dir]      (default: frontend/dist, after `npm run build -w frontend`)
+ *
+ * - Initial JavaScript: the entry HTML's module script plus its modulepreloads, gzipped, at most 90 kB.
+ * - Precache: the real total on disk (uncompressed) of every file the generated `sw.js` precaches
+ *   (the code, the manifest and the `includeAssets` icons; the lazy `StatsBody-*.js` chunk and the large
+ *   manifest icons are not in it), at most 400 KiB. A listed file that is missing is an error.
+ * - Offline shell: `index.html`, the entry script, its modulepreloads and its stylesheets must all be in
+ *   that precache (the app opens and shows the saved block with no network, Today included); the lazy
+ *   chunks (`frontend/lazy-chunks.json`, read by `vite.config.ts`) are cached when first used instead.
+ * - Classified chunks: every `assets/*.js` is either in the precache or named in `lazy-chunks.json`; a new shared
+ *   chunk that is neither would be cached by accident or never, so it fails here.
+ */
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { gzipSync } from 'node:zlib';
+import lazyChunkNames from '../frontend/lazy-chunks.json' with { type: 'json' };
+
+export const MAX_INITIAL_GZIP_BYTES = 90 * 1000;
+export const MAX_PRECACHE_BYTES = 400 * 1024;
+
+/** Paths (relative to the site root, no leading slash) of the entry script and its modulepreloads. */
+export function initialScriptPaths(html: string): string[] {
+  const paths: string[] = [];
+  const tags = html.match(/<(?:script|link)\b[^>]*>/gi) ?? [];
+  for (const tag of tags) {
+    const isScript = /^<script\b/i.test(tag) && /\btype=["']module["']/i.test(tag);
+    const isPreload = /^<link\b/i.test(tag) && /\brel=["']modulepreload["']/i.test(tag);
+    if (!isScript && !isPreload) continue;
+    const ref = tag.match(/\b(?:src|href)=["']([^"']+)["']/i)?.[1];
+    if (ref) paths.push(ref.replace(/^\/+/, ''));
+  }
+  return [...new Set(paths)];
+}
+
+/** What the app needs to open offline: the page, the entry and vendor scripts, the stylesheets. */
+export function shellPaths(html: string): string[] {
+  const sheets = (html.match(/<link\b[^>]*>/gi) ?? [])
+    .filter((tag) => /\brel=["']stylesheet["']/i.test(tag))
+    .map((tag) => tag.match(/\bhref=["']([^"']+)["']/i)?.[1])
+    .filter((ref): ref is string => ref !== undefined)
+    .map((ref) => ref.replace(/^\/+/, ''));
+  return [...new Set(['index.html', ...initialScriptPaths(html), ...sheets])];
+}
+
+/** The `url` of every entry in the `precacheAndRoute([...])` manifest of a generated service worker. */
+export function precacheUrls(sw: string): string[] {
+  const start = sw.indexOf('precacheAndRoute(');
+  if (start === -1) throw new Error('no precacheAndRoute manifest found in sw.js');
+  const urls: string[] = [];
+  for (const m of sw.slice(start).matchAll(/\burl:\s*"([^"]+)"/g)) urls.push((m[1] ?? '').replace(/^\/+/, ''));
+  if (urls.length === 0) throw new Error('the precache manifest in sw.js lists no file');
+  return [...new Set(urls)];
+}
+
+export function gzipBytes(content: Uint8Array): number {
+  return gzipSync(content).length;
+}
+
+export interface Measurement {
+  initialGzipBytes: number;
+  initialFiles: string[];
+  precacheBytes: number;
+  precacheFiles: number;
+  /** Shell files the service worker does not precache; empty when the app can open offline. */
+  missingFromPrecache: string[];
+  /** Built scripts that are neither precached nor a listed lazy chunk. */
+  unclassifiedChunks: string[];
+}
+
+/** Whether `assets/Name-hash.js` is one of the lazy chunks. */
+export const isLazyChunk = (rel: string, names: readonly string[] = lazyChunkNames): boolean => names.some((name) => rel.startsWith(`assets/${name}-`));
+
+/** The `assets/*.js` files of a build that the precache does not hold and no lazy name covers. */
+export function unclassified(scripts: readonly string[], precached: readonly string[], names: readonly string[] = lazyChunkNames): string[] {
+  return scripts.filter((rel) => !precached.includes(rel) && !isLazyChunk(rel, names));
+}
+
+/** The `count` largest files of the precache with their sizes in bytes, biggest first (what to cut first). */
+export function largestPrecached(dist: string, count = 5): { file: string; bytes: number }[] {
+  const urls = precacheUrls(readFileSync(join(dist, 'sw.js'), 'utf8'));
+  return urls
+    .map((file) => ({ file, bytes: readFileSync(join(dist, file)).length }))
+    .sort((a, b) => b.bytes - a.bytes || a.file.localeCompare(b.file))
+    .slice(0, count);
+}
+
+export function measure(dist: string): Measurement {
+  const read = (rel: string): Buffer => {
+    const file = join(dist, rel);
+    if (!existsSync(file)) throw new Error(`${rel} is listed but missing from ${dist}`);
+    return readFileSync(file);
+  };
+  const initialFiles = initialScriptPaths(read('index.html').toString('utf8'));
+  if (initialFiles.length === 0) throw new Error('index.html has no module script');
+  const initialGzipBytes = initialFiles.reduce((sum, rel) => sum + gzipBytes(read(rel)), 0);
+  const urls = precacheUrls(read('sw.js').toString('utf8'));
+  const precacheBytes = urls.reduce((sum, rel) => sum + read(rel).length, 0);
+  const missingFromPrecache = shellPaths(read('index.html').toString('utf8')).filter((rel) => !urls.includes(rel));
+  const assets = join(dist, 'assets');
+  const scripts = existsSync(assets)
+    ? readdirSync(assets)
+        .filter((f) => f.endsWith('.js'))
+        .map((f) => `assets/${f}`)
+    : [];
+  return { initialGzipBytes, initialFiles, precacheBytes, precacheFiles: urls.length, missingFromPrecache, unclassifiedChunks: unclassified(scripts, urls) };
+}
+
+/** The budget failures for a measurement, empty when it is within budget. */
+export function violations(m: Measurement): string[] {
+  const out: string[] = [];
+  if (m.initialGzipBytes > MAX_INITIAL_GZIP_BYTES) out.push(`initial JS ${(m.initialGzipBytes / 1000).toFixed(2)} kB gzip is over ${MAX_INITIAL_GZIP_BYTES / 1000} kB`);
+  if (m.precacheBytes > MAX_PRECACHE_BYTES) out.push(`precache ${(m.precacheBytes / 1024).toFixed(2)} KiB is over ${MAX_PRECACHE_BYTES / 1024} KiB`);
+  if (m.missingFromPrecache.length > 0) out.push(`not precached, so the app cannot open offline: ${m.missingFromPrecache.join(', ')}`);
+  if (m.unclassifiedChunks.length > 0) out.push(`chunks neither precached nor listed in frontend/lazy-chunks.json: ${m.unclassifiedChunks.join(', ')}`);
+  return out;
+}
+
+function main(): void {
+  const dist = process.argv[2] ?? join(import.meta.dirname, '..', 'frontend', 'dist');
+  const m = measure(dist);
+  console.log(`initial JS (gzip): ${(m.initialGzipBytes / 1000).toFixed(2)} kB of ${MAX_INITIAL_GZIP_BYTES / 1000} kB (${m.initialFiles.join(', ')})`);
+  console.log(`precache: ${(m.precacheBytes / 1024).toFixed(2)} KiB of ${MAX_PRECACHE_BYTES / 1024} KiB (${m.precacheFiles} files)`);
+  console.log('largest precached files:');
+  for (const { file, bytes } of largestPrecached(dist)) console.log(`  ${(bytes / 1024).toFixed(2).padStart(8)} KiB  ${file}`);
+  const failed = violations(m);
+  if (failed.length > 0) {
+    console.error(`budget exceeded:\n  ${failed.join('\n  ')}`);
+    process.exit(1);
+  }
+}
+
+if (import.meta.main) main();

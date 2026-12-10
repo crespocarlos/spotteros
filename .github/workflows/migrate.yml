@@ -1,0 +1,53 @@
+name: Migrate Database
+
+# Applies the pending migrations in db/migrations to the production database, early and on purpose:
+# the Netlify production build runs the same `npm run migrate` before it builds the frontend, so this
+# workflow is for the cases where you want the schema ahead of the deploy (a risky migration you want to
+# watch, or a build that failed at the migrate step). It is idempotent: a migration already applied is
+# skipped, so running it and then letting Netlify build is safe. docs/runbooks/migrations.md has the order of
+# operations (expand, deploy, contract in a later release).
+#
+# The secrets belong to the GitHub environment named `production` (Settings, Environments), with required
+# reviewers, so a run waits for an approval before it can read them:
+#   DATABASE_URL_DIRECT   the SESSION pooler URL (aws-0-<region>.pooler.supabase.com:5432); the
+#                         db.<ref>.supabase.co host is IPv6-only and a runner cannot reach it
+#   DATABASE_CA           optional: the Supabase CA (PEM, `\n` for a newline); set, the certificate is verified
+
+# Runs only from `main`: the job below is skipped on any other ref, so an unreviewed branch can never apply its
+# migrations (and its npm lockfile) with the production secret. There is deliberately no `ref` input.
+on:
+  workflow_dispatch:
+
+# One run at a time, and never cancelled halfway: the runner holds an advisory lock per migration anyway.
+concurrency:
+  group: migrate-database
+  cancel-in-progress: false
+
+jobs:
+  migrate:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: production
+
+    permissions:
+      contents: read
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+
+      # `pg` is the one dependency the runner needs; the husky `prepare` script has nothing to do here.
+      - name: Install dependencies
+        run: npm ci --ignore-scripts
+
+      - name: Apply the pending migrations
+        env:
+          DATABASE_URL_DIRECT: ${{ secrets.DATABASE_URL_DIRECT }}
+          DATABASE_CA: ${{ secrets.DATABASE_CA }} # optional; empty behaves like unset
+        run: node db/migrate.ts

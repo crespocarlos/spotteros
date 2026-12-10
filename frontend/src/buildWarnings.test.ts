@@ -1,0 +1,23 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { launchWarnings } from '../build-warnings.ts'
+
+test('a build without a support address warns loudly and says where to set it', () => {
+  for (const env of [
+    {},
+    { VITE_SUPPORT_EMAIL: '' },
+    { VITE_SUPPORT_EMAIL: '  ' },
+    { VITE_SUPPORT_EMAIL: 'not an address' },
+    { VITE_SUPPORT_EMAIL: 'a@b.c?cc=x@y.z' },
+  ]) {
+    const lines = launchWarnings(env)
+    assert.ok(lines.length >= 2 && lines.every((l) => l.startsWith('!!!')), JSON.stringify(env))
+    assert.ok(
+      lines.join('\n').includes('VITE_SUPPORT_EMAIL') && lines.join('\n').includes('launch.md'),
+    )
+  }
+})
+
+test('a build with a support address says nothing', () => {
+  assert.deepEqual(launchWarnings({ VITE_SUPPORT_EMAIL: 'help@example.org' }), [])
+})

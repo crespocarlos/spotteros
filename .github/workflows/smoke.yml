@@ -1,0 +1,136 @@
+name: Smoke Check
+
+# Scheduled runs are off until the repository variable ENABLE_SCHEDULED is 'true' (Settings, Secrets and
+# variables, Actions, Variables). A fork or template copy has no secrets, so a daily run would fail and open
+# an issue. Every job carries the gate; manual runs (workflow_dispatch, repository_dispatch) need no variable.
+
+# Asks the live Supabase project, with only its public URL and anon key, whether the Data API still refuses
+# `anon` for every table and function and whether the JWKS has a key (scripts/smoke.ts).
+# PLAINLY: this is a DAILY check (06:15 UTC) and a manual one. Nothing runs it after a deploy by itself: a
+# `repository_dispatch` with event type `deploy` would, but a Netlify deploy hook cannot send one (it cannot set
+# GitHub's authorization header), and no workflow here wires it. So a leak shipped at 09:00 shows up the next
+# morning; run it by hand (Actions, Smoke Check) after every deploy that touched the database. To wire the
+# dispatch: `gh api repos/<owner>/<repo>/dispatches -f event_type=deploy` from something that holds a token.
+# A second job, `backup-check`, runs weekly (Mondays 06:20 UTC) and opens an issue when the newest
+# cebola-backup-* artifact (backup.yml) is older than 10 days or missing.
+# Secrets (repository): VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY, the same values Netlify builds with.
+# The anon key is public by design; the checks read and refuse, they write nothing.
+
+on:
+  schedule:
+    - cron: "15 6 * * *" # daily at 06:15 UTC
+    - cron: "20 6 * * 1" # Mondays at 06:20 UTC: the backup freshness check only
+  workflow_dispatch:
+  repository_dispatch:
+    types: [deploy]
+
+# Never cancel a running check for a newer trigger: a half-finished run could leave the issue state wrong.
+concurrency:
+  group: smoke
+  cancel-in-progress: false
+
+jobs:
+  smoke:
+    if: (github.event_name != 'schedule' || vars.ENABLE_SCHEDULED == 'true') && github.event.schedule != '20 6 * * 1'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    # `issues: write` opens or updates one issue when a check fails; `contents: read` is the checkout.
+    permissions:
+      contents: read
+      issues: write
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+
+      # Node only: the script reads db/migrations and db/tests/inventory-lib.ts as plain files, so no `npm ci`.
+      - name: Run the smoke checks
+        id: smoke
+        continue-on-error: true
+        env:
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+        shell: bash # `-eo pipefail`: the script's exit code survives the pipe to tee
+        run: node scripts/smoke.ts | tee "$RUNNER_TEMP/smoke.txt"
+
+      - name: Open or update the issue when a check failed
+        if: steps.smoke.outcome == 'failure'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh label create smoke --description "The post-deploy smoke check failed" --color D93F0B 2>/dev/null || true
+          # The report holds only check names and HTTP statuses (scripts/smoke.ts); the fence is longer than any backtick run in it.
+          fence='```'
+          {
+            printf 'The smoke check failed (run %s/%s/actions/runs/%s).\n\n' "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID"
+            printf '%s\n' "$fence"
+            grep -E '^(FAIL|[0-9]+ of [0-9]+)|^smoke:|needs VITE' "$RUNNER_TEMP/smoke.txt" || echo "the script did not run (see the log)"
+            printf '%s\n\n' "$fence"
+            printf 'A table or function answered `anon` with 200 means a grant or policy leaked: docs/runbooks/smoke.md says what to do first.\n'
+          } > "$RUNNER_TEMP/smoke-issue.md"
+          existing="$(gh issue list --label smoke --state open --json number --jq '.[0].number // empty')"
+          if [ -n "$existing" ]; then
+            gh issue edit "$existing" --body-file "$RUNNER_TEMP/smoke-issue.md"
+          else
+            gh issue create --label smoke --title "Smoke check failed" --body-file "$RUNNER_TEMP/smoke-issue.md"
+          fi
+
+      - name: Close the issue when the checks pass again
+        if: steps.smoke.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          existing="$(gh issue list --label smoke --state open --json number --jq '.[0].number // empty')"
+          if [ -n "$existing" ]; then
+            gh issue close "$existing" --comment "Every smoke check passes again."
+          fi
+
+      - name: Fail the run when a check failed
+        if: steps.smoke.outcome == 'failure'
+        run: exit 1
+
+  backup-check:
+    if: (github.event_name != 'schedule' || vars.ENABLE_SCHEDULED == 'true') && (github.event.schedule == '20 6 * * 1' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    # `actions: read` lists the artifacts; `issues: write` opens the issue. Scheduled workflows are switched off
+    # after 60 days without repository activity, which stops this check too.
+    permissions:
+      actions: read
+      issues: write
+
+    steps:
+      - name: Fail and open an issue when the newest backup is older than 10 days
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          newest="$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?per_page=100" --jq '[.artifacts[] | select((.name | startswith("cebola-backup-")) and (.expired | not))] | sort_by(.created_at) | last | .created_at // empty')"
+          age_days=999
+          if [ -n "$newest" ]; then
+            age_days="$(( ( $(date -u +%s) - $(date -u -d "$newest" +%s) ) / 86400 ))"
+          fi
+          echo "newest cebola-backup artifact: ${newest:-none} ($age_days days)"
+          if [ "$age_days" -le 10 ]; then
+            existing="$(gh issue list --label backup --state open --json number --jq '.[0].number // empty')"
+            if [ -n "$existing" ]; then gh issue close "$existing" --comment "A recent backup exists again."; fi
+            exit 0
+          fi
+          gh label create backup --description "The weekly database backup failed or is stale" --color D93F0B 2>/dev/null || true
+          printf 'No cebola-backup-* artifact newer than 10 days exists (newest: %s). The weekly Backup Database run may have failed, been disabled (GitHub switches scheduled workflows off after 60 days without repository activity) or lost its secrets. See docs/runbooks/restore.md.\n' "${newest:-none}" > "$RUNNER_TEMP/backup-stale.md"
+          existing="$(gh issue list --label backup --state open --json number --jq '.[0].number // empty')"
+          if [ -n "$existing" ]; then
+            gh issue comment "$existing" --body-file "$RUNNER_TEMP/backup-stale.md"
+          else
+            gh issue create --label backup --title "The database backup is stale" --body-file "$RUNNER_TEMP/backup-stale.md"
+          fi
+          exit 1

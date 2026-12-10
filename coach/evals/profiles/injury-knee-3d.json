@@ -1,0 +1,17 @@
+{
+  "name": "injury-knee-3d",
+  "description": "Beginner general fitness, three days, gym, knee injury.",
+  "profile": {
+    "experience": "beginner",
+    "goal": "general_fitness",
+    "days_min": 3,
+    "days_max": 3,
+    "session_minutes": 60,
+    "equipment": ["@all"],
+    "avoid_equipment": [],
+    "injuries": ["knee"]
+  },
+  "phase": "volume",
+  "blockNumber": 1,
+  "priorBlocks": 0
+}

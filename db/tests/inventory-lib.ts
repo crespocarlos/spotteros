@@ -1,0 +1,212 @@
+/**
+ * The access inventory: reads the catalogs (pg_class, pg_policies, pg_proc, has_*_privilege,
+ * information_schema) and returns a list of problems, so a migration that forgets RLS on a table,
+ * leaves a function open to anon, or widens a grant fails a test without anyone listing it.
+ *
+ * `EXPECTED` is the contract the migrations in db/migrations/ implement. Changing it is a
+ * deliberate act: the diff of this file is the diff of what the Data API can do.
+ */
+
+import type { Row, ScratchDb } from '../testing/scratch.ts';
+
+const EXPECTED: {
+  policies: string[];
+  columns: Record<string, Record<string, '*' | string[]>>;
+  tableGrants: string[];
+  authenticatedFunctions: string[];
+} = {
+  // every policy that may exist: "table:command", all for the role `authenticated` and no other
+  policies: [
+    'exercise_exclusions:SELECT',
+    'exercise_feedback:SELECT',
+    'exercise_guidance:SELECT',
+    'preferences:SELECT',
+    'schedule_swaps:SELECT',
+    'schedules:SELECT',
+    'session_sets:INSERT',
+    'session_sets:SELECT',
+    'sessions:INSERT',
+    'sessions:SELECT',
+    'sessions:UPDATE',
+  ],
+  // table -> column-level privileges `authenticated` holds (has_column_privilege, so a table-level
+  // grant counts for every column). Everything not listed is none.
+  columns: {
+    exercise_exclusions: { select: '*' },
+    exercise_feedback: { select: '*' },
+    exercise_guidance: { select: '*' },
+    schedule_swaps: { select: '*' },
+    sessions: { select: '*', insert: '*', update: ['effort'] },
+    session_sets: { select: '*', insert: '*' },
+    schedules: { select: '*' },
+    preferences: { select: '*' },
+  },
+  // table-level grants for `authenticated` (information_schema.role_table_grants)
+  tableGrants: [
+    'exercise_exclusions:SELECT',
+    'exercise_feedback:SELECT',
+    'exercise_guidance:SELECT',
+    'preferences:SELECT',
+    'schedule_swaps:SELECT',
+    'schedules:SELECT',
+    'session_sets:INSERT',
+    'session_sets:SELECT',
+    'sessions:INSERT',
+    'sessions:SELECT',
+  ],
+  // functions in public that `authenticated` may EXECUTE
+  authenticatedFunctions: [
+    'accept_terms(text)',
+    'admin_activity()',
+    'admin_create_invite(text, integer)',
+    'admin_errors(integer)',
+    'admin_invites()',
+    'admin_people()',
+    'admin_remove_person(uuid, boolean)',
+    'admin_revoke_invite(bigint)',
+    'delete_my_account()',
+    'enrollment()',
+    'exclude_exercise(text)',
+    'export_my_data()',
+    'include_exercise(text)',
+    'is_admin()',
+    'is_enrolled()',
+    'last_sets(text[])',
+    'log_session(jsonb)',
+    'rate_exercise(text, integer, jsonb, text)',
+    'redeem_invite(text)',
+    'report_error(jsonb)',
+    'save_profile(text, jsonb)',
+    'set_timezone(text)',
+    'swap_exercise(bigint, integer, integer, text)',
+    'unswap_exercise(bigint, integer, integer)',
+  ],
+};
+
+const sig = (r: Row): string => `${r.name}(${r.args})`;
+
+async function inventoryProblems(db: ScratchDb): Promise<string[]> {
+  const problems: string[] = [];
+  const q = async (sql: string, params?: unknown[]): Promise<Row[]> => (await db.query(sql, params)).rows;
+
+  const q1 = async (sql: string, params?: unknown[]): Promise<Row> => {
+    const [row] = await q(sql, params);
+    if (!row) throw new Error(`no row: ${sql}`);
+    return row;
+  };
+
+  // --- tables: RLS on, every one ---
+  const tables = await q(
+    `select c.relname, c.relrowsecurity, c.relkind from pg_class c join pg_namespace n on n.oid = c.relnamespace
+      where n.nspname = 'public' and c.relkind in ('r', 'p', 'v', 'm', 'f') order by 1`,
+  );
+  for (const t of tables) {
+    if (t.relkind === 'v' || t.relkind === 'm' || t.relkind === 'f') {
+      // A view runs with its owner's rights unless it says otherwise: not allowed without security_invoker.
+      const opts = (await q("select reloptions from pg_class where relname = $1 and relnamespace = 'public'::regnamespace", [t.relname]))[0]?.reloptions ?? [];
+      if (!(t.relkind === 'v' && opts.includes('security_invoker=true'))) problems.push(`${t.relname}: a ${t.relkind} in public without security_invoker`);
+      continue;
+    }
+    if (!t.relrowsecurity) problems.push(`${t.relname}: row-level security is off`);
+  }
+  const tableNames = tables.filter((t) => t.relkind === 'r' || t.relkind === 'p').map((t) => t.relname);
+
+  // --- policies ---
+  const policies = await q("select tablename, policyname, cmd, roles from pg_policies where schemaname = 'public'");
+  for (const p of policies) {
+    if (!(p.roles.length === 1 && p.roles[0] === 'authenticated')) {
+      problems.push(`policy ${p.policyname} on ${p.tablename} is for roles {${p.roles}}, not only authenticated`);
+    }
+  }
+  const have = policies.map((p) => `${p.tablename}:${p.cmd}`).sort();
+  for (const want of EXPECTED.policies) if (!have.includes(want)) problems.push(`missing policy ${want}`);
+  for (const got of have) if (!EXPECTED.policies.includes(got)) problems.push(`unexpected policy ${got}`);
+
+  // --- anon: nothing ---
+  for (const g of await q(`select table_name, privilege_type from information_schema.role_table_grants where grantee in ('anon', 'PUBLIC') and table_schema = 'public'`)) {
+    problems.push(`anon/public holds ${g.privilege_type} on ${g.table_name}`);
+  }
+  for (const t of tableNames) {
+    for (const priv of ['select', 'insert', 'update', 'delete', 'truncate', 'references', 'trigger']) {
+      const { ok } = await q1("select has_table_privilege('anon', $1, $2) as ok", [`public.${t}`, priv]);
+      if (ok) problems.push(`anon can ${priv} ${t}`);
+    }
+    for (const col of await q('select attname from pg_attribute where attrelid = $1::regclass and attnum > 0 and not attisdropped', [`public.${t}`])) {
+      for (const priv of ['select', 'insert', 'update', 'references']) {
+        const { ok } = await q1("select has_column_privilege('anon', $1, $2, $3) as ok", [`public.${t}`, col.attname, priv]);
+        if (ok) problems.push(`anon can ${priv} ${t}.${col.attname}`);
+      }
+    }
+  }
+  const sequences = await q(`select c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind = 'S'`);
+  for (const s of sequences) {
+    for (const role of ['anon', 'authenticated']) {
+      for (const priv of ['usage', 'select', 'update']) {
+        const { ok } = await q1('select has_sequence_privilege($1, $2, $3) as ok', [role, `public.${s.relname}`, priv]);
+        if (ok) problems.push(`${role} can ${priv} sequence ${s.relname}`);
+      }
+    }
+  }
+  for (const role of ['anon', 'authenticated']) {
+    const { ok } = await q1("select has_schema_privilege($1, 'public', 'create') as ok", [role]);
+    if (ok) problems.push(`${role} can create objects in schema public`);
+  }
+
+  // --- authenticated: exactly the contract ---
+  const tg = (await q(`select table_name, privilege_type from information_schema.role_table_grants where grantee = 'authenticated' and table_schema = 'public'`))
+    .map((g) => `${g.table_name}:${g.privilege_type}`)
+    .sort();
+  for (const want of EXPECTED.tableGrants) if (!tg.includes(want)) problems.push(`authenticated lacks ${want}`);
+  for (const got of tg) if (!EXPECTED.tableGrants.includes(got)) problems.push(`authenticated holds unexpected ${got}`);
+  for (const t of tableNames) {
+    const want = EXPECTED.columns[t] ?? {};
+    const cols = (await q('select attname from pg_attribute where attrelid = $1::regclass and attnum > 0 and not attisdropped order by attnum', [`public.${t}`])).map((c) => c.attname);
+    for (const priv of ['select', 'insert', 'update', 'references']) {
+      const allowed = want[priv] === '*' ? cols : (want[priv] ?? []);
+      for (const col of cols) {
+        const { ok } = await q1("select has_column_privilege('authenticated', $1, $2, $3) as ok", [`public.${t}`, col, priv]);
+        if (ok !== allowed.includes(col)) problems.push(`authenticated ${ok ? 'can' : 'cannot'} ${priv} ${t}.${col}, expected the opposite`);
+      }
+    }
+    for (const priv of ['delete', 'truncate', 'trigger']) {
+      const { ok } = await q1("select has_table_privilege('authenticated', $1, $2) as ok", [`public.${t}`, priv]);
+      if (ok) problems.push(`authenticated can ${priv} ${t}`);
+    }
+  }
+
+  // --- functions ---
+  const fns = await q(
+    `select p.oid, p.proname as name, oidvectortypes(p.proargtypes) as args, p.prosecdef, p.proconfig, p.proacl,
+            p.prorettype = 'trigger'::regtype as is_trigger
+       from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' order by 2, 3`,
+  );
+  const callable = [];
+  for (const f of fns) {
+    const s = sig(f);
+    const cfg = (f.proconfig ?? []).join(' ');
+    if (!/search_path=("")?(,|$| )/.test(cfg) && !/search_path=""/.test(cfg) && !/search_path=\S/.test(cfg)) {
+      problems.push(`${s}: no fixed search_path${f.prosecdef ? ' (SECURITY DEFINER)' : ''}`);
+    }
+    if (f.prosecdef && !/search_path=""/.test(cfg)) problems.push(`${s}: SECURITY DEFINER without search_path = ''`);
+    // PUBLIC (grantee 0) must not hold EXECUTE, and a NULL ACL means the default, which is PUBLIC.
+    if (f.proacl === null) problems.push(`${s}: default privileges (EXECUTE for PUBLIC)`);
+    const { pub } = await q1(
+      "select exists (select 1 from aclexplode(coalesce(proacl, acldefault('f', proowner))) a where a.grantee = 0 and a.privilege_type = 'EXECUTE') as pub from pg_proc where oid = $1",
+      [f.oid],
+    );
+    if (pub) problems.push(`${s}: EXECUTE granted to PUBLIC`);
+    const { anon } = await q1("select has_function_privilege('anon', $1, 'execute') as anon", [f.oid]);
+    if (anon) problems.push(`${s}: anon can EXECUTE`);
+    const { auth } = await q1("select has_function_privilege('authenticated', $1, 'execute') as auth", [f.oid]);
+    if (auth) callable.push(s);
+  }
+  for (const r of await q(`select routine_name, grantee from information_schema.routine_privileges where routine_schema = 'public' and grantee in ('anon', 'PUBLIC')`)) {
+    problems.push(`${r.routine_name}: routine_privileges lists ${r.grantee}`);
+  }
+  for (const want of EXPECTED.authenticatedFunctions) if (!callable.includes(want)) problems.push(`authenticated cannot EXECUTE ${want}`);
+  for (const got of callable) if (!EXPECTED.authenticatedFunctions.includes(got)) problems.push(`authenticated can EXECUTE unexpected ${got}`);
+
+  return problems;
+}
+
+export { EXPECTED, inventoryProblems };
