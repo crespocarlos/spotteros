@@ -4,6 +4,8 @@ What changed, in plain words, newest first. **This file is for the owner**: frie
 
 ## Unreleased
 
+- A new guide, `docs/maintaining-a-downstream.md`: how a deployment takes template releases (generic changes go to the template first, deployment-only changes stay in `instance/`, how to check an update before merging).
+
 ## v0.2.0 (2026-12-10): a choice of model provider
 
 ### A choice of model provider
