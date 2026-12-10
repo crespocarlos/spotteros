@@ -2,14 +2,14 @@
 
 What the owner does, by situation. First launch: [launch.md](launch.md).
 
-Every command that writes (`migrate`, `coach:run`, the admin scripts, `pg_restore`) acts on the database named by `DATABASE_URL`. The repository `.env` is **production**. Read the host the script prints before you confirm. Set `CEBOLA_NO_DOTENV=1` to only look.
+Every command that writes (`migrate`, `coach:run`, the admin scripts, `pg_restore`) acts on the database named by `DATABASE_URL`. The `.env` you create holds your real, **production** values. Read the host the script prints before you confirm. Set `SPOTTER_NO_DOTENV=1` to only look.
 
 | When | Runbook |
 |---|---|
 | First time, before inviting anyone | [launch.md](launch.md) |
 | Invite, list or remove people without a terminal | [../admin.md](../admin.md) |
 | A friend wants in, a screen says "not on the list" or "deactivated", someone leaves or asks to be erased | [people.md](people.md) |
-| The monthly run opened an issue, or the model is down | [model-down.md](model-down.md) |
+| The block run opened an issue, or the model is down | [model-down.md](model-down.md) |
 | The app crashed for someone | [errors.md](errors.md) |
 | A migration is ready, or failed in the build | [migrations.md](migrations.md) |
 | Backups, or you need the data back | [restore.md](restore.md) |

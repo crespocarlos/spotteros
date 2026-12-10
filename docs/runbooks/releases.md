@@ -10,11 +10,11 @@ A release is a **tag on `main`** plus a GitHub release. [CHANGELOG.md](../../CHA
 - **Minor**: something people can see (a screen, a rule); a new config key; a new expand-only migration.
 - **Patch**: fixes and operations.
 
-Every change to `instance/spotter.config.schema.json`, to [the customization surface](../customization-surface.md) or to a migration gets its own CHANGELOG line under the release it ships in. The template stays `0.x` until the launch checklist ([launch.md](launch.md)) is done; then set the date in the changelog heading and tag `v1.0.0`. While `0.x`, a change that would be Major ships as a minor bump with a "Required action" line in the CHANGELOG.
+Every change to `instance/spotter.config.schema.json`, to [the customization surface](../customization-surface.md) or to a migration gets its own CHANGELOG line under the release it ships in. While the template is `0.x`, a change that would be Major ships as a minor bump with a "Required action" line in the CHANGELOG.
 
 ## Cut a release
 
-1. On `main`, up to date, run the gates: `CEBOLA_NO_DOTENV=1 npm test && npx biome ci . && npm run knip`. **Smoke Check** and the last **Backup Database** must be green.
+1. On `main`, up to date, run the gates: `SPOTTER_NO_DOTENV=1 npm test && npx biome ci . && npm run knip`. **Smoke Check** and the last **Backup Database** must be green.
 2. Tag and release:
    ```bash
    git tag -a vX.Y.Z -m "vX.Y.Z" && git push origin vX.Y.Z

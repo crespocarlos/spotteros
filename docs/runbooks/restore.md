@@ -10,7 +10,7 @@ Sundays 03:30 UTC, or on demand (Actions, **Backup Database**):
 pg_dump --format=custom --no-owner --no-privileges --schema=public --schema=auth <BACKUP_DATABASE_URL> | age --recipient <BACKUP_AGE_PUBLIC_KEY> --output <file>
 ```
 
-The encrypted file is uploaded as the artifact `cebola-backup-<date>` and kept 30 days. It goes through a pipe, so no unencrypted copy is written to the runner's disk (only the `pg_restore --list` table of contents is).
+The encrypted file is uploaded as the artifact `db-backup-<date>` and kept 30 days. It goes through a pipe, so no unencrypted copy is written to the runner's disk (only the `pg_restore --list` table of contents is).
 
 The job fails and opens an issue labelled `backup` when `pg_dump` fails, the dump does not list the data of `public.sessions` and `public.allowed_users`, or the output is not an `age` file or is under 10 kB.
 
@@ -32,7 +32,7 @@ The job fails and opens an issue labelled `backup` when `pg_dump` fails, the dum
    ```
    It must print `ea165f8d65b6e75b540449e92b4886f43607fa02`.
 6. Run the workflow once by hand and watch it pass. **The first run may fail on the `auth` schema** (the pooler role can be refused on it). If so, remove `--schema=auth` from `pg_dump` in the workflow and note that accounts are afterwards restored by inviting people again.
-7. The `backup-check` job in `smoke.yml` (Mondays) opens an issue when the newest `cebola-backup-*` artifact is older than 10 days. GitHub switches scheduled workflows off after 60 days without repository activity, which silences the backup and that check together. Push something or open the Actions tab every couple of months.
+7. The `backup-check` job in `smoke.yml` (Mondays) opens an issue when the newest `db-backup-*` artifact is older than 10 days. GitHub switches scheduled workflows off after 60 days without repository activity, which silences the backup and that check together. Push something or open the Actions tab every couple of months.
 
 ## Restore
 
@@ -42,7 +42,7 @@ Restore into a throwaway Supabase branch or free project, **never over productio
 # 1. Download the artifact (Actions, the run, Artifacts), unzip into an empty folder.
 mkdir ~/restore && cd ~/restore
 # 2. Decrypt. The plaintext lives only on your computer; delete it afterwards.
-age --decrypt --identity ~/backup.key --output backup.dump cebola-backup-*.dump.age
+age --decrypt --identity ~/backup.key --output backup.dump db-backup-*.dump.age
 # 3. Check it reads.
 pg_restore --list backup.dump | grep -E "TABLE DATA public (sessions|allowed_users)"
 # 4. Create the throwaway (Supabase dashboard, Branches, Create branch), copy its SESSION pooler string (port 5432), restore:

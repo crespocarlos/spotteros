@@ -1,5 +1,5 @@
 {
-  "name": "cebola-fit",
+  "name": "spotteros",
   "private": true,
   "license": "MIT",
   "scripts": {
@@ -12,7 +12,7 @@
     "upgrade": "node scripts/upgrade.ts",
     "migrate": "node db/migrate.ts",
     "prepare": "husky",
-    "test": "export CEBOLA_NO_DOTENV=1 && npm run test:node && npm run test:ui && npm run typecheck",
+    "test": "export SPOTTER_NO_DOTENV=1 && npm run test:node && npm run test:ui && npm run typecheck",
     "test:db": "node --test \"db/tests/*.test.ts\"",
     "test:lib": "node --test \"lib/**/*.test.ts\"",
     "test:scripts": "node --test \"scripts/**/*.test.ts\"",
@@ -33,9 +33,9 @@
     "gen:exercise-ids": "node scripts/gen-exercise-ids.ts",
     "check:budget": "node scripts/check-budget.ts",
     "knip": "knip",
-    "test:e2e": "CEBOLA_NO_DOTENV=1 playwright test",
-    "test:e2e:update": "rm -rf e2e/screenshots && CEBOLA_NO_DOTENV=1 playwright test",
-    "test:node": "export CEBOLA_NO_DOTENV=1 && npm run check:suites && npm run gen:types -- --check && npm run gen:exercise-ids -- --check && npm run test:db && npm run test:lib && npm run test:scripts && npm run test:coach && npm run test:frontend"
+    "test:e2e": "SPOTTER_NO_DOTENV=1 playwright test",
+    "test:e2e:update": "rm -rf e2e/screenshots && SPOTTER_NO_DOTENV=1 playwright test",
+    "test:node": "export SPOTTER_NO_DOTENV=1 && npm run check:suites && npm run gen:types -- --check && npm run gen:exercise-ids -- --check && npm run test:db && npm run test:lib && npm run test:scripts && npm run test:coach && npm run test:frontend"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "1.12.0",

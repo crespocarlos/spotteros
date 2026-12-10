@@ -9,7 +9,7 @@ const ORIGIN = `http://127.0.0.1:${PORT}`
 // The dummy settings the build bakes in. They override anything in the repository's .env (a VITE_ variable of the
 // process wins over the file), and nothing resolves: the Supabase host only exists inside the route handlers.
 const BUILD_ENV = [
-  'CEBOLA_NO_DOTENV=1',
+  'SPOTTER_NO_DOTENV=1',
   'VITE_SUPABASE_URL=https://e2e.supabase.test',
   'VITE_SUPABASE_ANON_KEY=e2e',
   'VITE_GOOGLE_CLIENT_ID=e2e',

@@ -51,7 +51,7 @@ The code assumes a `SECURITY DEFINER` function owned by `postgres` on Supabase m
 
 The notice and the delete sheet say one sentence about backups (`deletionRetention` in `frontend/src/operatorFacts.ts`). It always says Supabase keeps its own backups, for a time set by Supabase's plan. With `operator.backups.enabled` true (the default) it also says the owner keeps an encrypted weekly backup for `operator.backups.retentionDays` days; set it to `false` in `instance/spotter.config.json` when you do not run `backup.yml`. The restore drill is still pending ([restore.md](restore.md), [../privacy-review.md](../privacy-review.md)).
 
-## Monthly run cost guard
+## Block run cost guard
 
 `npm run coach:run -- --all-expired` exits 1 before building anything when more than `COACH_MAX_USERS_PER_RUN` people are due, so the workflow fails visibly. A spike usually means schedules were deleted by mistake. If many blocks are really due, raise the limit for that run:
 

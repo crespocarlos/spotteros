@@ -97,7 +97,7 @@ beforeEach(() => {
     return () => {}
   })
   // The device holds person u1's plan and owner marker.
-  localStorage.setItem('cebola_user_id', 'u1')
+  localStorage.setItem('spotter_user_id', 'u1')
   localStorage.setItem('sb-test-auth-token', '{}')
   readCachedSchedule.mockImplementation((id: string) => (id === 'u1' ? schedule : null))
 })
@@ -207,7 +207,7 @@ describe('cache-first start', () => {
   })
 
   it('does not show the saved plan of another person after sign-in', async () => {
-    localStorage.setItem('cebola_user_id', 'other')
+    localStorage.setItem('spotter_user_id', 'other')
     readCachedSchedule.mockImplementation((id: string) => (id === 'other' ? schedule : null))
     loadSession.mockResolvedValue(auth())
     loadEnrollment.mockReturnValue(new Promise(() => {}))

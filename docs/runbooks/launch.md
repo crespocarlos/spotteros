@@ -1,41 +1,39 @@
 # Launch checklist
 
-In order. Items 1 to 8 block inviting friends; 9 to 12 can follow. A workflow can be run from the Actions tab only once its file is on `main`, which is why the order matters.
+For a new deployment: a fresh Supabase project, no accounts yet. In order. Items 1 to 8 block inviting anyone else; 9 to 11 can follow. Setup steps in full: [../self-hosting.md](../self-hosting.md).
 
-## Before you merge anything
+## Before the first deploy
 
-- [ ] **1. Safety net.** Take a manual dump, or confirm Supabase's own backup exists (Database, Backups). Turn on **Netlify failed-deploy email notifications** (Site configuration, Notifications): without them a failed migrate step is silent and the site keeps the old deploy.
-  ```bash
-  pg_dump --format=custom --no-owner --no-privileges --schema=public --schema=auth "$DATABASE_URL_DIRECT" -f ~/before-deploy.dump
-  ```
-- [ ] **2. Netlify variables** (Site configuration, Environment variables):
+- [ ] **1. Supabase** ([supabase-cutover.md](supabase-cutover.md)): the project, the Google and Email providers, the Email OTP length, a custom SMTP sender. The database starts empty; the first build creates every table.
+- [ ] **2. Netlify** (Site configuration, Environment variables):
   - `VITE_SUPPORT_EMAIL`: unset removes every "Email support" link and the crash screen's contact line. The build logs a `!!! WARNING` and still builds.
   - `VITE_OTP_LENGTH`: must equal Supabase's Email OTP length, or email sign-in breaks for everyone.
   - `DATABASE_URL_DIRECT` (session pooler URL, used by the build's migrate step), `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_GOOGLE_CLIENT_ID`, optional `DATABASE_CA`.
-- [ ] **3. Supabase** ([supabase-cutover.md](supabase-cutover.md)).
-- [ ] **4. GitHub** ([github-settings.md](github-settings.md)): secrets, the `production` and `backup` environments, the pinned action check. Make the `age` key pair and store the private key offline in two places ([restore.md](restore.md)).
-- [ ] **5. Spend and sign-up limits** ([security.md](security.md)): a monthly spend limit and a notification threshold with your model provider; the Supabase sign-up settings.
+  - Turn on **failed-deploy email notifications** (Site configuration, Notifications): without them a failed migrate step is silent and the site keeps the old deploy.
+  - Custom Supabase domain only: replace the Supabase origin in `netlify.toml` ([csp.md](csp.md)). A hosted project needs no edit.
+- [ ] **3. GitHub** ([github-settings.md](github-settings.md)): secrets, the `production` and `backup` environments, the pinned action check. Make the `age` key pair and store the private key offline in two places ([restore.md](restore.md)). Leave `ENABLE_SCHEDULED` unset for now.
+- [ ] **4. Spend and sign-up limits** ([security.md](security.md)): a spend limit and a notification threshold with your model provider, on a key used only by this app; the Supabase sign-up settings.
+- [ ] **5. Privacy notice.** `frontend/src/content/privacy.ts` is a draft template: review it against how you run the app ([../privacy-review.md](../privacy-review.md)).
 
 ## Deploy
 
-- [ ] **6. Deploy `main`.** The Netlify log must say `apply 006...` (and so on) with no error ([migrations.md](migrations.md)).
-- [ ] **7. Before a migration you cannot undo**, rehearse it on a Supabase branch ([migrations.md](migrations.md)). Existing accounts see the privacy-notice card once.
+- [ ] **6. Deploy `main`.** On a fresh database the Netlify log must say `apply 001...` and on through the newest migration, with no error ([migrations.md](migrations.md)).
+- [ ] **7. Invite yourself.** `node scripts/admin/invite.ts create --name "Your Name"`, sign in with an email code (this proves `VITE_OTP_LENGTH`) and with Google, enter the code, finish onboarding. Make yourself admin: `node scripts/admin/admin.ts grant <your email> --yes` ([../admin.md](../admin.md)). `node scripts/admin/admin.ts list` then prints your id.
 
 ## After the first deploy
 
-- [ ] **8. First runs.**
-  1. Set the repository variable `ENABLE_SCHEDULED` to `true`. Without it no schedule runs.
-  2. Actions, **Backup Database**: an artifact `cebola-backup-...` appears and the log says the dump has `public.sessions` and `public.allowed_users`.
-  3. Actions, **Smoke Check**.
-  4. Actions, **Generate Monthly Workout** with `dry_run` ticked and a `user`.
-  5. Open the app on iOS and Android and run the [csp.md](csp.md) checklist.
-  6. Throw an error on a test account and see it in `node scripts/admin/errors.ts list`.
-  7. Run the first real delete on a throwaway account ([security.md](security.md)).
-  8. Turn on branch protection and push protection ([github-settings.md](github-settings.md)).
+- [ ] **8. First runs.** Manual runs need no variable.
+  1. Actions, **Backup Database**: an artifact `db-backup-...` appears and the log says the dump has `public.sessions` and `public.allowed_users`.
+  2. Actions, **Smoke Check**.
+  3. Actions, **Generate Training Blocks** with `dry_run` ticked and, as `user`, the first 8 characters of your id (never a name or an email: run inputs are visible in the repository). It worked when the job summary says "dry run, nothing saved: 1 would be saved". Then once without `dry_run` for your first block.
+  4. Open the app on iOS and Android and run the [csp.md](csp.md) checklist.
+  5. Throw an error on a test account and see it in `node scripts/admin/errors.ts list`.
+  6. Run the first real delete on a throwaway account ([security.md](security.md)).
+  7. Turn on branch protection and push protection ([github-settings.md](github-settings.md)).
+  8. Last, once the dry run worked: set the repository variable `ENABLE_SCHEDULED` to `true`. Without it no schedule runs (the daily block run, the smoke check, the weekly backup and its freshness check).
 
 ## Soon after
 
 - [ ] **9. Restore drill** into a throwaway Supabase branch ([restore.md](restore.md)). Then re-read the privacy retention sentence ([../privacy-review.md](../privacy-review.md), "Pending item").
 - [ ] **10. Dependabot** ([github-settings.md](github-settings.md)).
-- [ ] **11. Tag `v1.0.0`**: set the date in [CHANGELOG.md](../../CHANGELOG.md), tag, release, smoke ([releases.md](releases.md)).
-- [ ] **12. Yearly**: the review list in [releases.md](releases.md).
+- [ ] **11. Yearly**: the review list in [releases.md](releases.md).

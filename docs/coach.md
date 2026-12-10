@@ -1,6 +1,6 @@
 # Coach
 
-The monthly block generator, the profile it reads and the data it learns from. [architecture.md](architecture.md) has the overview; [coach-quality.md](coach-quality.md) has the eval results.
+The training block generator, the profile it reads and the data it learns from. [architecture.md](architecture.md) has the overview; [coach-quality.md](coach-quality.md) has the eval results.
 
 ## Training profile
 
@@ -175,9 +175,9 @@ Whether the changed blocks make people stronger is not measured ([coach-quality.
 Tool: `coach/evals/` (profiles, validators held to the windows in `standards.ts`, a runner that writes `coach/evals/report.md`). Results and method: [coach-quality.md](coach-quality.md).
 
 ```bash
-CEBOLA_NO_DOTENV=1 npm run coach:eval                              # offline: no key, no database; rewrites report.md
-CEBOLA_NO_DOTENV=1 npm run coach:eval -- --case <name> --print     # one profile on screen
-CEBOLA_NO_DOTENV=1 npm run coach:eval -- --record-simulated        # rewrite coach/evals/recorded/simulated/
+SPOTTER_NO_DOTENV=1 npm run coach:eval                              # offline: no key, no database; rewrites report.md
+SPOTTER_NO_DOTENV=1 npm run coach:eval -- --case <name> --print     # one profile on screen
+SPOTTER_NO_DOTENV=1 npm run coach:eval -- --record-simulated        # rewrite coach/evals/recorded/simulated/
 COACH_API_KEY=... npm run coach:eval -- --judge                    # prints the cost estimate and stops
 COACH_API_KEY=... npm run coach:eval -- --judge --yes-spend --max-usd 2   # spends: scores each plan with coach/evals/rubric.md
 ```
@@ -188,14 +188,14 @@ The judge is opt-in three times over (`--judge`, `--yes-spend`, a key set in the
 
 The judge and the generation use the coach's provider. With an OpenAI-compatible provider pass `--model` and `--judge-model` (or `COACH_MODEL`), or the run stops before any spend. A model with no price in `coach/model/prices.ts` also stops it, unless `COACH_PRICE_INPUT_PER_MTOK` and `COACH_PRICE_OUTPUT_PER_MTOK` (both set, positive, US dollars per million tokens) give one. They apply only to an unlisted model.
 
-## Monthly automation
+## Block automation
 
 GitHub Actions runs `.github/workflows/generate-workout.yml` daily at 08:00 UTC: Node 22, `npm ci`, `npm run coach:run -- --all-expired`. Most days nothing is due; a second run the same day changes nothing.
 
 - Secrets: `COACH_API_KEY`, `DATABASE_URL` (the transaction pooler).
 - One run at a time (a `concurrency` group), so a manual dispatch never pays for the model twice.
 - The job has a 30-minute timeout, `contents: read` and `issues: write`, and commits nothing.
-- Manual run: Actions, Generate Monthly Workout, Run workflow. `dry_run` saves nothing. `user` builds for one person, due or not. `enrich_only` runs only the enrichment (with `dry_run` it writes nothing; such a run never edits or closes the `coach-run` issue).
+- Manual run: Actions, Generate Training Blocks, Run workflow. `dry_run` saves nothing. `user` builds for one person, due or not. `enrich_only` runs only the enrichment (with `dry_run` it writes nothing; such a run never edits or closes the `coach-run` issue).
 
 **Cost guard.** `coach:run --all-expired` refuses to start (exit 1, nothing built) when more people are due than `COACH_MAX_USERS_PER_RUN`. Each saved block logs input and output tokens and an estimated cost; the summary carries them per person and for the run. An unknown model prints no cost rather than zero. Set a spend limit on the API key at your provider ([runbooks/security.md](runbooks/security.md)).
 
@@ -205,7 +205,7 @@ GitHub Actions runs `.github/workflows/generate-workout.yml` daily at 08:00 UTC:
 
 A person's IANA zone is `preferences.timezone` (migration `012`; unset means UTC).
 
-- **App:** `set_timezone(tz)` runs the first time the app opens with a profile and whenever the phone's zone differs from the last accepted one, so even the first block is dated in the person's zone. It accepts only `UTC` and Area/City names in `pg_timezone_names`. The device remembers the accepted zone in `cebola_timezone:<userId>` and a refused name in `cebola_timezone:<userId>:refused`; `clearUserData` removes both. The app buckets days with `localDay` (`frontend/src/stats/localDay.ts`) using the zone it was told, so History, the heatmap and the streak agree.
+- **App:** `set_timezone(tz)` runs the first time the app opens with a profile and whenever the phone's zone differs from the last accepted one, so even the first block is dated in the person's zone. It accepts only `UTC` and Area/City names in `pg_timezone_names`. The device remembers the accepted zone in `spotter_timezone:<userId>` and a refused name in `spotter_timezone:<userId>:refused`; `clearUserData` removes both. The app buckets days with `localDay` (`frontend/src/stats/localDay.ts`) using the zone it was told, so History, the heatmap and the streak agree.
 - **Coach:** `buildForUser` reads the zone and computes everything by `todayIn(tz, now)`: who is due, `from_date`, `to_date` and the "model unavailable but the block has days left" skip. `now` is injectable in `runBatch`. The alert issue lists anyone whose stored zone this runtime does not know.
 
 For a zone far ahead of 08:00 UTC, a block that ended yesterday there is built the next morning there at the latest, and a block never starts on a day that has not begun for the person. Midnight and daylight-saving tests: `coach/dates.test.ts`, `coach/history/due.test.ts`, `frontend/src/stats/localDay.test.ts`.

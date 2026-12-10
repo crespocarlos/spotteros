@@ -6,7 +6,7 @@
  *   npm run doctor                 # exits 1 only for a failure; warnings are advice
  *   npm run doctor -- --strict     # warnings fail too
  *
- * Like the other command-line tools it reads the repository's `.env` (`CEBOLA_NO_DOTENV=1` skips it).
+ * Like the other command-line tools it reads the repository's `.env` (`SPOTTER_NO_DOTENV=1` skips it).
  */
 import { execFileSync } from 'node:child_process';
 import { existsSync } from 'node:fs';

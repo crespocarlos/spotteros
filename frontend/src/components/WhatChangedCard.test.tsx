@@ -65,7 +65,7 @@ describe('the what-changed card', () => {
     expect(screen.queryByText('What changed and why')).toBeNull()
     rerender(<WhatChangedCard schedule={schedule()} readOnly />)
     expect(screen.queryByText('What changed and why')).toBeNull()
-    expect(localStorage.getItem('cebola_changes_seen')).toBeNull()
+    expect(localStorage.getItem('spotter_changes_seen')).toBeNull()
   })
 
   it('appears on Today', () => {

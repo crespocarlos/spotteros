@@ -1,5 +1,5 @@
 // smoke.ts with an injected fetch: no network, no real project.
-process.env.CEBOLA_NO_DOTENV = '1';
+process.env.SPOTTER_NO_DOTENV = '1';
 
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';

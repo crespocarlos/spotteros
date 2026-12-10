@@ -24,10 +24,11 @@ import { useToast } from './useToast'
 import { useWakeLock } from './useWakeLock'
 
 /**
- * The global timer key of earlier builds: read once to carry a workout in progress over.
- * Remove this carry-over (and the tick-based day detection below) after 2027-03-01.
+ * The global timer key of earlier builds (it arrives under this name through `migrateStorageKeys`): read once to
+ * carry a workout in progress over. Remove this carry-over (and the tick-based day detection below) in the next
+ * major, with `migrateStorageKeys`.
  */
-const LEGACY_TIMER_KEY = 'cebola_timer_started_at'
+const LEGACY_TIMER_KEY = 'spotter_timer_started_at'
 
 interface Options {
   auth: AuthData | null

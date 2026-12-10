@@ -1,6 +1,6 @@
 // The claim-null-sessions script, run as a child process against a scratch database served over
 // the Postgres wire protocol.
-process.env.CEBOLA_NO_DOTENV = '1'; // a real .env must not fill in what a test removed on purpose
+process.env.SPOTTER_NO_DOTENV = '1'; // a real .env must not fill in what a test removed on purpose
 
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';

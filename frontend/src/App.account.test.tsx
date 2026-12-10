@@ -89,7 +89,7 @@ const signedIn = (enrollment: Record<string, unknown>): void => {
 let fake: FakeHistory
 beforeEach(() => {
   localStorage.clear()
-  localStorage.setItem('cebola_user_id', 'u1')
+  localStorage.setItem('spotter_user_id', 'u1')
   localStorage.setItem('sb-test-auth-token', '{}')
   for (const m of [loadSession, loadEnrollment, loadSchedule, loadSessions, loadProfile])
     m.mockReset()

@@ -12,7 +12,7 @@ name: Smoke Check
 # morning; run it by hand (Actions, Smoke Check) after every deploy that touched the database. To wire the
 # dispatch: `gh api repos/<owner>/<repo>/dispatches -f event_type=deploy` from something that holds a token.
 # A second job, `backup-check`, runs weekly (Mondays 06:20 UTC) and opens an issue when the newest
-# cebola-backup-* artifact (backup.yml) is older than 10 days or missing.
+# db-backup-* artifact (backup.yml) is older than 10 days or missing.
 # Secrets (repository): VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY, the same values Netlify builds with.
 # The anon key is public by design; the checks read and refuse, they write nothing.
 
@@ -114,19 +114,19 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          newest="$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?per_page=100" --jq '[.artifacts[] | select((.name | startswith("cebola-backup-")) and (.expired | not))] | sort_by(.created_at) | last | .created_at // empty')"
+          newest="$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?per_page=100" --jq '[.artifacts[] | select((.name | startswith("db-backup-")) and (.expired | not))] | sort_by(.created_at) | last | .created_at // empty')"
           age_days=999
           if [ -n "$newest" ]; then
             age_days="$(( ( $(date -u +%s) - $(date -u -d "$newest" +%s) ) / 86400 ))"
           fi
-          echo "newest cebola-backup artifact: ${newest:-none} ($age_days days)"
+          echo "newest backup artifact: ${newest:-none} ($age_days days)"
           if [ "$age_days" -le 10 ]; then
             existing="$(gh issue list --label backup --state open --json number --jq '.[0].number // empty')"
             if [ -n "$existing" ]; then gh issue close "$existing" --comment "A recent backup exists again."; fi
             exit 0
           fi
           gh label create backup --description "The weekly database backup failed or is stale" --color D93F0B 2>/dev/null || true
-          printf 'No cebola-backup-* artifact newer than 10 days exists (newest: %s). The weekly Backup Database run may have failed, been disabled (GitHub switches scheduled workflows off after 60 days without repository activity) or lost its secrets. See docs/runbooks/restore.md.\n' "${newest:-none}" > "$RUNNER_TEMP/backup-stale.md"
+          printf 'No db-backup-* artifact newer than 10 days exists (newest: %s). The weekly Backup Database run may have failed, been disabled (GitHub switches scheduled workflows off after 60 days without repository activity) or lost its secrets. See docs/runbooks/restore.md.\n' "${newest:-none}" > "$RUNNER_TEMP/backup-stale.md"
           existing="$(gh issue list --label backup --state open --json number --jq '.[0].number // empty')"
           if [ -n "$existing" ]; then
             gh issue comment "$existing" --body-file "$RUNNER_TEMP/backup-stale.md"

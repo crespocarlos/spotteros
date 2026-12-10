@@ -11,7 +11,10 @@ Owner-facing, newest first. Friends never see it and the app does not link it. R
 - Changed: `npm run doctor` reports the operator facts and fails when `COACH_PROVIDER` is not `anthropic` while the notice still names Anthropic (`operator.model.company`).
 - Changed: the icon set and favicon are a build product. The build and `npm run dev` render them from `instance/logo.svg` (else the example logo) into the ignored `frontend/.generated/`, only when the logo or accent changed. The 16 tracked files in `frontend/public/` are removed; they were not the example logo's, so a deployment with no logo of its own now shows the example barbell. `npm run customize` writes the config and the logo only, and keeps an `operator` object already in the file. `@resvg/resvg-js` now runs in the production build (still a dev dependency, installed by the same `npm ci` as Vite).
 - Changed: `npm run upgrade` exempts only `instance/spotter.config.json` and `instance/logo.svg` under `instance/` (the README, example and schema are the template's and are now reported when both sides changed them). `docs/customization-surface.md` gained a support table (configurable, patch and expect conflicts, not supported); a test keeps its "Yours" table equal to the tool's list.
-
+- **Required action:** the switch that makes the command-line tools skip `.env` is now `SPOTTER_NO_DOTENV=1`. The old name `CEBOLA_NO_DOTENV` is no longer honoured: a command-line tool that finds it set stops with an error naming the new one. Rename it in your own scripts and shell profile.
+- Renamed the last internal names that carried the original deployment's codename. The app's device storage keys move from `cebola_*` to `spotter_*`: the app copies each key once at startup, so a saved plan, draft or workout in progress is kept. The backup artifact is `db-backup-<date>` (was `cebola-backup-<date>`); the weekly freshness check counts only the new name, so run **Backup Database** once after the update. The root package is named `spotteros`.
+- Renamed the workflow to **Generate Training Blocks** (the file is still `generate-workout.yml`) and its issue to "Training block run needs attention". The issue is found by its `coach-run` label, so an open one keeps working.
+- `docs/runbooks/launch.md` is now a checklist for a new deployment on a fresh database.
 - Fixed: deleting an account can no longer reopen its invite code. When the invite row could not be deleted, `delete_my_account()` cleared `used_at`, so an unexpired code worked again for anyone holding it; it now revokes the row instead [017].
 - Changed: the OpenAI-compatible client forces the one function call (`tool_choice` names `submit_block`) instead of `auto`. A server that rejects a forced tool choice now answers with an HTTP error. Anthropic is unchanged.
 - Fixed: `docs/self-hosting.md` no longer tells every deployment to edit `connect-src` in `netlify.toml` (only a custom Supabase domain needs it); the Google authorised origin for development is `http://localhost:5173`.
@@ -33,12 +36,12 @@ First public tag of the SpotterOS template.
 ### Added
 
 - `docs/customization-surface.md`: what a deployment owns (`instance/`, icons, variables) and what stays the template's. `npm run upgrade` warns about files both sides changed outside it and turns on `git rerere` for the merge.
-- Light theme: `theme.mode: "light"` in `instance/spotter.config.json`, or Theme in `npm run customize`. Every colour pair is checked for contrast at build time and in a test. A background that does not suit the theme stops the build with the numbers. One build is one theme (no system-setting switch). This deployment sets no mode. The error text changed from "too light for the app's text" to "does not suit the dark theme".
+- Light theme: `theme.mode: "light"` in `instance/spotter.config.json`, or Theme in `npm run customize`. Every colour pair is checked for contrast at build time and in a test. A background that does not suit the theme stops the build with the numbers. One build is one theme (no system-setting switch). The error text changed from "too light for the app's text" to "does not suit the dark theme".
 - `npm run customize`: a page on your own computer to set the name, two colours and logo, with a live preview and the build's colour checks. Writes `instance/spotter.config.json`, `instance/logo.svg` and the home-screen icons. Nothing leaves your computer. See `instance/README.md`.
-- Optional `theme` (`accent`, `appBg`) in `instance/spotter.config.json`, written into the stylesheet at build (app, browser theme colour, installed-app splash). No size change. An accent with unreadable button text or links stops the build. This deployment sets none.
-- `npm run icons`: the icon set and favicon from one square SVG (`instance/logo.svg`, else the template's example). Development tool; this deployment's icons are untouched. Dev dependency `@resvg/resvg-js` (MPL-2.0, build-time only).
-- `npm run doctor` (what a setup is missing), `npm run upstream:link` (adds the git remote `upstream`), `npm run upgrade` (preview; `--apply` merges; `--bridge` once for a repository with no shared history). See `docs/self-hosting.md`. This private repository is not linked to a template yet.
-- Product name read at build time from `instance/spotter.config.json` (sign-in heading, tab, installed app, privacy notice, support email subject, export file name). Default without the file: "Spotter". **This deployment keeps "Cebola Fit"**: the file is committed here and never part of the template.
+- Optional `theme` (`accent`, `appBg`) in `instance/spotter.config.json`, written into the stylesheet at build (app, browser theme colour, installed-app splash). No size change. An accent with unreadable button text or links stops the build.
+- `npm run icons`: the icon set and favicon from one square SVG (`instance/logo.svg`, else the template's example). Development tool; existing icons are untouched until you run it. Dev dependency `@resvg/resvg-js` (MPL-2.0, build-time only).
+- `npm run doctor` (what a setup is missing), `npm run upstream:link` (adds the git remote `upstream`), `npm run upgrade` (preview; `--apply` merges; `--bridge` once for a repository with no shared history). See `docs/self-hosting.md`.
+- Product name read at build time from `instance/spotter.config.json` (sign-in heading, tab, installed app, privacy notice, support email subject, export file name). Default without the file: "Spotter". A deployment commits its own file; it is never part of the template.
 - `docs/self-hosting.md` (with the bring-your-own-key notice), `instance/README.md`, a new README top section.
 - Admin page in the app: Settings, Admin (`#/admin`). Lists people (names and last workout, never emails), creates and revokes invites (code shown once, only a fingerprint stored), shows the last week's app errors, removes a person in two steps. About 250 bytes in the app; the page loads only when opened. Make yourself admin with `node scripts/admin/admin.ts grant <you> --yes` (dry run without `--yes`); nobody is admin until then. Migration [016] adds the flag, an `admin_actions` log and the functions. Raw data, deleting and releasing accounts stay in Supabase Studio and the CLIs: [docs/admin.md](docs/admin.md).
 - MIT licence, community files (contributing, code of conduct, issue and PR templates, `THIRD_PARTY.md`), `SECURITY.md` for a public project.
@@ -50,7 +53,7 @@ First public tag of the SpotterOS template.
 - Inviting creates the row from the sign-in address and the given name, with no slug. The data export shows `id` in the account block.
 - Feedback replaces "Options". Every exercise row has it: the word on the open exercise, a speech-bubble icon beside How to on other rows (Today before Start, Plan). How to also offers it.
 - Swaps: up to four alternatives, first the same movement (a main lift may swap to a lighter variation), plus one other exercise for the same main muscle when one fits. Cards say "Same movement" or "Same muscles" and are sized per role. Only exercises logged the same way are offered.
-- The daily run adds ids, slots and alternatives to a live block saved before them (legacy "Workout N" included), changing nothing else; the coach then learns from what you did in it. Run it at once: Actions, Generate Monthly Workout, `enrich_only` (tick `dry_run` to preview). Until then the sheet says "Alternatives aren't ready for this block yet."
+- The daily run adds ids, slots and alternatives to a live block saved before them (legacy "Workout N" included), changing nothing else; the coach then learns from what you did in it. Run it at once: Actions, Generate Training Blocks, `enrich_only` (tick `dry_run` to preview). Until then the sheet says "Alternatives aren't ready for this block yet."
 - Rate and Never again work on an older block by exercise name. An unknown name says so; the buttons have full contrast. On a block not yet enriched with no history row for the exercise, a rating waits for the daily update and the sheet says so.
 - Closed exercise row: the Feedback icon sits beside "How to" at the right edge; the name gets the space back.
 - Screen readers announce each sheet by its title (the exercise name for How to and Feedback).
@@ -68,24 +71,23 @@ First public tag of the SpotterOS template.
 
 ### Fixed
 
-- Sheets stopped opening after the browser closed one by itself (Android's back gesture): the app thought it was still open. It now closes the sheet with its Back step and logs `[sheet]` in the console. This is the one cause reproduced: **tell me if a sheet stops opening again**.
+- Sheets stopped opening after the browser closed one by itself (Android's back gesture): the app thought it was still open. It now closes the sheet with its Back step and logs `[sheet]` in the console. This is the one cause reproduced.
 - iPhone (WebKit): a sheet could open scrolled down with its title out of sight and the drag handle stuck. Every sheet opens at its top.
 
 ### Removed
 
-- Real training history from the tree: `data/users/` is deleted, coach tests use synthetic fixtures. The files stay in git history, so publish the public repository from a fresh history, not by flipping this one public. Originals: tag `archive/data-users-final`.
+- Real training history from the tree: `data/users/` is deleted, coach tests use synthetic fixtures.
 - Unused `icon-192.png`, `icon-512.png` and `generate_icons.py`.
 
 ### Verified
 
 - Audited every signal the coach learns from (ratings, never-again, hard and missed workouts, skipped and stalled exercises, logged sets, swaps). Each already changes the next block. The table in [docs/coach.md](docs/coach.md) names the test for each. Added an end-to-end test for the one that had none (never-again plus two hard workouts). No behaviour changed.
-- Internal names (`cebola_*` storage keys, `CEBOLA_NO_DOTENV`, the `cebola-backup-` artifact) are unchanged so nobody loses a saved workout or draft.
 
-## v1.0.0 (set the date and tag once the stack of pull requests #49, #50, #51 and the operations one is merged and [docs/runbooks/launch.md](docs/runbooks/launch.md) is done)
+## Before v0.1.0: the work the template started from
 
 ### Operations
 
-- The monthly run opens one GitHub issue, naming people by slug, when anyone failed, was skipped (model down, block ends within 2 days), got a fallback plan, has an unknown stored time zone or finished onboarding with no block. 30-minute timeout on the generator step. A manual run can be limited to one person and never edits or closes the issue. The issue closes only after a clean full run once it is 3 days old; a new comment notifies you when the reasons change.
+- The scheduled coach run opens one GitHub issue, naming people by slug, when anyone failed, was skipped (model down, block ends within 2 days), got a fallback plan, has an unknown stored time zone or finished onboarding with no block. 30-minute timeout on the generator step. A manual run can be limited to one person and never edits or closes the issue. The issue closes only after a clean full run once it is 3 days old; a new comment notifies you when the reasons change.
 - Crash screen: "Something went wrong" with Reload, a confirmed "Sign out and start fresh" and the support address. The app sends a short error report (screen, kind of error, build; never anything typed; repeats counted; kept 90 days) that `scripts/admin/errors.ts` lists [011].
 - Backups: weekly `age`-encrypted database copy kept 30 days, checked for the main tables before encryption, with a weekly freshness check and a restore runbook (restore drill still to do). The privacy notice names it.
 - Manual **Migrate Database** workflow (from `main` only). The Netlify build still migrates first. Each migration gives up after 5 seconds waiting for a lock.
@@ -102,7 +104,7 @@ First public tag of the SpotterOS template.
 - Settings exports everything stored about you and deletes your account [009].
 - Invite codes: one-use, expiring; failed attempts limited [008].
 - Server-side bounds on Data API writes; at most 20 workouts a day [010].
-- The monthly run stops above 25 people due and prints each person's cost. Licence, security policy, README quickstart. The support address is a build setting.
+- The scheduled coach run stops above 25 people due and prints each person's cost. Licence, security policy, README quickstart. The support address is a build setting.
 
 ### Group 6: Exercise guidance
 
