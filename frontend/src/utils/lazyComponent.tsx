@@ -27,11 +27,11 @@ export const isChunkLoadError = (error: unknown): boolean =>
 /** The generic inline error: a message and the single action. */
 const InlineLoadError = ({ label, onAction }: LoadErrorProps<object>): JSX.Element => (
   <div class="flex min-h-[40vh] flex-col items-center justify-center gap-3 p-6 text-center">
-    <p class="text-sm text-slate-400">This part could not be loaded.</p>
+    <p class="text-sm text-text-secondary">This part could not be loaded.</p>
     <button
       type="button"
       onClick={onAction}
-      class="rounded-xl border border-slate-700 px-4 py-2 text-sm text-slate-200"
+      class="min-h-11 rounded-control border border-border px-4 py-2 text-sm text-text-primary"
     >
       {label}
     </button>

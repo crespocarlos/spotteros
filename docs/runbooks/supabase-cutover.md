@@ -4,7 +4,7 @@ What the Supabase project needs. Design: [../auth.md](../auth.md). Settings that
 
 ## Settings
 
-1. Create a project. Enable the **Google** provider with a Google Cloud OAuth client of type *Web application*. Authorized origins: the production URL and `http://localhost:8888`. Leave "Skip nonce check" off.
+1. Create a project. Enable the **Google** provider with a Google Cloud OAuth client of type *Web application*. Authorized origins: the production URL and `http://localhost:5173` (the dev server). Leave "Skip nonce check" off.
 2. Enable the **Email** provider and keep **"Confirm email" on**. Put `{{ .Token }}` in the "Magic Link" template (a code, not only a link). The guard confirms the address with Supabase before it binds, so an unconfirmed password sign-up cannot take over an enrolled address.
 3. Keep **"Link accounts with the same verified email"** on (Authentication, Settings), so Google and a code give one user. Otherwise the second sign-in gets `409`.
 4. Set a **custom SMTP sender**: the built-in one is limited to a few emails an hour.

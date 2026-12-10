@@ -37,7 +37,7 @@ test('the OpenAI-compatible request carries the system prompt, one function the 
     { role: 'system', content: 'SYSTEM' },
     { role: 'user', content: 'hello' },
   ]);
-  assert.equal(call.body.tool_choice, 'auto');
+  assert.deepEqual(call.body.tool_choice, { type: 'function', function: { name: 'submit_block' } }, 'the server is made to call the one function');
   assert.equal(call.body.max_completion_tokens, 8192, 'the name current OpenAI models accept');
   assert.equal('max_tokens' in call.body, false);
   assert.deepEqual(call.body.tools, [{ type: 'function', function: { name: 'submit_block', description: tool.description, parameters: tool.input_schema } }]);
