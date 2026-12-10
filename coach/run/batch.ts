@@ -35,7 +35,7 @@ interface SavedBlock {
   /** Tokens the model calls of this person used, summed over every attempt (0 without a model). */
   inputTokens: number;
   outputTokens: number;
-  /** Dollars at the list price of the model; null when no price is known for it. An estimate: the bill is the Anthropic console's. */
+  /** Dollars at the list price of the model; null when no price is known for it. An estimate: the bill is your model provider's. */
   estimatedUsd: number | null;
 }
 
