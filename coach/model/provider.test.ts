@@ -61,6 +61,16 @@ test('an answer with no call, or arguments that are not JSON, is a null tool inp
   await assert.rejects(openaiCompatibleClient({ apiKey: 'k', baseUrl: 'https://x', fetchImpl: down.fetchImpl }).createMessage(request), (e: Error & { status?: number }) => e.status === 429);
 });
 
+test('a 200 answer that carries an error body is thrown, not read as an answer with no call', async () => {
+  const failed = fake(200, { error: { message: 'quota exceeded', code: 429 } });
+  await assert.rejects(openaiCompatibleClient({ apiKey: 'k', baseUrl: 'https://x', fetchImpl: failed.fetchImpl }).createMessage(request), /model API returned an error: \{"message":"quota exceeded"/);
+});
+
+test('Anthropic with COACH_BASE_URL set is a setup problem, so a third-party key is never posted to Anthropic', () => {
+  assert.match(modelSetupProblem({ COACH_API_KEY: 'k', COACH_BASE_URL: 'https://x/v1' }) ?? '', /COACH_BASE_URL is set but COACH_PROVIDER is anthropic/);
+  assert.equal(modelSetupProblem({ COACH_API_KEY: 'k', COACH_BASE_URL: '  ' }), null);
+});
+
 test('the provider is chosen by COACH_PROVIDER, anthropic by default, and a typo is an error', () => {
   assert.equal(providerOf({}), 'anthropic');
   assert.equal(providerOf({ COACH_PROVIDER: ' openai-compatible ' }), 'openai-compatible');

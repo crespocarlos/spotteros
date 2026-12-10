@@ -100,7 +100,7 @@ export interface BatchOptions {
 function costOf(model: string | null, inputTokens: number, outputTokens: number): number | null {
   if (model === null || (inputTokens === 0 && outputTokens === 0)) return 0;
   try {
-    return dollars(inputTokens, outputTokens, priceOf(model));
+    return dollars(inputTokens, outputTokens, priceOf(model, {}));
   } catch {
     return null;
   }

@@ -23,6 +23,7 @@ export function apiKeyOf(env: Env): string | undefined {
 
 /** What is missing to call the model, as one sentence for an error, or null when the environment is complete. */
 export function modelSetupProblem(env: Env, model: string = defaultModelOf(env)): string | null {
+  if (providerOf(env) === 'anthropic' && set(env.COACH_BASE_URL)) return 'COACH_BASE_URL is set but COACH_PROVIDER is anthropic: set COACH_PROVIDER=openai-compatible, or unset COACH_BASE_URL';
   if (providerOf(env) === 'anthropic') return apiKeyOf(env) ? null : 'COACH_API_KEY is required (or use --fallback-only to skip the model)';
   const missing = [apiKeyOf(env) ? '' : 'COACH_API_KEY', set(env.COACH_BASE_URL) ? '' : 'COACH_BASE_URL', model ? '' : 'COACH_MODEL (or --model)'].filter(Boolean);
   return missing.length === 0 ? null : `${missing.join(', ')} ${missing.length === 1 ? 'is' : 'are'} required with COACH_PROVIDER=openai-compatible (or use --fallback-only to skip the model)`;

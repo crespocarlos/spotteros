@@ -70,7 +70,7 @@ test('the judge runs through a ModelClient: a submit_scores call in, parsed scor
   assert.equal(judged?.summary, 'fine');
   assert.equal(requests[0]?.tool.name, 'submit_scores');
   assert.equal(requests[0]?.model, 'some-model');
-  assert.match(requests[0]?.system ?? '', /^RUBRIC[\s\S]*submit_scores/);
+  assert.equal(requests[0]?.system, 'RUBRIC');
   assert.deepEqual(cost, { inputTokens: 1000, outputTokens: 200, usd: (1000 * 2 + 200 * 10) / 1e6 });
 
   const bad = { ...answer, scores: { ...answer.scores, safety: { score: 9, justification: '' } } };
@@ -147,12 +147,46 @@ test('a judge answer is accepted only with six whole scores from 1 to 5', () => 
   assert.equal(parseJudgeAnswer(JSON.stringify({ scores: missing })), null);
 });
 
-test('the rubric names the six criteria and asks for strict JSON', () => {
+test('the rubric names the six criteria and asks for the submit_scores tool', () => {
   const rubric = readFileSync(new URL('./rubric.md', import.meta.url), 'utf8');
   for (const k of CRITERIA) assert.ok(rubric.includes(k), k);
   assert.match(rubric, /1 to 5/);
-  assert.match(rubric, /one JSON object and nothing else/);
+  assert.match(rubric, /calling the `submit_scores` tool/);
   for (const word of ['specificity', 'progression', 'balance', 'time_realism', 'safety', 'variety']) assert.ok(CRITERIA.includes(word as (typeof CRITERIA)[number]));
+});
+
+test('the judge retries once after a 429, 500 or 529 or a missing tool call, and adds the cost of both calls', async () => {
+  const answer = { scores: Object.fromEntries(CRITERIA.map((k) => [k, { score: 4, justification: 'ok' }])), summary: 'fine' };
+  const usage = { inputTokens: 1000, outputTokens: 200 };
+  const price = { input: 2, output: 10 };
+  const run = async (steps: (number | null | 'ok')[]) => {
+    let calls = 0;
+    const client: ModelClient = {
+      async createMessage() {
+        const step = steps[calls++];
+        if (typeof step === 'number') throw Object.assign(new Error('http'), { status: step });
+        return { toolInput: step === 'ok' ? answer : null, usage, stopReason: null };
+      },
+    };
+    const cost = { inputTokens: 0, outputTokens: 0, usd: 0 };
+    const judged = await makeJudge(client, 'm', 'R', price, cost)('x');
+    return { judged, calls, cost };
+  };
+  const throws429 = await run([429, 'ok']);
+  assert.equal(throws429.judged?.summary, 'fine');
+  assert.equal(throws429.calls, 2);
+  const nullFirst = await run([null, 'ok']);
+  assert.equal(nullFirst.judged?.summary, 'fine');
+  assert.equal(nullFirst.calls, 2);
+  assert.equal(nullFirst.cost.inputTokens, 2000, 'both calls are counted');
+  assert.equal(nullFirst.cost.usd, (2 * (1000 * 2 + 200 * 10)) / 1e6);
+  const twice = await run([null, null]);
+  assert.equal(twice.judged, null);
+  assert.equal(twice.calls, 2);
+  const twice529 = await run([529, 500]);
+  assert.equal(twice529.judged, null);
+  assert.equal(twice529.calls, 2);
+  await assert.rejects(run([400, 'ok']), /http/);
 });
 
 test('what the judge reads is the profile, the days with their exercises and prescriptions, the note and the adaptations', () => {

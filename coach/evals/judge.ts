@@ -143,10 +143,10 @@ export function describeForJudge(c: { name: string; profile: Profile; phase: str
   return lines.join('\n');
 }
 
+/** Also named in rubric.md, which is the system text unchanged. */
 const JUDGE_TOOL_NAME = 'submit_scores';
-
-/** Added to the rubric in code: the rubric asks for a JSON object, the call delivers it as the tool's arguments. */
-const JUDGE_TOOL_INSTRUCTION = `\n\nDeliver the answer by calling the ${JUDGE_TOOL_NAME} tool with the object above as its arguments, instead of writing JSON as text.`;
+/** HTTP statuses after which the judge call is tried once more. */
+const RETRYABLE_STATUS = [429, 500, 529];
 
 const JUDGE_SCHEMA = {
   type: 'object',
@@ -266,12 +266,22 @@ export function renderComparison(variants: readonly Variant[]): string {
 /** One judge call through the provider seam: a `submit_scores` tool call whose input is checked by `parseJudgeValue`. Runs at the provider's default effort. */
 export function makeJudge(client: ModelClient, model: string, system: string, price: { input: number; output: number }, cost: Cost) {
   const tool = { name: JUDGE_TOOL_NAME, description: 'Submit the six scores and a one-sentence summary for the block.', input_schema: JUDGE_SCHEMA as unknown as Record<string, unknown> };
+  const attempt = async (text: string): Promise<unknown | null> => {
+    try {
+      const reply = await client.createMessage({ system, messages: [{ role: 'user', content: text }], tool, model, maxTokens: JUDGE_MAX_TOKENS });
+      cost.inputTokens += reply.usage.inputTokens;
+      cost.outputTokens += reply.usage.outputTokens;
+      cost.usd += dollars(reply.usage.inputTokens, reply.usage.outputTokens, price);
+      return reply.toolInput;
+    } catch (error) {
+      // Rate limit, server error and overload are worth one more try; anything else propagates.
+      if (RETRYABLE_STATUS.includes((error as { status?: number } | null)?.status ?? 0)) return null;
+      throw error;
+    }
+  };
   return async (text: string): Promise<JudgeScores | null> => {
-    const reply = await client.createMessage({ system: system + JUDGE_TOOL_INSTRUCTION, messages: [{ role: 'user', content: text }], tool, model, maxTokens: JUDGE_MAX_TOKENS });
-    cost.inputTokens += reply.usage.inputTokens;
-    cost.outputTokens += reply.usage.outputTokens;
-    cost.usd += dollars(reply.usage.inputTokens, reply.usage.outputTokens, price);
-    return reply.toolInput === null ? null : parseJudgeValue(reply.toolInput);
+    const input = (await attempt(text)) ?? (await attempt(text));
+    return input === null ? null : parseJudgeValue(input);
   };
 }
 

@@ -15,5 +15,5 @@ Scale. 5: an experienced coach would hand this over unchanged. 4: minor issues. 
 
 Justify every score in one or two sentences that name the exercise, day or number that decided it. Do not praise in general terms. Judge only what the input shows: if something is not in the input (loads, the previous block), say so and do not penalise it.
 
-Answer with one JSON object and nothing else, in this shape:
+Deliver the answer by calling the `submit_scores` tool, with this object as its arguments, in this shape:
 {"scores": {"specificity": {"score": 1, "justification": ""}, "progression": {...}, "balance": {...}, "time_realism": {...}, "safety": {...}, "variety": {...}}, "summary": "one sentence"}

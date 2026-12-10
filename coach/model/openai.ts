@@ -6,6 +6,7 @@ export type Fetch = (url: string, init: { method: string; headers: Record<string
 
 interface ChatCompletion {
   choices?: { finish_reason?: string | null; message?: { tool_calls?: { type?: string; function?: { name?: string; arguments?: string } }[] } }[];
+  error?: unknown;
   usage?: { prompt_tokens?: number; completion_tokens?: number };
 }
 
@@ -52,6 +53,8 @@ export function openaiCompatibleClient({
         // A proxy's HTML page or a cut-off body: say what came back, so the cause is findable in the alert.
         throw new Error(`model API returned a body that is not JSON: ${text.slice(0, 200)}`);
       }
+      // Some servers answer 200 with an error body.
+      if (reply.error) throw new Error(`model API returned an error: ${JSON.stringify(reply.error).slice(0, 300)}`);
       const choice = reply.choices?.[0];
       const call = choice?.message?.tool_calls?.find((c) => c.function?.name === tool.name);
       let toolInput: unknown | null = null;
