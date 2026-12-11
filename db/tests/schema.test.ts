@@ -3,6 +3,7 @@ import { copyFileSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } f
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
+import { BASELINE } from '../baseline.ts';
 import { DEFAULT_DIR, migrate } from '../migrate.ts';
 import type { ScratchDb } from '../testing/scratch.ts';
 import { makeScratchDb } from '../testing/scratch.ts';
@@ -49,8 +50,9 @@ test('identity ids are bigint, and dates and JSON stay text', async () => {
 test("the baseline's revoke from anon and authenticated removes what a grant gave them", async () => {
   // The scratch database has the two roles (the auth stub). Grant on a table and run the same
   // guarded block again: the privileges must go.
-  const sql = readFileSync(join(DEFAULT_DIR, '001_baseline.sql'), 'utf8');
-  const block = sql.slice(sql.indexOf('do $$'));
+  const sql = readFileSync(join(DEFAULT_DIR, BASELINE), 'utf8');
+  const start = sql.lastIndexOf('do $$', sql.indexOf('revoke all on all tables in schema public'));
+  const block = sql.slice(start, sql.indexOf('\n$$;', start) + 4);
   const fresh = await makeScratchDb();
   try {
     await fresh.query('GRANT SELECT ON allowed_users, sessions TO anon, authenticated');
@@ -96,11 +98,11 @@ test('two runners started together apply each file once: the second waits for th
 
 test('each migration runs in one transaction: a failing file leaves no trace and is not recorded', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'mig-'));
-  copyFileSync(join(DEFAULT_DIR, '001_baseline.sql'), join(dir, '001_baseline.sql'));
-  writeFileSync(join(dir, '002_bad.sql'), 'CREATE TABLE half_done (id int); SELECT 1/0;');
+  copyFileSync(join(DEFAULT_DIR, BASELINE), join(dir, BASELINE));
+  writeFileSync(join(dir, '999_bad.sql'), 'CREATE TABLE half_done (id int); SELECT 1/0;');
   const fresh = await makeScratchDb();
   try {
-    await assert.rejects(migrate(fresh, { dir }), /applying 002_bad\.sql/);
+    await assert.rejects(migrate(fresh, { dir }), /applying 999_bad\.sql/);
     assert.equal((await fresh.query("SELECT to_regclass('half_done') AS t")).rows[0]?.t, null);
     assert.deepEqual((await fresh.query('SELECT name FROM _migrations')).rows.map((r) => r.name).sort(), MIGRATIONS);
   } finally {

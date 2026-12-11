@@ -2,11 +2,41 @@
 
 Files in `db/migrations/NNN_description.sql` are applied in filename order by `db/migrate.ts`, one transaction each, and recorded in `_migrations`. Never edit an applied file: add a new one. A first deploy: [launch.md](launch.md).
 
+## The schema baseline
+
+`000_schema_v1.sql` is the whole schema in one file: tables, functions, grants, policies and the seeded equipment and guidance rows that the migrations `001_baseline.sql` to `018_terms_version_digest.sql` used to build one by one. Those 18 names are listed in `REPLACED_BY_BASELINE` in `db/migrate.ts`. What `npm run migrate` does with it depends on what the database recorded in `_migrations`:
+
+- **None of the 18** (a fresh database): it runs the baseline, then every later migration.
+- **All 18:** it does not run the baseline. It records it as applied and prints one line, `record 000_schema_v1.sql without running it: ...`, then applies the later migrations.
+- **Some but not all** (a deployment that skipped a release): it stops before applying anything, with an error that names the missing files, so the build fails and the previous deploy stays live. Check what a database has with `select name from _migrations order by name`.
+
+Before you merge this update, avoid the refusal: merge the template tag `v0.3.0` (the last release with the 18 files), deploy it so its build applies them, then take the update. `npm run upgrade` blocks until your branch has all 18.
+
+If you already merged and the build stopped, apply the missing files from a checkout of `v0.3.0`, without touching your branch's history. Run this in your repository, against the database the build migrates (`DATABASE_URL_DIRECT` from your `.env` or the shell):
+
+```bash
+git fetch upstream --tags
+git worktree add ../spotter-v0.3.0 v0.3.0
+MIGRATIONS_DIR=../spotter-v0.3.0/db/migrations node db/migrate.ts   # applies only the missing files
+git worktree remove ../spotter-v0.3.0
+```
+
+Then deploy again: the build records `000_schema_v1.sql` without running it. The runner applies a directory that has no baseline file like any other directory, so it does not refuse the old files.
+
+A migration of your own numbered `001` to `018` is not in `REPLACED_BY_BASELINE`: on a fresh database it runs after the baseline.
+
+- **A generated equipment or guidance sync** (`--next` on an older release, say `017_equipment_catalog.sql`): delete it, then run `node db/gen-equipment-migration.ts --next` or `node db/gen-guidance-migration.ts --next` to write a fresh one above the highest number. Do not renumber it: its list is from when it was written, so running it again later would delete newer equipment keys or overwrite newer guidance.
+- **A hand-written one:** renumber it above the highest migration. A database that applied it under the old name runs it once more, so make sure it is safe to repeat; delete it instead if the baseline already does what it does.
+
+`npm run upgrade` warns that the template "changed migrations you already have" for the 18 deleted files: that is this change, and it is safe once your database has all 18.
+
+New migrations start at `019`: `node db/gen-equipment-migration.ts --next` and `node db/gen-guidance-migration.ts --next` never reuse `001` to `018`.
+
 ## Expand, deploy, contract
 
 The Netlify build runs `npm ci && npm run migrate && npm run build -w frontend`. The migration runs **before** the new frontend is live, and a phone can keep the old build for weeks. The database must work for the build before and the build after.
 
-1. **Expand.** A migration above `004` may only add: tables, nullable columns or columns with a default, functions, `NOT VALID` constraints. `db/tests/expand-only.test.ts` rejects `DROP`, `RENAME`, a column type change and `NOT NULL` without a default unless the file says `-- approved-destructive: <reason>`.
+1. **Expand.** A migration may only add: tables, nullable columns or columns with a default, functions, `NOT VALID` constraints. `db/tests/expand-only.test.ts` rejects `DROP`, `RENAME`, a column type change and `NOT NULL` without a default unless the file says `-- approved-destructive: <reason>`.
 2. **Deploy** the frontend that uses the new shape. Keep the old shape working meanwhile.
 3. **Contract**, in a **later release**, once no build in the wild reads the old shape (weeks, not hours): a new migration that drops or renames, with the `approved-destructive` line saying why it is safe.
 

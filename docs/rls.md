@@ -53,7 +53,7 @@ The functions `authenticated` may execute are listed in `EXPECTED`. Rules that a
 
 ## Rollout
 
-1. Back up the database. Run `node db/migrate.ts` (the production build runs it too). Migrations from `005` on are expand-only ([toolchain.md](toolchain.md)).
+1. Back up the database. Run `node db/migrate.ts` (the production build runs it too). Migrations are expand-only ([toolchain.md](toolchain.md)).
 2. Check the Data API with the anon key: `GET <SUPABASE_URL>/rest/v1/sessions` returns an empty list or a permission error, never rows, and `POST /rest/v1/rpc/enrollment` is refused. With your own token, `GET /rest/v1/sessions` returns only your rows.
 3. Deploy the frontend (the Netlify build).
 

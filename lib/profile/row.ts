@@ -1,7 +1,7 @@
 /**
- * The training profile as the coach reads it: the typed `preferences` columns (migration 003) turned
+ * The training profile as the coach reads it: the typed `preferences` columns turned
  * into the profile object. Writing and validating a profile is `save_profile()` in Postgres
- * (db/migrations/003_profile.sql), not JavaScript. Valid equipment keys come from data/equipment.json.
+ * (db/migrations/000_schema_v1.sql), not JavaScript. Valid equipment keys come from data/equipment.json.
  */
 
 import equipment from '../../data/equipment.json' with { type: 'json' };

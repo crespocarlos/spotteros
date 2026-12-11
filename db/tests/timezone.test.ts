@@ -1,4 +1,4 @@
-// set_timezone() of migration 012: validated against pg_timezone_names, errors as values, one person
+// set_timezone(): validated against pg_timezone_names, errors as values, one person
 // at a time, and the column is not touched by save_profile.
 
 import assert from 'node:assert/strict';

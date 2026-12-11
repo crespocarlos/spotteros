@@ -100,7 +100,7 @@ The Netlify production command is `npm ci && npm run migrate && npm run build -w
 ## Invariants
 
 - `data/exercises.json` is the source of truth for the coach, the guidance table and the generated ids. `data/coach-bands.json` is read by `coach/config.ts` and the Progress charts (`frontend/src/stats/bands.test.ts` keeps them equal). `data/equipment.json` mirrors `frontend/src/constants/equipment.ts`.
-- Migrations: never edit an applied one; expand-only from `005`. `allowed_users.id` (uuid) is the identity every CLI, log and alert uses (`lib/identity/resolve.ts`).
+- Migrations: never edit an applied one; every one is expand-only. `000_schema_v1.sql` is the baseline that replaced `001` to `018` (`REPLACED_BY_BASELINE` in `db/migrate.ts`); new files start at `019`. `allowed_users.id` (uuid) is the identity every CLI, log and alert uses (`lib/identity/resolve.ts`).
 - `frontend/src/App.tsx` stays at most 300 lines: it composes hooks and screens.
 - `frontend/src/nav.ts` is the only `popstate`/`hashchange` listener.
 - `frontend/src/sheets.ts` holds the one open sheet. Slots are the total map `SLOTS satisfies { [K in SheetId]: Slot<K> }` in `components/sheetSlots.tsx`.
@@ -163,7 +163,8 @@ Tests:
 - **Data format:** dates and timestamps are `TEXT` (`YYYY-MM-DD`, UTC). JSON stays `TEXT` with a `::jsonb` check. Ids are `bigint generated always as identity`. Every `user_id` is `uuid`. Schedules are JSON in `schedules.content` (shape in `frontend/src/types.ts`).
 - **Migrations:** `db/migrations/NNN_description.sql`, applied in filename order, each in one transaction, tracked in `_migrations`.
   - A schema change is a new file; never edit an applied one.
-  - **Expand-only:** a migration above `004` may not `DROP`, `RENAME`, change a column type or add `NOT NULL` without a default unless it carries `-- approved-destructive: <reason>` (`db/tests/expand-only.test.ts`), because the build migrates before the frontend deploys.
+  - **Baseline:** `000_schema_v1.sql` holds the schema of the 18 files it replaced. A database that applied all of them gets its `_migrations` row without running it; one with only some is refused ([docs/runbooks/migrations.md](docs/runbooks/migrations.md)). The gen scripts never reuse `001` to `018`.
+  - **Expand-only:** a migration may not `DROP`, `RENAME`, change a column type or add `NOT NULL` without a default unless it carries `-- approved-destructive: <reason>` (`db/tests/expand-only.test.ts`), because the build migrates before the frontend deploys.
   - `npm run gen:types` regenerates `lib/db/types.ts` after a schema change.
   - `MIGRATIONS_DIR=<dir> node db/migrate.ts` applies another directory.
   - `preferences_json` is kept for rollback and no longer written or read.

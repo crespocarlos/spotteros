@@ -19,7 +19,7 @@ const buildId = (): string =>
   document.querySelector('meta[name="build"]')?.getAttribute('content') ?? ''
 
 /**
- * Send one error report (`report_error`, migration 011). Nothing is sent while signed out (checked BEFORE the
+ * Send one error report (`report_error`). Nothing is sent while signed out (checked BEFORE the
  * report counts against the page's five or is remembered as sent, so an error from the sign-in screen is
  * reported if it happens again after sign-in), for noise, for a repeat, after the fifth of this page load, or
  * after the server answered `rate_limited`; any other refusal is dropped.

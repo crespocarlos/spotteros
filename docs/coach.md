@@ -5,7 +5,7 @@ The training block generator, the profile it reads and the data it learns from. 
 ## Training profile
 
 - The profile lives in typed columns of `preferences` (`experience`, `goal`, `days_min`, `days_max`, `session_minutes`, `equipment_json`, `avoid_equipment_json`, `injuries_json`, notes, `equipment_catalog_size`). `preferences_json` is kept for rollback and no longer written or read.
-- The rules are in SQL only: `validate_profile()` and `save_profile()` in `db/migrations/003_profile.sql`. The frontend calls `save_profile(mode, profile)` through `data.ts` (modes `submit`, `update`, `resubmit`). `db/tests/profile.test.ts` checks it against `db/tests/fixtures/profile-cases.json`.
+- The rules are in SQL only: `validate_profile()` and `save_profile()` in `db/migrations/000_schema_v1.sql`. The frontend calls `save_profile(mode, profile)` through `data.ts` (modes `submit`, `update`, `resubmit`). `db/tests/profile.test.ts` checks it against `db/tests/fixtures/profile-cases.json`.
 - `lib/profile/row.ts` (`rowToProfile`) is the only JavaScript that reads the columns. The generator uses it.
 - `equipment_catalog_size` is the item count of `data/equipment.json` when the profile was saved. When the catalog grows, `enrollment()` returns `equipmentOutdated: true` until the person saves the form again. Adding items needs a migration: `node db/gen-equipment-migration.ts --next`. `lib/profile/equipment.test.ts` fails when `frontend/src/constants/equipment.ts` differs from `data/equipment.json`.
 
@@ -27,7 +27,7 @@ A schedule is JSON text in `schedules.content`. The `Schedule`, `Day` and `Exerc
 - Fields beyond the display ones: per exercise `id`, numeric `sets`, `rep_min`, `rep_max`, `rest_s`, `muscle_groups`; per day `estimated_minutes`; per block `adaptations` (`{ code, text }[]` from `adaptReasons`, absent when nothing changed), `block_id`, `deload_weeks` and `week_plan` (`{ week, kind, sets_multiplier, load_multiplier }[]`; the app does not apply it yet). For a hold, `rep_min` and `rep_max` are seconds and the prescription ends in `seconds`.
 - `to_date` is `from_date` plus the block's weeks x 7 days, minus one.
 - The app checks the shape at runtime (`frontend/src/utils/scheduleGuard.ts`, valibot). The newer fields are optional so an older block passes. A garbage value gives the `invalid_schedule` failure and the schedule error screen.
-- A block saved before migration `005` has no `id`. The app resolves the name through `frontend/src/generated/exercise-ids.json` (every bank name, alias and legacy name). Run `npm run gen:exercise-ids` after editing the bank; `--check` in `test:node` keeps it equal.
+- A block saved before set logging (migration `005`, now part of the baseline) has no `id`. The app resolves the name through `frontend/src/generated/exercise-ids.json` (every bank name, alias and legacy name). Run `npm run gen:exercise-ids` after editing the bank; `--check` in `test:node` keeps it equal.
 - A `legacy` block (`blocks.source`) is history from before the coach (phase `volume`, so the next generated block is `intensity`). Enrichment adds one for a live `Workout N` schedule that has no block row. The Markdown in `coach/fixtures/legacy/` is synthetic test data.
 
 ## Pipeline
@@ -204,7 +204,7 @@ GitHub Actions runs `.github/workflows/generate-workout.yml` daily at 08:00 UTC:
 
 ## Time zones
 
-A person's IANA zone is `preferences.timezone` (migration `012`; unset means UTC).
+A person's IANA zone is `preferences.timezone` (set by `set_timezone()`; unset means UTC).
 
 - **App:** `set_timezone(tz)` runs the first time the app opens with a profile and whenever the phone's zone differs from the last accepted one, so even the first block is dated in the person's zone. It accepts only `UTC` and Area/City names in `pg_timezone_names`. The device remembers the accepted zone in `spotter_timezone:<userId>` and a refused name in `spotter_timezone:<userId>:refused`; `clearUserData` removes both. The app buckets days with `localDay` (`frontend/src/stats/localDay.ts`) using the zone it was told, so History, the heatmap and the streak agree.
 - **Coach:** `buildForUser` reads the zone and computes everything by `todayIn(tz, now)`: who is due, `from_date`, `to_date` and the "model unavailable but the block has days left" skip. `now` is injectable in `runBatch`. The alert issue lists anyone whose stored zone this runtime does not know.

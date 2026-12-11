@@ -1,6 +1,6 @@
 # Error reports from the app
 
-Crashes people hit. Look weekly, or after a deploy: reports are not alerts and nothing pages you. What a report holds: the privacy notice and `report_error()` (migration `011`).
+Crashes people hit. Look weekly, or after a deploy: reports are not alerts and nothing pages you. What a report holds: the privacy notice and `report_error()` (`db/migrations/000_schema_v1.sql`).
 
 ```bash
 node scripts/admin/errors.ts list --days 7              # newest first: time, person, route, build, message

@@ -21,7 +21,7 @@ export type ReasonCode = (typeof REASON_CODES)[number]
 
 export type Rating = -1 | 0 | 1
 
-/** Why a function refused (migration 013); nothing was written. */
+/** Why a function refused; nothing was written. */
 export type Refusal =
   | 'unknown_exercise'
   | 'invalid_rating'

@@ -1,4 +1,4 @@
-// Migration 013: rate_exercise, exclude_exercise, include_exercise, swap_exercise and unswap_exercise.
+// Exercise choice: rate_exercise, exclude_exercise, include_exercise, swap_exercise and unswap_exercise.
 // Every error code, the ownership check, one person at a time, and the swap timeline (ended, never
 // deleted; at most one open per slot).
 

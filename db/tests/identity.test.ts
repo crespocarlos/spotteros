@@ -1,4 +1,4 @@
-// Migration 015: allowed_users.id (uuid) is the primary key and no table has a slug column any more.
+// allowed_users.id (uuid) is the primary key and no table has a slug column any more.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { ScratchDb } from '../testing/scratch.ts';

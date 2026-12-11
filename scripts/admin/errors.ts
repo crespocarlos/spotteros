@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * The error reports the app sent (`report_error`, migration 011): what broke, where, in which build.
+ * The error reports the app sent (`report_error`): what broke, where, in which build.
  *
  *   node scripts/admin/errors.ts list [--days 7] [--user <id|id-prefix|email>] [--limit 50]     newest first, one line each
  *   node scripts/admin/errors.ts summary [--days 7]                                the same error counted, most frequent first

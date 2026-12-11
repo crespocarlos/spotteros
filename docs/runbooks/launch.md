@@ -17,7 +17,7 @@ For a new deployment: a fresh Supabase project, no accounts yet. In order. Items
 
 ## Deploy
 
-- [ ] **6. Deploy `main`.** On a fresh database the Netlify log must say `apply 001...` and on through the newest migration, with no error ([migrations.md](migrations.md)).
+- [ ] **6. Deploy `main`.** On a fresh database the Netlify log must say `apply 000_schema_v1.sql` and on through the newest migration, with no error ([migrations.md](migrations.md)).
 - [ ] **7. Invite yourself.** `node scripts/admin/invite.ts create --name "Your Name"`, sign in with an email code (this proves `VITE_OTP_LENGTH`) and with Google, enter the code, finish onboarding. Make yourself admin: `node scripts/admin/admin.ts grant <your email> --yes` ([../admin.md](../admin.md)). `node scripts/admin/admin.ts list` then prints your id.
 
 ## After the first deploy

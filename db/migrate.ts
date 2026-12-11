@@ -4,9 +4,18 @@
  * Applies any unapplied db/migrations/*.sql files in filename order, each in one transaction, and
  * records them in a _migrations table in the database itself, so it is idempotent.
  *
+ * BASELINE is the schema of the 18 migrations it replaced (REPLACED_BY_BASELINE), in one file:
+ *   - a database with none of those names recorded (a fresh one) runs it like any other file;
+ *   - a database with all of them recorded gets the baseline's `_migrations` row only: its SQL is not run,
+ *     the schema is already there;
+ *   - a database with some but not all of them is refused before anything is applied: the missing files are
+ *     applied first from a checkout of template release v0.3.0 (the last that ships them) with MIGRATIONS_DIR,
+ *     which this runner applies like any directory without the baseline.
+ * Later migrations apply as usual on top of either.
+ *
  * Usage:
  *   node db/migrate.ts
- *   MIGRATIONS_DIR=<dir> node db/migrate.ts   # apply a different directory (used by tests)
+ *   MIGRATIONS_DIR=<dir> node db/migrate.ts   # apply a different directory (tests, the v0.3.0 catch-up)
  *
  * Reads DATABASE_URL_DIRECT (the direct connection, port 5432), else DATABASE_URL.
  */
@@ -15,11 +24,39 @@ import { join, resolve } from 'node:path';
 import type { Db } from '../lib/db/client.ts';
 import { createDb } from '../lib/db/client.ts';
 import { loadLocalEnv } from '../lib/env/load-env.ts';
+import { BASELINE, REPLACED_BY_BASELINE } from './baseline.ts';
 
 const DEFAULT_DIR = join(import.meta.dirname, 'migrations');
 
 // Held for the length of each migration transaction, so two builds that overlap apply a file once.
 const LOCK_KEY = 727274;
+
+/**
+ * Before the baseline runs on a database that already has some history: record it without running it when every
+ * replaced migration is recorded, refuse when only some are. Returns whether the baseline row was written.
+ */
+async function recordBaselineIfReplaced(db: Db, done: ReadonlySet<string>, log: (message: string) => void): Promise<boolean> {
+  const recorded = REPLACED_BY_BASELINE.filter((name) => done.has(name));
+  if (recorded.length === 0) return false;
+  if (recorded.length < REPLACED_BY_BASELINE.length) {
+    const missing = REPLACED_BY_BASELINE.filter((name) => !done.has(name));
+    throw new Error(
+      `this database applied ${recorded.length} of the ${REPLACED_BY_BASELINE.length} migrations that ${BASELINE} replaces; missing: ${missing.join(', ')}. ` +
+        'Nothing was applied. Apply them from the template release v0.3.0 (the last with those files), against this same database: ' +
+        '`git fetch upstream --tags && git worktree add ../spotter-v0.3.0 v0.3.0`, then `MIGRATIONS_DIR=../spotter-v0.3.0/db/migrations node db/migrate.ts`, then deploy again. ' +
+        'docs/runbooks/migrations.md, "The schema baseline".',
+    );
+  }
+  return db.tx(async (c) => {
+    await c.query('SELECT pg_advisory_xact_lock($1)', [LOCK_KEY]);
+    // Another build may have recorded it while this one waited for the lock.
+    const again = await c.query('SELECT 1 FROM _migrations WHERE name = $1', [BASELINE]);
+    if ((again.rowCount ?? 0) > 0) return false;
+    await c.query('INSERT INTO _migrations (name, applied_at) VALUES ($1, $2)', [BASELINE, new Date().toISOString()]);
+    log(`  record ${BASELINE} without running it: this database already has the ${REPLACED_BY_BASELINE.length} migrations it replaces`);
+    return true;
+  });
+}
 
 /**
  * Apply the pending migrations through a db from lib/db/client.ts (or the PGlite look-alike).
@@ -48,6 +85,7 @@ async function migrate(db: Db, { dir = DEFAULT_DIR, log = () => {} }: { dir?: st
   const files = readdirSync(dir)
     .filter((f) => f.endsWith('.sql'))
     .sort();
+  if (files.includes(BASELINE) && !done.has(BASELINE) && (await recordBaselineIfReplaced(db, done, log))) done.add(BASELINE);
 
   const applied: string[] = [];
   for (const file of files) {

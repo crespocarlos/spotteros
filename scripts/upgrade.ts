@@ -17,6 +17,7 @@
  * moment is not merged later.
  */
 import { execFileSync } from 'node:child_process';
+import { BASELINE, REPLACED_BY_BASELINE } from '../db/baseline.ts';
 import { UPSTREAM_REMOTE } from './upstream.ts';
 
 export interface UpgradeState {
@@ -31,6 +32,10 @@ export interface UpgradeState {
   newMigrations: string[];
   /** Files in `db/migrations/` that the merge would change or remove but this repository already has (an applied migration must never change). */
   changedMigrations: string[];
+  /** When the template ships the schema baseline and this branch does not: the files it replaced that this branch lacks (taking the template would leave no way to apply them). */
+  missingReplacedMigrations: string[];
+  /** Of those, the ones the common ancestor had: deleted on this branch, so merging v0.3.0 does not bring them back. */
+  missingDeletedHere: string[];
   /** Files the merge would change that run with your credentials or build: workflows, package files, netlify.toml, hooks. */
   sensitiveFiles: string[];
   /** Files outside the customization surface that both this branch and the template changed since they diverged: the likely conflicts. */
@@ -71,6 +76,19 @@ export function planUpgrade(state: UpgradeState): UpgradePlan {
   if (state.dirty) blockers.push('uncommitted changes: commit or stash them first');
   const lines: string[] = [];
   if (blockers.length > 0) return { blockers, lines };
+  const missing = state.missingReplacedMigrations;
+  if (missing.length > 0) {
+    const restore = `git checkout v0.3.0 -- ${missing.map((name) => `db/migrations/${name}`).join(' ')}`;
+    const how = !state.related
+      ? `this repository shares no history with the template, so take them from the tag v0.3.0 by hand (${restore}), commit, deploy`
+      : state.missingDeletedHere.length > 0
+        ? `merging v0.3.0 will not restore ${state.missingDeletedHere.join(', ')} (deleted on this branch): restore by hand (${restore}), commit, deploy`
+        : 'merge the template tag v0.3.0 first (git merge v0.3.0) and deploy it, so its build applies them';
+    blockers.push(
+      `the template replaced migrations 001 to 018 with one baseline file, and this branch lacks ${missing.join(', ')}: ${how}, then run this again (docs/runbooks/migrations.md, "The schema baseline")`,
+    );
+    return { blockers, lines };
+  }
   if (!state.related) {
     lines.push('this repository shares no history with the template (made with "Use this template", or from a history-free export).');
     lines.push('a plain merge would conflict on every file. First time: npm run upgrade -- --bridge (it lists what it would skip and asks for --yes; read the header of scripts/upgrade.ts).');
@@ -127,6 +145,9 @@ function isRelated(): boolean {
   }
 }
 
+/** The migration file names in `db/migrations/` at a revision. */
+const migrationsAt = (rev: string): Set<string> => new Set(lines(git(['ls-tree', '--name-only', rev, 'db/migrations/'])).map((f) => f.replace('db/migrations/', '')));
+
 function gather(): UpgradeState {
   let hasUpstream: boolean;
   let branchName: string;
@@ -146,6 +167,8 @@ function gather(): UpgradeState {
     behind: 0,
     newMigrations: [],
     changedMigrations: [],
+    missingReplacedMigrations: [],
+    missingDeletedHere: [],
     sensitiveFiles: [],
     divergedFiles: [],
   };
@@ -161,6 +184,11 @@ function gather(): UpgradeState {
   } catch {
     fail(`the template has no "main" branch at ${git(['remote', 'get-url', UPSTREAM_REMOTE])}`, "this tool follows the template's main branch; link a repository that has one");
   }
+  // Taking a template that ships the baseline (by merge or by bridge) deletes the files it replaced: this branch must have them all first.
+  const mine = migrationsAt('HEAD');
+  if (migrationsAt(`${UPSTREAM_REMOTE}/main`).has(BASELINE) && !mine.has(BASELINE)) {
+    state.missingReplacedMigrations = REPLACED_BY_BASELINE.filter((name) => !mine.has(name));
+  }
   state.related = isRelated();
   if (!state.related) return state;
   state.behind = Number(git(['rev-list', '--count', `HEAD..${UPSTREAM_REMOTE}/main`]));
@@ -170,6 +198,8 @@ function gather(): UpgradeState {
     // quotePath=false keeps non-ASCII names unquoted, so the surface patterns and the two lists compare as written.
     const changed = (to: string): string[] => lines(git(['-c', 'core.quotePath=false', 'diff', '--name-only', '--no-renames', base, to]));
     state.divergedFiles = divergedOutsideSurface(changed('HEAD'), changed(`${UPSTREAM_REMOTE}/main`));
+    const inBase = migrationsAt(base);
+    state.missingDeletedHere = state.missingReplacedMigrations.filter((name) => inBase.has(name));
   } catch (error) {
     fail(`could not compare your changes with the template's: ${stderrOf(error)}`, 'run git fetch upstream and try again');
   }

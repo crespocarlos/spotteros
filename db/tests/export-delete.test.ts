@@ -2,10 +2,7 @@
 // table list read from the catalog, and the auth delete that may be refused.
 
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import test from 'node:test';
-import { DEFAULT_DIR } from '../migrate.ts';
 import { asAnon, asNobody, asUser } from '../testing/auth-stub.ts';
 import type { Row, ScratchDb, TestQueryable } from '../testing/scratch.ts';
 import { makeRlsDb, ownerSession, person, uid } from './fixtures.ts';
@@ -38,7 +35,7 @@ async function seed(d: ScratchDb, who: string, label: string): Promise<void> {
   await d.query("insert into schedule_swaps (user_id, block_id, day_index, slot_index, from_exercise_id, to_exercise_id) values ($1, $2, 0, 0, 'x', 'y')", [who, b.rows[0]?.id]);
 }
 
-/** The exercise choice tables (013): exported and deleted with the person. */
+/** The exercise choice tables: exported and deleted with the person. */
 const CHOICE_TABLES = ['exercise_feedback', 'exercise_exclusions', 'schedule_swaps'];
 
 const call = (who: string, fn: string): Promise<Row> => asUser(db, who, async (c: TestQueryable) => (await c.query(`select public.${fn}() as r`)).rows[0]?.r);
@@ -88,7 +85,7 @@ test('a table added later with a user_id column is exported', async () => {
 });
 
 test('every catalog table with a user_id column is listed or swept, and no swept table is a parent of a listed one', async () => {
-  const sql = readFileSync(join(DEFAULT_DIR, '009_export_delete.sql'), 'utf8');
+  const sql = String((await db.query("select prosrc from pg_proc where proname = 'delete_my_account' and pronamespace = 'public'::regnamespace")).rows[0]?.prosrc);
   const ordered = /ordered\s+constant text\[\] := array\[([^\]]+)\]/.exec(sql)?.[1] ?? '';
   const listed = [...ordered.matchAll(/'([a-z_]+)'/g)].map((m) => m[1] as string);
   const catalog = await userIdTables(db);

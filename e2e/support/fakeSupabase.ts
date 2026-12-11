@@ -259,7 +259,7 @@ export class FakeSupabase {
 
   /**
    * Every exercise of the current schedule and its stored alternatives, by id, and every id of the person's
-   * block_exercises (migration 013's ownership check). A block_exercises id has no name of its own: the bank
+   * block_exercises (the ownership check of `exercise_choice_name`). A block_exercises id has no name of its own: the bank
    * name stands in, found among the schedule's names when it is there.
    */
   private known(): Map<string, string> {

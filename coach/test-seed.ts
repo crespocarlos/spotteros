@@ -139,7 +139,7 @@ export const LEGACY_PROFILE = {
 };
 
 /**
- * A schedule as a writer from before migration 005 saved it (the synthetic "Workout 27", from
+ * A schedule as a writer from before set logging saved it (the synthetic "Workout 27", from
  * `fixtures/legacy/frozen/current_schedule.md`): names, prescriptions, rest and muscles, but no `id`, no
  * `day_index`/`slot_index`, no `swapOptions` and no `block_id`. `extra` names are appended to the first day
  * (a name the bank does not know stays without an id).

@@ -2,7 +2,7 @@ import type { ExerciseExclusionsRow, ExerciseFeedbackRow, ScheduleSwapsRow } fro
 import { loadBank } from '../bank.ts';
 import type { BankEntry, Db } from '../types.ts';
 
-/** An exercise the person asked never to see again (`exercise_exclusions`, migration 013). */
+/** An exercise the person asked never to see again (`exercise_exclusions`). */
 export interface Exclusion {
   exerciseId: string;
   /** The name stored when it was excluded. */

@@ -15,7 +15,7 @@ export interface ErrorReport {
   build: string
 }
 
-// The server cuts to the same bounds (migration 011); cutting here keeps the request small.
+// The server cuts to the same bounds (`report_error`); cutting here keeps the request small.
 const MAX = { route: 200, message: 300, stack: 1000, build: 64 }
 
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi

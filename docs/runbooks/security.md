@@ -31,7 +31,7 @@ The walk-through is [people.md](people.md). `redeem_invite` consumes the code an
 
 ## Export and delete
 
-Both are the person's buttons in Settings ("Export my data", "Delete my account", typed confirmation `delete`), backed by `export_my_data()` and `delete_my_account()` (migration `009`).
+Both are the person's buttons in Settings ("Export my data", "Delete my account", typed confirmation `delete`), backed by `export_my_data()` and `delete_my_account()` (`db/migrations/000_schema_v1.sql`).
 
 - **Export** returns one JSON document: the account row, every row of every table with a `user_id` column, and the exercises of their blocks.
 - **Delete** runs in one transaction: every table with a `user_id` (the list comes from the catalog, and a test fails when one is left out), `allowed_users`, the invite they redeemed and the failed redemptions recorded for their address. Then it deletes the `auth.users` row inside an exception block. The answer is `auth_deleted: true`, or `auth_deleted: false` plus `auth_error` when the database may not delete the sign-in account. The data is already gone in that case.
