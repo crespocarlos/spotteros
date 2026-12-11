@@ -4,7 +4,7 @@ Use this when the `coach-run` issue opens or the model looks down.
 
 ## How the run tells you
 
-`generate-workout.yml` runs `npm run coach:run -- --all-expired` daily and writes a summary on its job page. When anything needs a look, it opens or updates **one** issue labelled `coach-run` ("Training block run needs attention").
+`generate-workout.yml` runs `npm run coach:run -- --all-expired` daily and writes a summary on its job page. When anything needs a look, it opens or updates **one** issue labelled `coach-run` ("Training block run needs attention"). Its first-block run (`--new-only`, every 30 minutes) only comments "manual run:" on that issue when it is open; a red first-block run with no issue means a new person is still waiting, and the next daily run retries them and opens the issue if they fail again.
 
 If the run stops altogether, nothing opens the issue. People then see "Your next block is late" on Today 2 days after their block's last day, with an "Email support" link: a support email about it means check the Actions tab, `ENABLE_SCHEDULED` and the `COACH_API_KEY` secret ([coach.md](../coach.md), "Plan overdue").
 

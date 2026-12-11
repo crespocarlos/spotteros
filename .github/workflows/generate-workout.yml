@@ -7,6 +7,12 @@ name: Generate Training Blocks
 on:
   schedule:
     - cron: "0 8 * * *" # daily at 8am UTC — only generates for users with expired/expiring schedules
+    # Every 30 minutes, the first block of a person who just finished onboarding (`coach:run --new-only`). With nobody
+    # new it is one query and exits in seconds. It skips 07:00 to 08:59 UTC: the daily run serves new people too, and a
+    # run still pending at 08:00 behind this one would be replaced (cancelled) by the next one in the concurrency group
+    # below. Moving the daily cron means moving the hole here, and the NEW_ONLY expression of the job must name this
+    # exact string.
+    - cron: "10,40 0-6,9-23 * * *"
   workflow_dispatch: # allow manual trigger from GitHub UI
     inputs:
       dry_run:
@@ -22,7 +28,8 @@ on:
         type: boolean
         default: false
 
-# One run at a time: a manual dispatch that overlaps the daily run would pay for the model calls twice.
+# One run at a time: a manual dispatch or a new-only run that overlaps the daily run would pay for the model calls
+# twice. A run that arrives while one is running waits; GitHub keeps one waiting run and cancels an older waiting one.
 concurrency:
   group: generate-workout
   cancel-in-progress: false
@@ -33,6 +40,9 @@ jobs:
     # Larger than the generator step's own 30: when that step times out, the summary and issue steps still run.
     timeout-minutes: 45
     if: github.event_name != 'schedule' || vars.ENABLE_SCHEDULED == 'true'
+    env:
+      # 'true' on the frequent schedule only: the run builds first blocks only, and its alert may only comment on an open issue.
+      NEW_ONLY: ${{ github.event.schedule == '10,40 0-6,9-23 * * *' }}
 
     # `issues: write` lets the last steps open or update ONE issue when anyone failed, was skipped, got a
     # fallback plan, or is onboarded without a schedule; `contents: read` is the checkout.
@@ -84,6 +94,8 @@ jobs:
               *[!0-9a-f-]*) echo "The person is an id or an id prefix: lowercase hex digits and - only (never an email)." >&2; exit 2 ;;
             esac
             args+=(--user "$PERSON")
+          elif [ "$NEW_ONLY" = "true" ]; then
+            args+=(--new-only)
           elif [ "$ENRICH_ONLY" != "true" ]; then
             args+=(--all-expired)
           fi
@@ -104,8 +116,9 @@ jobs:
       # the text already cleaned (no backticks, mentions, links or emails; short ids only). When the file is
       # missing and the generator did not succeed (an earlier step failed, the step timed out, the file could
       # not be written), that is itself an alert. scripts/ci/coach-alert.ts holds the rules (tested beside it):
-      #  - a full, real run (no person, no dry run, not enrich-only) opens, edits and closes the issue; a manual
-      #    run never edits or closes it, it may only add a comment starting "manual run:";
+      #  - a full, real run (no person, no dry run, not enrich-only, not the new-only schedule: NEW_ONLY, set on the
+      #    job) opens, edits and closes the issue; any other run never edits or closes it, it may only add a comment
+      #    starting "manual run:" (a new person it could not serve is retried and reported by the daily run);
       #  - every edit stamps the time of this alert in the body; when the SET of reasons changes, a new comment
       #    follows a successful edit (GitHub notifies for a comment, not for an edit);
       #  - the issue closes only when the alert file exists, parses and says alert:false after a full run that
@@ -134,7 +147,7 @@ jobs:
           text="The alert step could not run scripts/ci/coach-alert.ts (exit $status), so the run's report was not read (run $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID, generator outcome: $RUN_OUTCOME). Open the run to read the log."
           printf '### Alert step could not run\n\n%s\n' "$text" >> "$GITHUB_STEP_SUMMARY"
           existing="$(gh issue list --label coach-run --state open --json number --jq '.[0].number // empty')" || existing=""
-          if [ -n "$PERSON" ] || [ "$DRY_RUN" = "true" ] || [ "$ENRICH_ONLY" = "true" ]; then
+          if [ -n "$PERSON" ] || [ "$DRY_RUN" = "true" ] || [ "$ENRICH_ONLY" = "true" ] || [ "$NEW_ONLY" = "true" ]; then
             if [ -n "$existing" ]; then gh issue comment "$existing" --body "manual run: $text" || echo "::warning::alert not filed: $text"; fi
           elif [ -n "$existing" ]; then
             gh issue comment "$existing" --body "$text" || echo "::warning::alert not filed: $text"
