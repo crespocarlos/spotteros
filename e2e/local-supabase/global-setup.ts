@@ -5,6 +5,9 @@ const LOCAL_HOSTS = new Set(['127.0.0.1', 'localhost'])
 const WARM_UP_EMAIL = 'warm-up@example.test'
 const WARM_UP_SECONDS = 90
 
+/** The code line of the repo's template (supabase/templates/code.html): GoTrue's default email has no such line. */
+export const TEMPLATE_CODE = /Enter this code in the app: (\d{6})\b/
+
 const setting = (name: string, local: boolean): string => {
   const value = process.env[name] ?? ''
   if (!value) throw new Error(`${name} is not set: see docs/e2e.md "Against a local Supabase"`)
@@ -19,7 +22,7 @@ const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout
 /**
  * GoTrue fetches the email templates from the gateway when it starts, often before the gateway listens; a failed
  * fetch falls back to the default email, which has a link but no code, until it fetches again. Ask for a code for a
- * throwaway address until one arrives with a code, so the test's own email uses the template.
+ * throwaway address until one arrives with the template's code line, so the test's own email uses the template.
  */
 async function waitForCodeTemplate(api: string, anonKey: string, mailpit: string): Promise<void> {
   const deadline = Date.now() + WARM_UP_SECONDS * 1000
@@ -35,7 +38,7 @@ async function waitForCodeTemplate(api: string, anonKey: string, mailpit: string
     }
     await sleep(5000)
     const found = (await (await fetch(query)).json()) as { messages: { Snippet?: string }[] }
-    if (found.messages.some((m) => /\b\d{6}\b/.test(m.Snippet ?? ''))) {
+    if (found.messages.some((m) => TEMPLATE_CODE.test(m.Snippet ?? ''))) {
       await fetch(`${mailpit}/api/v1/messages`, { method: 'DELETE' })
       return
     }

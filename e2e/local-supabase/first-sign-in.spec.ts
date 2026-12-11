@@ -2,6 +2,7 @@
 // GoTrue mails the code to the local Mailpit, `enrollment()` binds the person enrolled by `people.ts enroll`,
 // `accept_terms` and `save_profile` run under row-level security, and a reload reads it all back from Postgres.
 import { expect, type Page, test } from '@playwright/test'
+import { TEMPLATE_CODE } from './global-setup.ts'
 
 const email = process.env.E2E_EMAIL ?? 'e2e@example.test'
 const mailpit = process.env.E2E_MAILPIT_URL ?? ''
@@ -11,7 +12,7 @@ interface MailpitSearch {
   messages: { ID: string }[]
 }
 
-/** The code of the newest email to `to` in the local Mailpit, once it has arrived. */
+/** The code of the newest email to `to` in the local Mailpit, read from the repo template's line only. */
 const readCode = async (to: string): Promise<string> => {
   let code = ''
   await expect
@@ -26,7 +27,7 @@ const readCode = async (to: string): Promise<string> => {
           Text?: string
           HTML?: string
         }
-        code = /\b(\d{6})\b/.exec(`${message.Text ?? ''} ${message.HTML ?? ''}`)?.[1] ?? ''
+        code = TEMPLATE_CODE.exec(message.Text ?? '')?.[1] ?? ''
         return code
       },
       { message: `an email with a code for ${to} in Mailpit`, timeout: 30_000 },
