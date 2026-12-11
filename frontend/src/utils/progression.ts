@@ -17,7 +17,7 @@
 // time fell in the two weeks before this block began (where a block's deload weeks end) and was lighter
 // than the workouts before it. An unknown day of last time ('') never skips a cut and never restores.
 // No history, no rep target, or another logging kind: no suggestion, and the controls start as before.
-import * as workout from '../i18n/en/workout.ts'
+import * as app from '../i18n/en/app.ts'
 import { shiftDay } from '../stats/weeks.ts'
 import type { Exercise, SetRow } from '../types.ts'
 import { parsePrescription } from './prescription.ts'
@@ -93,9 +93,7 @@ const aimFor = (reps: readonly number[], min: number, max: number): number =>
   reps.some((r) => r < min) ? min : max
 
 const deloadReason = (multiplier: number): string =>
-  multiplier < 1
-    ? workout.suggestionDeload(Math.round(multiplier * 100))
-    : workout.suggestionDeloadSame
+  multiplier < 1 ? app.suggestionDeload(Math.round(multiplier * 100)) : app.suggestionDeloadSame
 
 const deloaded = (workingKg: number, shown: number, unit: WeightUnit, deload: Deload): number => {
   if (deload.multiplier >= 1) return workingKg
@@ -136,7 +134,7 @@ export const suggestLoad = ({
       return {
         weightKg: before.weightKg,
         reps: aimFor(before.reps, min, max),
-        reason: workout.suggestionBackTo(formatWeight(before.weightKg, unit)),
+        reason: app.suggestionBackTo(formatWeight(before.weightKg, unit)),
       }
     }
   }
@@ -146,9 +144,9 @@ export const suggestLoad = ({
     return {
       weightKg: kgFrom(next, unit),
       reps: min,
-      reason: workout.suggestionUp(added, unit, max, min),
+      reason: app.suggestionUp(added, unit, max, min),
     }
   }
   const aim = aimFor(reps, min, max)
-  return { weightKg: workingKg, reps: aim, reason: workout.suggestionSame(aim) }
+  return { weightKg: workingKg, reps: aim, reason: app.suggestionSame(aim) }
 }

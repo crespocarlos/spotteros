@@ -1,5 +1,5 @@
 import type { JSX } from 'preact'
-import * as terms from '../i18n/en/terms'
+import * as account from '../i18n/en/account'
 import { FormSection } from '../ui/FormSection'
 
 export type ScreeningAnswer = 'yes' | 'no'
@@ -12,8 +12,8 @@ interface HealthScreeningProps {
 }
 
 const OPTIONS: { value: ScreeningAnswer; label: string }[] = [
-  { value: 'yes', label: terms.screeningYes },
-  { value: 'no', label: terms.screeningNo },
+  { value: 'yes', label: account.screeningYes },
+  { value: 'no', label: account.screeningNo },
 ]
 
 /**
@@ -27,9 +27,9 @@ export const HealthScreening = ({
   onAcknowledgedChange,
 }: HealthScreeningProps): JSX.Element => (
   <div class="text-left">
-    <FormSection title={terms.screeningTitle} required>
+    <FormSection title={account.screeningTitle} required>
       <p id="screening-question" class="text-sm text-text-primary">
-        {terms.screeningQuestion}
+        {account.screeningQuestion}
       </p>
       <div role="radiogroup" aria-labelledby="screening-question" class="grid grid-cols-2 gap-2">
         {OPTIONS.map((option) => (
@@ -52,7 +52,7 @@ export const HealthScreening = ({
         {answer === 'yes' && (
           <>
             <p class="rounded-control bg-warning/20 px-4 py-3 text-sm text-warning-soft">
-              {terms.screeningAdvice}
+              {account.screeningAdvice}
             </p>
             <label class="flex min-h-11 items-start gap-3 text-sm text-text-primary">
               <input
@@ -61,7 +61,7 @@ export const HealthScreening = ({
                 onChange={(e) => onAcknowledgedChange(e.currentTarget.checked)}
                 class="mt-0.5 h-6 w-6 shrink-0 accent-accent"
               />
-              <span>{terms.screeningAck}</span>
+              <span>{account.screeningAck}</span>
             </label>
           </>
         )}

@@ -2,7 +2,7 @@ import type { JSX } from 'preact'
 import { useState } from 'preact/hooks'
 import { signOut } from '../auth'
 import * as app from '../i18n/en/app'
-import * as crash from '../i18n/en/crash'
+import * as session from '../i18n/en/session'
 import { StatusScreen } from '../ui/StatusScreen'
 import { reloadApp } from '../utils/reloadApp'
 import { supportAddress } from '../utils/support'
@@ -31,19 +31,19 @@ export const Crash = (): JSX.Element => {
 
   return (
     <StatusScreen
-      title={crash.title}
+      title={session.crashTitle}
       action={{ label: app.reload, onClick: reloadApp }}
       secondary={[
         confirming
-          ? { label: crash.confirmFresh, onClick: () => void startFresh(), loading: busy }
-          : { label: crash.startFresh, onClick: () => setConfirming(true) },
+          ? { label: session.confirmFresh, onClick: () => void startFresh(), loading: busy }
+          : { label: session.startFresh, onClick: () => setConfirming(true) },
       ]}
-      support={crash.subject}
+      support={session.subject}
     >
-      <p class="text-sm">{crash.body(address)}</p>
+      <p class="text-sm">{session.crashBody(address)}</p>
       {confirming && (
         <p class="text-sm" role="status">
-          {crash.freshWarning}
+          {session.freshWarning}
         </p>
       )}
     </StatusScreen>

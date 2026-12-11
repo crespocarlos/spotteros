@@ -1,4 +1,4 @@
-import * as workout from '../i18n/en/workout.ts'
+import * as app from '../i18n/en/app.ts'
 import { daysBetween, relativeDay } from '../utils/dates.ts'
 import { isLongBreak } from './recommendedDay.ts'
 
@@ -23,11 +23,11 @@ export const dayStatusLine = (input: {
   timesThisBlock: number
 }): DayStatus => {
   const { lastDone, today, timesThisBlock } = input
-  if (lastDone === null) return { last: workout.statusNotDoneYet, rest: '', warn: false }
+  if (lastDone === null) return { last: app.statusNotDoneYet, rest: '', warn: false }
   const n = timesThisBlock
   return {
-    last: workout.statusLastDone(relativeDay(lastDone, today)),
-    rest: n > 0 ? workout.statusTimesThisBlock(n) : '',
+    last: app.statusLastDone(relativeDay(lastDone, today)),
+    rest: n > 0 ? app.statusTimesThisBlock(n) : '',
     warn: isLongBreak(daysBetween(lastDone, today)),
   }
 }

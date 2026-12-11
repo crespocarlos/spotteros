@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import preact from '@preact/preset-vite'
 import tailwindcss from '@tailwindcss/vite'
-import { defineConfig, loadEnv, normalizePath } from 'vite'
+import { defineConfig, loadEnv, normalizePath, type Rollup } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
 import { loadEquipment } from '../lib/catalog/load.ts'
 import { loadValidBank } from '../scripts/exercises/validate.ts'
@@ -27,6 +27,17 @@ const vendorChunk = (id: string): string | undefined => {
   if (/node_modules\/workbox-window\//.test(id)) return 'workbox-window'
   return undefined
 }
+
+// A dictionary file several lazy chunks share (`session`, `onboarding`, `account`; docs/i18n.md) becomes a chunk of
+// its own, which Rollup names after the file: `i18n-<file>-<hash>.js`, the same in every language, so
+// `lazy-chunks.json` lists it once. Only a chunk that holds nothing but one dictionary gets the prefix: anything
+// else joining it changes its name, and `check:budget` fails on the unlisted chunk. (A `manualChunks` name would
+// pull `brand.ts` and `format.ts` out of the entry into chunks of their own.)
+const DICTIONARY = /\/src\/i18n\/[^/]+\/[^/]+\.ts$/
+const chunkFileName = (chunk: Rollup.PreRenderedChunk): string =>
+  chunk.moduleIds.length === 1 && DICTIONARY.test(normalizePath(chunk.moduleIds[0] ?? ''))
+    ? 'assets/i18n-[name]-[hash].js'
+    : 'assets/[name]-[hash].js'
 
 const readNames = (file: string): string[] =>
   JSON.parse(readFileSync(new URL(file, import.meta.url), 'utf8'))
@@ -118,7 +129,7 @@ export default defineConfig({
   build: {
     // iOS 16 is the oldest Safari the app supports.
     target: ['es2022', 'safari16'],
-    rollupOptions: { output: { manualChunks: vendorChunk } },
+    rollupOptions: { output: { manualChunks: vendorChunk, chunkFileNames: chunkFileName } },
   },
   plugins: [
     {

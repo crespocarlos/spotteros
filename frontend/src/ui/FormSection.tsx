@@ -1,5 +1,5 @@
 import type { ComponentChildren, JSX } from 'preact'
-import * as app from '../i18n/en/app'
+import * as session from '../i18n/en/session'
 
 interface FormSectionProps {
   title: string
@@ -29,7 +29,7 @@ export const FormSection = ({
       <h2 class="font-semibold text-text-primary">
         {title}
         {required && (
-          <span class="text-caption font-normal text-text-muted">{` ${app.required}`}</span>
+          <span class="text-caption font-normal text-text-muted">{` ${session.required}`}</span>
         )}
       </h2>
       {action}

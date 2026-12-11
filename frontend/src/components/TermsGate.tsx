@@ -3,8 +3,8 @@ import { useState } from 'preact/hooks'
 import { accountApi } from '../accountApi'
 import { TERMS_VERSION } from '../constants/copy'
 import type { DataFailure } from '../data'
-import * as common from '../i18n/en/common'
-import * as terms from '../i18n/en/terms'
+import * as account from '../i18n/en/account'
+import * as session from '../i18n/en/session'
 import { StatusScreen } from '../ui/StatusScreen'
 import { HealthScreening, type ScreeningAnswer } from './HealthScreening'
 
@@ -24,9 +24,9 @@ const missing = (
   acknowledged: boolean,
   checked: boolean,
 ): string | null => {
-  if (!answer) return terms.missingAnswer
-  if (answer === 'yes' && !acknowledged) return terms.missingAcknowledge
-  if (!checked) return terms.missingTick
+  if (!answer) return account.missingAnswer
+  if (answer === 'yes' && !acknowledged) return account.missingAcknowledge
+  if (!checked) return account.missingTick
   return null
 }
 
@@ -62,22 +62,24 @@ export const TermsGate = ({
       return
     }
     onFailure(res.error)
-    setError(terms.saveFailed)
+    setError(account.saveFailed)
   }
   return (
     <StatusScreen
-      title={terms.title}
+      title={account.termsTitle}
       action={{
-        label: busy ? terms.saving : terms.continueLabel,
+        label: busy ? account.saving : account.continueLabel,
         onClick: () => void accept(),
         loading: busy,
       }}
-      secondary={[{ label: terms.otherAccount, onClick: onLogout }]}
+      secondary={[{ label: account.otherAccount, onClick: onLogout }]}
     >
       {returning && (
-        <p class="text-sm text-text-primary">{updated ? terms.returningIntro : terms.addedIntro}</p>
+        <p class="text-sm text-text-primary">
+          {updated ? account.returningIntro : account.addedIntro}
+        </p>
       )}
-      <p class="text-sm">{common.disclaimer}</p>
+      <p class="text-sm">{session.disclaimer}</p>
       <HealthScreening
         answer={answer}
         acknowledged={acknowledged}
@@ -95,13 +97,13 @@ export const TermsGate = ({
           onChange={(e) => setChecked(e.currentTarget.checked)}
           class="mt-0.5 h-6 w-6 shrink-0 accent-accent"
         />
-        <span>{terms.label}</span>
+        <span>{account.label}</span>
       </label>
       <a
         href="#/privacy"
         class="inline-flex min-h-11 items-center justify-center text-sm font-semibold text-accent-hover underline"
       >
-        {terms.readNotice}
+        {account.readNotice}
       </a>
       {error && (
         <p role="alert" class="text-sm text-danger-soft">

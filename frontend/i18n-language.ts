@@ -1,5 +1,5 @@
 // The build's language (docs/i18n.md): the app imports `src/i18n/en/<area>`, and a build in another language serves
-// `src/i18n/<language>/<area>` in its place, so each lazy chunk still carries only its own area's words. English
+// `src/i18n/<language>/<area>` in its place, so the chunks stay as they are in English. English
 // builds change nothing. Used by vite.config.ts; tested in src/i18nLanguage.test.ts.
 import { existsSync, realpathSync } from 'node:fs'
 import { normalizePath, type Plugin } from 'vite'

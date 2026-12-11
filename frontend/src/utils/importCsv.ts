@@ -16,7 +16,7 @@
 // seconds (cardio distance) are left out and counted.
 // Both write local times with no zone: they are read in the person's stored zone (the one `localDay` uses), so a
 // workout lands on the same day in the app as in the file. The client id hashes the time as written.
-import * as importHistory from '../i18n/en/import.ts'
+import * as account from '../i18n/en/account.ts'
 import { type WallTime, wallTimeInstant } from '../stats/zoneTime.ts'
 import { normalizeName } from './exerciseKeys.ts'
 import { kgFrom, type WeightUnit } from './units.ts'
@@ -77,8 +77,8 @@ export const IMPORT_BLOCK_TITLE: Record<ImportSource, string> = {
   hevy: 'Imported from Hevy',
 }
 
-const UNKNOWN_HEADER = importHistory.unknownHeader
-const EMPTY_FILE = importHistory.emptyFile
+const UNKNOWN_HEADER = account.unknownHeader
+const EMPTY_FILE = account.emptyFile
 const MAX_REPS = 100
 const MAX_SECONDS = 3600
 const MAX_KG = 1000

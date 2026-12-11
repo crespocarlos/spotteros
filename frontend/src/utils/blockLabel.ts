@@ -1,4 +1,4 @@
-import * as plan from '../i18n/en/plan.ts'
+import * as app from '../i18n/en/app.ts'
 
 /**
  * What a person sees for a block's name. The stored title (`Workout 7`) is also the storage key and
@@ -7,5 +7,5 @@ import * as plan from '../i18n/en/plan.ts'
  */
 export const blockLabel = (title: string): string => {
   const match = /^Workout (\d+)$/.exec(title.trim())
-  return match?.[1] ? plan.blockLabel(match[1]) : title
+  return match?.[1] ? app.blockLabel(match[1]) : title
 }

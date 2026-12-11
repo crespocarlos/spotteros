@@ -3,6 +3,7 @@
   "GuidanceSheet",
   "Crash",
   "CoachNoteBody",
+  "i18n-session",
   "AuthGate",
   "SettingsSheet",
   "EffortPrompt"

@@ -214,7 +214,9 @@ export const AccountData = ({
           {account.signInKeptTitle}
         </h2>
         <p class="mb-4 text-sm text-text-secondary">
-          {account.signInKeptBody(address ? account.emailContact(address) : account.askInviter)}
+          {account.signInKeptBody(
+            address ? account.emailContact(address) : account.accountAskInviter,
+          )}
         </p>
         <Button full onClick={onSignOut}>
           {account.signOut}

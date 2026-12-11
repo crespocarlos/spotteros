@@ -2,9 +2,9 @@
 // sets in, buckets, series and a takeaway out; the charts only draw them. Days are LOCAL
 // (`localDay`), weeks run Monday to Sunday (the same weeks as the streak), and a workout length of 0
 // or above 6 hours never counts (`durationStats`).
-import * as common from '../i18n/en/common.ts'
+import * as app from '../i18n/en/app.ts'
 import * as progress from '../i18n/en/progress.ts'
-import * as workout from '../i18n/en/workout.ts'
+import * as session from '../i18n/en/session.ts'
 import { plural } from '../i18n/format.ts'
 import type { SessionRow, SetRow } from '../types.ts'
 import { blockWeekCount, daysBetween } from '../utils/dates.ts'
@@ -17,7 +17,7 @@ import { shiftDay, weekStart } from './weeks.ts'
 
 /** "2026-11-09" as "9 Nov". */
 export const shortDay = (day: string): string =>
-  common.dayMonth(Number(day.slice(8, 10)), common.months[Number(day.slice(5, 7)) - 1] ?? '')
+  progress.dayMonth(Number(day.slice(8, 10)), app.months[Number(day.slice(5, 7)) - 1] ?? '')
 
 /** How many weeks the weekly charts show. */
 const WEEKS_SHOWN = 12
@@ -637,19 +637,19 @@ export const heatmapSummary = (days: readonly string[], months = 6): string => {
   for (const d of days) perMonth.set(d.slice(0, 7), (perMonth.get(d.slice(0, 7)) ?? 0) + 1)
   const [topMonth = '', topCount = 0] =
     [...perMonth.entries()].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? 1 : -1))[0] ?? []
-  const month = common.months[Number(topMonth.slice(5, 7)) - 1] ?? ''
+  const month = app.months[Number(topMonth.slice(5, 7)) - 1] ?? ''
   return progress.heatmap(days.length, months, month, topCount)
 }
 
 /** The word for an effort rating, the same five the rating sheet offers. */
 export const effortWord = (effort: number): string =>
-  workout.effortLabels[effort - 1] ?? String(effort)
+  session.effortLabels[effort - 1] ?? String(effort)
 
 /** "Thu 26 Nov" for a `YYYY-MM-DD` date. */
 export const longDay = (day: string): string =>
   day === ''
     ? ''
-    : common.weekdayDate(
-        common.weekdays[new Date(`${day}T12:00:00Z`).getUTCDay()] ?? '',
+    : progress.weekdayDate(
+        progress.weekdays[new Date(`${day}T12:00:00Z`).getUTCDay()] ?? '',
         shortDay(day),
       )

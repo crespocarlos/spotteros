@@ -5,7 +5,7 @@
 // still what puts the person on the list.
 import { accountApi, type ReserveOutcome, type ReserveReason } from './accountApi.ts'
 import type { Result } from './data.ts'
-import * as inviteFirst from './i18n/en/inviteFirst.ts'
+import * as onboarding from './i18n/en/onboarding.ts'
 import { logger } from './logger.ts'
 import { isRecord, saveInviteCode } from './utils/storage.ts'
 
@@ -30,7 +30,7 @@ export const emailFromCredential = (credential: string): string | null => {
   }
 }
 
-const REFUSALS: Record<ReserveReason, string> = inviteFirst.refusals
+const REFUSALS: Record<ReserveReason, string> = onboarding.inviteFirstRefusals
 
 export type InviteFirst<T> = { ok: true; value: T } | { ok: false; message: string }
 
@@ -56,12 +56,12 @@ export const reserveThenSignIn = async <T>({
   reserve = accountApi.reserveInvite,
   remember = saveInviteCode,
 }: Steps<T>): Promise<InviteFirst<T>> => {
-  if (!email) return { ok: false, message: inviteFirst.noEmail }
+  if (!email) return { ok: false, message: onboarding.noEmail }
   const res = await reserve(code, email)
   if (!res.ok) {
     return {
       ok: false,
-      message: res.error.kind === 'offline' ? inviteFirst.offline : inviteFirst.notChecked,
+      message: res.error.kind === 'offline' ? onboarding.inviteFirstOffline : onboarding.notChecked,
     }
   }
   if (!res.data.reserved) return { ok: false, message: REFUSALS[res.data.reason] }

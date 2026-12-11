@@ -307,3 +307,11 @@ export const holdsTitle = 'Timed holds'
 export const holdsNote = 'Your longest hold for each exercise.'
 export const holdsUnit = 's'
 export const best = (value: number, unit: string) => `${value} ${unit}`
+
+// ---------- calendar words only Progress uses ----------
+/** Sunday first, as `Date.getUTCDay()` counts. */
+export const weekdays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const
+/** "9 Nov". */
+export const dayMonth = (day: number, month: string) => `${day} ${month}`
+/** "Thu 26 Nov": `date` is a `dayMonth`. */
+export const weekdayDate = (weekday: string, date: string) => `${weekday} ${date}`

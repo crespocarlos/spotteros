@@ -6,7 +6,6 @@ import type { useAppData } from '../hooks/useAppData'
 import type { useRest } from '../hooks/useRest'
 import type { Route } from '../hooks/useRoute'
 import * as app from '../i18n/en/app'
-import * as plan from '../i18n/en/plan'
 import { openSheet } from '../sheets'
 import { planOverdue } from '../stats/planOverdue'
 import { planStreak } from '../stats/weeks'
@@ -156,7 +155,7 @@ export const PlanView = ({
             >
               {refreshError && (
                 <div class="flex items-center justify-between gap-3 rounded-control bg-surface-2 px-4 py-3 text-sm text-text-secondary">
-                  <span>{plan.refreshFailed}</span>
+                  <span>{app.refreshFailed}</span>
                   <Button
                     onClick={() => {
                       if (d.enrollmentFetchError) d.retryEnrollment()
@@ -171,14 +170,14 @@ export const PlanView = ({
               {enrollmentState?.incompletePreferences && (
                 <div class="rounded-control bg-warning/20 px-4 py-3 text-sm text-warning-soft">
                   {enrollmentState.profileIncomplete && enrollmentState.equipmentOutdated
-                    ? plan.preferencesBoth
+                    ? app.preferencesBoth
                     : enrollmentState.equipmentOutdated
-                      ? plan.preferencesEquipment
-                      : plan.preferencesIncomplete}{' '}
+                      ? app.preferencesEquipment
+                      : app.preferencesIncomplete}{' '}
                   <button type="button" onClick={onPreferences} class="min-h-11 underline">
                     {enrollmentState.profileIncomplete || !enrollmentState.equipmentOutdated
-                      ? plan.preferencesComplete
-                      : plan.preferencesReview}
+                      ? app.preferencesComplete
+                      : app.preferencesReview}
                   </button>
                 </div>
               )}
@@ -254,7 +253,7 @@ export const PlanView = ({
               (d.sessionsReady ? (
                 sessionCount > 0 && (
                   <p class="px-4 pb-6 pt-2 text-center text-xs text-text-muted">
-                    {plan.footer(sessionCount, streak)}
+                    {app.footer(sessionCount, streak)}
                   </p>
                 )
               ) : (

@@ -3,14 +3,14 @@ import { useEffect, useRef, useState } from 'preact/hooks'
 import { accountApi, type RedeemReason } from '../accountApi'
 import type { DataFailure } from '../data'
 import { googleSignInOn } from '../googleSignInOn'
-import * as invite from '../i18n/en/invite'
+import * as onboarding from '../i18n/en/onboarding'
 import { Button } from '../ui/Button'
 import { Field } from '../ui/Field'
 import { forgetInviteCode, savedInviteCode } from '../utils/storage'
 
 const REFUSALS: Record<RedeemReason, string> = {
-  ...invite.refusals,
-  email_not_verified: invite.notVerified(googleSignInOn()),
+  ...onboarding.inviteRefusals,
+  email_not_verified: onboarding.notVerified(googleSignInOn()),
 }
 
 interface InviteRedeemProps {
@@ -31,7 +31,7 @@ export const InviteRedeem = ({ onJoined, onFailure }: InviteRedeemProps): JSX.El
   const submit = async (e: Event): Promise<void> => {
     e.preventDefault()
     if (code.replace(/[\s-]/g, '') === '') {
-      setError(invite.empty)
+      setError(onboarding.empty)
       return
     }
     setError('')
@@ -40,7 +40,7 @@ export const InviteRedeem = ({ onJoined, onFailure }: InviteRedeemProps): JSX.El
     setBusy(false)
     if (!res.ok) {
       onFailure(res.error)
-      setError(invite.offline)
+      setError(onboarding.inviteOffline)
       return
     }
     if (res.data.joined || res.data.reason === 'already_enrolled') {
@@ -50,7 +50,7 @@ export const InviteRedeem = ({ onJoined, onFailure }: InviteRedeemProps): JSX.El
   }
   return (
     <form onSubmit={submit} class="flex w-full flex-col gap-3 text-left">
-      <Field id="invite-code" label={invite.label} error={error} errorRole="alert">
+      <Field id="invite-code" label={onboarding.label} error={error} errorRole="alert">
         {(control) => (
           <input
             {...control}
@@ -63,12 +63,12 @@ export const InviteRedeem = ({ onJoined, onFailure }: InviteRedeemProps): JSX.El
             autocorrect="off"
             autocomplete="off"
             spellcheck={false}
-            placeholder={invite.placeholder}
+            placeholder={onboarding.placeholder}
           />
         )}
       </Field>
       <Button type="submit" full loading={busy}>
-        {busy ? invite.checking : invite.join}
+        {busy ? onboarding.checking : onboarding.join}
       </Button>
     </form>
   )

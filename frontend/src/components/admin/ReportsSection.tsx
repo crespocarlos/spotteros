@@ -1,6 +1,6 @@
 import type { JSX } from 'preact'
 import type { AdminAction, ErrorGroup } from '../../adminApi'
-import * as admin from '../../i18n/en/admin'
+import * as account from '../../i18n/en/account'
 import { Card } from '../../ui/Card'
 
 /** `YYYY-MM-DD HH:MM` of a stored timestamp. */
@@ -17,18 +17,18 @@ export const ReportsSection = ({
   <>
     <section aria-labelledby="admin-errors" class="flex flex-col gap-3">
       <h2 id="admin-errors" class="text-base font-semibold text-text-primary">
-        {admin.errorsTitle}
+        {account.errorsTitle}
       </h2>
       <Card>
         {errors.length === 0 ? (
-          <p class="px-card-x py-card-y text-sm text-text-secondary">{admin.noErrors}</p>
+          <p class="px-card-x py-card-y text-sm text-text-secondary">{account.noErrors}</p>
         ) : (
           <ul class="divide-y divide-border">
             {errors.map((e) => (
               <li key={`${e.message}|${e.lastSeen}`} class="px-card-x py-card-y">
                 <p class="break-words text-sm text-text-primary">{e.message}</p>
                 <p class="text-caption text-text-muted">
-                  {admin.errorLine(e.occurrences, e.people, minute(e.lastSeen))}
+                  {account.errorLine(e.occurrences, e.people, minute(e.lastSeen))}
                 </p>
               </li>
             ))}
@@ -38,19 +38,19 @@ export const ReportsSection = ({
     </section>
     <section aria-labelledby="admin-activity" class="flex flex-col gap-3">
       <h2 id="admin-activity" class="text-base font-semibold text-text-primary">
-        {admin.activityTitle}
+        {account.activityTitle}
       </h2>
       <Card>
         {activity.length === 0 ? (
-          <p class="px-card-x py-card-y text-sm text-text-secondary">{admin.noActivity}</p>
+          <p class="px-card-x py-card-y text-sm text-text-secondary">{account.noActivity}</p>
         ) : (
           <ul class="divide-y divide-border">
             {activity.map((a) => (
               <li key={a.id} class="px-card-x py-card-y text-caption text-text-muted">
-                {admin.activityLine(
+                {account.activityLine(
                   minute(a.at),
                   a.admin,
-                  admin.actions[a.action] ?? a.action,
+                  account.actions[a.action] ?? a.action,
                   a.target,
                 )}
               </li>

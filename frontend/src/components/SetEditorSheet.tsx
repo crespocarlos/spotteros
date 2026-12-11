@@ -1,5 +1,5 @@
 import type { JSX } from 'preact'
-import * as sets from '../i18n/en/sets'
+import * as session from '../i18n/en/session'
 import { SHEET_TITLE_ID } from '../sheets'
 import type { Exercise, SetRow } from '../types'
 import { Button } from '../ui/Button'
@@ -39,10 +39,10 @@ export const SetEditorSheet = ({
       last={last}
       suggestion={suggestion}
     />
-    <p class="mt-2 text-caption text-text-muted">{sets.unconfirmedOnly}</p>
+    <p class="mt-2 text-caption text-text-muted">{session.unconfirmedOnly}</p>
     <div class="mt-3">
       <Button full onClick={onClose}>
-        {sets.done}
+        {session.done}
       </Button>
     </div>
   </>

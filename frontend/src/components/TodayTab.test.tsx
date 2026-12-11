@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/preact'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import * as common from '../i18n/en/common'
+import * as app from '../i18n/en/app'
 import type { Schedule, SessionRow, SetRow } from '../types'
 import { localToday } from '../utils/dates'
 import { applyWeekAdjustment } from '../utils/weekAdjust'
@@ -326,7 +326,7 @@ describe('the week of the block', () => {
 
   it('after a hard week: the card shows one set fewer and the line says why, once', () => {
     render(view({ schedule: applyWeekAdjustment(schedule, 'fewer'), weekAdjustment: 'fewer' }))
-    expect(screen.getAllByText(common.weekAdjust.fewer)).toHaveLength(1)
+    expect(screen.getAllByText(app.weekAdjust.fewer)).toHaveLength(1)
     fireEvent.click(screen.getByText('Show exercises'))
     expect(screen.getAllByText('2 × 8').length).toBeGreaterThan(0)
     expect(screen.queryByText('3 × 8')).toBeNull()

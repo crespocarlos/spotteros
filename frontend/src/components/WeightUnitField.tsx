@@ -1,7 +1,7 @@
 import type { JSX } from 'preact'
 import { useContext, useState } from 'preact/hooks'
 import { WeightUnitContext } from '../hooks/useWeightUnit'
-import * as weightUnit from '../i18n/en/weightUnit'
+import * as session from '../i18n/en/session'
 import { logger } from '../logger'
 import { Field } from '../ui/Field'
 import { Select } from '../ui/Select'
@@ -27,14 +27,14 @@ export const WeightUnitField = (): JSX.Element => {
       logger.warn('weight-unit', e)
     }
     setSaving(false)
-    if (!saved) setError(weightUnit.saveFailed)
+    if (!saved) setError(session.weightUnitSaveFailed)
   }
 
   return (
     <Field
       id="weight-unit"
-      label={weightUnit.label}
-      hint={weightUnit.hint}
+      label={session.label}
+      hint={session.hint}
       error={error}
       errorRole="alert"
     >
@@ -45,8 +45,8 @@ export const WeightUnitField = (): JSX.Element => {
           disabled={saving}
           onChange={(e) => void change(e.currentTarget.value)}
         >
-          <option value="kg">{weightUnit.kg}</option>
-          <option value="lb">{weightUnit.lb}</option>
+          <option value="kg">{session.kg}</option>
+          <option value="lb">{session.lb}</option>
         </Select>
       )}
     </Field>

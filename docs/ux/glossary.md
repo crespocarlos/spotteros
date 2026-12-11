@@ -38,6 +38,6 @@ One word per idea, on every screen, in copy and in tests.
 
 ## Rules
 
-- No vendor or service name on screen. The exception is the privacy notice (`i18n/en/privacy.ts`), which names the services that handle data.
+- No vendor or service name on screen. The exception is the privacy notice (`i18n/en/account.ts`), which names the services that handle data.
 - Time in plain words: "today", "yesterday", "3 days ago" (`relativeDay`), never "14d ago".
 - Support text is at least 12 px; buttons and rows at least 44 px.

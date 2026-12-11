@@ -1,6 +1,6 @@
 import type { JSX } from 'preact'
-import * as common from '../../i18n/en/common'
 import * as onboarding from '../../i18n/en/onboarding'
+import * as session from '../../i18n/en/session'
 import type { InjuryTag } from '../../types'
 import { Chip } from '../../ui/Chip'
 import { Field } from '../../ui/Field'
@@ -57,7 +57,7 @@ export const HealthStep = ({ values, errors, set, blur }: StepProps): JSX.Elemen
       <div {...invalidProps('notes', errors.notes)} tabIndex={-1} class="outline-none">
         <FieldError id="notes" message={errors.notes} />
       </div>
-      <p class="text-caption text-text-muted">{common.disclaimer}</p>
+      <p class="text-caption text-text-muted">{session.disclaimer}</p>
     </FormSection>
   )
 }

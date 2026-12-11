@@ -1,6 +1,6 @@
 import type { ComponentChildren, JSX } from 'preact'
 import { useEffect, useRef, useState } from 'preact/hooks'
-import * as workout from '../i18n/en/workout'
+import * as app from '../i18n/en/app'
 import { Icon } from '../ui/Icon'
 import {
   capturePointer,
@@ -225,7 +225,7 @@ export const SwipeRow = ({
           } ${peeking ? 'motion-swipe-peek-reveal' : ''}`}
         >
           {checked ? (
-            workout.undo
+            app.undo
           ) : (
             <span class="flex items-center gap-1">
               <Icon name="check" size={18} />

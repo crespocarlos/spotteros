@@ -1,6 +1,6 @@
 import type { JSX } from 'preact'
 import type { ToastState } from '../hooks/useToast'
-import * as workout from '../i18n/en/workout'
+import * as app from '../i18n/en/app'
 import { Button } from '../ui/Button'
 import { Icon } from '../ui/Icon'
 
@@ -56,7 +56,7 @@ export const Toast = ({ toast, onDismiss, onHold, stack }: ToastProps): JSX.Elem
             size="icon"
             onClick={onDismiss}
             class="shrink-0"
-            aria-label={workout.dismiss}
+            aria-label={app.dismiss}
           >
             <Icon name="close" size={16} />
           </Button>

@@ -1,7 +1,7 @@
 import type { ComponentChildren, JSX } from 'preact'
 import { useState } from 'preact/hooks'
 import { type GuidanceState, useGuidance } from '../hooks/useGuidance'
-import * as guidance from '../i18n/en/guidance'
+import * as session from '../i18n/en/session'
 import { formatList } from '../i18n/format'
 import { openSheet, SHEET_TITLE_ID } from '../sheets'
 import type { Exercise, Guidance, GuidanceMap, GuidanceVideo } from '../types'
@@ -77,7 +77,7 @@ const VideoPlayer = ({
           <iframe
             class="h-full w-full"
             src={src}
-            title={guidance.videoTitle(name, video.title)}
+            title={session.videoTitle(name, video.title)}
             allow="encrypted-media; picture-in-picture; fullscreen"
             allowFullScreen
             referrerPolicy="strict-origin-when-cross-origin"
@@ -86,15 +86,15 @@ const VideoPlayer = ({
         </div>
       ) : (
         <>
-          <p class="mb-2 text-caption text-text-secondary">{guidance.videoPrivacy}</p>
+          <p class="mb-2 text-caption text-text-secondary">{session.videoPrivacy}</p>
           <Button full onClick={() => setPlaying(true)}>
             <Icon name="play" size={16} />
-            {guidance.videoPlay}
+            {session.videoPlay}
           </Button>
         </>
       )}
       <a class={`${LINK} mt-2`} href={page} target="_blank" rel="noopener noreferrer">
-        {guidance.videoOpen}
+        {session.videoOpen}
       </a>
     </div>
   )
@@ -110,7 +110,7 @@ const Videos = ({
 }): JSX.Element => {
   if (videos.length > 0) {
     return (
-      <Section title={guidance.sectionsVideo}>
+      <Section title={session.sectionsVideo}>
         <div class="flex flex-col gap-2">
           {videos.slice(0, 3).map((v) => (
             <VideoPlayer key={v.id} video={v} name={exercise.name} />
@@ -122,19 +122,19 @@ const Videos = ({
   const own = youtubeUrl(exercise.youtube_url)
   const query = searchQuery(exercise.name, exercise.machine)
   return (
-    <Section title={guidance.sectionsVideo}>
+    <Section title={session.sectionsVideo}>
       {own ? (
         <a class={LINK} href={own} target="_blank" rel="noopener noreferrer">
           <Icon name="play" size={16} />
-          {guidance.videoOpenUnchecked}
+          {session.videoOpenUnchecked}
         </a>
       ) : (
         <>
           <a class={LINK} href={searchUrl(query)} target="_blank" rel="noopener noreferrer">
             <Icon name="play" size={16} />
-            {guidance.videoSearch}
+            {session.videoSearch}
           </a>
-          <p class="mt-1.5 text-caption text-text-secondary">{guidance.videoSearchNote(query)}</p>
+          <p class="mt-1.5 text-caption text-text-secondary">{session.videoSearchNote(query)}</p>
         </>
       )}
     </Section>
@@ -145,12 +145,12 @@ const Videos = ({
 const Fallback = ({ exercise }: { exercise: Exercise }): JSX.Element => (
   <>
     {exercise.machine && (
-      <Section title={guidance.sectionsEquipment}>
+      <Section title={session.sectionsEquipment}>
         <Text>{exercise.machine}</Text>
       </Section>
     )}
     {exercise.cues && (
-      <Section title={guidance.sectionsCues}>
+      <Section title={session.sectionsCues}>
         <p class="whitespace-pre-line text-sm leading-relaxed text-text-primary">{exercise.cues}</p>
       </Section>
     )}
@@ -161,10 +161,10 @@ const Muscles = ({ exercise }: { exercise: Exercise }): JSX.Element | null => {
   const { primary, secondary } = musclesOf(exercise)
   if (primary.length === 0 && secondary.length === 0) return null
   return (
-    <Section title={guidance.sectionsMuscles}>
+    <Section title={session.sectionsMuscles}>
       <Text>
         {primary.length > 0 && <span class="font-semibold">{formatList(primary)}</span>}
-        {primary.length > 0 && secondary.length > 0 && guidance.musclesThen}
+        {primary.length > 0 && secondary.length > 0 && session.musclesThen}
         {secondary.length > 0 && formatList(secondary)}
       </Text>
     </Section>
@@ -179,8 +179,8 @@ const Alternatives = ({
   items: Guidance['alternatives']
   all: GuidanceMap
 }): JSX.Element => (
-  <Section title={guidance.sectionsAlternatives}>
-    <p class="mb-1.5 text-caption text-text-secondary">{guidance.alternativesHelp}</p>
+  <Section title={session.sectionsAlternatives}>
+    <p class="mb-1.5 text-caption text-text-secondary">{session.alternativesHelp}</p>
     <ul class="space-y-1">
       {items.map((alt) => (
         <li key={alt.id}>
@@ -218,7 +218,7 @@ const Full = ({
     {g.summary && <p class="mt-2 text-sm leading-relaxed text-text-primary">{g.summary}</p>}
     <Muscles exercise={exercise} />
     {(g.find_it || exercise.machine) && (
-      <Section title={guidance.sectionsFindIt}>
+      <Section title={session.sectionsFindIt}>
         {g.find_it && (
           <Text>
             {g.find_it}
@@ -226,7 +226,7 @@ const Full = ({
               <>
                 {' '}
                 <span class="whitespace-nowrap rounded-pill border border-warning/50 bg-warning/20 px-2 py-0.5 text-caption text-warning-soft">
-                  {guidance.checkGym}
+                  {session.checkGym}
                 </span>
               </>
             )}
@@ -234,33 +234,33 @@ const Full = ({
         )}
         {exercise.machine && (
           <p class="mt-1 text-caption text-text-secondary">
-            {guidance.equipmentLine(exercise.machine)}
+            {session.equipmentLine(exercise.machine)}
           </p>
         )}
       </Section>
     )}
     {g.setup.length > 0 && (
-      <Section title={guidance.sectionsSetUp}>
+      <Section title={session.sectionsSetUp}>
         <Steps items={g.setup} />
       </Section>
     )}
     {g.steps.length > 0 && (
-      <Section title={guidance.sectionsSteps}>
+      <Section title={session.sectionsSteps}>
         <Steps items={g.steps} />
       </Section>
     )}
     {g.mistakes.length > 0 && (
-      <Section title={guidance.sectionsMistakes}>
+      <Section title={session.sectionsMistakes}>
         <Bullets items={g.mistakes} />
       </Section>
     )}
     {g.breathing && (
-      <Section title={guidance.sectionsBreathing}>
+      <Section title={session.sectionsBreathing}>
         <Text>{g.breathing}</Text>
       </Section>
     )}
     {g.safety && (
-      <Section title={guidance.sectionsSafety}>
+      <Section title={session.sectionsSafety}>
         <Text>{g.safety}</Text>
       </Section>
     )}
@@ -269,7 +269,7 @@ const Full = ({
 )
 
 /** One line about why the full text is missing, above the cues that stand in for it. */
-const UNAVAILABLE: Record<NonNullable<GuidanceState['unavailable']>, string> = guidance.unavailable
+const UNAVAILABLE: Record<NonNullable<GuidanceState['unavailable']>, string> = session.unavailable
 
 /** Content of the `guidance` slot (the host owns the dialog, its scroll and its history entry). */
 export const GuidanceSheet = ({
@@ -283,12 +283,12 @@ export const GuidanceSheet = ({
       <h2 id={SHEET_TITLE_ID} class="text-lg font-semibold text-text-primary">
         {exercise.name}
       </h2>
-      {isDraft(g) && <p class="mt-1 text-caption text-text-secondary">{guidance.draft}</p>}
+      {isDraft(g) && <p class="mt-1 text-caption text-text-secondary">{session.draft}</p>}
       {g ? (
         <Full exercise={exercise} g={g} all={all} />
       ) : loading ? (
         <div role="status" class="mt-3">
-          <p class="text-sm text-text-secondary">{guidance.loading}</p>
+          <p class="text-sm text-text-secondary">{session.guidanceLoading}</p>
           <div class="mt-2 h-24 animate-pulse rounded-control bg-surface-2" />
         </div>
       ) : (
@@ -304,11 +304,11 @@ export const GuidanceSheet = ({
       <div class={`mt-6 grid gap-2 ${onOptions ? 'grid-cols-2' : ''}`}>
         {onOptions && (
           <Button full variant="secondary" onClick={onOptions}>
-            {guidance.feedback}
+            {session.feedback}
           </Button>
         )}
         <Button full variant="secondary" onClick={onClose}>
-          {guidance.close}
+          {session.close}
         </Button>
       </div>
     </>

@@ -1,5 +1,5 @@
 import type { ComponentChildren, JSX } from 'preact'
-import * as workout from '../i18n/en/workout'
+import * as app from '../i18n/en/app'
 import type { Schedule } from '../types'
 import { blockLabel } from '../utils/blockLabel'
 import { formatDate } from '../utils/dates'
@@ -28,7 +28,7 @@ export const WorkoutHeader = ({ schedule, userName, actions }: WorkoutHeaderProp
 
       {/* Row 2: date range + block label */}
       <div class="mt-1 flex items-baseline justify-between">
-        <p class="text-sm text-text-secondary">{workout.dateRange(fromDate, toDate)}</p>
+        <p class="text-sm text-text-secondary">{app.dateRange(fromDate, toDate)}</p>
         <p class="text-sm font-semibold uppercase tracking-widest text-text-muted">{label}</p>
       </div>
     </header>

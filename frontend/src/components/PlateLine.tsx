@@ -1,16 +1,16 @@
 import type { JSX } from 'preact'
-import * as sets from '../i18n/en/sets'
+import * as session from '../i18n/en/session'
 import { type PlateLoad, platesFor } from '../utils/plates'
 import { displayWeight, type WeightUnit } from '../utils/units'
 
 /** "25 + 15 kg", "Bar only", "Closest: 60 kg · per side: 20 kg". */
 const plateText = (load: PlateLoad, unit: WeightUnit): string => {
   const bar = `${load.bar} ${unit}`
-  if (load.kind === 'below_bar') return sets.platesBelowBar(bar)
+  if (load.kind === 'below_bar') return session.platesBelowBar(bar)
   const plates = load.perSide.length > 0 ? `${load.perSide.join(' + ')} ${unit}` : null
-  if (load.exact) return plates ? sets.platesExact(plates, bar) : sets.platesBarOnly(bar)
+  if (load.exact) return plates ? session.platesExact(plates, bar) : session.platesBarOnly(bar)
   const total = `${load.total} ${unit}`
-  return plates ? sets.platesClosest(total, plates) : sets.platesClosestBar(total)
+  return plates ? session.platesClosest(total, plates) : session.platesClosestBar(total)
 }
 
 /**

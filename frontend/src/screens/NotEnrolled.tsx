@@ -2,6 +2,7 @@ import type { JSX } from 'preact'
 import { useState } from 'preact/hooks'
 import type { DataFailure } from '../data'
 import * as app from '../i18n/en/app'
+import * as onboarding from '../i18n/en/onboarding'
 import { lazyComponent } from '../utils/lazyComponent'
 import { savedInviteCode } from '../utils/storage'
 import { Blocked } from './Blocked'
@@ -30,14 +31,14 @@ export const NotEnrolled = ({
   const [asking, setAsking] = useState(() => savedInviteCode() !== null)
   return (
     <Blocked
-      message={app.notEnrolledMessage}
-      next={app.notEnrolledNext}
-      subject={app.notEnrolledSubject}
+      message={onboarding.notEnrolledMessage}
+      next={onboarding.notEnrolledNext}
+      subject={onboarding.notEnrolledSubject}
       email={email}
       onLogout={onLogout}
       {...(asking
         ? { quietLogout: true }
-        : { primary: { label: app.haveInviteCode, onClick: () => setAsking(true) } })}
+        : { primary: { label: onboarding.haveInviteCode, onClick: () => setAsking(true) } })}
       extra={asking ? <InviteRedeem onJoined={onJoined} onFailure={onFailure} /> : null}
     />
   )

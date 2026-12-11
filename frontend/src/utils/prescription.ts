@@ -7,7 +7,7 @@
 //   "3 / 20 seconds each side"       sets, a duration and free text (a note): 3 × 20 s, "each side"
 // A count followed by a time unit (s, sec, seconds, min, minutes) is a duration, not repetitions.
 // Anything else does not parse and the caller shows the raw string.
-import * as workout from '../i18n/en/workout.ts'
+import * as app from '../i18n/en/app.ts'
 import { parseRestSeconds } from './parseRestSeconds.ts'
 
 export interface Prescription {
@@ -60,30 +60,30 @@ export const prescriptionLabel = (text: string): string => {
   if (!p) return text
   const short =
     p.unit === 'seconds'
-      ? workout.prescriptionSeconds
+      ? app.prescriptionSeconds
       : p.unit === 'minutes'
-        ? workout.prescriptionMinutes
+        ? app.prescriptionMinutes
         : ''
   if (p.reps !== undefined) return `${p.sets} × ${p.reps}${short}`
   if (p.repsMin !== undefined && p.repsMax !== undefined)
     return `${p.sets} × ${p.repsMin}–${p.repsMax}${short}`
-  return workout.prescriptionSets(p.sets)
+  return app.prescriptionSets(p.sets)
 }
 
 /** The same in words for a screen reader ("4 sets of 6 to 8 reps"); empty when it does not parse. */
 export const prescriptionSpoken = (text: string): string => {
   const p = parsePrescription(text)
   if (!p) return ''
-  const sets = workout.prescriptionSetsSpoken(p.sets)
+  const sets = app.prescriptionSetsSpoken(p.sets)
   const noun =
     p.unit === 'seconds'
-      ? workout.prescriptionSecondWord
+      ? app.prescriptionSecondWord
       : p.unit === 'minutes'
-        ? workout.prescriptionMinuteWord
-        : workout.prescriptionRepWord
-  if (p.reps !== undefined) return workout.prescriptionSpoken(sets, p.reps, noun(p.reps))
+        ? app.prescriptionMinuteWord
+        : app.prescriptionRepWord
+  if (p.reps !== undefined) return app.prescriptionSpoken(sets, p.reps, noun(p.reps))
   if (p.repsMin !== undefined)
-    return workout.prescriptionSpokenRange(sets, p.repsMin, p.repsMax, noun(2))
+    return app.prescriptionSpokenRange(sets, p.repsMin, p.repsMax, noun(2))
   return sets
 }
 
@@ -95,12 +95,12 @@ export const prescriptionNote = (text: string): string | null =>
 export const restLabel = (rest: string): string => {
   const seconds = parseRestSeconds(rest)
   if (seconds === null) return rest
-  if (seconds < 120) return workout.seconds(seconds)
+  if (seconds < 120) return app.seconds(seconds)
   const min = Math.floor(seconds / 60)
   const left = seconds % 60
   return left === 0
-    ? workout.prescriptionRestMinutes(min)
-    : workout.prescriptionRestMinutesSeconds(min, left)
+    ? app.prescriptionRestMinutes(min)
+    : app.prescriptionRestMinutesSeconds(min, left)
 }
 
 /** Seconds of work in one set, as the coach assumes when it budgets a session. */

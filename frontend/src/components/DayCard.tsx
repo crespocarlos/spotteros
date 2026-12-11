@@ -4,8 +4,7 @@ import { useLastSets } from '../hooks/useLastSets'
 import { useRecords } from '../hooks/useRecords'
 import type { ToastApi } from '../hooks/useToast'
 import { useWeightUnit } from '../hooks/useWeightUnit'
-import * as plan from '../i18n/en/plan'
-import * as workout from '../i18n/en/workout'
+import * as app from '../i18n/en/app'
 import { openExerciseOptions, PlanActionsContext, undoSwap } from '../planActions'
 import { openSheet } from '../sheets'
 import { dayStatusLine } from '../stats/dayStatus'
@@ -211,8 +210,8 @@ export const DayCard = ({
     if (change.cleared.length > 1 && onNotice) {
       const cleared = change.cleared
       onNotice(
-        workout.daySetsCleared(cleared.length),
-        { label: workout.undo, run: () => restoreRef.current(idx, cleared) },
+        app.daySetsCleared(cleared.length),
+        { label: app.undo, run: () => restoreRef.current(idx, cleared) },
         true,
       )
     }
@@ -234,9 +233,9 @@ export const DayCard = ({
   const swiped = (idx: number, count: number, before: number): void => {
     if (count === 0 || !onNotice) return
     onNotice(
-      workout.daySetsConfirmed(count),
+      app.daySetsConfirmed(count),
       {
-        label: workout.undo,
+        label: app.undo,
         run: () => {
           const exerciseKey = buildExerciseKey(dayIdx, idx)
           setsStore.bind(storageKey)
@@ -260,7 +259,7 @@ export const DayCard = ({
       checkedRef.current[idx] ||
       setsStore.get(rowKey).some((e) => e?.done) ||
       setsStore.get(swipeKey(rowKey)).length > 0
-    return started ? workout.daySwapLocked : null
+    return started ? app.daySwapLocked : null
   }
   const showOptions = (idx: number): void => {
     const exercise = day.exercises[idx]
@@ -344,7 +343,7 @@ export const DayCard = ({
   const lastDone = lastDoneIso ? localDate(lastDoneIso) || null : null
   const today = localToday()
   const count = day.exercises.length
-  const exercises = workout.dayExercises(count)
+  const exercises = app.dayExercises(count)
   const status = dayStatusLine({ lastDone, today, timesThisBlock: completionCount })
   const waiting = !logReady && !logFailed
   const listOpen = isActive || previewOpen
@@ -358,7 +357,7 @@ export const DayCard = ({
         <div class="absolute left-0 top-0 h-full w-1 bg-border" />
         <DaySummary
           day={day}
-          startLabel={isOtherActive ? undefined : workout.dayStart}
+          startLabel={isOtherActive ? undefined : app.dayStart}
           startDisabled={startDisabled}
           {...(startHint ? { startHint } : {})}
           onStart={onStart}
@@ -368,10 +367,10 @@ export const DayCard = ({
           ) : (
             <span class="block truncate text-caption text-text-muted">
               {logFailed && !logReady
-                ? workout.dayRowLineUnknown(exercises)
-                : workout.dayRowLine(
+                ? app.dayRowLineUnknown(exercises)
+                : app.dayRowLine(
                     exercises,
-                    lastDone ? relativeDay(lastDone, today) : workout.dayNotDoneYet,
+                    lastDone ? relativeDay(lastDone, today) : app.dayNotDoneYet,
                   )}
             </span>
           )}
@@ -388,14 +387,14 @@ export const DayCard = ({
       <div class={`absolute left-0 top-0 h-full w-1 ${isActive ? 'bg-accent' : 'bg-border'}`} />
       <div class="p-5">
         <p class="h-4 text-caption font-semibold uppercase tracking-widest text-accent-hover">
-          {isActive ? workout.dayInProgress : isRecommended ? workout.dayNextUp : ''}
+          {isActive ? app.dayInProgress : isRecommended ? app.dayNextUp : ''}
         </p>
         <h3 class="line-clamp-2 text-xl font-semibold text-text-primary">{day.title}</h3>
 
         <Collapsible open={!isActive} id={`${uid}-facts`}>
           <div class="pt-1">
             <p class="text-sm text-text-secondary">
-              {workout.dayFacts(exercises, estimateMinutes(day.exercises))}
+              {app.dayFacts(exercises, estimateMinutes(day.exercises))}
             </p>
             <p class="mt-1 flex items-center gap-1.5 text-caption text-text-muted">
               <Icon name="clock" size={14} />
@@ -418,13 +417,13 @@ export const DayCard = ({
             {day.coach_brief && (
               <div>
                 <Button variant="secondary" onClick={() => openSheet('brief', { day })}>
-                  <Icon name="help" size={18} /> {plan.coachBrief}
+                  <Icon name="help" size={18} /> {app.coachBrief}
                 </Button>
               </div>
             )}
             <div>
               <div class="mb-1 flex items-center justify-between text-xs text-text-secondary">
-                <span>{workout.dayProgress}</span>
+                <span>{app.dayProgress}</span>
                 <span>
                   {checkedCount}/{total}
                 </span>
@@ -436,11 +435,11 @@ export const DayCard = ({
                 />
               </div>
             </div>
-            <p class="text-caption text-text-muted">{workout.daySetsReps}</p>
+            <p class="text-caption text-text-muted">{app.daySetsReps}</p>
             {swipeHint && (
               <p class="flex items-center gap-1.5 text-sm text-text-secondary">
                 <Icon name="back" size={16} class="shrink-0" />
-                {workout.daySwipeHint}
+                {app.daySwipeHint}
               </p>
             )}
           </div>
@@ -449,10 +448,10 @@ export const DayCard = ({
         <Collapsible open={!isActive} id={`${uid}-start`}>
           <div class="flex flex-col gap-3 pt-3">
             <Button size="lg" full onClick={onStart} disabled={startDisabled}>
-              {workout.dayStart}
+              {app.dayStart}
             </Button>
             {startDisabled && (
-              <p class="text-caption text-text-muted">{startHint ?? workout.updatingBlock}</p>
+              <p class="text-caption text-text-muted">{startHint ?? app.updatingBlock}</p>
             )}
             <Button
               variant="ghost"
@@ -463,7 +462,7 @@ export const DayCard = ({
               onFocus={warmUp}
               onMouseEnter={warmUp}
             >
-              {previewOpen ? workout.dayHideExercises : workout.dayShowExercises}
+              {previewOpen ? app.dayHideExercises : app.dayShowExercises}
               <Icon name="chevron" size={16} class={chevronClass(previewOpen)} />
             </Button>
           </div>
@@ -497,15 +496,15 @@ export const DayCard = ({
               loading={saving}
               onClick={() => {
                 if (checkedCount < total) {
-                  if (!confirm(workout.dayFinishEarly(total - checkedCount))) return
+                  if (!confirm(app.dayFinishEarly(total - checkedCount))) return
                 }
                 onDone()
               }}
             >
-              {saving ? workout.daySaving : workout.dayDone}
+              {saving ? app.daySaving : app.dayDone}
             </Button>
             <Button full variant="secondary" onClick={onReset}>
-              {workout.dayCancel}
+              {app.dayCancel}
             </Button>
           </div>
         </Collapsible>

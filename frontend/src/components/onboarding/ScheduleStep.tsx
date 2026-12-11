@@ -1,6 +1,6 @@
 import type { JSX } from 'preact'
-import * as app from '../../i18n/en/app'
 import * as onboarding from '../../i18n/en/onboarding'
+import * as session from '../../i18n/en/session'
 import { Field } from '../../ui/Field'
 import { FormSection } from '../../ui/FormSection'
 import { Segmented } from '../../ui/Segmented'
@@ -36,7 +36,7 @@ export const ScheduleStep = ({ values, errors, set, update, blur }: StepProps): 
       >
         <legend class="text-sm text-text-secondary">
           {onboarding.daysLabel}
-          <span class="text-caption font-normal text-text-muted">{` ${app.required}`}</span>
+          <span class="text-caption font-normal text-text-muted">{` ${session.required}`}</span>
         </legend>
         <div class="mt-label-gap">
           <Segmented

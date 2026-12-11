@@ -1,6 +1,6 @@
 import type { JSX } from 'preact'
-import * as common from '../i18n/en/common'
-import * as workout from '../i18n/en/workout'
+import * as app from '../i18n/en/app'
+import * as session from '../i18n/en/session'
 import { formatList } from '../i18n/format'
 import { SHEET_TITLE_ID } from '../sheets'
 import { Button } from '../ui/Button'
@@ -26,7 +26,7 @@ const ICONS = ['😴', '😐', '💪', '🔥', '💀']
 
 const EMOJI: { value: number; label: string; icon: string }[] = ICONS.map((icon, i) => ({
   value: i + 1,
-  label: workout.effortLabels[i] ?? String(i + 1),
+  label: session.effortLabels[i] ?? String(i + 1),
   icon,
 }))
 
@@ -45,20 +45,20 @@ export const EffortPrompt = ({
   return (
     <>
       <p class="motion-summary-in mb-1 text-center text-sm text-success-soft">
-        {summary.label ?? workout.effortLogged}
-        {summary.minutes > 0 ? workout.effortMinutes(summary.minutes) : ''}
-        {workout.effortCount(summary.done, summary.total)}
+        {summary.label ?? session.effortLogged}
+        {summary.minutes > 0 ? session.effortMinutes(summary.minutes) : ''}
+        {session.effortCount(summary.done, summary.total)}
       </p>
       {summary.records && summary.records.length > 0 && (
         <p class="mb-1 text-center text-sm text-text-secondary" data-records>
           <span aria-hidden="true">★ </span>
-          {workout.effortRecords(common.newPr, formatList(summary.records))}
+          {session.effortRecords(session.newPr, formatList(summary.records))}
         </p>
       )}
       <h2 id={SHEET_TITLE_ID} class="mb-1 text-center text-base font-semibold text-text-primary">
-        {workout.effortTitle}
+        {session.effortTitle}
       </h2>
-      <p class="mb-6 text-center text-caption text-text-muted">{workout.effortHelp}</p>
+      <p class="mb-6 text-center text-caption text-text-muted">{session.effortHelp}</p>
 
       <div class="mb-6 flex justify-around">
         {EMOJI.map((e) => (
@@ -75,7 +75,7 @@ export const EffortPrompt = ({
       </div>
 
       <Button full variant="secondary" onClick={() => rate(null)}>
-        {workout.skip}
+        {app.skip}
       </Button>
     </>
   )

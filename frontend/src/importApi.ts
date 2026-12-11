@@ -2,7 +2,7 @@
 // function accepts. Part of the import chunk; it calls the database through `data.rpc`, so it shares the session
 // refresh and the one error mapper of data.ts. Every failure comes back as a value.
 import type { DataFailure, Result } from './data.ts'
-import * as importHistory from './i18n/en/import.ts'
+import * as account from './i18n/en/account.ts'
 import {
   IMPORT_BLOCK_TITLE,
   type ImportSession,
@@ -21,7 +21,7 @@ export interface ImportOutcome {
 const MAX_SESSIONS_PER_CALL = 100
 const MAX_SETS_PER_CALL = 3000
 
-const MESSAGES: Record<string, string> = { too_many: importHistory.tooMany }
+const MESSAGES: Record<string, string> = { too_many: account.tooMany }
 
 /** A failed import: what was written before it, and whether the server refused (true) or never answered. */
 type ImportFailure = { ok: false; error: DataFailure; written: ImportOutcome; refused: boolean }
