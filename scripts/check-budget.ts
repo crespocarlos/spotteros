@@ -87,7 +87,7 @@ export interface Measurement {
   unclassifiedChunks: string[];
   /** Names of `offline-chunks.json` with no built file in the precache, or one importing a file outside it; empty when a workout works offline. */
   offlineNotPrecached: string[];
-  /** Names of `lazy-chunks.json` or `offline-chunks.json` that match no built script, outside `CONDITIONAL_CHUNKS`. */
+  /** Names of `lazy-chunks.json` that match no built script, outside `CONDITIONAL_CHUNKS`. */
   unbuiltNames: string[];
 }
 
@@ -99,8 +99,8 @@ export interface Measurement {
 const CONDITIONAL_CHUNKS: readonly string[] = ['googleSignIn'];
 
 /** The listed names no built script carries: a chunk merged away or renamed whose name stayed in the list. */
-function unbuilt(scripts: readonly string[], names: readonly string[], conditional: readonly string[] = CONDITIONAL_CHUNKS): string[] {
-  return [...new Set(names)].filter((name) => !conditional.includes(name) && !scripts.some((rel) => isLazyChunk(rel, [name])));
+function unbuilt(scripts: readonly string[], names: readonly string[]): string[] {
+  return names.filter((name) => !CONDITIONAL_CHUNKS.includes(name) && !scripts.some((rel) => isLazyChunk(rel, [name])));
 }
 
 /** Whether `assets/Name-hash.js` is one of the lazy chunks. */
@@ -181,7 +181,8 @@ export function measure(dist: string, offlineNames: readonly string[] = offlineC
     missingFromPrecache,
     unclassifiedChunks: unclassified(scripts, urls, lazyNames),
     offlineNotPrecached: offlineNotPrecached(scripts, urls, (rel) => read(rel).toString('utf8'), offlineNames),
-    unbuiltNames: unbuilt(scripts, [...lazyNames, ...offlineNames]),
+    // A stale name of offline-chunks.json is reported by offlineNotPrecached; every one of them is also in lazy-chunks.json.
+    unbuiltNames: unbuilt(scripts, lazyNames),
   };
 }
 
@@ -198,7 +199,7 @@ export function violations(m: Measurement): string[] {
   if (m.unclassifiedChunks.length > 0) out.push(`chunks neither precached nor listed in frontend/lazy-chunks.json: ${m.unclassifiedChunks.join(', ')}`);
   if (m.offlineNotPrecached.length > 0)
     out.push(`workout chunks of frontend/offline-chunks.json not loadable from the precache, so a workout cannot use them offline: ${m.offlineNotPrecached.join(', ')}`);
-  if (m.unbuiltNames.length > 0) out.push(`names in frontend/lazy-chunks.json or offline-chunks.json that match no built chunk (remove them): ${m.unbuiltNames.join(', ')}`);
+  if (m.unbuiltNames.length > 0) out.push(`names in frontend/lazy-chunks.json that match no built chunk (remove them, and from offline-chunks.json): ${m.unbuiltNames.join(', ')}`);
   return out;
 }
 
