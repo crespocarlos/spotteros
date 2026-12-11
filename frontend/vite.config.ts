@@ -2,27 +2,42 @@ import { existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import preact from '@preact/preset-vite'
 import tailwindcss from '@tailwindcss/vite'
-import { defineConfig, loadEnv, normalizePath } from 'vite'
+import { defineConfig, loadEnv, normalizePath, type Rollup } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
 import { loadEquipment } from '../lib/catalog/load.ts'
 import { loadValidBank } from '../scripts/exercises/validate.ts'
 import { ensureIcons, ICONS_DIR, iconSource, refuseLeftoverPublic } from '../scripts/icons.ts'
 import { loadInstance } from './brand-config'
 import { launchWarnings } from './build-warnings'
+import { i18nLanguage } from './i18n-language'
 import { noticeDigest } from './operator-config'
 import { googleClientId } from './src/googleClientId'
 import { applyTheme, tokenOverrides } from './theme-config'
+import { SUPABASE_CHUNK } from './vendor-chunks'
 
 // Vendor chunks: the framework and the Supabase auth and data clients. A named chunk keeps them
 // cacheable across app releases. `workbox-window` (the service worker registration loads it with a
-// dynamic import) gets a stable name so `lazy-chunks.json` can list it.
+// dynamic import) gets a stable name so `lazy-chunks.json` can list it. `scripts/check-budget.ts` measures
+// the Supabase chunk (its name is `vendor-chunks.ts`): a build without VITE_SUPABASE_* keeps only helpers in it
+// (no client) and is refused.
 const vendorChunk = (id: string): string | undefined => {
   if (!id.includes('node_modules')) return undefined
   if (/node_modules\/(preact|@preact)\//.test(id)) return 'preact'
-  if (/node_modules\/@supabase\//.test(id)) return 'supabase'
+  if (/node_modules\/@supabase\//.test(id)) return SUPABASE_CHUNK
   if (/node_modules\/workbox-window\//.test(id)) return 'workbox-window'
   return undefined
 }
+
+// A dictionary file several lazy chunks share (`session`, `onboarding`, `account`; docs/i18n.md) becomes a chunk of
+// its own, which Rollup names after the file: `i18n-<file>-<hash>.js`, the same in every language, so
+// `lazy-chunks.json` lists it once. Only a chunk that holds nothing but one dictionary gets the prefix: anything
+// else joining it changes its name, and `check:budget` fails on the unlisted chunk. (A `manualChunks` name would
+// pull `brand.ts` and `format.ts` out of the entry into chunks of their own.)
+const DICTIONARY = /\/src\/i18n\/[^/]+\/[^/]+\.ts$/
+const chunkFileName = (chunk: Rollup.PreRenderedChunk): string =>
+  chunk.moduleIds.length === 1 && DICTIONARY.test(normalizePath(chunk.moduleIds[0] ?? ''))
+    ? 'assets/i18n-[name]-[hash].js'
+    : 'assets/[name]-[hash].js'
 
 const readNames = (file: string): string[] =>
   JSON.parse(readFileSync(new URL(file, import.meta.url), 'utf8'))
@@ -36,8 +51,8 @@ const readNames = (file: string): string[] =>
 // precached nor listed there fails the budget check.
 const LAZY_CHUNK_NAMES = readNames('./lazy-chunks.json')
 // The lazy chunks a workout or its error path needs with no connection, on a device that may never have
-// opened them online: the set editor, the how-to and the crash screen; and Plan's coach card, which the
-// entry used to draw offline. They stay out of the entry but are
+// opened them online: the set editor, the how-to and the crash screen; and what the entry used to draw
+// offline (Plan's coach card, sign-in, Settings, the effort rating). They stay out of the entry but are
 // precached; `scripts/check-budget.ts` fails the build when one of them is missing from the precache.
 const OFFLINE_CHUNK_NAMES = readNames('./offline-chunks.json')
 // The rest: not precached, cached when first used.
@@ -47,7 +62,11 @@ const escapeRegExp = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/
 // The deployment's config, checked as a whole (`instance/spotter.config.json`, else the example beside it;
 // instance/README.md): the brand, the theme with its contrast rules and the operator facts. `npm run doctor` runs
 // the same function, so it accepts exactly what this build accepts.
-const { brand, theme, operator } = loadInstance(new URL('../instance/', import.meta.url))
+const { brand, theme, operator, language } = loadInstance(new URL('../instance/', import.meta.url))
+
+// The dictionaries: the app imports `src/i18n/en/<area>`, and a build in another language gets
+// `src/i18n/<language>/<area>` in its place (i18n-language.ts; docs/i18n.md). The tests get English.
+const I18N_DIR = normalizePath(fileURLToPath(new URL('./src/i18n/', import.meta.url)))
 
 // The equipment list the first-run form shows: `data/equipment.json` with the deployment's `instance/equipment.json`
 // applied (lib/catalog/load.ts, the loader the coach and the database syncs use). A broken overlay stops the build here,
@@ -100,6 +119,7 @@ export default defineConfig({
     __APP_VERSION__: JSON.stringify(appVersion),
     __BRAND__: JSON.stringify(brand),
     __OPERATOR__: JSON.stringify(operator.facts),
+    __LANGUAGE__: JSON.stringify(language),
   },
   publicDir: fileURLToPath(ICONS_DIR),
   // The env files sit at the repository root (see .env.example): the dev server reads .env.local, a local
@@ -109,7 +129,7 @@ export default defineConfig({
   build: {
     // iOS 16 is the oldest Safari the app supports.
     target: ['es2022', 'safari16'],
-    rollupOptions: { output: { manualChunks: vendorChunk } },
+    rollupOptions: { output: { manualChunks: vendorChunk, chunkFileNames: chunkFileName } },
   },
   plugins: [
     {
@@ -151,7 +171,7 @@ export default defineConfig({
         return {
           define: {
             __GOOGLE_SIGN_IN__: JSON.stringify(google),
-            __NOTICE_DIGEST__: JSON.stringify(noticeDigest(operator.facts, google)),
+            __NOTICE_DIGEST__: JSON.stringify(noticeDigest(operator.facts, google, language)),
           },
         }
       },
@@ -163,6 +183,14 @@ export default defineConfig({
       enforce: 'pre',
       load: (id) =>
         normalizePath(id.split('?')[0] ?? '') === EQUIPMENT_JSON ? JSON.stringify(equipment) : null,
+    },
+    // Serves `src/i18n/<language>/<area>` wherever the app imports `src/i18n/en/<area>`. A missing file stops the
+    // build: a language ships every area (the `Messages` type and i18n/parity.test.ts check them).
+    i18nLanguage(I18N_DIR, language),
+    {
+      // The page's language: `<html lang>`, and the manifest's `lang` below.
+      name: 'html-lang',
+      transformIndexHtml: (html) => html.replace('<html lang="en">', `<html lang="${language}">`),
     },
     {
       name: 'app-bg',
@@ -208,6 +236,7 @@ export default defineConfig({
       manifest: {
         name: brand.name,
         short_name: brand.shortName,
+        lang: language,
         display: 'standalone',
         background_color: appBg,
         theme_color: appBg,

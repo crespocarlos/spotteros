@@ -1,4 +1,6 @@
 import type { JSX } from 'preact'
+import * as progress from '../i18n/en/progress'
+import * as session from '../i18n/en/session'
 import { ChartShell, type ChartTable, type Column } from './ChartShell'
 import { LABEL, STEP, xOf, yOf } from './layout'
 import { INK, type Tone, toneInk } from './palette'
@@ -35,6 +37,7 @@ interface LineChartProps {
 }
 
 /** The runs of consecutive columns that have a value, so a gap breaks the line. */
+
 const runs = (data: readonly LineDatum[]): number[][] => {
   const out: number[][] = []
   let current: number[] = []
@@ -66,13 +69,18 @@ export const LineChart = ({
   const width = Math.max(data.length, 1) * STEP
   const hasReference = data.some((d) => d.reference !== undefined && d.reference !== null)
   const table: ChartTable = {
-    head: ['Column', valueHead, ...(hasReference ? [referenceHead ?? 'Planned'] : []), 'Detail'],
+    head: [
+      progress.chartColumn,
+      valueHead,
+      ...(hasReference ? [referenceHead ?? progress.chartPlanned] : []),
+      progress.chartDetail,
+    ],
     rows: data.map((d) => ({
       key: d.key,
       cells: [
         d.label,
-        d.value === null ? 'none' : String(d.value),
-        ...(hasReference ? [d.reference == null ? 'none' : String(d.reference)] : []),
+        d.value === null ? progress.chartNone : String(d.value),
+        ...(hasReference ? [d.reference == null ? progress.chartNone : String(d.reference)] : []),
         d.detail,
       ],
     })),
@@ -189,7 +197,7 @@ export const LineChart = ({
                       stroke-width={3}
                       paint-order="stroke"
                     >
-                      ★ PR
+                      ★ {session.prMark}
                     </text>
                   )}
                 </g>
