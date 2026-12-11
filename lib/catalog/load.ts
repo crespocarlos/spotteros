@@ -129,6 +129,13 @@ const readJson = (path: string): unknown => {
 /** A path as messages show it: from the repository root when it is inside it. */
 const shown = (path: string): string => (path.startsWith(ROOT) ? relative(ROOT, path) : path);
 
+/**
+ * The template list `template` with the overlay object `overlay` applied, without reading a file: what `npm run upgrade`
+ * runs against the list of the release it would merge. Throws every problem of the overlay at once, each prefixed `file`.
+ */
+export const mergeOverlay = (name: Overlay, template: readonly object[], overlay: unknown, file = `instance/${name}`): object[] =>
+  merge(template, overlay, name === 'exercises.json' ? BANK : EQUIPMENT, file);
+
 /** Whether the deployment has this overlay. */
 export const overlayExists = (name: Overlay, instanceRoot: string = INSTANCE_ROOT): boolean => existsSync(join(instanceRoot, name));
 

@@ -1,0 +1,2 @@
+# Migrations stay LF on every checkout: the catalog generators compare a sync byte for byte, and an applied migration never changes.
+*.sql text eol=lf

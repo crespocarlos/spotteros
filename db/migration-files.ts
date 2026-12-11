@@ -36,6 +36,9 @@ export const lastMatching = (dir: string, pattern: RegExp): string | null =>
         .at(-1) ?? null)
     : null;
 
+/** A sync's text with LF line endings, so a checkout that wrote CRLF (Windows, core.autocrlf) compares equal to the generator's output. */
+export const readSyncText = (path: string): string => readFileSync(path, 'utf8').replace(/\r\n/g, '\n');
+
 /**
  * Whether a catalog's syncs belong in the deployment's `instance/migrations/`: it has the overlay, or had one and wrote
  * a sync there (so deleting the overlay still writes one more sync, back to the template's list).
