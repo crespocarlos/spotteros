@@ -191,6 +191,7 @@ export const PlanView = ({
                   log={d.log}
                   logLastDone={d.logLastDone}
                   storageKey={d.storageKey}
+                  weekDay={d.weekDay}
                   planConfirmed={d.planConfirmed}
                   activeDay={activeDay}
                   saving={w.saving}

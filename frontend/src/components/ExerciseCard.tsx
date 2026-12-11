@@ -262,13 +262,14 @@ const MetaLine = ({
 
 /**
  * The small value pill: what the next set will use. 28 px drawn in a 44 px hit area; it opens the editor
- * sheet. While it shows the suggested weight, the reason sits on its own line under it.
+ * sheet. While it shows the suggested weight and reps, the reason sits on its own line under it.
  */
 const ValuePill = ({ exercise, sets }: { exercise: Exercise; sets: SetsConfig }): JSX.Element => {
   const { suggestion } = sets
   const { kind, ctl } = useControl(sets.storageKey, sets.rowKey, exercise, sets.last, suggestion)
   const unit = useWeightUnit()
-  const reason = suggestion && ctl.weight === suggestion.weightKg ? suggestion.reason : null
+  const matches = suggestion && ctl.weight === suggestion.weightKg && ctl.reps === suggestion.reps
+  const reason = matches ? suggestion.reason : null
   return (
     <>
       <button

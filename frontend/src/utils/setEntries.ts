@@ -159,8 +159,9 @@ const mostCommon = <T>(items: readonly T[], key: (item: T) => string): T | undef
 /**
  * What the controls of an exercise start at: the weight and reps (or seconds) seen most often in
  * last time's sets, the first of them on a tie. With no history the weight is empty (0) and the
- * reps start at the top of the target, a hold at the prescribed duration (30 s without one). A
- * suggested weight (`utils/progression.ts`) replaces last time's weight for weight and reps.
+ * reps start at the top of the target, a hold at the prescribed duration (30 s without one). For
+ * weight and reps, a suggestion (`utils/progression.ts`) replaces last time's weight and reps with
+ * its own, so the pill shows the reps its reason aims for.
  */
 export const controlDefault = (
   exercise: Exercise,
@@ -181,10 +182,13 @@ export const controlDefault = (
   }
   const best = mostCommon(last, (s) => `${s.weight_kg}|${s.reps}`)
   if (!best) return fresh
-  const weight = kind === 'weight_reps' && suggestion ? suggestion.weightKg : best.weight_kg
+  if (kind === 'weight_reps' && suggestion) {
+    const weight = clampWeight(suggestion.weightKg)
+    return { ...fresh, weight, reps: clampReps(suggestion.reps), weighted: weight > 0 }
+  }
   return {
     ...fresh,
-    weight: clampWeight(weight),
+    weight: clampWeight(best.weight_kg),
     reps: best.reps === null ? fresh.reps : clampReps(best.reps),
     weighted: best.weight_kg > 0,
   }

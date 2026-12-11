@@ -15,7 +15,7 @@ One word per idea, on every screen, in copy and in tests.
 | Personal record | A workout where an exercise's estimated one-rep max beat every earlier one. Shown with a star and "PR". | PB, best |
 | Estimated one-rep max | Heaviest single rep you could probably lift, from weight × (1 + reps ÷ 30) for sets of 1 to 12 reps. Written "about 82 kg for one rep" (or "about 180.8 lb"). | 1RM, e1RM |
 | Weight unit | Kilograms (kg) or pounds (lb), picked once in Settings; every weight on screen and every weight typed uses it. Sets are stored in kilograms. | units, lbs, kilos |
-| Suggested weight | The weight a weight-and-reps exercise starts at in a workout, from last time's sets: up one step after the top of the rep range on every set, the same otherwise, lighter in a deload week. One short line says why. Only a starting point: what you confirm is stored. | target weight, recommended load |
+| Suggested weight | The weight a weight-and-reps exercise starts at in a workout, from last time's sets: up one step after the top of the rep range on every set, the same otherwise, lighter in a deload week, back up after it. The reps start at what it aims for, and one short line says why. Only a starting point: what you confirm is stored. | target weight, recommended load |
 | Hard set | A logged set with at least one rep. The coach counts them per muscle group per week. | working set |
 | Deload | The lighter last week of a block, shaded on the weight chart. | recovery week |
 | Streak | Consecutive weeks (Monday to Sunday) that met the block's weekly target. The week in progress never breaks it. | |

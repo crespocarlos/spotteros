@@ -22,6 +22,8 @@ interface TodayTabProps {
   log: Record<string, number>
   logLastDone: Record<string, string>
   storageKey: string
+  /** The day the block's week is read for: the running workout's start day, else today (`useAppData`). */
+  weekDay: string
   planConfirmed: boolean
   activeDay: number | null
   saving: boolean
@@ -118,10 +120,13 @@ export const TodayTab = (p: TodayTabProps): JSX.Element => {
   const order = first >= 0 ? [first, ...rest] : rest
   const waiting = p.activeDay === null && !known
   const startHint = !p.planConfirmed ? 'Updating your block…' : 'Loading your history…'
-  const today = localToday()
-  const week = blockWeek(p.schedule, today)
+  // The week line, the sets and the suggested weight all read the week of one day (`weekDay`).
+  const week = blockWeek(p.schedule, p.weekDay)
   // One object per schedule and day, so the cards' memoized rows do not change on every render.
-  const deload = useMemo(() => currentDeload(p.schedule, today), [p.schedule, today])
+  const load = useMemo(
+    () => ({ blockFrom: p.schedule.from_date, deload: currentDeload(p.schedule, p.weekDay) }),
+    [p.schedule, p.weekDay],
+  )
 
   return (
     <>
@@ -153,7 +158,7 @@ export const TodayTab = (p: TodayTabProps): JSX.Element => {
             startHint={startHint}
             saving={p.saving}
             storageKey={p.storageKey}
-            deload={deload}
+            load={load}
             onStart={() => withTransition(() => p.onStart(idx), WORKOUT_CARD_TRANSITION_NAME)}
             onReset={() => p.onReset(idx)}
             onDone={() => p.onDone(idx)}

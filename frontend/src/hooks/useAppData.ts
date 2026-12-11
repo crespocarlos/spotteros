@@ -87,6 +87,8 @@ export interface AppData {
   /** The saved block is a newer schedule version than this app reads: the app must update. */
   scheduleTooNew: boolean
   storageKey: string
+  /** The day the block's week (its sets, its deload) is read for: the running workout's start day, else today. */
+  weekDay: string
   sessions: SessionRow[]
   /** Show an effort rated on this device; a later history answer cannot take it back. */
   setEffort: (sessionId: number, effort: number | null) => void
@@ -156,8 +158,10 @@ export const useAppData = (
   const shown = foreign || unconfirmedNoSession ? null : rawSchedule
   // The week's sets, applied on read (`utils/weekPlan.ts`) for the running workout's start day, else
   // today; keyed on the multiplier, not the day, so the schedule object changes only when the
-  // prescription does. The key comes from the saved title, never from the scaled schedule.
-  const setsMultiplier = shown ? (blockWeek(shown, prescriptionDay(shown))?.setsMultiplier ?? 1) : 1
+  // prescription does. The key comes from the saved title, never from the scaled schedule. `weekDay` is
+  // returned so the week line and the suggested weight read the same week.
+  const weekDay = shown ? prescriptionDay(shown) : localToday()
+  const setsMultiplier = shown ? (blockWeek(shown, weekDay)?.setsMultiplier ?? 1) : 1
   const schedule = useMemo(
     () => (shown ? applySetsMultiplier(shown, setsMultiplier) : null),
     [shown, setsMultiplier],
@@ -453,6 +457,7 @@ export const useAppData = (
     scheduleNotFound,
     scheduleTooNew,
     storageKey,
+    weekDay,
     sessions,
     setEffort,
     sessionsReady,

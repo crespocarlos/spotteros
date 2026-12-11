@@ -16,7 +16,7 @@ import { FOCUS_CLOSED, focusIndex, nextOpen } from '../utils/cardFocus'
 import { localDate, localToday, relativeDay } from '../utils/dates'
 import { hapticTick } from '../utils/haptics'
 import { estimateMinutes } from '../utils/prescription'
-import { type Deload, suggestLoad } from '../utils/progression'
+import { type LoadContext, suggestLoad } from '../utils/progression'
 import { type ClearedSet, restoreSets, swipeKey, swipeUndo } from '../utils/setActions'
 import { allDone, setCount } from '../utils/setEntries'
 import { setsStore } from '../utils/setsStore'
@@ -47,8 +47,8 @@ interface DayCardProps {
   /** Done was sent and the server has not answered: the button is disabled. */
   saving: boolean
   storageKey: string
-  /** The lighter weeks running today (`currentDeload`), for the suggested weight; null in a build week. */
-  deload?: Deload | null
+  /** The block's first day and the lighter weeks running on the workout's day, for the suggested weight. */
+  load?: LoadContext
   onStart: () => void
   onReset: () => void
   onDone: () => void
@@ -82,6 +82,9 @@ const persistChecked = (storageKey: string, dayIdx: number, checked: boolean[]):
  */
 export const WORKOUT_CARD_TRANSITION_NAME = 'workout-card'
 
+/** No block around the card: no deload, and no restore after one. */
+const NO_LOAD_CONTEXT: LoadContext = { blockFrom: '', deload: null }
+
 export const DayCard = ({
   day,
   dayIdx,
@@ -97,7 +100,7 @@ export const DayCard = ({
   startDisabled = false,
   saving,
   storageKey,
-  deload = null,
+  load = NO_LOAD_CONTEXT,
   onStart,
   onReset,
   onDone,
@@ -302,7 +305,7 @@ export const DayCard = ({
   )
   // Last time's sets are fetched once when the workout starts; the rows show the target alone
   // until (or unless) they arrive. The suggested weight comes from them.
-  const lastSets = useLastSets(day.exercises, isActive)
+  const lastSets = useLastSets(day.exercises, isActive, load.blockFrom)
   const unit = useWeightUnit()
   const setsConfigs = useMemo<(SetsConfig | undefined)[]>(
     () =>
@@ -313,8 +316,9 @@ export const DayCard = ({
           exercise,
           last: last?.sets,
           lastDay: localDate(last?.logged_at ?? ''),
+          earlier: last?.earlier,
           unit,
-          deload,
+          ...load,
         })
         return {
           storageKey,
@@ -325,7 +329,7 @@ export const DayCard = ({
           onSwiped: rowHandlers[idx]?.swiped,
         }
       }),
-    [day.exercises, isActive, storageKey, dayIdx, lastSets, rowHandlers, unit, deload],
+    [day.exercises, isActive, storageKey, dayIdx, lastSets, rowHandlers, unit, load],
   )
 
   const everyDone = checkedCount === total
