@@ -868,21 +868,29 @@ describe('what the update gate is told (no new version takes over mid-workout)',
       act: ['start', 'reset'],
       expected: ['idle', 'active', 'idle'],
     },
+    // Off the plan App.tsx reports (App.test.tsx); from 'leave plan' on, only what the hook says once
+    // the plan is back is counted.
     {
-      // Signed out the plan leaves the screen and App.tsx reports `unknown`; signed in again, the
-      // workout is still on screen.
+      // Signed out, then in again with the workout still on screen.
       name: 'Start, sign out, sign in again: active again',
       stored: false,
       planVisible: true,
       act: ['start', 'leave plan', 'back to plan'],
-      expected: ['idle', 'active', 'unknown', 'active'],
+      expected: ['active'],
     },
     {
       name: 'idle, a form, back to the plan: idle again',
       stored: false,
       planVisible: true,
       act: ['leave plan', 'back to plan'],
-      expected: ['idle', 'unknown', 'idle'],
+      expected: ['idle'],
+    },
+    {
+      name: 'off the plan the hook says nothing',
+      stored: false,
+      planVisible: true,
+      act: ['start', 'leave plan'],
+      expected: [],
     },
   ])('$name', async ({ stored, planVisible, act, expected }) => {
     if (stored) {
@@ -890,10 +898,9 @@ describe('what the update gate is told (no new version takes over mid-workout)',
     }
     const { rerender } = render(<Harness planVisible={planVisible} />)
     for (const step of act) {
+      if (step === 'leave plan') setWorkout.mockClear()
       if (step === 'leave plan' || step === 'back to plan') {
         rerender(<Harness planVisible={step === 'back to plan'} />)
-        // What App.tsx tells the gate off the plan.
-        if (step === 'leave plan') updateGate.setWorkout('unknown')
       } else fireEvent.click(screen.getByText(step))
       await flush()
     }

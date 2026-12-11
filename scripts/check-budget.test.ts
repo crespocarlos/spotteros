@@ -10,16 +10,16 @@ const HTML = `<head>
 <link rel="modulepreload" crossorigin href="/assets/preact-B.js">
 <link rel="modulepreload" crossorigin href="/assets/supabase-C.js">
 <link rel="stylesheet" crossorigin href="/assets/index-D.css">
-<script id="vite-plugin-pwa:register-sw" src="/registerSW.js"></script></head>`;
+<link rel="manifest" href="/manifest.webmanifest"></head>`;
 
-const SW = `e.precacheAndRoute([{url:"registerSW.js",revision:"x"},{url:"index.html",revision:"h"},{url:"assets/index-A.js",revision:null},{url:"assets/preact-B.js",revision:null},{url:"assets/supabase-C.js",revision:null},{url:"assets/index-D.css",revision:null},{url:"favicon.ico",revision:"y"}],{}),e.cleanupOutdatedCaches()`;
+const SW = `e.precacheAndRoute([{url:"manifest.webmanifest",revision:"x"},{url:"index.html",revision:"h"},{url:"assets/index-A.js",revision:null},{url:"assets/preact-B.js",revision:null},{url:"assets/supabase-C.js",revision:null},{url:"assets/index-D.css",revision:null},{url:"favicon.ico",revision:"y"}],{}),e.cleanupOutdatedCaches()`;
 
 test('initial scripts are the module entry and its modulepreloads only', () => {
   assert.deepEqual(initialScriptPaths(HTML), ['assets/index-A.js', 'assets/preact-B.js', 'assets/supabase-C.js']);
 });
 
 test('precache urls come from the manifest, without a leading slash', () => {
-  assert.deepEqual(precacheUrls(SW), ['registerSW.js', 'index.html', 'assets/index-A.js', 'assets/preact-B.js', 'assets/supabase-C.js', 'assets/index-D.css', 'favicon.ico']);
+  assert.deepEqual(precacheUrls(SW), ['manifest.webmanifest', 'index.html', 'assets/index-A.js', 'assets/preact-B.js', 'assets/supabase-C.js', 'assets/index-D.css', 'favicon.ico']);
   assert.throws(() => precacheUrls('nothing here'), /no precacheAndRoute/);
   assert.throws(() => precacheUrls('precacheAndRoute([],{})'), /lists no file/);
 });
@@ -30,7 +30,7 @@ test('measure sizes a fixture dist and violations apply the limits', () => {
     mkdirSync(join(dist, 'assets'));
     writeFileSync(join(dist, 'index.html'), HTML);
     writeFileSync(join(dist, 'sw.js'), SW);
-    writeFileSync(join(dist, 'registerSW.js'), 'r'.repeat(100));
+    writeFileSync(join(dist, 'manifest.webmanifest'), 'r'.repeat(100));
     writeFileSync(join(dist, 'favicon.ico'), 'f'.repeat(200));
     writeFileSync(join(dist, 'assets/index-A.js'), 'a'.repeat(1000));
     writeFileSync(join(dist, 'assets/preact-B.js'), 'b'.repeat(1000));
@@ -74,7 +74,7 @@ test('a shell file missing from the precache is a violation; a lazy chunk being 
     writeFileSync(join(dist, 'index.html'), HTML);
     // The lazy chunks (OnboardingForm, StatsBody, ...) are not listed and exist on disk.
     writeFileSync(join(dist, 'assets/OnboardingForm-E.js'), 'o');
-    for (const f of ['registerSW.js', 'favicon.ico', 'assets/index-A.js', 'assets/preact-B.js', 'assets/supabase-C.js', 'assets/index-D.css']) writeFileSync(join(dist, f), 'x');
+    for (const f of ['manifest.webmanifest', 'favicon.ico', 'assets/index-A.js', 'assets/preact-B.js', 'assets/supabase-C.js', 'assets/index-D.css']) writeFileSync(join(dist, f), 'x');
     writeFileSync(join(dist, 'sw.js'), SW);
     assert.deepEqual(violations(measure(dist, [])), []);
     // The service worker forgets the stylesheet and the page itself.
@@ -101,7 +101,7 @@ test('measure reports a built script that is neither precached nor lazy, and vio
     mkdirSync(join(dist, 'assets'));
     writeFileSync(join(dist, 'index.html'), HTML);
     writeFileSync(join(dist, 'sw.js'), SW);
-    for (const f of ['registerSW.js', 'favicon.ico', 'assets/index-A.js', 'assets/preact-B.js', 'assets/supabase-C.js', 'assets/index-D.css']) writeFileSync(join(dist, f), 'x');
+    for (const f of ['manifest.webmanifest', 'favicon.ico', 'assets/index-A.js', 'assets/preact-B.js', 'assets/supabase-C.js', 'assets/index-D.css']) writeFileSync(join(dist, f), 'x');
     writeFileSync(join(dist, 'assets/StatsBody-zz.js'), 'lazy');
     writeFileSync(join(dist, 'assets/mystery-q1.js'), 'surprise');
     const m = measure(dist, []);
@@ -145,7 +145,8 @@ test('measure fails the build when a workout chunk falls out of the precache', (
   try {
     mkdirSync(join(dist, 'assets'));
     writeFileSync(join(dist, 'index.html'), HTML);
-    for (const f of ['registerSW.js', 'favicon.ico', 'assets/index-A.js', 'assets/preact-B.js', 'assets/supabase-C.js', 'assets/index-D.css', 'assets/Crash-E.js']) writeFileSync(join(dist, f), 'x');
+    for (const f of ['manifest.webmanifest', 'favicon.ico', 'assets/index-A.js', 'assets/preact-B.js', 'assets/supabase-C.js', 'assets/index-D.css', 'assets/Crash-E.js'])
+      writeFileSync(join(dist, f), 'x');
     writeFileSync(join(dist, 'sw.js'), SW.replace('{url:"favicon.ico"', '{url:"assets/Crash-E.js",revision:null},{url:"favicon.ico"'));
     assert.deepEqual(violations(measure(dist, ['Crash'])), []);
     writeFileSync(join(dist, 'sw.js'), SW);

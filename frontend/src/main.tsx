@@ -11,10 +11,27 @@ import { migrateStorageKeys, rememberedZone } from './utils/userData'
 
 // A new deploy's service worker waits. Taking over, and then the reload once it controls this page (also when
 // another open page made it take over), both go through the gate: only with no workout, no open sheet and the
-// page off screen (updateGate.ts). `workbox-window` is its own lazy chunk, loaded after the page has loaded.
+// page off screen, unless the person pressed Reload (updateGate.ts). `workbox-window` is its own lazy chunk,
+// loaded after the page has loaded.
+let reloading = false
+const reloadOnce = (): void => {
+  if (reloading) return
+  reloading = true
+  location.reload()
+}
+// The take-over queues its own reload: vite-plugin-pwa asks for one (`onNeedReload`) only on a page that was
+// already controlled when it registered, not after a first visit or a hard reload.
+const takeOver = (forced: boolean): void => {
+  navigator.serviceWorker?.addEventListener(
+    'controllerchange',
+    () => updateGate.waiting(reloadOnce, forced),
+    { once: true },
+  )
+  void updateSW(true)
+}
 const updateSW = registerSW({
-  onNeedRefresh: () => updateGate.waiting(() => void updateSW(true)),
-  onNeedReload: () => updateGate.waiting(() => location.reload()),
+  onNeedRefresh: () => updateGate.waiting(takeOver),
+  onNeedReload: () => updateGate.waiting(reloadOnce),
   onRegisterError: (error) => logger.warn('sw', error),
 })
 const reportHidden = (): void => updateGate.setHidden(document.visibilityState === 'hidden')
@@ -40,8 +57,10 @@ try {
 }
 
 // A stale chunk after a deploy: reload once per session (the guard keeps a missing file from looping), into the
-// waiting version when there is one, since the old version's chunk is gone from the server.
+// waiting version when there is one, since the old version's chunk is gone from the server. This reload is
+// automatic, so never during a workout or under an open sheet: there lazyComponent's fallback offers Reload.
 window.addEventListener('vite:preloadError', () => {
+  if (updateGate.busy()) return
   try {
     if (sessionStorage.getItem('preload-reloaded')) return
     sessionStorage.setItem('preload-reloaded', '1')

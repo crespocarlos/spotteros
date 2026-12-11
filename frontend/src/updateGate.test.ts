@@ -7,14 +7,27 @@ type Step =
   | { hidden: boolean }
   | { sheet: boolean }
   | { waiting: string }
+  | 'take over waiting'
+  | 'new worker controls the page'
   | 'reload pressed'
 
-/** Runs the steps, letting the gate's microtask settle after each, and returns the steps it ran in order. */
+/**
+ * Runs the steps, letting the gate's microtask settle after each, and returns the steps it ran in order.
+ * 'take over waiting' is main.tsx's take-over: when it runs it queues its own reload for the moment the new
+ * worker controls the page, forced when the take-over was.
+ */
 const run = async (steps: Step[]): Promise<string[]> => {
   const ran: string[] = []
   const gate = createUpdateGate()
+  let onControl = (): void => {}
   for (const step of steps) {
     if (step === 'reload pressed') gate.applyWaiting()
+    else if (step === 'take over waiting') {
+      gate.waiting((forced) => {
+        ran.push(forced ? 'take over (forced)' : 'take over')
+        onControl = () => gate.waiting(() => ran.push('reload'), forced)
+      })
+    } else if (step === 'new worker controls the page') onControl()
     else if ('workout' in step) gate.setWorkout(step.workout)
     else if ('hidden' in step) gate.setHidden(step.hidden)
     else if ('sheet' in step) gate.setSheetOpen(step.sheet)
@@ -76,14 +89,30 @@ test('a waiting step runs only off screen with no workout and no open sheet, onc
       ran: ['reload'],
     },
     {
-      name: 'Reload pressed during a workout runs the waiting step, and the reload after it',
+      name: 'a take-over off screen reloads by itself (no onNeedReload on an uncontrolled page)',
+      steps: [...IDLE_HIDDEN, 'take over waiting', 'new worker controls the page'],
+      ran: ['take over', 'reload'],
+    },
+    {
+      name: 'Reload pressed during a workout forces the take-over and its reload',
       steps: [
         { workout: 'active' },
-        { waiting: 'take over' },
+        'take over waiting',
         'reload pressed',
-        { waiting: 'reload' },
+        'new worker controls the page',
       ],
-      ran: ['take over', 'reload'],
+      ran: ['take over (forced)', 'reload'],
+    },
+    {
+      name: 'forced resets after use: the next version waits for the conditions again',
+      steps: [
+        { workout: 'active' },
+        'take over waiting',
+        'reload pressed',
+        'new worker controls the page',
+        { waiting: 'next version' },
+      ],
+      ran: ['take over (forced)', 'reload'],
     },
   ]
   for (const c of cases) assert.deepEqual(await run(c.steps), c.ran, c.name)
@@ -100,6 +129,21 @@ test('ending a workout and opening a sheet in the same turn is one change', asyn
   gate.setSheetOpen(true)
   await Promise.resolve()
   assert.deepEqual(ran, [])
+})
+
+test('an automatic reload is held while a workout runs or a sheet is open', () => {
+  const cases: { name: string; workout: WorkoutState; sheet: boolean; busy: boolean }[] = [
+    { name: 'workout running', workout: 'active', sheet: false, busy: true },
+    { name: 'sheet open', workout: 'idle', sheet: true, busy: true },
+    { name: 'idle, no sheet', workout: 'idle', sheet: false, busy: false },
+    { name: 'not known yet', workout: 'unknown', sheet: false, busy: false },
+  ]
+  for (const c of cases) {
+    const gate = createUpdateGate()
+    gate.setWorkout(c.workout)
+    gate.setSheetOpen(c.sheet)
+    assert.equal(gate.busy(), c.busy, c.name)
+  }
 })
 
 test('applyWaiting says whether anything was waiting', () => {
