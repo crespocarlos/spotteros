@@ -4,7 +4,7 @@ import * as app from '../i18n/en/app'
 import type { EnrollmentState } from '../types'
 import { StatusScreen } from '../ui/StatusScreen'
 
-interface Props {
+export interface PreferencesHoldingProps {
   sub: EnrollmentState['holdingSubState']
   /** The last check could not reach the server: the screen stays and says so. */
   unreachable?: boolean
@@ -24,7 +24,7 @@ export const PreferencesHolding = ({
   onPoll = onCheckAgain,
   onEditAnswers,
   onLogout,
-}: Props): JSX.Element => {
+}: PreferencesHoldingProps): JSX.Element => {
   const isError = sub === 'error' || sub === 'escalated_timeout'
   // Ask again by itself while there is something to wait for.
   useBackoffPoll(onPoll, !isError)

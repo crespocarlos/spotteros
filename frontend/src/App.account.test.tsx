@@ -1,12 +1,14 @@
 // The privacy notice before sign-in, the terms gate, the invite code, export and delete, through the App.
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/preact'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { App } from './App'
 import type { AuthData } from './auth'
+import { preloadSheets } from './components/sheetSlots'
 import { TERMS_VERSION } from './constants/copy'
 import * as account from './i18n/en/account'
 import { resetEntries } from './nav'
 import { DELETION_RETENTION } from './operator'
+import { preloadScreens } from './screens/lazy'
 import { resetSheets } from './sheets'
 import { type FakeHistory, installFakeHistory, settle } from './testing/fakeHistory'
 import type { Schedule } from './types'
@@ -97,6 +99,8 @@ const signedIn = (enrollment: Record<string, unknown>): void => {
 }
 
 let fake: FakeHistory
+// The screens and sheets that load as chunks of their own: loaded once, so each draws on its first render.
+beforeAll(() => Promise.all([preloadScreens(), preloadSheets()]))
 beforeEach(() => {
   localStorage.clear()
   localStorage.setItem('spotter_user_id', 'u1')

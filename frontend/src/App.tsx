@@ -1,9 +1,7 @@
 import type { JSX } from 'preact'
 import { useEffect, useState } from 'preact/hooks'
-import { AuthGate } from './components/AuthGate'
 import { PlanView } from './components/PlanView'
 import { SheetHost } from './components/SheetHost'
-import type { TermsGateProps } from './components/TermsGate'
 import { TERMS_VERSION, termsOutdated } from './constants/copy'
 import { useActiveWorkout } from './hooks/useActiveWorkout'
 import { useAppData } from './hooks/useAppData'
@@ -19,29 +17,21 @@ import { AuthUnavailable } from './screens/AuthUnavailable'
 import { Blank } from './screens/Blank'
 import { ConnectionError } from './screens/ConnectionError'
 import { EmailNotVerified } from './screens/EmailNotVerified'
-import { NotEnrolled } from './screens/NotEnrolled'
+import {
+  AuthGate,
+  NotEnrolled,
+  OnboardingForm,
+  PreferencesHolding,
+  TermsGate,
+} from './screens/lazy'
 import { PreferencesError } from './screens/PreferencesError'
-import { PreferencesHolding } from './screens/PreferencesHolding'
 import { PublicPrivacy } from './screens/PublicPrivacy'
 import { Removed } from './screens/Removed'
 import { ScheduleError } from './screens/ScheduleError'
 import { closeSheet } from './sheets'
 import { updateGate } from './updateGate'
 import { readActiveWorkout } from './utils/activeWorkout'
-import { lazyComponent } from './utils/lazyComponent'
 import { reloadApp } from './utils/reloadApp'
-
-// Loaded on first use: the onboarding form is shown once (the stats sheet is a lazy slot, see sheetSlots).
-const OnboardingForm = lazyComponent(
-  () => import('./components/OnboardingForm').then((m) => m.OnboardingForm),
-  () => <Blank />,
-)
-
-// The privacy-notice gate: shown once per notice version, before onboarding or the plan.
-const TermsGate = lazyComponent<TermsGateProps>(
-  () => import('./components/TermsGate').then((m) => m.TermsGate),
-  () => <Blank />,
-)
 
 // `settled`: a screen with no form to fill, where a reload loses nothing (updateGate.ts).
 type View =

@@ -12,7 +12,7 @@ const InviteRedeem = lazyComponent(
   () => <p class="text-sm text-text-muted">{app.loading}</p>,
 )
 
-interface Props {
+export interface NotEnrolledProps {
   email?: string | undefined
   onLogout: () => void
   /** An invite code was accepted: ask again who the person is. */
@@ -20,7 +20,12 @@ interface Props {
   onFailure: (failure: DataFailure) => void
 }
 
-export const NotEnrolled = ({ email, onLogout, onJoined, onFailure }: Props): JSX.Element => {
+export const NotEnrolled = ({
+  email,
+  onLogout,
+  onJoined,
+  onFailure,
+}: NotEnrolledProps): JSX.Element => {
   // A code typed on the sign-in screen opens the form at once, filled in.
   const [asking, setAsking] = useState(() => savedInviteCode() !== null)
   return (

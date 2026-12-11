@@ -29,5 +29,10 @@
   "workbox-window",
   "i18n-session",
   "i18n-onboarding",
-  "i18n-account"
+  "i18n-account",
+  "AuthGate",
+  "SettingsSheet",
+  "NotEnrolled",
+  "PreferencesHolding",
+  "EffortPrompt"
 ]

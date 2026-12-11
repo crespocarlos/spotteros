@@ -7,10 +7,10 @@ import { lazyComponent } from '../utils/lazyComponent'
 import type { AccountDataProps } from './AccountData'
 import type { CoachInputsSheetProps, NewBlockSheetProps } from './BlockRequestSheet'
 import { CoachBrief } from './CoachBriefSheet'
-import { EffortPrompt } from './EffortPrompt'
+import type { EffortPromptProps } from './EffortPrompt'
 import type { ExerciseOptionsProps } from './ExerciseOptionsSheet'
 import { GuidanceLoadError, GuidancePlaceholder } from './GuidanceSheetFallback'
-import { SettingsSheet } from './SettingsSheet'
+import type { SettingsSheetProps } from './SettingsSheet'
 import { EndWorkout, StaleWorkout } from './WorkoutPrompts'
 
 /** About 90 percent of the screen, scrolling inside, still clearing the home indicator. */
@@ -24,6 +24,22 @@ const Guidance = lazyComponent<{
 }>(() => import('./GuidanceSheet').then((m) => m.GuidanceSheet), GuidancePlaceholder, {
   Error: GuidanceLoadError,
 })
+
+/** Settings, Help and the glossary: a chunk of their own, precached (offline-chunks.json) so they open offline. */
+const SettingsSheet = lazyComponent<SettingsSheetProps>(
+  () => import('./SettingsSheet').then((m) => m.SettingsSheet),
+  () => <p class="text-sm text-text-muted">{app.loading}</p>,
+)
+
+/** How hard a logged workout felt: shown after a workout ends, so precached too. */
+const EffortPrompt = lazyComponent<EffortPromptProps>(
+  () => import('./EffortPrompt').then((m) => m.EffortPrompt),
+  () => <p class="text-sm text-text-muted">{app.loading}</p>,
+)
+
+/** Loads the sheets above that used to be in the entry, so a test that opens one can assert on it at once. */
+export const preloadSheets = (): Promise<unknown> =>
+  Promise.all([SettingsSheet.preload(), EffortPrompt.preload()])
 
 /** Export, import and delete are used once in a long while: a chunk of their own, loaded when Settings asks for one. */
 const Account = lazyComponent<AccountDataProps>(
