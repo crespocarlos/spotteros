@@ -1,13 +1,12 @@
 import type { JSX } from 'preact'
 import { useMemo, useState } from 'preact/hooks'
+import * as progress from '../i18n/en/progress'
 import { localDay } from '../stats/localDay'
 import { heatmapSummary, monthSummary } from '../stats/progress'
 import type { Schedule, SessionRow } from '../types'
 import { Card } from '../ui/Card'
 import { buildCompactGrid, buildMonthGrid, toDateStr, todayDate } from '../utils/statsUtils'
 import { WorkoutList } from './WorkoutList'
-
-const DAY_LABELS = ['M', 'T', 'W', 'T', 'F', 'S', 'S']
 
 interface HistoryTabProps {
   sessions: SessionRow[]
@@ -70,10 +69,8 @@ export function HistoryTab({ sessions, schedule, onRate }: HistoryTabProps): JSX
   if (sessions.length === 0) {
     return (
       <Card class="p-4">
-        <h3 class="text-row-title text-text-primary">Your workouts</h3>
-        <p class="mt-1 text-sm text-text-secondary">
-          Finish your first workout and it shows up here, with a calendar of the days you trained.
-        </p>
+        <h3 class="text-row-title text-text-primary">{progress.historyTitle}</h3>
+        <p class="mt-1 text-sm text-text-secondary">{progress.historyEmpty}</p>
       </Card>
     )
   }
@@ -90,9 +87,9 @@ export function HistoryTab({ sessions, schedule, onRate }: HistoryTabProps): JSX
               type="button"
               onClick={prevMonth}
               class="flex h-11 w-11 items-center justify-center rounded-control text-text-secondary transition-colors hover:bg-surface-2 hover:text-text-primary"
-              aria-label="Previous month"
+              aria-label={progress.previousMonth}
             >
-              ‹
+              {progress.previousIcon}
             </button>
             <button
               type="button"
@@ -103,15 +100,15 @@ export function HistoryTab({ sessions, schedule, onRate }: HistoryTabProps): JSX
                   ? 'cursor-default text-text-muted'
                   : 'text-text-secondary hover:bg-surface-2 hover:text-text-primary'
               }`}
-              aria-label="Next month"
+              aria-label={progress.nextMonth}
             >
-              ›
+              {progress.nextIcon}
             </button>
           </div>
         </div>
         <div role="img" aria-label={monthSummary(monthLabel, monthDays)} data-testid="calendar">
           <div class="mb-1 grid grid-cols-7 gap-0.5 text-center" aria-hidden="true">
-            {DAY_LABELS.map((label, i) => (
+            {progress.weekdayInitials.map((label, i) => (
               <div key={i} class="text-caption font-medium text-text-muted">
                 {label}
               </div>
@@ -140,12 +137,12 @@ export function HistoryTab({ sessions, schedule, onRate }: HistoryTabProps): JSX
           </div>
         </div>
         <p class="mt-2 text-caption text-text-muted">
-          Filled days with a dot are days you trained. {monthSummary(monthLabel, monthDays)}
+          {progress.calendarNote(monthSummary(monthLabel, monthDays))}
         </p>
       </Card>
 
       <Card class="p-4">
-        <h3 class="text-row-title text-text-primary">Last 6 months</h3>
+        <h3 class="text-row-title text-text-primary">{progress.heatmapTitle}</h3>
         <div
           role="img"
           aria-label={heatmapSummary(windowDays)}
@@ -175,7 +172,7 @@ export function HistoryTab({ sessions, schedule, onRate }: HistoryTabProps): JSX
           ))}
         </div>
         <p class="mt-2 text-caption text-text-muted">
-          {heatmapSummary(windowDays)} A lighter square is a day with two workouts.
+          {progress.heatmapNote(heatmapSummary(windowDays))}
         </p>
       </Card>
     </div>

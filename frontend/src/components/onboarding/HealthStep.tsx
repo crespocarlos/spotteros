@@ -1,5 +1,6 @@
 import type { JSX } from 'preact'
-import { DISCLAIMER } from '../../constants/copy'
+import * as common from '../../i18n/en/common'
+import * as onboarding from '../../i18n/en/onboarding'
 import type { InjuryTag } from '../../types'
 import { Chip } from '../../ui/Chip'
 import { Field } from '../../ui/Field'
@@ -31,9 +32,9 @@ export const HealthStep = ({ values, errors, set, blur }: StepProps): JSX.Elemen
     </Field>
   )
   return (
-    <FormSection title="Health and notes">
+    <FormSection title={onboarding.stepHealth}>
       <div class="flex flex-col gap-label-gap">
-        <p class="text-sm text-text-secondary">Injuries or limitations</p>
+        <p class="text-sm text-text-secondary">{onboarding.injuriesLabel}</p>
         <div class="flex flex-wrap gap-2">
           {INJURY_OPTIONS.map((option) => (
             <Chip
@@ -48,15 +49,15 @@ export const HealthStep = ({ values, errors, set, blur }: StepProps): JSX.Elemen
         </div>
         <FieldError id="injuries" message={errors.injuries} />
       </div>
-      {note('injuryNote', 'Details', 'e.g. right shoulder pain overhead')}
+      {note('injuryNote', onboarding.injuryDetails, onboarding.injuryDetailsPlaceholder)}
 
-      {note('avoidNote', 'Exercises to avoid', 'e.g. push-ups, pull-ups')}
-      {note('favouritesNote', 'Favourite exercises', 'e.g. barbell bench press, Romanian deadlift')}
-      {note('remarks', 'Other remarks', 'Anything else for the coach…')}
+      {note('avoidNote', onboarding.avoidExercises, onboarding.avoidExercisesPlaceholder)}
+      {note('favouritesNote', onboarding.favourites, onboarding.favouritesPlaceholder)}
+      {note('remarks', onboarding.remarks, onboarding.remarksPlaceholder)}
       <div {...invalidProps('notes', errors.notes)} tabIndex={-1} class="outline-none">
         <FieldError id="notes" message={errors.notes} />
       </div>
-      <p class="text-caption text-text-muted">{DISCLAIMER}</p>
+      <p class="text-caption text-text-muted">{common.disclaimer}</p>
     </FormSection>
   )
 }

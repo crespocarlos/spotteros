@@ -1,5 +1,6 @@
 import type { JSX } from 'preact'
 import type { RestApi } from '../hooks/useRest'
+import * as workout from '../i18n/en/workout'
 
 const ADD_SECONDS = 15
 
@@ -30,12 +31,14 @@ export const RestBar = ({ rest }: { rest: RestApi }): JSX.Element | null => {
           <div class="min-w-0 flex-1">
             {rest.done ? (
               <>
-                <p class="text-xl font-bold leading-tight">Rest over</p>
-                <p class="text-sm">Start your next set</p>
+                <p class="text-xl font-bold leading-tight">{workout.restOver}</p>
+                <p class="text-sm">{workout.restNext}</p>
               </>
             ) : (
               <>
-                <p class="text-caption uppercase tracking-wide text-text-primary">Rest</p>
+                <p class="text-caption uppercase tracking-wide text-text-primary">
+                  {workout.restLabel}
+                </p>
                 <p class="text-[1.75rem] font-semibold leading-8 tabular-nums">
                   {formatRest(rest.remaining)}
                 </p>
@@ -48,7 +51,7 @@ export const RestBar = ({ rest }: { rest: RestApi }): JSX.Element | null => {
               onClick={() => rest.addTime(ADD_SECONDS)}
               class="min-h-11 rounded-full bg-white/15 px-4 text-sm font-semibold text-white active:bg-white/30 focus-visible:ring-2 focus-visible:ring-white"
             >
-              +{ADD_SECONDS} s
+              {workout.restAdd(ADD_SECONDS)}
             </button>
           )}
           {rest.done ? (
@@ -57,7 +60,7 @@ export const RestBar = ({ rest }: { rest: RestApi }): JSX.Element | null => {
               onClick={rest.dismiss}
               class="min-h-11 rounded-full bg-white px-4 text-sm font-semibold text-success-strong active:bg-white/80 focus-visible:ring-2 focus-visible:ring-white"
             >
-              Dismiss
+              {workout.restDismiss}
             </button>
           ) : (
             <button
@@ -65,7 +68,7 @@ export const RestBar = ({ rest }: { rest: RestApi }): JSX.Element | null => {
               onClick={rest.dismiss}
               class="min-h-11 rounded-full bg-white/15 px-4 text-sm font-semibold text-white active:bg-white/30 focus-visible:ring-2 focus-visible:ring-white"
             >
-              Skip
+              {workout.restSkip}
             </button>
           )}
         </div>
@@ -80,7 +83,7 @@ export const RestBar = ({ rest }: { rest: RestApi }): JSX.Element | null => {
       </div>
       {/* Announced once, when the rest ends; the ticking number stays out of any live region. */}
       <span role="status" class="sr-only">
-        {rest.done ? 'Rest over' : ''}
+        {rest.done ? workout.restOver : ''}
       </span>
     </>
   )

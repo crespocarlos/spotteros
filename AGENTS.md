@@ -138,6 +138,7 @@ Locally these live in `.env.local` (development) or `.env.production` (read with
 ### Frontend
 
 - **Preact, not React**: import from `preact` and `preact/hooks`.
+- User-facing text lives in `frontend/src/i18n/en/`; no string literals in JSX (`noJsxLiterals`). [docs/i18n.md](docs/i18n.md)
 - No `any` (`noExplicitAny: error`). Unused variables and imports are errors.
 - 2-space indent, LF. `frontend/`: width 100, no semicolons. `coach/`, `lib/`, `db/`, `scripts/`: width 200, semicolons.
 - **No bare `catch {}`.** Route a swallowed error through `logger.warn` (expected) or `logger.error` (a defect: also reported).

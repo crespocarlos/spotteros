@@ -1,5 +1,6 @@
 import type { JSX } from 'preact'
 import { useMemo, useState } from 'preact/hooks'
+import * as progress from '../i18n/en/progress'
 import { openSheet } from '../sheets'
 import {
   type BlockGroup,
@@ -27,12 +28,13 @@ interface WorkoutListProps {
 }
 
 /** "9 of 12 workouts · Hard 3.8 · 52 min", for the header of a block and for its accessible name. */
+
 const summaryParts = (b: BlockGroup): string[] => [
-  `${b.done} of ${b.planned} workouts`,
+  progress.blockDoneOf(b.done, b.planned),
   b.effortAvg === null
-    ? 'no effort rated'
-    : `effort ${effortWord(Math.round(b.effortAvg))} ${b.effortAvg.toFixed(1)}`,
-  b.medianMinutes === null ? 'no length' : `${b.medianMinutes} min`,
+    ? progress.noEffort
+    : progress.blockEffort(effortWord(Math.round(b.effortAvg)), b.effortAvg.toFixed(1)),
+  b.medianMinutes === null ? progress.noLength : progress.blockMinutes(b.medianMinutes),
 ]
 
 const BlockCard = ({
@@ -55,7 +57,7 @@ const BlockCard = ({
         <button
           type="button"
           class="flex min-h-11 w-full items-start justify-between gap-3 px-4 py-3 text-left"
-          aria-label={`${block.label}${block.labelHasRange ? '' : `, ${range}`}${block.current ? ', current' : ''}, ${summaryParts(block).join(', ')}${estimated ? ', estimated' : ''}`}
+          aria-label={`${block.label}${block.labelHasRange ? '' : `, ${range}`}${block.current ? progress.currentPart : ''}, ${summaryParts(block).join(', ')}${estimated ? progress.estimatedPart : ''}`}
           {...collapsibleTrigger(open, id)}
           onClick={onToggle}
         >
@@ -63,13 +65,15 @@ const BlockCard = ({
             <span class="break-words text-row-title text-text-primary">
               {block.label}
               {!block.labelHasRange && ` · ${range}`}
-              {block.current && <span class="ml-2 text-caption text-accent-hover">Current</span>}
+              {block.current && (
+                <span class="ml-2 text-caption text-accent-hover">{progress.current}</span>
+              )}
             </span>
             <span class="break-words text-sm text-text-secondary">
-              {block.done} of {block.planned} workouts
+              {progress.blockDoneOf(block.done, block.planned)}
               {block.effortAvg !== null &&
-                ` · ${effortWord(Math.round(block.effortAvg))} ${block.effortAvg.toFixed(1)}/5`}
-              {block.medianMinutes !== null && ` · ${block.medianMinutes} min`}
+                ` · ${progress.effortOutOf5(effortWord(Math.round(block.effortAvg)), block.effortAvg.toFixed(1))}`}
+              {block.medianMinutes !== null && ` · ${progress.blockMinutes(block.medianMinutes)}`}
             </span>
           </span>
           <Icon name="chevron" size={16} class={`mt-1 shrink-0 ${chevronClass(open)}`} />
@@ -98,7 +102,7 @@ const BlockRows = ({
     <div class="flex flex-col px-4 pb-2">
       <ul class="flex flex-col divide-y divide-border">
         {block.sessions.length === 0 && (
-          <li class="py-2 text-sm text-text-secondary">No workouts in this block yet.</li>
+          <li class="py-2 text-sm text-text-secondary">{progress.noWorkouts}</li>
         )}
         {list.map((s) => {
           const minutes = isCountedDuration(s.duration_seconds)
@@ -110,23 +114,23 @@ const BlockRows = ({
                 <p class="break-words text-sm text-text-primary">{workoutTitle(s.day)}</p>
                 <p class="text-caption text-text-muted">
                   {longDay(localDay(s.logged_at))}
-                  {minutes !== null ? ` · ${minutes} min` : ''}
+                  {minutes !== null ? ` · ${progress.blockMinutes(minutes)}` : ''}
                 </p>
               </div>
               {s.effort !== null ? (
                 <span class="shrink-0 text-sm text-text-secondary">
-                  {effortWord(s.effort)} · {s.effort}/5
+                  {progress.rated(effortWord(s.effort), s.effort)}
                 </span>
               ) : canRate(s, Date.now()) ? (
                 <Button
                   variant="secondary"
                   onClick={() => onRate(s)}
-                  aria-label={`Rate effort for ${s.day}`}
+                  aria-label={progress.rateFor(s.day)}
                 >
-                  Rate effort
+                  {progress.rate}
                 </Button>
               ) : (
-                <span class="shrink-0 text-caption text-text-muted">Not rated</span>
+                <span class="shrink-0 text-caption text-text-muted">{progress.notRated}</span>
               )}
             </li>
           )
@@ -134,7 +138,7 @@ const BlockRows = ({
       </ul>
       {hidden > 0 && (
         <Button variant="ghost" class="mt-1" onClick={() => setAll(true)}>
-          Show {hidden} more
+          {progress.showMore(hidden)}
         </Button>
       )}
     </div>
@@ -174,14 +178,9 @@ export const WorkoutList = ({ sessions, schedule, onRate }: WorkoutListProps): J
   return (
     <section aria-labelledby="workouts-heading" class="flex flex-col gap-3">
       <h3 id="workouts-heading" class="text-row-title text-text-primary">
-        Your workouts
+        {progress.historyTitle}
       </h3>
-      {only && (
-        <p class="text-sm text-text-secondary">
-          Your first block is in progress: {only.done} {only.done === 1 ? 'workout' : 'workouts'} so
-          far.
-        </p>
-      )}
+      {only && <p class="text-sm text-text-secondary">{progress.firstInProgress(only.done)}</p>}
       <BlockCompare blocks={blocks} />
       <ul class="flex flex-col gap-3">
         {blocks

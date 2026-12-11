@@ -21,6 +21,7 @@ import { useEffect, useId, useRef } from 'preact/hooks'
 import type { RowRecord } from '../hooks/useRecords'
 import { resolveControl, useControl, useSetsRow } from '../hooks/useSetsRow'
 import { useWeightUnit } from '../hooks/useWeightUnit'
+import * as workout from '../i18n/en/workout'
 import { openSheet } from '../sheets'
 import type { Exercise, SetRow } from '../types'
 import { Button } from '../ui/Button'
@@ -155,7 +156,7 @@ const RowActions = ({
       {onOptions && showFeedback && (
         <button
           type="button"
-          aria-label={`Feedback: ${exercise.name}`}
+          aria-label={workout.exerciseFeedbackFor(exercise.name)}
           onClick={onOptions}
           data-feedback
           class={`${ACTION_CLASS} w-11 justify-center`}
@@ -165,12 +166,12 @@ const RowActions = ({
       )}
       <button
         type="button"
-        aria-label={`How to: ${exercise.name}`}
+        aria-label={workout.exerciseHowToFor(exercise.name)}
         onClick={onHowTo}
         data-how-to
         class={`${ACTION_CLASS} ${onOptions ? 'min-w-11' : 'w-[4.25rem]'} justify-end whitespace-nowrap pb-[2.5px] pr-3 text-card-title font-semibold`}
       >
-        <span data-how-to-text>How to</span>
+        <span data-how-to-text>{workout.exerciseHowTo}</span>
       </button>
     </div>
   </div>
@@ -204,7 +205,7 @@ const Progress = ({
   return (
     <span
       role="img"
-      aria-label={`${done} of ${count} sets done`}
+      aria-label={workout.exerciseProgress(done, count)}
       data-progress
       class="flex items-center gap-1.5"
     >
@@ -250,11 +251,11 @@ const MetaLine = ({
       </span>
     )}
     <Prescription exercise={exercise} />
-    {checked && <span class="sr-only">Done, {setCount(exercise)} sets</span>}
+    {checked && <span class="sr-only">{workout.exerciseDone(setCount(exercise))}</span>}
     {!checked && (open || !sets) && exercise.rest && (
       <span class="whitespace-nowrap">
-        <span aria-hidden="true">{restLabel(exercise.rest)} rest</span>
-        <span class="sr-only">, {restLabel(exercise.rest)} rest</span>
+        <span aria-hidden="true">{workout.exerciseRest(restLabel(exercise.rest))}</span>
+        <span class="sr-only">{workout.exerciseRestSpoken(restLabel(exercise.rest))}</span>
       </span>
     )}
     {!checked && !open && sets && (
@@ -285,7 +286,7 @@ const ValuePill = ({ exercise, sets }: { exercise: Exercise; sets: SetsConfig })
       <button
         type="button"
         aria-haspopup="dialog"
-        aria-label={`Weight and reps for ${exercise.name}: ${spokenControl(kind, ctl, unit)}`}
+        aria-label={workout.exerciseWeightAndReps(exercise.name, spokenControl(kind, ctl, unit))}
         data-pill
         onPointerDown={() => void import('./SetEditorSheet').catch(() => {})}
         onClick={() =>
@@ -428,16 +429,16 @@ const ExerciseCardRow = ({
         {exercise.swappedFrom && (
           <div data-swapped class="col-span-2 flex items-center justify-between gap-2">
             <span class="min-w-0 break-words text-caption text-text-secondary">
-              Swapped from {exercise.swappedFrom.name}
+              {workout.exerciseSwappedFrom(exercise.swappedFrom.name)}
             </span>
             {onUndoSwap && (
               <Button
                 variant="ghost"
                 class="-mr-3 shrink-0"
-                aria-label={`Undo swap: back to ${exercise.swappedFrom.name}`}
+                aria-label={workout.exerciseUndoSwap(exercise.swappedFrom.name)}
                 onClick={onUndoSwap}
               >
-                Undo
+                {workout.exerciseUndo}
               </Button>
             )}
           </div>
@@ -459,11 +460,11 @@ const ExerciseCardRow = ({
                   <Button
                     variant="ghost"
                     class="-ml-3 mr-auto"
-                    aria-label={`Feedback: ${exercise.name}`}
+                    aria-label={workout.exerciseFeedbackFor(exercise.name)}
                     onClick={onOptions}
                   >
                     <Icon name="feedback" size={20} class="text-accent-hover" />
-                    Feedback
+                    {workout.exerciseFeedback}
                   </Button>
                 )}
                 <ValuePill exercise={exercise} sets={sets} />

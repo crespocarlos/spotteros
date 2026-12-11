@@ -1,4 +1,5 @@
-import { deletionRetention, type Operator } from './operatorFacts'
+import * as privacy from './i18n/en/privacy'
+import type { Operator } from './operatorFacts'
 
 /**
  * This deployment's operator facts, baked in at build time from the `operator` object of
@@ -11,4 +12,4 @@ declare const __OPERATOR__: Operator
 export const operator: Operator = __OPERATOR__
 
 /** The backup sentence of this deployment, in the privacy notice and the delete sheet. */
-export const DELETION_RETENTION = deletionRetention(operator)
+export const DELETION_RETENTION = privacy.deletionRetention(operator)

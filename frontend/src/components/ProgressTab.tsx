@@ -1,5 +1,6 @@
 import type { JSX } from 'preact'
 import type { DataFailure } from '../data'
+import * as plan from '../i18n/en/plan'
 import type { Experience, Goal, Schedule, SessionRow } from '../types'
 import { Button } from '../ui/Button'
 import { lazyComponent } from '../utils/lazyComponent'
@@ -16,7 +17,7 @@ const Stats = lazyComponent(() => import('./StatsBody').then((m) => m.StatsBody)
   // Offline on first use: the chunk is not precached, so say so and offer the retry in place.
   Error: ({ label, onAction }) => (
     <div class="flex flex-col items-center gap-3 py-10 text-center">
-      <p class="text-sm text-text-secondary">Progress needs a connection the first time.</p>
+      <p class="text-sm text-text-secondary">{plan.progressOffline}</p>
       <Button variant="secondary" onClick={onAction}>
         {label}
       </Button>
@@ -55,9 +56,9 @@ export const ProgressTab = ({
   if (!ready && failed) {
     return (
       <div class="flex flex-col items-center gap-3 py-10 text-center" role="alert">
-        <p class="text-sm text-text-secondary">Couldn't load your history.</p>
+        <p class="text-sm text-text-secondary">{plan.historyFailed}</p>
         <Button variant="secondary" onClick={onRetry}>
-          Retry
+          {plan.retry}
         </Button>
       </div>
     )

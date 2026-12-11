@@ -2,14 +2,20 @@
 
 import { cleanup, render, screen } from '@testing-library/preact'
 import { afterEach, describe, expect, it } from 'vitest'
-import { COACH_DISCLAIMER } from '../constants/copy'
-import { PRIVACY_SECTIONS, privacySections } from '../content/privacy'
-import { DELETION_RETENTION } from '../operator'
+import { googleSignInOn } from '../googleSignInOn'
+import * as common from '../i18n/en/common'
+import * as privacy from '../i18n/en/privacy'
+import { DELETION_RETENTION, operator } from '../operator'
 import { DEFAULT_OPERATOR, type Operator } from '../operatorFacts'
 import type { Schedule } from '../types'
 import { localToday } from '../utils/dates'
 import { CoachBrief } from './CoachBriefSheet'
 import { PlanTab } from './PlanTab'
+
+const COACH_DISCLAIMER = common.coachDisclaimer
+const privacySections = (op: Operator, google = googleSignInOn()) => privacy.sections(op, google)
+const PRIVACY_SECTIONS = privacySections(operator)
+
 import { WhatChangedCard } from './WhatChangedCard'
 
 afterEach(cleanup)

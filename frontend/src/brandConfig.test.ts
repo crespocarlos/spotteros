@@ -4,7 +4,15 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
 import { pathToFileURL } from 'node:url'
-import { loadBrand, loadOperator, parseBrand } from '../brand-config.ts'
+import {
+  buildInstanceConfig,
+  LANGUAGES,
+  loadBrand,
+  loadInstance,
+  loadOperator,
+  parseBrand,
+  savedSections,
+} from '../brand-config.ts'
 import { factsDigest, noticeDigest, printedFacts } from '../operator-config.ts'
 import {
   applyTheme,
@@ -113,6 +121,24 @@ test('the terms version carries a digest of the operator facts that differ from 
     [{ noticeVersion: '2027-03' }, /unknown key "operator\.noticeVersion"/],
   ]
   for (const [raw, message] of bad) assert.throws(() => load(raw), message)
+})
+
+test('the language is checked against LANGUAGES and enters the digest only when it is not English', () => {
+  const brand = { name: 'x', shortName: 'x' }
+  const instance = (language?: unknown) =>
+    loadInstance(dir({ 'spotter.config.example.json': JSON.stringify({ brand, language }) }))
+  assert.equal(instance().language, 'en', 'absent is English')
+  assert.throws(() => instance('fr'), /language must be one of en/)
+  const schema = JSON.parse(
+    readFileSync(new URL('../../instance/spotter.config.schema.json', import.meta.url), 'utf8'),
+  )
+  assert.deepEqual(schema.properties.language.enum, LANGUAGES, "the schema's list is LANGUAGES")
+  // `npm run setup` rewrites the file around a new brand: the saved language stays.
+  const saved = savedSections(JSON.stringify({ brand, language: 'en' }), 'x.json')
+  assert.equal(buildInstanceConfig(brand, saved).language, 'en')
+
+  assert.equal(noticeDigest(DEFAULT_OPERATOR, true, 'en'), '', 'an English build keeps its version')
+  assert.match(noticeDigest(DEFAULT_OPERATOR, true, 'pt-BR'), /^[0-9a-f]{8}$/)
 })
 
 test('the gate asks again when the facts of the build differ from the ones a person accepted, and never goes back a month', () => {

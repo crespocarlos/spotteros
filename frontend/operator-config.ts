@@ -75,12 +75,14 @@ export function factsDigest(printed: Printed, defaults: Printed): string {
  * The digest in a build's terms version, its one owner: the printed operator facts, plus Google sign-in, which the
  * notice names only when the build has a client id (`VITE_GOOGLE_CLIENT_ID`). People accepted the notice with the
  * facts it stated, so a changed fact, or switching Google on or off, asks everyone again with nothing to set. '' for
- * the template's facts with Google on.
+ * the template's facts with Google on. The notice's language counts the same way: an English build keeps the
+ * version it had, a build in another language (`language` of the instance config) gets its own digest, so the
+ * people who accepted the English words are asked again in theirs.
  */
-export const noticeDigest = (facts: Operator, googleSignIn: boolean): string =>
+export const noticeDigest = (facts: Operator, googleSignIn: boolean, language = 'en'): string =>
   factsDigest(
-    { ...printedFacts(facts), googleSignIn },
-    { ...printedFacts(DEFAULT_OPERATOR), googleSignIn: true },
+    { ...printedFacts(facts), googleSignIn, language },
+    { ...printedFacts(DEFAULT_OPERATOR), googleSignIn: true, language: 'en' },
   )
 
 /** Checks the `operator` object of a parsed config; throws a message that names the field. */

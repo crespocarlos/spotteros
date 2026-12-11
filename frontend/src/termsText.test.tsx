@@ -3,16 +3,20 @@
 // that it need not (a typo), and records the new hash here. The test cannot tell which: it only makes sure
 // the question is asked.
 import { describe, expect, it } from 'vitest'
-import {
-  DISCLAIMER,
-  SCREENING_ACK,
-  SCREENING_ADVICE,
-  SCREENING_QUESTION,
-  TERMS_LABEL,
-  TERMS_VERSION,
-} from './constants/copy'
-import { PRIVACY_UPDATED, privacySections } from './content/privacy'
+import { TERMS_VERSION } from './constants/copy'
+import * as common from './i18n/en/common'
+import * as privacy from './i18n/en/privacy'
+import * as terms from './i18n/en/terms'
 import { DEFAULT_OPERATOR, type Operator } from './operatorFacts'
+
+const DISCLAIMER = common.disclaimer
+const SCREENING_QUESTION = terms.screeningQuestion
+const SCREENING_ADVICE = terms.screeningAdvice
+const SCREENING_ACK = terms.screeningAck
+const TERMS_LABEL = terms.label
+const PRIVACY_UPDATED = privacy.updated
+// The template's default: Google sign-in on (vitest.config.ts).
+const privacySections = (op: Operator) => privacy.sections(op, true)
 
 /**
  * The hash of the text below at the version recorded next to it. The test build's brand is "Spotter"

@@ -1,6 +1,7 @@
 import type { JSX } from 'preact'
 import { useId, useState } from 'preact/hooks'
-import { COACH_DISCLAIMER } from '../constants/copy'
+import * as coachNote from '../i18n/en/coachNote'
+import * as common from '../i18n/en/common'
 import type { Schedule } from '../types'
 import { Button } from '../ui/Button'
 import { Card } from '../ui/Card'
@@ -32,7 +33,7 @@ export const CoachNoteBody = ({ schedule }: CoachNoteBodyProps): JSX.Element | n
   // Keyed by position: two reasons may carry the same text, and the list never reorders.
   return (
     <Card class="flex flex-col gap-1 p-4">
-      <h2 class="text-base font-semibold text-text-primary">Coach's note</h2>
+      <h2 class="text-base font-semibold text-text-primary">{coachNote.title}</h2>
       {shown.map((line, i) => (
         <p key={i} class="text-sm text-text-secondary">
           {line}
@@ -55,12 +56,12 @@ export const CoachNoteBody = ({ schedule }: CoachNoteBodyProps): JSX.Element | n
               {...collapsibleTrigger(open, panel)}
               onClick={() => setOpen((v) => !v)}
             >
-              {open ? 'Show less' : `Show all ${lines.length}`}
+              {open ? coachNote.showLess : coachNote.showAll(lines.length)}
             </Button>
           </div>
         </>
       )}
-      <p class="text-caption text-text-muted">{COACH_DISCLAIMER}</p>
+      <p class="text-caption text-text-muted">{common.coachDisclaimer}</p>
     </Card>
   )
 }

@@ -3,9 +3,10 @@
 // hook and the store (`utils/recordsStore.ts`). With no connection there are no earlier bests: nothing is marked.
 import type { JSX } from 'preact'
 import { useEffect, useState } from 'preact/hooks'
-import { NEW_PR, PR_MARK } from '../constants/copy'
 import { useSetsRow } from '../hooks/useSetsRow'
 import { useWeightUnit } from '../hooks/useWeightUnit'
+import * as common from '../i18n/en/common'
+import * as workout from '../i18n/en/workout'
 import { recordsApi } from '../recordsApi'
 import { confirmedSets, newRecord } from '../stats/records'
 import { recordsStore } from '../utils/recordsStore'
@@ -44,11 +45,11 @@ export const PrMark = ({ storageKey, rowKey, exerciseKey }: PrMarkProps): JSX.El
   return (
     <span
       role="img"
-      aria-label={`${NEW_PR}: about ${formatWeight(value, unit)} for one rep`}
+      aria-label={workout.prSpoken(common.newPr, formatWeight(value, unit))}
       data-pr
       class="whitespace-nowrap font-semibold text-success-soft"
     >
-      ★ {PR_MARK}
+      ★ {common.prMark}
     </span>
   )
 }

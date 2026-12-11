@@ -1,6 +1,7 @@
 // What the "How to" slot shows while its chunk loads and when the chunk cannot be loaded. It stays
 // out of the sheet's own chunk (and out of the slot map, which is only wiring).
 import type { JSX } from 'preact'
+import * as workout from '../i18n/en/workout'
 import { SHEET_TITLE_ID } from '../sheets'
 import type { Exercise } from '../types'
 import { Button } from '../ui/Button'
@@ -33,15 +34,13 @@ export const GuidanceLoadError = ({
 }): JSX.Element => (
   <>
     <Title exercise={exercise} />
-    <p class="mt-3 text-sm text-text-secondary">
-      The how-to needs a connection the first time you open it.
-    </p>
+    <p class="mt-3 text-sm text-text-secondary">{workout.howToOffline}</p>
     <div class="mt-4 flex flex-col gap-3">
       <Button full onClick={onAction}>
         {label}
       </Button>
       <Button full variant="secondary" onClick={onClose}>
-        Close
+        {workout.close}
       </Button>
     </div>
   </>

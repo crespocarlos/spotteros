@@ -1,5 +1,6 @@
 import type { ComponentType, JSX } from 'preact'
 import { useEffect, useState } from 'preact/hooks'
+import * as app from '../i18n/en/app'
 import { reloadApp } from './reloadApp'
 
 type Loader<P> = () => Promise<ComponentType<P>>
@@ -7,7 +8,7 @@ type Loader<P> = () => Promise<ComponentType<P>>
 /** What an error fallback receives: the component's own props plus the one action it offers. */
 type LoadErrorProps<P> = P & {
   /** "Try again" first, "Reload" once a retry failed or the failure is a stale or unreachable chunk. */
-  label: 'Try again' | 'Reload'
+  label: string
   onAction: () => void
 }
 
@@ -28,7 +29,7 @@ export const isChunkLoadError = (error: unknown): boolean =>
 /** The generic inline error: a message and the single action. */
 const InlineLoadError = ({ label, onAction }: LoadErrorProps<object>): JSX.Element => (
   <div class="flex min-h-[40vh] flex-col items-center justify-center gap-3 p-6 text-center">
-    <p class="text-sm text-text-secondary">This part could not be loaded.</p>
+    <p class="text-sm text-text-secondary">{app.partNotLoaded}</p>
     <button
       type="button"
       onClick={onAction}
@@ -106,7 +107,7 @@ export const lazyComponent = <P extends object>(
       return (
         <ErrorView
           {...props}
-          label={mustReload ? 'Reload' : 'Try again'}
+          label={mustReload ? app.reload : app.tryAgain}
           onAction={
             mustReload
               ? reload

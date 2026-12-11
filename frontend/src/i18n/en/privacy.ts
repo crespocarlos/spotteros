@@ -2,25 +2,37 @@
 // (docs/privacy-review.md lists what to confirm). The deployment facts it states (who runs the app, which
 // companies handle the data, the backups) come from the `operator` object of the instance config, never from
 // an edit here. Change `TEMPLATE_TERMS_VERSION` in constants/copy.ts when a change to these words must be
-// accepted again. Loaded only by the privacy page (a lazy chunk).
-import { brand } from '../brand'
-import { googleSignInOn } from '../googleSignInOn'
-import { operator } from '../operator'
-import { deletionRetention, type Operator } from '../operatorFacts'
+// accepted again (termsText.test.tsx asks). Loaded by the privacy page and, for `deletionRetention`, by
+// `operator.ts` (lazy chunks).
+import { brand } from '../../brand.ts'
+import type { Operator } from '../../operatorFacts.ts'
 
-export interface PrivacySection {
+interface PrivacySection {
   title: string
   /** Paragraphs. */
   body: string[]
 }
 
-export const PRIVACY_UPDATED = 'December 2026'
+/** The title of the section the support address follows. */
+export const contactTitle = 'Contact'
+
+/**
+ * What happens to a deleted person's data in backups: ONE sentence, used by the privacy notice and the delete
+ * sheet. It names the operator's own backup only when `backups.enabled` says there is one.
+ */
+export const deletionRetention = (op: Operator): string => {
+  const { database, backups } = op
+  const remain = `copies of deleted data may remain there for a limited time set by ${database}'s plan`
+  return backups.enabled
+    ? `${database} keeps its own backups of the database, and the owner keeps an encrypted weekly backup for ${backups.retentionDays} days; ${remain} and, in the owner's backup, for up to ${backups.retentionDays} days.`
+    : `${database} keeps its own backups of the database; ${remain}.`
+}
 
 /**
  * The notice for one set of operator facts. `google`: the build offers Google sign-in, so Google is named; without
  * it the build's terms version carries a digest (`noticeDigest`, frontend/operator-config.ts).
  */
-export const privacySections = (op: Operator, google = googleSignInOn()): PrivacySection[] => [
+export const sections = (op: Operator, google: boolean): PrivacySection[] => [
   {
     title: `What ${brand.name} is`,
     body: [
@@ -78,7 +90,7 @@ export const privacySections = (op: Operator, google = googleSignInOn()): Privac
     ],
   },
   {
-    title: 'Contact',
+    title: contactTitle,
     body: ['Questions about your data, or a request you cannot make in the app:'],
   },
   {
@@ -89,4 +101,9 @@ export const privacySections = (op: Operator, google = googleSignInOn()): Privac
   },
 ]
 
-export const PRIVACY_SECTIONS: PrivacySection[] = privacySections(operator)
+export const updated = 'December 2026'
+export const lastUpdated = (date: string) => `Last updated ${date}`
+/** Instead of the address, when the build has none. */
+export const askInviter = 'Ask the person who invited you.'
+/** The subject of the email the contact link starts (after the app's name). */
+export const supportSubject = 'Privacy'

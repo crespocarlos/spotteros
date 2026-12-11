@@ -2,6 +2,10 @@
 // sets in, buckets, series and a takeaway out; the charts only draw them. Days are LOCAL
 // (`localDay`), weeks run Monday to Sunday (the same weeks as the streak), and a workout length of 0
 // or above 6 hours never counts (`durationStats`).
+import * as common from '../i18n/en/common.ts'
+import * as progress from '../i18n/en/progress.ts'
+import * as workout from '../i18n/en/workout.ts'
+import { plural } from '../i18n/format.ts'
 import type { SessionRow, SetRow } from '../types.ts'
 import { blockWeekCount, daysBetween } from '../utils/dates.ts'
 import { displayWeight, formatLoad, formatWeight, type WeightUnit } from '../utils/units.ts'
@@ -11,13 +15,9 @@ import { localDay } from './localDay.ts'
 import { countedE1rm } from './records.ts'
 import { shiftDay, weekStart } from './weeks.ts'
 
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
-
 /** "2026-11-09" as "9 Nov". */
 export const shortDay = (day: string): string =>
-  `${Number(day.slice(8, 10))} ${MONTHS[Number(day.slice(5, 7)) - 1] ?? ''}`
-
-const plural = (n: number, one: string, many = `${one}s`): string => `${n} ${n === 1 ? one : many}`
+  common.dayMonth(Number(day.slice(8, 10)), common.months[Number(day.slice(5, 7)) - 1] ?? '')
 
 /** How many weeks the weekly charts show. */
 const WEEKS_SHOWN = 12
@@ -30,17 +30,20 @@ const DAY_MS = 86_400_000
 /** What the charts need of a workout. */
 type SessionLike = Pick<SessionRow, 'id' | 'logged_at' | 'duration_seconds' | 'effort' | 'day'>
 
-/** Unlock line for a chart with too little data: how many more workouts it needs. */
+/**
+ * Unlock line for a chart with too little data: how many more workouts it needs. The screens pass both forms of
+ * the noun from the dictionary (`progress.noun*`); a bare `noun` makes its other form with an English "s".
+ */
 export const unlockText = (
   have: number,
   need: number,
-  noun = 'workout',
-  nouns = `${noun}s`,
+  noun: string = progress.nounWorkout.one,
+  nouns: string = noun === progress.nounWorkout.one ? progress.nounWorkout.other : `${noun}s`,
 ): string => {
   const missing = Math.max(0, need - have)
   return missing === 0
     ? ''
-    : `Log ${missing} more ${missing === 1 ? noun : nouns} to see this chart (${have} of ${need} so far).`
+    : progress.logMore(missing, have, need, plural(missing, { one: noun, other: nouns }))
 }
 
 // ---------- weekly workouts against the plan ----------
@@ -80,13 +83,13 @@ export const weeklyWorkouts = (
   for (let i = weeks - 1; i >= 0; i -= 1) {
     const start = shiftDay(current, -7 * i)
     const count = perWeek.get(start)?.size ?? 0
-    const lead = i === 0 ? 'This week so far' : `Week of ${shortDay(start)}`
+    const lead = i === 0 ? progress.thisWeekSoFar : progress.weekOf(shortDay(start))
     out.push({
       start,
       label: shortDay(start),
       count,
       met: count >= target,
-      detail: `${lead}: ${count} of ${plural(target, 'planned workout')}`,
+      detail: progress.weeklyDetail(lead, count, target),
     })
   }
   const thisWeek = out[out.length - 1]?.count ?? 0
@@ -95,8 +98,8 @@ export const weeklyWorkouts = (
     weeks: out,
     target,
     thisWeek,
-    takeaway: `You trained ${thisWeek} of ${target} planned ${target === 1 ? 'day' : 'days'} this week`,
-    summary: `Workouts per week over the last ${weeks} weeks against a plan of ${target}. You met the plan in ${metWeeks} of ${weeks} weeks.`,
+    takeaway: progress.weeklyTakeaway(thisWeek, target),
+    summary: progress.weeklySummary(weeks, target, metWeeks),
   }
 }
 
@@ -123,7 +126,7 @@ export const effortPoints = (sessions: readonly SessionLike[]): EffortPoint[] =>
         day,
         label: shortDay(day),
         value,
-        detail: `${shortDay(day)}: ${s.day}, effort ${value} of 5`,
+        detail: progress.effortDetail(shortDay(day), s.day, value),
       }
     })
 
@@ -138,14 +141,14 @@ export const effortTakeaway = (points: readonly EffortPoint[]): string => {
   const recent = points.slice(-EFFORT_RECENT)
   if (recent.length === 0) return ''
   const avg = recent.reduce((a, p) => a + p.value, 0) / recent.length
-  const lead = `Your last ${plural(recent.length, 'rated workout')} averaged ${oneDecimal(avg)} out of 5`
+  const lead = progress.effortLead(recent.length, oneDecimal(avg))
   const lastTwo = points.slice(-2)
   if (lastTwo.length === 2 && lastTwo.every((p) => p.value >= EFFORT_HIGH)) {
-    return `${lead}, and your last two were very hard. The coach may start your next block lighter.`
+    return progress.effortTwoHard(lead)
   }
-  if (avg >= EFFORT_HIGH) return `${lead}: very hard.`
-  if (avg <= EFFORT_LOW) return `${lead}: easy.`
-  return `${lead}: a solid middle.`
+  if (avg >= EFFORT_HIGH) return progress.effortVeryHard(lead)
+  if (avg <= EFFORT_LOW) return progress.effortEasy(lead)
+  return progress.effortMiddle(lead)
 }
 
 // ---------- duration against the plan ----------
@@ -177,7 +180,7 @@ export const durationPoints = (
         label: shortDay(day),
         minutes,
         planned: plan,
-        detail: `${shortDay(day)}: ${s.day}, ${minutes} min${plan === null ? '' : ` (planned ${plan} min)`}`,
+        detail: progress.durationDetail(shortDay(day), s.day, minutes, plan),
       }
     })
 
@@ -186,15 +189,14 @@ export const durationTakeaway = (points: readonly DurationPoint[]): string => {
   if (recent.length === 0) return ''
   const median = durationStats(recent.map((p) => p.minutes * 60)).medianMinutes ?? 0
   const plans = recent.flatMap((p) => (p.planned === null ? [] : [p.planned]))
-  const lead =
-    recent.length === 1
-      ? `Your last workout took ${median} min`
-      : `Your last ${recent.length} workouts took ${median} min`
-  if (plans.length === 0) return recent.length === 1 ? `${lead}.` : `${lead}, typically.`
+  const lead = progress.durationLead(recent.length, median)
+  if (plans.length === 0) return progress.durationNoPlan(lead, recent.length)
   const plan = Math.round(plans.reduce((a, b) => a + b, 0) / plans.length)
   const gap = median - plan
-  if (Math.abs(gap) <= 5) return `${lead}, close to the ${plan} min planned.`
-  return `${lead}, ${Math.abs(gap)} min ${gap > 0 ? 'longer' : 'shorter'} than the ${plan} min planned.`
+  if (Math.abs(gap) <= 5) return progress.durationClose(lead, plan)
+  return gap > 0
+    ? progress.durationLonger(lead, Math.abs(gap), plan)
+    : progress.durationShorter(lead, Math.abs(gap), plan)
 }
 
 // ---------- estimated one-rep max ----------
@@ -236,8 +238,8 @@ const isHardSet = (s: Pick<SetRow, 'reps' | 'seconds'>): boolean =>
 
 /** "barbell-bench-press" as "Barbell bench press" for a key the block does not name. */
 const humanizeKey = (key: string): string => {
-  const words = key.replace(/-/g, ' ').trim()
-  return words === '' ? key : words.charAt(0).toUpperCase() + words.slice(1)
+  const spaced = key.replace(/-/g, ' ').trim()
+  return spaced === '' ? key : spaced.charAt(0).toUpperCase() + spaced.slice(1)
 }
 
 /**
@@ -279,7 +281,7 @@ export const exerciseProgress = (
         ...p,
         label: shortDay(p.day),
         pr,
-        detail: `${shortDay(p.day)}: ${name}, about ${formatWeight(p.value, unit)} for one rep${pr ? ', a personal record' : ''}`,
+        detail: progress.e1rmDetail(shortDay(p.day), name, formatWeight(p.value, unit), pr),
       }
     })
     out.push({
@@ -383,17 +385,16 @@ export const e1rmTakeaway = (p: ExerciseProgress, unit: WeightUnit = 'kg'): stri
   const first = p.points[0]
   if (!first) return ''
   const latest = formatWeight(p.latest, unit)
-  if (p.points.length === 1)
-    return `${p.name}: about ${latest} for one rep. Log it once more to see a trend.`
+  if (p.points.length === 1) return progress.e1rmOnce(p.name, latest)
   const change = round1(displayWeight(p.latest, unit) - displayWeight(first.value, unit))
   const verb =
     change > 0
-      ? `up ${change} ${unit}`
+      ? progress.e1rmUp(change, unit)
       : change < 0
-        ? `down ${Math.abs(change)} ${unit}`
-        : 'unchanged'
-  const lead = `${p.name}: about ${latest} for one rep, ${verb} since ${first.label}`
-  return p.records > 0 ? `${lead}, with ${plural(p.records, 'personal record')}.` : `${lead}.`
+        ? progress.e1rmDown(Math.abs(change), unit)
+        : progress.e1rmUnchanged
+  const lead = progress.e1rmLead(p.name, latest, verb, first.label)
+  return p.records > 0 ? progress.e1rmWithRecords(lead, p.records) : progress.e1rmPlain(lead)
 }
 
 /** Personal records set within `days` days of `today`, and the latest one. */
@@ -490,7 +491,11 @@ export const weeklyVolume = (
       label: shortDay(start),
       load: value,
       deload: isDeload,
-      detail: `${i === 0 ? 'This week so far' : `Week of ${shortDay(start)}`}: ${formatLoad(value, unit)} lifted${isDeload ? ' (deload week, lighter on purpose)' : ''}`,
+      detail: progress.volumeDetail(
+        i === 0 ? progress.thisWeekSoFar : progress.weekOf(shortDay(start)),
+        formatLoad(value, unit),
+        isDeload,
+      ),
     })
   }
   return out
@@ -500,14 +505,16 @@ export const volumeTakeaway = (weeks: readonly VolumeWeek[], unit: WeightUnit = 
   const now = weeks[weeks.length - 1]
   const before = weeks[weeks.length - 2]
   if (!now) return ''
-  if (now.load === 0) return 'No sets logged yet this week.'
-  const lead = `You lifted ${formatLoad(now.load, unit)} this week`
-  if (now.deload) return `${lead}. This is the deload week: lighter on purpose.`
-  if (!before || before.load === 0) return `${lead}.`
+  if (now.load === 0) return progress.volumeNone
+  const lead = progress.volumeLead(formatLoad(now.load, unit))
+  if (now.deload) return progress.volumeDeload(lead)
+  if (!before || before.load === 0) return progress.volumePlain(lead)
   const change = Math.round(((now.load - before.load) / before.load) * 100)
-  if (before.deload) return `${lead}, back up after the deload week.`
-  if (change === 0) return `${lead}, the same as last week.`
-  return `${lead}, ${Math.abs(change)}% ${change > 0 ? 'more' : 'less'} than last week.`
+  if (before.deload) return progress.volumeAfterDeload(lead)
+  if (change === 0) return progress.volumeSame(lead)
+  return change > 0
+    ? progress.volumeMore(lead, Math.abs(change))
+    : progress.volumeLess(lead, Math.abs(change))
 }
 
 // ---------- weekly hard sets per muscle group ----------
@@ -535,11 +542,6 @@ export interface HardSets {
   takeaway: string
   summary: string
 }
-
-const listNames = (names: readonly string[]): string =>
-  names.length <= 1
-    ? (names[0] ?? '')
-    : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
 
 /**
  * Hard sets (every logged set with at least one rep) in the week starting `week`, per banded muscle
@@ -575,42 +577,46 @@ export const hardSetsForWeek = (
   const rows: MuscleRow[] = Object.entries(bands).map(([group, band]) => {
     const n = Math.round((counts.get(group) ?? 0) * 10) / 10
     const status = n < band.min ? 'below' : n > band.max ? 'above' : 'within'
-    const word =
-      status === 'below'
-        ? 'below the range'
-        : status === 'above'
-          ? 'above the range'
-          : 'in the range'
     return {
       group,
       sets: n,
       min: band.min,
       max: band.max,
       status,
-      detail: `${group}: ${n === 1 ? '1 hard set' : `${n} hard sets`} against ${band.min} to ${band.max}, ${word}`,
+      detail: progress.hardSetsDetail(
+        group,
+        n,
+        band.min,
+        band.max,
+        progress.hardSetsStatus[status],
+      ),
     }
   })
   const trained = rows.filter((r) => r.sets > 0)
   const below = rows.filter((r) => r.status === 'below' && r.min > 0)
-  const when = isCurrentWeek ? 'so far this week' : 'that week'
+  const when = isCurrentWeek ? progress.hardSetsWhenCurrent : progress.hardSetsWhenPast
   const takeaway =
     trained.length === 0
       ? unknownSets > 0
-        ? 'Your muscle groups appear from your next block.'
-        : `No sets logged ${when}.`
+        ? progress.hardSetsUnknownOnly
+        : progress.hardSetsNone(when)
       : below.length === 0
-        ? `Every muscle group is inside or above its weekly range ${when}.`
-        : `${listNames(below.slice(0, 3).map((r) => r.group))} ${below.length > 3 ? 'and more are' : below.length === 1 ? 'is' : 'are'} below the weekly range ${when}.`
+        ? progress.hardSetsAllMet(when)
+        : progress.hardSetsBelow(
+            below.slice(0, 3).map((r) => r.group),
+            below.length,
+            when,
+          )
   return {
     week,
     rows,
     unknownSets,
     takeaway,
-    summary: `Hard sets per muscle group ${when}, against the coach's weekly range. ${rows
-      .map((r) => r.detail)
-      .join(
-        '. ',
-      )}.${unknownSets > 0 && trained.length > 0 ? ` ${plural(unknownSets, 'set')} of exercises outside this block are not counted.` : ''}`,
+    summary: progress.hardSetsSummary(
+      when,
+      rows.map((r) => r.detail),
+      trained.length > 0 ? unknownSets : 0,
+    ),
   }
 }
 
@@ -622,27 +628,28 @@ export const canRate = (s: Pick<SessionRow, 'effort' | 'logged_at'>, now: number
 
 /** "November 2026: 8 workout days (2, 4, 6 ...)" for the calendar's text alternative. */
 export const monthSummary = (label: string, dayNumbers: readonly number[]): string =>
-  dayNumbers.length === 0
-    ? `${label}: no workouts.`
-    : `${label}: ${plural(dayNumbers.length, 'workout day')}, on the ${dayNumbers.join(', ')}.`
+  dayNumbers.length === 0 ? progress.monthNone(label) : progress.monthDays(label, dayNumbers)
 
 /** The heatmap's text alternative: how many workouts in the window and the busiest month. */
 export const heatmapSummary = (days: readonly string[], months = 6): string => {
-  if (days.length === 0) return `No workouts in the last ${months} months.`
+  if (days.length === 0) return progress.heatmapNone(months)
   const perMonth = new Map<string, number>()
   for (const d of days) perMonth.set(d.slice(0, 7), (perMonth.get(d.slice(0, 7)) ?? 0) + 1)
   const [topMonth = '', topCount = 0] =
     [...perMonth.entries()].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? 1 : -1))[0] ?? []
-  const month = MONTHS[Number(topMonth.slice(5, 7)) - 1] ?? ''
-  return `${plural(days.length, 'workout')} in the last ${months} months, most in ${month} (${topCount}).`
+  const month = common.months[Number(topMonth.slice(5, 7)) - 1] ?? ''
+  return progress.heatmap(days.length, months, month, topCount)
 }
 
 /** The word for an effort rating, the same five the rating sheet offers. */
 export const effortWord = (effort: number): string =>
-  ['Easy', 'Light', 'Moderate', 'Hard', 'Max'][effort - 1] ?? String(effort)
-
-const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+  workout.effortLabels[effort - 1] ?? String(effort)
 
 /** "Thu 26 Nov" for a `YYYY-MM-DD` date. */
 export const longDay = (day: string): string =>
-  day === '' ? '' : `${WEEKDAYS[new Date(`${day}T12:00:00Z`).getUTCDay()] ?? ''} ${shortDay(day)}`
+  day === ''
+    ? ''
+    : common.weekdayDate(
+        common.weekdays[new Date(`${day}T12:00:00Z`).getUTCDay()] ?? '',
+        shortDay(day),
+      )

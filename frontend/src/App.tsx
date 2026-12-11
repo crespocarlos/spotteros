@@ -11,6 +11,7 @@ import { useAuthSession } from './hooks/useAuthSession'
 import { useRest } from './hooks/useRest'
 import { useRoute } from './hooks/useRoute'
 import { useWeightUnitState, WeightUnitContext } from './hooks/useWeightUnit'
+import * as app from './i18n/en/app'
 import { logger } from './logger'
 import { PlanActionsContext, usePlanActions } from './planActions'
 import { AccountConflict } from './screens/AccountConflict'
@@ -161,7 +162,7 @@ export const App = (): JSX.Element => {
               userId={auth.user.id}
               resubmit
               {...(editingAnswers
-                ? { onCancel: () => setEditingAnswers(false), backTo: 'the waiting screen' }
+                ? { onCancel: () => setEditingAnswers(false), backTo: app.placeWaitingScreen }
                 : {})}
               onComplete={() => {
                 setEditingAnswers(false)
@@ -251,7 +252,7 @@ export const App = (): JSX.Element => {
   })
   const { flash } = w
   useEffect(() => {
-    if (d.swapsFailed > 0) flash("Couldn't load your swaps")
+    if (d.swapsFailed > 0) flash(app.swapsFailed)
   }, [d.swapsFailed, flash])
   // Feedback and Undo of an exercise row (and of the How-to sheet) act on the block on show.
   const planActions = usePlanActions(schedule?.block_id, d.reloadPlan, handleFailure, flash)

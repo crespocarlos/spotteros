@@ -1,5 +1,6 @@
 // What each sheet id shows. `SLOTS` is total: it must have a slot for every id in `SheetProps`, so
 // a new sheet without one does not compile. `SheetHost` draws the slot of whatever is open.
+import * as app from '../i18n/en/app'
 import type { OpenSheet, SheetId, SheetProps, Slot } from '../sheets'
 import type { Exercise } from '../types'
 import { lazyComponent } from '../utils/lazyComponent'
@@ -27,35 +28,35 @@ const Guidance = lazyComponent<{
 /** Export, import and delete are used once in a long while: a chunk of their own, loaded when Settings asks for one. */
 const Account = lazyComponent<AccountDataProps>(
   () => import('./AccountData').then((m) => m.AccountData),
-  () => <p class="text-sm text-text-muted">Loading…</p>,
+  () => <p class="text-sm text-text-muted">{app.loading}</p>,
 )
 
 /** The numbers of an exercise: steppers are one lazy chunk, loaded when a workout starts (`warmSets`). */
 const SetEditor = lazyComponent<SheetProps['setEditor'] & { onClose: () => void }>(
   () => import('./SetEditorSheet').then((m) => m.SetEditorSheet),
-  () => <p class="text-sm text-text-muted">Loading…</p>,
+  () => <p class="text-sm text-text-muted">{app.loading}</p>,
 )
 
 /** Swap, rate and never again: a chunk of its own with the calls it makes, loaded on the first "Feedback". */
 const ExerciseOptions = lazyComponent<ExerciseOptionsProps>(
   () => import('./ExerciseOptionsSheet').then((m) => m.ExerciseOptionsSheet),
-  () => <p class="text-sm text-text-muted">Loading…</p>,
+  () => <p class="text-sm text-text-muted">{app.loading}</p>,
 )
 
 /** The excluded exercises of Settings live in the options chunk: the same calls, rarely opened. */
 const Excluded = lazyComponent<SheetProps['excludedExercises'] & { onClose: () => void }>(
   () => import('./ExerciseOptionsSheet').then((m) => m.ExcludedExercises),
-  () => <p class="text-sm text-text-muted">Loading…</p>,
+  () => <p class="text-sm text-text-muted">{app.loading}</p>,
 )
 
 /** Asking for a new block and what the coach used: one chunk with its calls, opened from Plan. */
 const NewBlock = lazyComponent<NewBlockSheetProps>(
   () => import('./BlockRequestSheet').then((m) => m.NewBlockSheet),
-  () => <p class="text-sm text-text-muted">Loading…</p>,
+  () => <p class="text-sm text-text-muted">{app.loading}</p>,
 )
 const CoachInputsBody = lazyComponent<CoachInputsSheetProps>(
   () => import('./BlockRequestSheet').then((m) => m.CoachInputsSheet),
-  () => <p class="text-sm text-text-muted">Loading…</p>,
+  () => <p class="text-sm text-text-muted">{app.loading}</p>,
 )
 
 const SLOTS = {

@@ -263,7 +263,7 @@ export function checklist(answers: Answers, { wroteConfig, hasConfig, otpLength,
     items.push('8. The model key: set a monthly spend limit with your provider, then `gh secret set COACH_API_KEY` (it asks for the value; never pass it on the command line).');
   else items.push(`8. The model: a key (\`gh secret set COACH_API_KEY\`, spend limit first) or the no-key mode (\`gh variable set ${FALLBACK_ONLY} --body true\`).`);
   items.push(
-    '9. Review the privacy notice (frontend/src/content/privacy.ts) and the `operator` facts of instance/spotter.config.json: docs/privacy-review.md.',
+    '9. Review the privacy notice (frontend/src/i18n/en/privacy.ts) and the `operator` facts of instance/spotter.config.json: docs/privacy-review.md.',
     '10. `gh auth login`, then `npm run doctor -- --prod --strict` until it ends with 0 failures, 0 warnings; invite yourself: `node scripts/admin/invite.ts create --name "Your Name" --prod`.',
     '11. Run Backup Database and Smoke Check once from Actions, then `gh variable set ENABLE_SCHEDULED --body true`.',
     '12. Invite the first friend: `node scripts/admin/invite.ts create --name "<their name>" --prod`.',

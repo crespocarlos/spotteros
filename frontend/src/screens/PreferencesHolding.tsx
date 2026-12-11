@@ -1,6 +1,7 @@
 import type { JSX } from 'preact'
-import { HOLDING_USUAL_WAIT } from '../constants/copy'
 import { useBackoffPoll } from '../hooks/useBackoffPoll'
+import * as app from '../i18n/en/app'
+import * as common from '../i18n/en/common'
 import type { EnrollmentState } from '../types'
 import { StatusScreen } from '../ui/StatusScreen'
 
@@ -30,29 +31,27 @@ export const PreferencesHolding = ({
   useBackoffPoll(onPoll, !isError)
   const msg =
     sub === 'post_generation'
-      ? "We're building your first block."
+      ? app.holdingPostGeneration
       : sub === 'waiting'
-        ? 'Your answers are saved and your first block is being prepared.'
+        ? app.holdingWaiting
         : sub === 'escalated_timeout'
-          ? 'Your block is taking longer than expected.'
-          : 'There was a problem building your block.'
+          ? app.holdingEscalatedTimeout
+          : app.holdingError
   return (
     <StatusScreen
       title={msg}
-      action={{ label: 'Check again', onClick: onCheckAgain }}
+      action={{ label: app.checkAgain, onClick: onCheckAgain }}
       secondary={[
-        { label: 'Edit my answers', onClick: onEditAnswers },
-        { label: 'Sign out', onClick: onLogout },
+        { label: app.editAnswers, onClick: onEditAnswers },
+        { label: app.signOut, onClick: onLogout },
       ]}
-      support="First block"
+      support={app.holdingSubject}
     >
-      <p class="text-sm">{isError ? 'Email us and we will sort it out.' : HOLDING_USUAL_WAIT}</p>
+      <p class="text-sm">{isError ? app.holdingEmailUs : common.holdingUsualWait}</p>
       <p role="status" class="text-sm text-warning-soft">
-        {unreachable ? "Can't reach the server, trying again." : ''}
+        {unreachable ? app.holdingUnreachable : ''}
       </p>
-      {!isError && (
-        <p class="text-sm">This page checks by itself. You can close the app and come back.</p>
-      )}
+      {!isError && <p class="text-sm">{app.holdingChecksItself}</p>}
     </StatusScreen>
   )
 }

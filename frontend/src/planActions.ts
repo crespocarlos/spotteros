@@ -4,6 +4,7 @@
 import { createContext } from 'preact'
 import { useMemo, useRef } from 'preact/hooks'
 import type { DataFailure } from './data'
+import * as workout from './i18n/en/workout'
 import { logger } from './logger'
 import { openSheet } from './sheets'
 import type { Day, Exercise } from './types'
@@ -38,7 +39,7 @@ export const usePlanActions = (
       handleFailure: (failure) => latest.current.handleFailure(failure),
       notify: (message, undo) =>
         undo
-          ? latest.current.flash(message, { label: 'Undo', run: undo }, true)
+          ? latest.current.flash(message, { label: workout.swapUndo, run: undo }, true)
           : latest.current.flash(message),
     }),
     [blockId],
@@ -67,7 +68,7 @@ export const openExerciseOptions = (
  * the row replaced, or the row itself when the Undo is the toast's of a swap just made from it.
  */
 export const undoRefusedText = (exercise: Exercise): string =>
-  `Couldn't undo the swap: ${exercise.swappedFrom?.name ?? exercise.name} is already in this workout.`
+  workout.swapUndoRefused(exercise.swappedFrom?.name ?? exercise.name)
 
 /** End the swap of a swapped row; the plan reloads, or a message says nothing changed. */
 export const undoSwap = async (actions: PlanActions, exercise: Exercise): Promise<void> => {
@@ -86,10 +87,10 @@ export const undoSwap = async (actions: PlanActions, exercise: Exercise): Promis
       actions.notify(undoRefusedText(exercise))
       return
     }
-    actions.notify("Couldn't undo the swap. Nothing changed.")
+    actions.notify(workout.swapUndoFailed)
     if (res.ok && !res.data.done && res.data.reason === 'stale_block') actions.reloadPlan()
   } catch (error) {
     logger.warn('unswap', error)
-    actions.notify("Couldn't undo the swap. Nothing changed.")
+    actions.notify(workout.swapUndoFailed)
   }
 }

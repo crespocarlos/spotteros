@@ -1,6 +1,7 @@
 import type { JSX } from 'preact'
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import type { ToastApi } from '../hooks/useToast'
+import * as workout from '../i18n/en/workout'
 import { recommendedDay } from '../stats/recommendedDay'
 import type { Schedule, SessionRow } from '../types'
 import { Button } from '../ui/Button'
@@ -62,10 +63,8 @@ const NewBlockBanner = ({
   return (
     <Card class="flex flex-col gap-3 border-accent p-4">
       <div>
-        <h2 class="text-base font-semibold text-text-primary">Your new block is ready</h2>
-        <p class="mt-0.5 text-sm text-text-secondary">
-          {blockLabel(title)} has fresh workouts. Have a look at the plan before you start.
-        </p>
+        <h2 class="text-base font-semibold text-text-primary">{workout.newBlockTitle}</h2>
+        <p class="mt-0.5 text-sm text-text-secondary">{workout.newBlockBody(blockLabel(title))}</p>
       </div>
       <div class="flex gap-2">
         <Button
@@ -74,10 +73,10 @@ const NewBlockBanner = ({
             onSeePlan()
           }}
         >
-          See the plan
+          {workout.newBlockSeePlan}
         </Button>
         <Button variant="ghost" onClick={close}>
-          Dismiss
+          {workout.newBlockDismiss}
         </Button>
       </div>
     </Card>
@@ -122,7 +121,7 @@ export const TodayTab = (p: TodayTabProps): JSX.Element => {
   const rest = p.schedule.days.map((_, i) => i).filter((i) => i !== first)
   const order = first >= 0 ? [first, ...rest] : rest
   const waiting = p.activeDay === null && !known
-  const startHint = !p.planConfirmed ? 'Updating your block…' : 'Loading your history…'
+  const startHint = !p.planConfirmed ? workout.updatingBlock : workout.loadingHistory
   // The week line, the sets and the suggested weight all read the week of one day (`weekDay`).
   const week = blockWeek(p.schedule, p.weekDay)
   // One object per schedule and day, so the cards' memoized rows do not change on every render.

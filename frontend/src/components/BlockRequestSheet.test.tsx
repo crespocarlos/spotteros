@@ -1,7 +1,10 @@
 // Plan, "Ask for a new block" (request_new_block, block_request_status) and "What the coach used for this block".
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/preact'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { BLOCK_REQUESTED, blockRequestRefused } from '../constants/copy'
+import {
+  requested as BLOCK_REQUESTED,
+  refused as blockRequestRefused,
+} from '../i18n/en/blockRequest'
 import {
   CoachInputsSheet,
   EXPERIENCE_LABELS,
