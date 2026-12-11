@@ -3,7 +3,14 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/preact
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { App } from './App'
 import type { AuthData } from './auth'
-import { TERMS_ADDED_INTRO, TERMS_RETURNING_INTRO, TERMS_VERSION } from './constants/copy'
+import {
+  SCREENING_ACK,
+  SCREENING_ADVICE,
+  TERMS_ADDED_INTRO,
+  TERMS_LABEL,
+  TERMS_RETURNING_INTRO,
+  TERMS_VERSION,
+} from './constants/copy'
 import { resetEntries } from './nav'
 import { DELETION_RETENTION } from './operator'
 import { resetSheets } from './sheets'
@@ -131,18 +138,42 @@ describe('the terms gate', () => {
     await flush()
     expect(await screen.findByText('One thing before you start')).toBeTruthy()
     expect(screen.queryByText('Push day')).toBeNull()
+    fireEvent.click(screen.getByRole('radio', { name: 'No' }))
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
     await flush()
     expect(acceptTerms).not.toHaveBeenCalled()
     expect(screen.getByText('Tick the box to continue.')).toBeTruthy()
-    fireEvent.click(
-      screen.getByRole('checkbox', {
-        name: /I have read the privacy notice and understand this is not medical advice/,
-      }),
-    )
+    // "No" adds nothing to tick: the notice's box is the only one.
+    expect(screen.getAllByRole('checkbox')).toHaveLength(1)
+    fireEvent.click(screen.getByRole('checkbox', { name: TERMS_LABEL }))
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
     await flush()
     expect(acceptTerms).toHaveBeenCalledWith(TERMS_VERSION)
+    expect(screen.getByText('Push day')).toBeTruthy()
+  })
+
+  it('needs the health answer, and after a "yes" the "I understand" tick, before Continue; only the version is sent', async () => {
+    signedIn({ state: 'active', name: 'Ana' })
+    acceptTerms.mockResolvedValue({ ok: true, data: null })
+    render(<App />)
+    await flush()
+    await screen.findByText('One thing before you start')
+    fireEvent.click(screen.getByRole('checkbox', { name: TERMS_LABEL }))
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
+    await flush()
+    expect(screen.getByText('Answer the health question to continue.')).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Yes' }))
+    expect(screen.getByText(SCREENING_ADVICE)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
+    await flush()
+    expect(acceptTerms).not.toHaveBeenCalled()
+    expect(screen.getByText('Tick "I understand" to continue.')).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('checkbox', { name: SCREENING_ACK }))
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
+    await flush()
+    expect(acceptTerms.mock.calls).toEqual([[TERMS_VERSION]])
     expect(screen.getByText('Push day')).toBeTruthy()
   })
 
@@ -212,7 +243,8 @@ describe('the terms gate', () => {
     acceptTerms.mockImplementation(() => new Promise((resolve) => (finish = resolve)))
     render(<App />)
     await flush()
-    fireEvent.click(await screen.findByRole('checkbox'))
+    fireEvent.click(await screen.findByRole('radio', { name: 'No' }))
+    fireEvent.click(screen.getByRole('checkbox'))
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
     await flush()
     const saving = screen.getByRole('button', { name: 'Saving…' }) as HTMLButtonElement
@@ -229,7 +261,8 @@ describe('the terms gate', () => {
     acceptTerms.mockResolvedValue({ ok: false, error: { kind: 'offline' } })
     render(<App />)
     await flush()
-    fireEvent.click(await screen.findByRole('checkbox'))
+    fireEvent.click(await screen.findByRole('radio', { name: 'No' }))
+    fireEvent.click(screen.getByRole('checkbox'))
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
     await flush()
     expect(screen.getByText(/Could not save that/)).toBeTruthy()
