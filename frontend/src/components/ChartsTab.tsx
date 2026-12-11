@@ -10,6 +10,7 @@ import {
   WorkoutsPerWeekChart,
 } from '../charts/panels'
 import type { SetHistory } from '../hooks/useSetHistory'
+import { useWeightUnit } from '../hooks/useWeightUnit'
 import type { Band } from '../stats/bands'
 import { localDay } from '../stats/localDay'
 import {
@@ -102,6 +103,7 @@ export function ChartsTab({
   }, [sessions, schedule])
   const sets = history.status === 'ready' ? history.sets : []
   const workoutsWithSets = useMemo(() => new Set(sets.map((s) => s.session_id)).size, [sets])
+  const unit = useWeightUnit()
   const volume = useMemo(() => {
     // The same deload weeks as Today and Plan (`utils/weekPlan.ts`).
     const weeks = blockWeekCount(daysBetween(schedule.from_date, schedule.to_date) + 1)
@@ -111,8 +113,9 @@ export function ChartsTab({
       sessions,
       today,
       deloadRange(schedule.from_date, lighter, schedule.to_date),
+      { unit },
     )
-  }, [sets, sessions, today, schedule])
+  }, [sets, sessions, today, schedule, unit])
 
   if (sessions.length === 0) {
     return (

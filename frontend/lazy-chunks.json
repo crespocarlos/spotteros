@@ -22,5 +22,6 @@
   "clientOps",
   "PlanOverdueBody",
   "CoachNoteBody",
+  "WeightUnitField",
   "workbox-window"
 ]

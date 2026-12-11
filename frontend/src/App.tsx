@@ -10,6 +10,7 @@ import { useAppData } from './hooks/useAppData'
 import { useAuthSession } from './hooks/useAuthSession'
 import { useRest } from './hooks/useRest'
 import { useRoute } from './hooks/useRoute'
+import { useWeightUnitState, WeightUnitContext } from './hooks/useWeightUnit'
 import { logger } from './logger'
 import { PlanActionsContext, usePlanActions } from './planActions'
 import { AccountConflict } from './screens/AccountConflict'
@@ -63,6 +64,7 @@ export const App = (): JSX.Element => {
     if (!enrolled) return
     import('./clientOps').then((m) => m.syncTimezone()).catch((e) => logger.warn('timezone', e))
   }, [enrolled])
+  const weightUnit = useWeightUnitState(auth?.user.id ?? null, enrolled)
   // Which screen is on show. The ladder runs before the workout hooks because they need to know
   // whether the plan is the one on screen (Back belongs to the workout only there).
   const screen = (element: JSX.Element): View => ({ plan: false, element })
@@ -275,9 +277,11 @@ export const App = (): JSX.Element => {
   )
   // The one sheet host lives at the root so it exists for every screen.
   return (
-    <PlanActionsContext.Provider value={planVisible ? planActions : null}>
-      {body}
-      <SheetHost />
-    </PlanActionsContext.Provider>
+    <WeightUnitContext.Provider value={weightUnit}>
+      <PlanActionsContext.Provider value={planVisible ? planActions : null}>
+        {body}
+        <SheetHost />
+      </PlanActionsContext.Provider>
+    </WeightUnitContext.Provider>
   )
 }

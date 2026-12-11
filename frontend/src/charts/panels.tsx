@@ -2,6 +2,7 @@
 // card, the empty state that says how many workouts unlock it, and the takeaway sentence.
 import type { ComponentChildren, JSX } from 'preact'
 import { useMemo, useState } from 'preact/hooks'
+import { useWeightUnit } from '../hooks/useWeightUnit'
 import { type Band as CoachBand, EFFORT_HIGH, EFFORT_LOW } from '../stats/bands'
 import {
   type DurationPoint,
@@ -25,6 +26,7 @@ import type { SessionRow, SetRow } from '../types'
 import { Button } from '../ui/Button'
 import { Card } from '../ui/Card'
 import { Select } from '../ui/Select'
+import { displayLoad, displayWeight, unitName } from '../utils/units'
 import { BandBars, type BandRow } from './BandBars'
 import { BarChart } from './BarChart'
 import { LineChart } from './LineChart'
@@ -152,16 +154,17 @@ export const E1rmChart = ({
   exercises: readonly ExerciseProgress[]
 }): JSX.Element | null => {
   const [key, setKey] = useState(exercises[0]?.key ?? '')
+  const unit = useWeightUnit()
   const current = exercises.find((e) => e.key === key) ?? exercises[0]
   if (!current) return null
   const data = current.points.map((p: E1rmPoint) => ({
     key: String(p.sessionId),
     label: p.label,
     detail: p.detail,
-    value: p.value,
+    value: displayWeight(p.value, unit),
     pr: p.pr,
   }))
-  const values = current.points.map((p) => p.value)
+  const values = data.map((p) => p.value)
   const top = niceMax(Math.max(...values) * 1.1)
   return (
     <ChartCard>
@@ -184,9 +187,9 @@ export const E1rmChart = ({
       <LineChart
         id="e1rm"
         title={`${current.name}: estimated one-rep max`}
-        takeaway={e1rmTakeaway(current)}
-        summary={`Estimated heaviest single rep of ${current.name} in kilograms, worked out from your best set of each workout, over ${current.points.length} workouts. ${current.records} personal ${current.records === 1 ? 'record' : 'records'}.`}
-        valueHead="Estimated one-rep max (kg)"
+        takeaway={e1rmTakeaway(current, unit)}
+        summary={`Estimated heaviest single rep of ${current.name} in ${unitName(unit)}, worked out from your best set of each workout, over ${current.points.length} workouts. ${current.records} personal ${current.records === 1 ? 'record' : 'records'}.`}
+        valueHead={`Estimated one-rep max (${unit})`}
         yDomain={[0, top]}
         yTicks={ticks(top).map((value) => ({ value, label: String(value) }))}
         data={data}
@@ -198,29 +201,36 @@ export const E1rmChart = ({
 
 // ---------- 5. weekly volume with the deload week ----------
 
-export const VolumeChart = ({ weeks }: { weeks: readonly VolumeWeek[] }): JSX.Element => (
-  <ChartCard>
-    <BarChart
-      id="volume"
-      title="Weight lifted per week"
-      takeaway={volumeTakeaway(weeks)}
-      summary={`Total weight times reps for each of the last ${weeks.length} weeks, in kilograms. ${weeks.some((w) => w.deload) ? 'The deload week is shaded and labelled.' : ''}`}
-      valueHead="Kilograms lifted"
-      tickLabel={compact}
-      legend="Weight × reps of every set you logged. A shaded column is the lighter deload week."
-      data={weeks.map((w) => ({
-        key: w.start,
-        label: w.label,
-        detail: w.detail,
-        value: w.load,
-        valueLabel: compact(w.load),
-        tone: 'series',
-        solid: true,
-        ...(w.deload ? { shade: 'Deload' } : {}),
-      }))}
-    />
-  </ChartCard>
-)
+export const VolumeChart = ({ weeks }: { weeks: readonly VolumeWeek[] }): JSX.Element => {
+  const unit = useWeightUnit()
+  const name = unitName(unit)
+  return (
+    <ChartCard>
+      <BarChart
+        id="volume"
+        title="Weight lifted per week"
+        takeaway={volumeTakeaway(weeks, unit)}
+        summary={`Total weight times reps for each of the last ${weeks.length} weeks, in ${name}. ${weeks.some((w) => w.deload) ? 'The deload week is shaded and labelled.' : ''}`}
+        valueHead={`${name.charAt(0).toUpperCase()}${name.slice(1)} lifted`}
+        tickLabel={compact}
+        legend="Weight × reps of every set you logged. A shaded column is the lighter deload week."
+        data={weeks.map((w) => {
+          const value = displayLoad(w.load, unit)
+          return {
+            key: w.start,
+            label: w.label,
+            detail: w.detail,
+            value,
+            valueLabel: compact(value),
+            tone: 'series',
+            solid: true,
+            ...(w.deload ? { shade: 'Deload' } : {}),
+          }
+        })}
+      />
+    </ChartCard>
+  )
+}
 
 // ---------- 6. weekly hard sets per muscle group ----------
 

@@ -230,6 +230,7 @@ test('every function in public: anon is refused (except reserve_invite, which ru
     'reserve_invite',
     'report_error',
     'set_timezone',
+    'set_weight_unit',
     'rate_exercise',
     'exclude_exercise',
     'include_exercise',

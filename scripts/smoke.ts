@@ -77,6 +77,7 @@ export const RPC_ARGS: Record<string, Record<string, unknown>> = {
   report_error: { payload: {} },
   save_profile: { mode: 'smoke', profile: {} },
   set_timezone: { tz: 'UTC' },
+  set_weight_unit: { unit: 'kg' },
   swap_exercise: { block_id: 0, day_index: 0, slot_index: 0, exercise_id: 'smoke' },
   unswap_exercise: { block_id: 0, day_index: 0, slot_index: 0 },
 };
