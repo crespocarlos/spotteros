@@ -30,7 +30,7 @@ nvm use                        # Node 22.18 or newer (.nvmrc)
 npm ci
 npm test                       # needs no database, key or env file
 npm run coach:generate -- --fallback-only --profile beginner-strength-3d-gym   # a sample plan, no account needed (`-- --profile list` names the others)
-npm run setup                  # asks for your app's name and your Supabase values, writes instance/spotter.config.json and .env.local, prints what is left
+npm run setup                  # asks for your app's name and your Supabase values, writes instance/spotter.config.json and .env.local (or .env.production), prints what is left
 npm run dev                    # http://localhost:5173
 ```
 

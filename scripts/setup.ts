@@ -8,13 +8,14 @@
  *     npm run setup -- --yes --name "Lift Club" [--short-name ...] [--accent #rrggbb] [--no-key] [--migrate] [--no-doctor]
  *
  * It writes `instance/spotter.config.json` (from the example; an existing one only with --overwrite-config) and `.env.local`
- * (`.env.production` only with --env-file production), mode 600, never over an existing env file: for one that is there it
- * lists the names it lacks. With --yes the variables come from the shell under their own names, never from flags, so no secret
- * lands in the shell history or the process list; nothing typed for a password or key is echoed or printed back.
+ * (`.env.production` with --env production or prod; without the flag it asks, and --yes takes local), mode 600, never over
+ * an existing env file: doctor says what one lacks. With --yes the variables come from the shell under their own names, never
+ * from flags, so no secret lands in the shell history or the process list; nothing typed for a password or key is echoed or printed back.
  *
- * It reads no env file but the one it would write, and that only for its names and database host. It touches a database only
- * through `npm run migrate`, and only after the printed host is confirmed (interactive) or `--migrate` is given (--yes). Then it
- * runs `npm run doctor` (read only). `--root <dir>` points it at another checkout's files, for tests; commands are then skipped.
+ * It reads no env file but the one it would write, and that only for its database host. It touches a database only through
+ * `npm run migrate`, and only after the printed host is confirmed (interactive) or `--migrate` is given (--yes). Then it runs
+ * `npm run doctor` (read only). `--root <dir>` points it at another checkout's files, for tests; commands are then skipped unless
+ * the test injects its own runner. Ctrl-C or Ctrl-D at a prompt cancels with status 130.
  */
 import { spawn } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
@@ -56,6 +57,9 @@ const ENV_FILE_CHOICES: Readonly<Record<string, EnvTarget>> = { local: 'local', 
 /** The exit status of a run stopped with Ctrl-C (128 + SIGINT). */
 const CANCELLED = 130;
 
+/** Runs one command and resolves to its exit status. */
+export type Runner = (command: Command) => Promise<number>;
+
 interface Options {
   root: string;
   yes: boolean;
@@ -64,10 +68,17 @@ interface Options {
   shortName?: string;
   accent?: string;
   overwriteConfig: boolean;
-  envTarget: EnvTarget;
+  /** Absent: asked, or local with --yes. */
+  envTarget?: EnvTarget;
   noKey: boolean;
   migrate: boolean;
   doctor: boolean;
+}
+
+/** Stops the run at a prompt (Ctrl-C or Ctrl-D), with the status of an interrupted command. */
+function cancel(): never {
+  process.stdout.write('\nsetup cancelled\n');
+  process.exit(CANCELLED);
 }
 
 /** Output that can stop echoing while a secret is typed. */
@@ -87,14 +98,29 @@ class Prompter {
   private readonly echo = new Echo();
   private readonly rl: Interface = createInterface({ input: process.stdin, output: this.echo, terminal: Boolean(process.stdin.isTTY), historySize: 0 });
   private closed = false;
+  private pending = 0;
 
   constructor() {
     // Ctrl-C at a prompt: leave the terminal as it was (echo on, raw mode off) and stop with the usual status.
     this.rl.on('SIGINT', () => {
       this.close();
-      process.stdout.write('\nsetup cancelled\n');
-      process.exit(CANCELLED);
+      cancel();
     });
+    // Ctrl-D (end of input) closes the interface under a pending question, which would otherwise never settle.
+    this.rl.on('close', () => {
+      if (this.closed || this.pending === 0) return;
+      this.echo.muted = false;
+      cancel();
+    });
+  }
+
+  private async question(prompt: string): Promise<string> {
+    this.pending += 1;
+    try {
+      return await this.rl.question(prompt);
+    } finally {
+      this.pending -= 1;
+    }
   }
 
   /** A choice from `choices` (case and spaces ignored), asked again until one matches. */
@@ -108,7 +134,7 @@ class Prompter {
   }
 
   async text(question: string, fallback = ''): Promise<string> {
-    const answer = (await this.rl.question(`${question}${fallback ? ` [${fallback}]` : ''}: `)).trim();
+    const answer = (await this.question(`${question}${fallback ? ` [${fallback}]` : ''}: `)).trim();
     return answer === '' ? fallback : answer;
   }
 
@@ -116,7 +142,7 @@ class Prompter {
     process.stdout.write(`${question}: `);
     this.echo.muted = true;
     try {
-      return (await this.rl.question('')).trim();
+      return (await this.question('')).trim();
     } finally {
       this.echo.muted = false;
       process.stdout.write('\n');
@@ -124,7 +150,7 @@ class Prompter {
   }
 
   async yesNo(question: string, fallback: boolean): Promise<boolean> {
-    const answer = (await this.rl.question(`${question} ${fallback ? '[Y/n]' : '[y/N]'} `)).trim().toLowerCase();
+    const answer = (await this.question(`${question} ${fallback ? '[Y/n]' : '[y/N]'} `)).trim().toLowerCase();
     if (answer === '') return fallback;
     return answer === 'y' || answer === 'yes';
   }
@@ -148,15 +174,17 @@ function parseOptions(argv: string[]): Options {
       'short-name': { type: 'string' },
       accent: { type: 'string' },
       'overwrite-config': { type: 'boolean', default: false },
-      'env-file': { type: 'string', default: 'local' },
+      // Not `--env-file`: Node itself takes that flag anywhere on its command line, even after the script, and loads the file it names.
+      env: { type: 'string' },
       'no-key': { type: 'boolean', default: false },
       migrate: { type: 'boolean', default: false },
       'no-doctor': { type: 'boolean', default: false },
     },
     strict: true,
   });
-  const target = values['env-file'];
-  if (target !== 'local' && target !== 'production') throw new Error('--env-file must be "local" or "production"');
+  const flag = values.env;
+  const target = flag === undefined ? undefined : ENV_FILE_CHOICES[flag.trim().toLowerCase()];
+  if (flag !== undefined && target === undefined) throw new Error(`--env must be one of: ${Object.keys(ENV_FILE_CHOICES).join(', ')}`);
   return {
     root: resolve(values.root ?? REPO_ROOT),
     yes: values.yes,
@@ -165,7 +193,7 @@ function parseOptions(argv: string[]): Options {
     ...(values['short-name'] !== undefined ? { shortName: values['short-name'] } : {}),
     ...(values.accent !== undefined ? { accent: values.accent } : {}),
     overwriteConfig: values['overwrite-config'],
-    envTarget: target,
+    ...(target !== undefined ? { envTarget: target } : {}),
     noKey: values['no-key'] || process.env.COACH_FALLBACK_ONLY === 'true',
     migrate: values.migrate,
     doctor: !values['no-doctor'],
@@ -195,7 +223,7 @@ function answersFromShell(options: Options): Answers {
   return {
     ...(brand ? { brand } : {}),
     overwriteConfig: options.overwriteConfig,
-    envTarget: options.envTarget,
+    envTarget: options.envTarget ?? 'local',
     values,
     noKey: options.noKey,
     migrate: options.migrate ? 'yes' : 'no',
@@ -233,8 +261,7 @@ async function askValue(ask: Prompter, name: EnvName, required: boolean, fallbac
 
 async function answersFromPrompts(ask: Prompter, options: Options): Promise<Answers> {
   console.log('Setup writes the instance config and one env file on this machine. It changes nothing remote unless you answer yes.\n');
-  const envTarget: EnvTarget =
-    options.envTarget === 'production' ? 'production' : await ask.choice('Which env file: local (.env.local, development) or production (.env.production)', ENV_FILE_CHOICES, 'local');
+  const envTarget: EnvTarget = options.envTarget ?? (await ask.choice('Which env file: local (.env.local, development) or production (.env.production)', ENV_FILE_CHOICES, 'local'));
   const files = readFiles(options.root, envTarget);
   const { brand, overwrite } = await askBrand(ask, options, files);
   const values: Partial<Record<EnvName, string>> = {};
@@ -254,7 +281,8 @@ async function answersFromPrompts(ask: Prompter, options: Options): Promise<Answ
   return { ...(brand ? { brand } : {}), overwriteConfig: overwrite, envTarget, values, noKey, migrate: options.migrate ? 'yes' : 'ask', doctor: options.doctor };
 }
 
-function run(command: Command): Promise<number> {
+/** Runs migrate or doctor in this checkout with the terminal inherited; resolves to the exit status. */
+function spawnCommand(command: Command): Promise<number> {
   const env = { ...process.env };
   if (command.kind === 'migrate') for (const name of DATABASE_VARIABLES) delete env[name];
   return new Promise((done) => {
@@ -264,8 +292,12 @@ function run(command: Command): Promise<number> {
   });
 }
 
-async function main(): Promise<number> {
-  const options = parseOptions(process.argv.slice(2));
+/**
+ * The whole run; resolves to the exit status. `run` is injected by tests: with one, `--root` keeps the commands, since the runner
+ * never reaches this checkout's database or env files.
+ */
+export async function main(argv: string[] = process.argv.slice(2), run: Runner = spawnCommand): Promise<number> {
+  const options = parseOptions(argv);
   if (!options.yes && !process.stdin.isTTY) {
     console.error('setup: no terminal to ask in. Pass --yes, with the values as flags and shell variables (see the top of scripts/setup.ts).');
     return 2;
@@ -283,7 +315,7 @@ async function main(): Promise<number> {
     console.log('');
     for (const note of plan.notes) console.log(note);
     for (const write of plan.writes) console.log(`${options.dryRun ? 'would write' : 'write'} ${write.preview}`);
-    const commands = options.root === REPO_ROOT ? plan.commands : [];
+    const commands = options.root === REPO_ROOT || run !== spawnCommand ? plan.commands : [];
     if (commands.length < plan.commands.length) console.log('commands: skipped, --root is not this checkout');
     if (options.dryRun) {
       for (const command of commands) console.log(`would run: ${command.label}${command.confirm ? ' (after asking)' : ''}`);

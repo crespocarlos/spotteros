@@ -96,8 +96,6 @@ const ENV_MODE = 0o600;
 const CONFIG_MODE = 0o644;
 const DEFAULT_OTP_LENGTH = '6';
 const FALLBACK_ONLY = 'COACH_FALLBACK_ONLY';
-/** The names an env file needs before launch (the model key or the no-key line is checked apart). */
-const LAUNCH_NAMES: readonly string[] = [...REQUIRED, 'VITE_SUPPORT_EMAIL', 'VITE_OTP_LENGTH'];
 const ENV_LINE = /^#?\s*([A-Z][A-Z0-9_]*)=/;
 const PLAIN_VALUE = /^[^\s#'"`\\]*$/;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -228,15 +226,6 @@ function envWrite(answers: Answers, files: Files, errors: string[]): { write: Wr
   };
 }
 
-/** The names an existing env file lacks for launch; it is read for its names and the database host only. */
-function missingNames(text: string): string[] {
-  const parsed = parseEnv(text);
-  const has = (name: string): boolean => (parsed[name] ?? '') !== '';
-  const missing = LAUNCH_NAMES.filter((name) => !has(name));
-  if (!has('COACH_API_KEY') && parsed[FALLBACK_ONLY] !== 'true') missing.push(`COACH_API_KEY (or ${FALLBACK_ONLY}=true)`);
-  return missing;
-}
-
 function migrateCommand(answers: Answers, envText: string | undefined, notes: string[]): Command | undefined {
   if (answers.migrate === 'no') return undefined;
   const file = envPath(answers.envTarget);
@@ -262,7 +251,7 @@ export function checklist(answers: Answers, { wroteConfig, hasConfig, otpLength,
   const migratedProd = migrated && answers.envTarget === 'production';
   if (!wroteConfig && !hasConfig) items.push('2. Name it: `npm run setup -- --name "<your name>"` or `npm run customize`, then keep the file with `git add -f instance/spotter.config.json`.');
   else items.push('2. Keep your name in your repository: `git add -f instance/spotter.config.json` (and `instance/logo.svg` for your icons).');
-  if (answers.envTarget === 'local') items.push('3. Production values go in `.env.production`, read only by a command with `--prod`: `npm run setup -- --env-file production` writes it the same way.');
+  if (answers.envTarget === 'local') items.push('3. Production values go in `.env.production`, read only by a command with `--prod`: `npm run setup -- --env production` writes it the same way.');
   if (!migratedProd) items.push('4. Migrate production: `npm run migrate -- --prod --yes` (it prints the host first).');
   items.push(
     `5. In the Supabase dashboard: the Email provider with "Confirm email" on and \`{{ .Token }}\` in the template, linked accounts, a custom SMTP sender, and the Email OTP length (${otpLength}, the value of VITE_OTP_LENGTH). Then the LAUNCH-BLOCKING sign-up hook, Before User Created: docs/runbooks/supabase-cutover.md, step 8.`,
@@ -306,10 +295,9 @@ export function planSetup(answers: Answers, files: Files): PlanResult {
   const file = envPath(answers.envTarget);
   let envText: string | undefined;
   if (files.envFile !== null) {
+    // Read for its database host only: which names it lacks is doctor's verdict, the one place that knows.
     envText = files.envFile;
-    const missing = missingNames(files.envFile);
     notes.push(`${file}: kept, it is already there (setup never replaces an env file)`);
-    notes.push(missing.length > 0 ? `${file} lacks: ${missing.join(', ')}` : `${file} sets every name needed before launch`);
   } else {
     const env = envWrite(answers, files, errors);
     if (env) {
@@ -322,7 +310,9 @@ export function planSetup(answers: Answers, files: Files): PlanResult {
   const commands: Command[] = [];
   const migrate = migrateCommand(answers, envText, notes);
   if (migrate) commands.push(migrate);
-  if (answers.doctor) commands.push({ kind: 'doctor', args: answers.envTarget === 'production' ? ['--prod'] : [], label: `npm run doctor${answers.envTarget === 'production' ? ' -- --prod' : ''}` });
+  const doctor = `npm run doctor${answers.envTarget === 'production' ? ' -- --prod' : ''}`;
+  if (answers.doctor) commands.push({ kind: 'doctor', args: answers.envTarget === 'production' ? ['--prod'] : [], label: doctor });
+  else notes.push(`doctor: skipped; run \`${doctor}\` to see which variables ${file} still lacks`);
 
   const otpLength = (envText === undefined ? undefined : parseEnv(envText).VITE_OTP_LENGTH) || DEFAULT_OTP_LENGTH;
   return { ok: true, writes, commands, notes, state: { wroteConfig, hasConfig: files.config !== null, otpLength } };

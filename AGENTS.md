@@ -41,7 +41,7 @@ npm run coach:eval -- --judge [--yes-spend --max-usd 2]   # spends money: prints
 npm run coach:eval -- --record [--yes-spend --max-usd <n>] [--case <name>]   # spends money, same guard (cap above the printed worst case): saves real answers to coach/evals/recorded/<provider>/<model>/, replayed by coach:eval
 
 # Template setup and updates (docs/self-hosting.md)
-npm run setup [-- --dry-run | --yes --name <n> [--migrate]] [--env-file production]  # first run: writes instance/spotter.config.json and .env.local (or .env.production; never over an existing one), migrate after the host is confirmed (--yes: only with --migrate), then doctor; WRITES files
+npm run setup [-- --dry-run | --yes --name <n> [--migrate]] [--env local|production]  # first run: writes instance/spotter.config.json and the env file (asked when no flag; --yes: .env.local; never over an existing one), migrate after the host is confirmed (--yes: only with --migrate), then doctor; WRITES files
 npm run doctor [-- --strict]        # the launch gate, read only: the build's instance checks, missing variables, and via `gh` the GitHub secrets, visibility and Issues; names, never values
 npm run upstream:link [-- <github-url>]
 npm run upgrade [-- --to <tag>|main] [--apply [--ack-required] | --bridge]   # default target: the latest release tag; a "Required action" in between needs --ack-required; records instance/template-version

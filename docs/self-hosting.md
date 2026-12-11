@@ -20,7 +20,7 @@ To see the app before you create any account, run `npm run demo` after `npm ci`:
 
 In order: each step needs the ones before it. Each says where to act, then how to check it worked. Production values go in `.env.production`, which the command-line tools read only when a command carries `--prod` ([how the tools read variables](#how-the-command-line-tools-read-variables)). Steps 1 to 11 come before anyone else is invited.
 
-**`npm run setup`** does the local part of steps 2 to 4 and prints the rest of this list, numbered as here. It asks for the name and the variables, writes `instance/spotter.config.json` and one env file (mode 600), runs `npm run migrate` only after you confirm the host it prints, then `npm run doctor`. It never replaces an env file (it lists the names one lacks instead), replaces the config only with `--overwrite-config`, and never echoes or prints a password or key. `--dry-run` writes nothing; `--yes` asks nothing and takes the values from flags and shell variables (the top of `scripts/setup.ts`). It writes `.env.local` by default: for the production file of step 3, run `npm run setup -- --env-file production`. Each step still says how to do it by hand.
+**`npm run setup`** does the local part of steps 2 to 4 and prints the rest of this list, numbered as here. It asks for the name and the variables, writes `instance/spotter.config.json` and one env file (mode 600), runs `npm run migrate` only after you confirm the host it prints, then `npm run doctor`. It never replaces an env file (doctor says what an existing one lacks), replaces the config only with `--overwrite-config`, and never echoes or prints a password or key. `--dry-run` writes nothing; `--yes` asks nothing and takes the values from flags and shell variables (the top of `scripts/setup.ts`). It asks which env file to write, `.env.local` or `.env.production`; for the production file of step 3 you can also pass `--env production` (`--yes` without it writes `.env.local`). Each step still says how to do it by hand.
 
 ### 1. Copy the project
 
@@ -36,13 +36,13 @@ On GitHub, **Use this template** (or fork), then clone your copy, `npm ci` and `
 
 ### 3. Create the Supabase project
 
-On [supabase.com](https://supabase.com), create a project. `npm run setup -- --env-file production` asks for the values below and writes `.env.production`; or `cp .env.example .env.production` and fill in, from the project's **Connect** dialog and Project Settings: `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` (API), `DATABASE_URL` (the transaction pooler, port 6543) and `DATABASE_URL_DIRECT` (the session pooler, port 5432). What each one is: [Variables](#variables).
+On [supabase.com](https://supabase.com), create a project. `npm run setup -- --env production` asks for the values below and writes `.env.production`; or `cp .env.example .env.production` and fill in, from the project's **Connect** dialog and Project Settings: `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` (API), `DATABASE_URL` (the transaction pooler, port 6543) and `DATABASE_URL_DIRECT` (the session pooler, port 5432). What each one is: [Variables](#variables).
 
 **Check:** `npm run migrate -- --prod` prints `database: <your host>` and the pending files, then stops with "Nothing was applied: this database is not on this machine": the address, password and certificate work.
 
 ### 4. Migrate
 
-`npm run migrate -- --prod --yes` (or answer yes when `npm run setup -- --env-file production` asks, after it prints the host). Every Netlify production build runs the same command later; running it now creates the tables and the sign-up hook function that step 5 needs ([runbooks/migrations.md](runbooks/migrations.md)).
+`npm run migrate -- --prod --yes` (or answer yes when `npm run setup -- --env production` asks, after it prints the host). Every Netlify production build runs the same command later; running it now creates the tables and the sign-up hook function that step 5 needs ([runbooks/migrations.md](runbooks/migrations.md)).
 
 **Check:** it prints `apply 000_schema_v1.sql` and on through the newest migration, then `Done. <n> migration(s) applied.`. Run it again: `Nothing to migrate.`.
 

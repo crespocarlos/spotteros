@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { parseEnv } from 'node:util';
+import { main } from './setup.ts';
 import { type Answers, checklist, type Files, type PlanResult, planSetup } from './setup-plan.ts';
 
 const ROOT = join(import.meta.dirname, '..');
@@ -85,13 +86,21 @@ test('secrets never appear in anything printed, in any outcome', () => {
 test('plans refuse, keep or adapt', async (t) => {
   const cases: { name: string; answers?: Partial<Answers>; files?: Partial<Files>; check: (plan: PlanResult, answers: Answers) => void }[] = [
     {
-      name: 'an existing env file is kept, and the names it lacks are listed',
+      name: 'an existing env file is kept, and migrate reads its host',
       files: { envFile: 'VITE_SUPABASE_URL=https://x.supabase.co\nDATABASE_URL=postgresql://u:p@localhost/db\n' },
       check: (plan) => {
         assert.ok(plan.ok);
         assert.ok(!plan.writes.some((w) => w.path === '.env.local'));
-        assert.match(plan.notes.join('\n'), /\.env\.local lacks: VITE_SUPABASE_ANON_KEY, DATABASE_URL_DIRECT, VITE_SUPPORT_EMAIL, VITE_OTP_LENGTH, COACH_API_KEY \(or COACH_FALLBACK_ONLY=true\)/);
-        assert.match(plan.commands[0]?.confirm ?? '', /localhost\/db/, 'migrate reads the host of the kept file');
+        assert.match(plan.commands[0]?.confirm ?? '', /localhost\/db/);
+      },
+    },
+    {
+      name: 'with doctor skipped, one line says to run it (doctor alone judges which names are missing)',
+      answers: { doctor: false, envTarget: 'production' },
+      check: (plan) => {
+        assert.ok(plan.ok);
+        assert.ok(!plan.commands.some((c) => c.kind === 'doctor'));
+        assert.match(plan.notes.join('\n'), /run `npm run doctor -- --prod`/);
       },
     },
     {
@@ -187,12 +196,49 @@ test('plans refuse, keep or adapt', async (t) => {
   }
 });
 
-test('the CLI with --yes writes into a temp checkout, never over an env file, and prints no secret', async () => {
+/** A temp checkout holding only the two example files setup reads. */
+function tempCheckout(): string {
   const dir = mkdtempSync(join(tmpdir(), 'spotter-setup-'));
+  mkdirSync(join(dir, 'instance'));
+  copyFileSync(join(ROOT, 'instance', 'spotter.config.example.json'), join(dir, 'instance', 'spotter.config.example.json'));
+  copyFileSync(join(ROOT, '.env.example'), join(dir, '.env.example'));
+  return dir;
+}
+
+test('the command loop: a failed migrate fails the run and keeps step 4, a good one drops it', async (t) => {
+  const cases = [
+    { name: 'migrate exits 1', migrate: 1, status: 1, step4: true },
+    { name: 'migrate exits 0', migrate: 0, status: 0, step4: false },
+  ];
+  for (const c of cases) {
+    await t.test(c.name, async () => {
+      const dir = tempCheckout();
+      const saved = { ...process.env };
+      Object.assign(process.env, VALUES, { COACH_API_KEY: KEY });
+      const log = t.mock.method(console, 'log', () => {});
+      try {
+        const ran: string[] = [];
+        const status = await main(['--root', dir, '--yes', '--env', 'prod', '--migrate'], async (command) => {
+          ran.push(`${command.kind} ${command.args.join(' ')}`);
+          return command.kind === 'migrate' ? c.migrate : 0;
+        });
+        const out = log.mock.calls.map((call) => call.arguments.join(' ')).join('\n');
+        assert.deepEqual(ran, ['migrate --prod --yes', 'doctor --prod']);
+        assert.equal(status, c.status, out);
+        assert.equal(/^ {2}4\. Migrate production/m.test(out), c.step4, out);
+      } finally {
+        log.mock.restore();
+        for (const name of Object.keys(process.env)) if (!(name in saved)) delete process.env[name];
+        Object.assign(process.env, saved);
+        rmSync(dir, { recursive: true, force: true });
+      }
+    });
+  }
+});
+
+test('the CLI with --yes writes into a temp checkout, never over an env file, and prints no secret', async () => {
+  const dir = tempCheckout();
   try {
-    mkdirSync(join(dir, 'instance'));
-    copyFileSync(join(ROOT, 'instance', 'spotter.config.example.json'), join(dir, 'instance', 'spotter.config.example.json'));
-    copyFileSync(join(ROOT, '.env.example'), join(dir, '.env.example'));
     const cli = (args: string[]) =>
       new Promise<{ status: number | null; out: string }>((resolve) => {
         const child = spawn(process.execPath, [join(ROOT, 'scripts', 'setup.ts'), '--root', dir, '--yes', ...args], {
@@ -208,6 +254,10 @@ test('the CLI with --yes writes into a temp checkout, never over an env file, an
     assert.equal(dry.status, 0, dry.out);
     assert.match(dry.out, /would write \.env\.local/);
     assert.ok(!existsSync(join(dir, '.env.local')) && !existsSync(join(dir, 'instance', 'spotter.config.json')), 'a dry run writes nothing');
+    // Through a real `node` process: Node itself would take a flag named `--env-file`, even after the script, and stop.
+    const prod = await cli(['--dry-run', '--env', 'Prod']);
+    assert.equal(prod.status, 0, prod.out);
+    assert.match(prod.out, /would write \.env\.production/);
 
     const first = await cli(['--name', 'Lift Club']);
     assert.equal(first.status, 0, first.out);
@@ -219,10 +269,10 @@ test('the CLI with --yes writes into a temp checkout, never over an env file, an
     const again = await cli(['--name', 'Other']);
     assert.equal(again.status, 0, again.out);
     assert.equal(readFileSync(join(dir, '.env.local'), 'utf8'), 'VITE_SUPABASE_URL=https://kept.supabase.co\n');
-    assert.match(again.out, /\.env\.local lacks: VITE_SUPABASE_ANON_KEY/);
+    assert.match(again.out, /\.env\.local: kept/);
     assert.match(readFileSync(join(dir, 'instance', 'spotter.config.json'), 'utf8'), /Lift Club/, 'the config is not replaced without --overwrite-config');
 
-    for (const out of [dry.out, first.out, again.out]) for (const secret of [PASSWORD, encodeURIComponent(PASSWORD), KEY]) assert.ok(!out.includes(secret), out);
+    for (const out of [dry.out, prod.out, first.out, again.out]) for (const secret of [PASSWORD, encodeURIComponent(PASSWORD), KEY]) assert.ok(!out.includes(secret), out);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
