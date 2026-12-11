@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { parseEnv } from 'node:util';
-import { type Answers, type Files, type PlanResult, planSetup } from './setup-plan.ts';
+import { type Answers, checklist, type Files, type PlanResult, planSetup } from './setup-plan.ts';
 
 const ROOT = join(import.meta.dirname, '..');
 const PASSWORD = 'pw-Very#Secret';
@@ -25,9 +25,11 @@ const FILES: Files = {
 };
 const BASE: Answers = { brand: { name: 'Lift Club' }, overwriteConfig: false, envTarget: 'local', values: { ...VALUES, COACH_API_KEY: KEY }, noKey: false, migrate: 'ask', doctor: true };
 
+/** The checklist the CLI prints after the commands, given whether migrate ran and exited 0. */
+const steps = (plan: PlanResult, answers: Answers, migrated = false): string[] => (plan.ok ? checklist(answers, { ...plan.state, migrated }) : []);
 /** Everything the CLI may print about a plan. */
-const printable = (plan: PlanResult): string =>
-  (plan.ok ? [...plan.notes, ...plan.writes.map((w) => w.preview), ...plan.commands.map((c) => `${c.label} ${c.confirm ?? ''}`), ...plan.checklist] : plan.errors).join('\n');
+const printable = (plan: PlanResult, answers: Answers = BASE): string =>
+  (plan.ok ? [...plan.notes, ...plan.writes.map((w) => w.preview), ...plan.commands.map((c) => `${c.label} ${c.confirm ?? ''}`), ...steps(plan, answers, true)] : plan.errors).join('\n');
 const envOf = (plan: PlanResult): Record<string, string | undefined> => {
   assert.ok(plan.ok, printable(plan));
   const write = plan.writes.find((w) => w.path.startsWith('.env'));
@@ -66,15 +68,22 @@ test('a fresh copy: the config from the example and .env.local with every value,
 test('secrets never appear in anything printed, in any outcome', () => {
   const bad = planSetup({ ...BASE, values: { ...VALUES, DATABASE_URL: `mysql://u:${PASSWORD}@h/db`, COACH_API_KEY: `${KEY} x` } }, FILES);
   const kept = planSetup(BASE, { ...FILES, envFile: `DATABASE_URL_DIRECT=${VALUES.DATABASE_URL_DIRECT}\nCOACH_API_KEY=${KEY}\n` });
-  for (const plan of [planSetup(BASE, FILES), planSetup({ ...BASE, envTarget: 'production' }, FILES), bad, kept]) {
-    const out = printable(plan);
+  const production: Answers = { ...BASE, envTarget: 'production' };
+  const outcomes: [PlanResult, Answers][] = [
+    [planSetup(BASE, FILES), BASE],
+    [planSetup(production, FILES), production],
+    [bad, BASE],
+    [kept, BASE],
+  ];
+  for (const [plan, answers] of outcomes) {
+    const out = printable(plan, answers);
     for (const secret of [PASSWORD, encodeURIComponent(PASSWORD), KEY]) assert.ok(!out.includes(secret), `printed a secret: ${out}`);
   }
   assert.equal(bad.ok, false);
 });
 
 test('plans refuse, keep or adapt', async (t) => {
-  const cases: { name: string; answers?: Partial<Answers>; files?: Partial<Files>; check: (plan: PlanResult) => void }[] = [
+  const cases: { name: string; answers?: Partial<Answers>; files?: Partial<Files>; check: (plan: PlanResult, answers: Answers) => void }[] = [
     {
       name: 'an existing env file is kept, and the names it lacks are listed',
       files: { envFile: 'VITE_SUPABASE_URL=https://x.supabase.co\nDATABASE_URL=postgresql://u:p@localhost/db\n' },
@@ -106,9 +115,9 @@ test('plans refuse, keep or adapt', async (t) => {
     {
       name: 'no-key mode writes COACH_FALLBACK_ONLY and says so in step 8',
       answers: { noKey: true, values: VALUES },
-      check: (plan) => {
+      check: (plan, answers) => {
         assert.equal(envOf(plan).COACH_FALLBACK_ONLY, 'true');
-        assert.ok(plan.ok && plan.checklist.some((item) => item.startsWith('8. No model key')));
+        assert.ok(steps(plan, answers).some((item) => item.startsWith('8. No model key')));
       },
     },
     { name: 'a key and no-key mode together are refused', answers: { noKey: true }, check: (plan) => assert.ok(!plan.ok && /not both/.test(plan.errors.join())) },
@@ -138,30 +147,44 @@ test('plans refuse, keep or adapt', async (t) => {
       check: (plan) => assert.ok(!plan.ok && /service role/.test(plan.errors.join())),
     },
     {
-      name: 'production writes .env.production and drops step 3 and step 4 once migrate is planned',
+      name: 'production writes .env.production and drops step 3, and step 4 only once migrate succeeded',
       answers: { envTarget: 'production', migrate: 'yes' },
-      check: (plan) => {
+      check: (plan, answers) => {
         assert.ok(plan.ok);
         assert.ok(plan.writes.some((w) => w.path === '.env.production'));
         assert.deepEqual(plan.commands[0]?.args, ['--prod', '--yes']);
         assert.equal(plan.commands[0]?.confirm, undefined, '--migrate already said yes');
-        assert.deepEqual(
-          plan.checklist.map((item) => item.split('.')[0]),
-          ['2', '5', '6', '7', '8', '9', '10', '11', '12'],
-        );
+        const numbers = (migrated: boolean) => steps(plan, answers, migrated).map((item) => item.split('.')[0]);
+        assert.deepEqual(numbers(true), ['2', '5', '6', '7', '8', '9', '10', '11', '12']);
+        assert.deepEqual(numbers(false), ['2', '4', '5', '6', '7', '8', '9', '10', '11', '12'], 'a migrate that failed keeps step 4');
       },
+    },
+    {
+      name: 'production with the migrate offered but not run (declined, or a dry run) keeps step 4',
+      answers: { envTarget: 'production', migrate: 'ask' },
+      check: (plan, answers) => {
+        assert.ok(plan.ok && plan.commands[0]?.confirm, 'the host is asked about first');
+        assert.ok(steps(plan, answers, false).some((item) => item.startsWith('4. Migrate production')));
+      },
+    },
+    {
+      name: 'a migrated local database does not count as production migrated',
+      check: (plan, answers) => assert.ok(steps(plan, answers, true).some((item) => item.startsWith('4. Migrate production'))),
     },
     {
       name: 'no name and no config: nothing written there, step 2 stays on the list',
       answers: { brand: undefined, migrate: 'no', doctor: false },
-      check: (plan) => {
+      check: (plan, answers) => {
         assert.ok(plan.ok);
         assert.deepEqual(plan.commands, []);
-        assert.match(plan.checklist[0] ?? '', /^2\. Name it/);
+        assert.match(steps(plan, answers)[0] ?? '', /^2\. Name it/);
       },
     },
   ];
-  for (const c of cases) await t.test(c.name, () => c.check(planSetup({ ...BASE, ...c.answers }, { ...FILES, ...c.files })));
+  for (const c of cases) {
+    const answers: Answers = { ...BASE, ...c.answers };
+    await t.test(c.name, () => c.check(planSetup(answers, { ...FILES, ...c.files }), answers));
+  }
 });
 
 test('the CLI with --yes writes into a temp checkout, never over an env file, and prints no secret', async () => {

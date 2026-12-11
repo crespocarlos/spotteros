@@ -8,8 +8,7 @@
  * - The checklist follows the numbered steps of docs/self-hosting.md.
  */
 import { parseEnv } from 'node:util';
-import { parseBrand } from '../frontend/brand-config.ts';
-import { parseOperator } from '../frontend/operator-config.ts';
+import { buildInstanceConfig, savedSections } from '../frontend/brand-config.ts';
 import { parseTheme } from '../frontend/theme-config.ts';
 import { dbHost } from '../lib/db/client.ts';
 
@@ -68,11 +67,20 @@ export interface Command {
   confirm?: string;
 }
 
+/** What the checklist depends on. `migrated` is known only once the commands ran: true when migrate ran and exited 0. */
+export interface ChecklistState {
+  wroteConfig: boolean;
+  hasConfig: boolean;
+  otpLength: string;
+  migrated: boolean;
+}
+
 export interface Plan {
   writes: Write[];
   commands: Command[];
   notes: string[];
-  checklist: string[];
+  /** The checklist's inputs the plan knows; the shell adds `migrated` after the commands and calls `checklist`. */
+  state: Omit<ChecklistState, 'migrated'>;
 }
 
 export type PlanResult = ({ ok: true } & Plan) | { ok: false; errors: string[] };
@@ -155,35 +163,14 @@ function quoteEnv(value: string): string | undefined {
   return undefined;
 }
 
-function parseObject(text: string, what: string): Record<string, unknown> {
-  let raw: unknown;
-  try {
-    raw = JSON.parse(text);
-  } catch (error) {
-    throw new Error(`${what} is not valid JSON (${(error as Error).message})`);
-  }
-  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) throw new Error(`${what} does not hold a JSON object`);
-  return raw as Record<string, unknown>;
-}
-
 /**
- * The config to write: the example's sections (or, replacing a saved config, its `theme` and `operator`) with the new brand,
- * checked by the build's own parsers. Throws a message that names the field.
+ * The config to write: the example's sections (or, replacing a saved config, its `theme` and `operator`) with the new brand and the
+ * accent over the saved theme, through the shared `buildInstanceConfig`. Throws a message that names the field.
  */
 export function buildConfig(brand: BrandAnswers, files: Pick<Files, 'exampleConfig' | 'config'>): Record<string, unknown> {
-  const base = files.config === null ? parseObject(files.exampleConfig, 'instance/spotter.config.example.json') : parseObject(files.config, CONFIG_PATH);
-  const savedTheme = base.theme === undefined ? {} : parseTheme(base.theme);
-  const theme = brand.accent === undefined || brand.accent === '' ? savedTheme : { ...savedTheme, accent: brand.accent };
-  const config: Record<string, unknown> = {
-    $schema: './spotter.config.schema.json',
-    brand: { name: brand.name.trim(), shortName: (brand.shortName ?? brand.name).trim() },
-    ...(Object.keys(theme).length > 0 ? { theme } : {}),
-    ...(base.operator !== undefined ? { operator: base.operator } : {}),
-  };
-  parseBrand(config);
-  parseTheme(config.theme);
-  parseOperator(config.operator);
-  return config;
+  const sections = files.config === null ? savedSections(files.exampleConfig, 'instance/spotter.config.example.json') : savedSections(files.config, CONFIG_PATH);
+  const theme = brand.accent === undefined || brand.accent === '' ? undefined : { ...parseTheme(sections.theme), accent: brand.accent };
+  return buildInstanceConfig({ name: brand.name.trim(), shortName: (brand.shortName ?? brand.name).trim() }, sections, theme);
 }
 
 /** `.env.example` with each given name set on its own line (commented or not), the placeholder support address commented out when none is given. */
@@ -269,8 +256,10 @@ function migrateCommand(answers: Answers, envText: string | undefined, notes: st
   };
 }
 
-function checklist(answers: Answers, wroteConfig: boolean, hasConfig: boolean, migratedProd: boolean, otpLength: string): string[] {
+/** The steps of docs/self-hosting.md left to do by hand, from what actually happened: step 4 goes only once production was migrated. */
+export function checklist(answers: Answers, { wroteConfig, hasConfig, otpLength, migrated }: ChecklistState): string[] {
   const items: string[] = [];
+  const migratedProd = migrated && answers.envTarget === 'production';
   if (!wroteConfig && !hasConfig) items.push('2. Name it: `npm run setup -- --name "<your name>"` or `npm run customize`, then keep the file with `git add -f instance/spotter.config.json`.');
   else items.push('2. Keep your name in your repository: `git add -f instance/spotter.config.json` (and `instance/logo.svg` for your icons).');
   if (answers.envTarget === 'local') items.push('3. Production values go in `.env.production`, read only by a command with `--prod`: `npm run setup -- --env-file production` writes it the same way.');
@@ -336,5 +325,5 @@ export function planSetup(answers: Answers, files: Files): PlanResult {
   if (answers.doctor) commands.push({ kind: 'doctor', args: answers.envTarget === 'production' ? ['--prod'] : [], label: `npm run doctor${answers.envTarget === 'production' ? ' -- --prod' : ''}` });
 
   const otpLength = (envText === undefined ? undefined : parseEnv(envText).VITE_OTP_LENGTH) || DEFAULT_OTP_LENGTH;
-  return { ok: true, writes, commands, notes, checklist: checklist(answers, wroteConfig, files.config !== null, migrate !== undefined && answers.envTarget === 'production', otpLength) };
+  return { ok: true, writes, commands, notes, state: { wroteConfig, hasConfig: files.config !== null, otpLength } };
 }

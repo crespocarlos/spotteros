@@ -22,7 +22,22 @@ import { join, resolve } from 'node:path';
 import { createInterface, type Interface } from 'node:readline/promises';
 import { Writable } from 'node:stream';
 import { parseArgs } from 'node:util';
-import { type Answers, type BrandAnswers, buildConfig, CONFIG_PATH, type Command, checkValue, ENV_NAMES, type EnvName, type EnvTarget, envPath, type Files, planSetup, SECRET } from './setup-plan.ts';
+import {
+  type Answers,
+  type BrandAnswers,
+  buildConfig,
+  CONFIG_PATH,
+  type Command,
+  checklist,
+  checkValue,
+  ENV_NAMES,
+  type EnvName,
+  type EnvTarget,
+  envPath,
+  type Files,
+  planSetup,
+  SECRET,
+} from './setup-plan.ts';
 
 const REPO_ROOT = resolve(import.meta.dirname, '..');
 const SCRIPTS: Record<Command['kind'], string> = { migrate: join(REPO_ROOT, 'db', 'migrate.ts'), doctor: join(REPO_ROOT, 'scripts', 'doctor.ts') };
@@ -37,6 +52,9 @@ const PROMPTS: Record<EnvName, string> = {
   VITE_OTP_LENGTH: "Digits of the emailed sign-in code, Supabase's Email OTP length (VITE_OTP_LENGTH)",
   COACH_API_KEY: 'Model API key (COACH_API_KEY; not shown while typed; empty for none)',
 };
+const ENV_FILE_CHOICES: Readonly<Record<string, EnvTarget>> = { local: 'local', production: 'production', prod: 'production' };
+/** The exit status of a run stopped with Ctrl-C (128 + SIGINT). */
+const CANCELLED = 130;
 
 interface Options {
   root: string;
@@ -61,9 +79,33 @@ class Echo extends Writable {
   }
 }
 
+/**
+ * One readline interface on the terminal. History is off, so a masked answer cannot be recalled in clear with the up arrow. Close it
+ * before a child process inherits the terminal: an open interface keeps it in raw mode, where Ctrl-C never reaches the child.
+ */
 class Prompter {
   private readonly echo = new Echo();
-  private readonly rl: Interface = createInterface({ input: process.stdin, output: this.echo, terminal: Boolean(process.stdin.isTTY) });
+  private readonly rl: Interface = createInterface({ input: process.stdin, output: this.echo, terminal: Boolean(process.stdin.isTTY), historySize: 0 });
+  private closed = false;
+
+  constructor() {
+    // Ctrl-C at a prompt: leave the terminal as it was (echo on, raw mode off) and stop with the usual status.
+    this.rl.on('SIGINT', () => {
+      this.close();
+      process.stdout.write('\nsetup cancelled\n');
+      process.exit(CANCELLED);
+    });
+  }
+
+  /** A choice from `choices` (case and spaces ignored), asked again until one matches. */
+  async choice<T extends string>(question: string, choices: Readonly<Record<string, T>>, fallback: string): Promise<T> {
+    for (;;) {
+      const answer = (await this.text(question, fallback)).toLowerCase();
+      const picked = choices[answer];
+      if (picked !== undefined) return picked;
+      console.log(`  answer one of: ${Object.keys(choices).join(', ')}`);
+    }
+  }
 
   async text(question: string, fallback = ''): Promise<string> {
     const answer = (await this.rl.question(`${question}${fallback ? ` [${fallback}]` : ''}: `)).trim();
@@ -88,6 +130,9 @@ class Prompter {
   }
 
   close(): void {
+    if (this.closed) return;
+    this.closed = true;
+    this.echo.muted = false;
     this.rl.close();
   }
 }
@@ -188,8 +233,8 @@ async function askValue(ask: Prompter, name: EnvName, required: boolean, fallbac
 
 async function answersFromPrompts(ask: Prompter, options: Options): Promise<Answers> {
   console.log('Setup writes the instance config and one env file on this machine. It changes nothing remote unless you answer yes.\n');
-  const production = options.envTarget === 'production' || (await ask.text('Which env file: local (.env.local, development) or production (.env.production)', 'local')) === 'production';
-  const envTarget: EnvTarget = production ? 'production' : 'local';
+  const envTarget: EnvTarget =
+    options.envTarget === 'production' ? 'production' : await ask.choice('Which env file: local (.env.local, development) or production (.env.production)', ENV_FILE_CHOICES, 'local');
   const files = readFiles(options.root, envTarget);
   const { brand, overwrite } = await askBrand(ask, options, files);
   const values: Partial<Record<EnvName, string>> = {};
@@ -233,6 +278,8 @@ async function main(): Promise<number> {
       for (const error of plan.errors) console.error(`error: ${error}`);
       return 1;
     }
+    let migrated = false;
+    let failed = false;
     console.log('');
     for (const note of plan.notes) console.log(note);
     for (const write of plan.writes) console.log(`${options.dryRun ? 'would write' : 'write'} ${write.preview}`);
@@ -249,21 +296,38 @@ async function main(): Promise<number> {
         writeFileSync(join(options.root, write.path), write.content, { mode: write.mode, flag: write.overwrite ? 'w' : 'wx' });
         console.log(`wrote ${write.path}`);
       }
+      // The children inherit the terminal: no interface may hold it in raw mode while they run.
+      ask?.close();
       for (const command of commands) {
-        if (command.confirm && !(ask && (await ask.yesNo(command.confirm, false)))) {
+        if (command.confirm && !(ask && (await confirm(command.confirm)))) {
           console.log(`skipped: ${command.label}`);
           continue;
         }
         console.log(`\n$ ${command.label}`);
         const code = await run(command);
-        if (code !== 0) console.log(`${command.kind}: exit ${code}`);
+        if (code === 0) {
+          if (command.kind === 'migrate') migrated = true;
+        } else {
+          console.log(`${command.kind}: exit ${code}`);
+          failed = true;
+        }
       }
     }
     console.log('\nStill to do, by hand (docs/self-hosting.md, Steps):');
-    for (const item of plan.checklist) console.log(`  ${item}`);
-    return 0;
+    for (const item of checklist(answers, { ...plan.state, migrated })) console.log(`  ${item}`);
+    return failed ? 1 : 0;
   } finally {
     ask?.close();
+  }
+}
+
+/** One question on a fresh interface, closed before the answer is acted on. */
+async function confirm(question: string): Promise<boolean> {
+  const ask = new Prompter();
+  try {
+    return await ask.yesNo(question, false);
+  } finally {
+    ask.close();
   }
 }
 
