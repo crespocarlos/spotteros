@@ -19,6 +19,7 @@ const view = (props: Partial<Parameters<typeof PlanTab>[0]> = {}) => (
     schedule={schedule}
     activeDay={null}
     startDisabled={false}
+    nextBlockLate={false}
     onStartDay={onStartDay}
     {...props}
   />
@@ -55,7 +56,13 @@ describe('Plan', () => {
     today(2026, 7, 2)
     const { unmount } = render(view())
     expect(screen.getByText('This block has ended')).toBeTruthy()
+    expect(screen.getByText('A new one is on its way')).toBeTruthy()
     unmount()
+    // A late next block: Today carries the card, Plan points there instead of promising it.
+    const late = render(view({ nextBlockLate: true }))
+    expect(screen.getByText('The next one is late: see Today')).toBeTruthy()
+    expect(screen.queryByText('A new one is on its way')).toBeNull()
+    late.unmount()
     today(2026, 5, 30)
     render(view())
     expect(screen.getByText('Starts soon')).toBeTruthy()

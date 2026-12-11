@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/preact'
 import type { JSX } from 'preact'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { OnboardingForm } from './components/OnboardingForm'
+import { PlanOverdueBody } from './components/PlanOverdueBody'
 import { PlanTab } from './components/PlanTab'
 import { PrivacyPage } from './components/PrivacyPage'
 import { ProgressTab } from './components/ProgressTab'
@@ -100,8 +101,17 @@ const SCREENS: [string, () => JSX.Element][] = [
   ],
   [
     'plan',
-    () => <PlanTab schedule={schedule} activeDay={null} startDisabled={false} onStartDay={noop} />,
+    () => (
+      <PlanTab
+        schedule={schedule}
+        activeDay={null}
+        startDisabled={false}
+        nextBlockLate
+        onStartDay={noop}
+      />
+    ),
   ],
+  ['next block late', () => <PlanOverdueBody toDate="2026-06-28" today="2026-07-01" />],
   [
     'progress',
     () => (
@@ -180,7 +190,13 @@ describe('the words on every screen', () => {
     const { container } = render(
       <>
         <WorkoutHeader schedule={schedule} />
-        <PlanTab schedule={schedule} activeDay={null} startDisabled={false} onStartDay={noop} />
+        <PlanTab
+          schedule={schedule}
+          activeDay={null}
+          startDisabled={false}
+          nextBlockLate={false}
+          onStartDay={noop}
+        />
       </>,
     )
     expect(container.textContent).toContain('Block 7')

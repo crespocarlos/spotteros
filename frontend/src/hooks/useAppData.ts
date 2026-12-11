@@ -3,6 +3,7 @@ import { type AuthData, signOut } from '../auth'
 import { type DataFailure, data } from '../data'
 import { logger } from '../logger'
 import type { EnrollmentState, Profile, Schedule, SessionRow } from '../types'
+import { localToday } from '../utils/dates'
 import { buildLog } from '../utils/statsUtils'
 import { hasStoredSession, USER_ID_KEY } from '../utils/userData'
 import { failureAction } from './failureAction'
@@ -61,6 +62,11 @@ export interface AppData {
   schedule: Schedule | null
   /** False while the plan on screen is the saved copy and the server has not answered yet. */
   planConfirmed: boolean
+  /**
+   * The local day (`localToday`) the server last sent the schedule; null while the latest answer is the
+   * device copy served offline, an error, or pending. A PWA resumed days later still holds an older day.
+   */
+  scheduleServerDay: string | null
   scheduleFetchError: boolean
   scheduleNotFound: boolean
   storageKey: string
@@ -124,6 +130,7 @@ export const useAppData = (
   // Whose plan `rawSchedule` is. The device's own saved plan until the sign-in says otherwise.
   const [scheduleOwner, setScheduleOwner] = useState<string | null>(cached?.owner ?? null)
   const [scheduleAnswered, setScheduleAnswered] = useState(false)
+  const [scheduleServerDay, setScheduleServerDay] = useState<string | null>(null)
   const [hadStoredSession] = useState(storedSessionExists)
   // Derived on every render, never in an effect after paint: another person's plan is not drawn,
   // not even for one frame, and no saved plan is drawn when there is no session to confirm.
@@ -316,6 +323,7 @@ export const useAppData = (
   useEffect(() => {
     if (!isAuthenticated || userId === null) return
     void scheduleRetry
+    setScheduleServerDay(null)
     setScheduleFetchError(false)
     setScheduleNotFound(false)
     let active = true
@@ -326,11 +334,13 @@ export const useAppData = (
       setScheduleAnswered(true)
       if (!res.ok) {
         scheduleFresh.current = false
+        setScheduleServerDay(null)
         if (res.error.kind === 'not_found') setScheduleNotFound(true)
         else if (!handleFailure(res.error)) setScheduleFetchError(true)
         return
       }
       scheduleFresh.current = !res.data.fromCache
+      setScheduleServerDay(res.data.fromCache ? null : localToday())
       if (res.data.swapsFailed) setSwapsFailed((n) => n + 1)
       const next = res.data.schedule
       setScheduleOwner(userId)
@@ -413,6 +423,7 @@ export const useAppData = (
     preferencesFetchError,
     schedule,
     planConfirmed,
+    scheduleServerDay,
     scheduleFetchError,
     scheduleNotFound,
     storageKey,

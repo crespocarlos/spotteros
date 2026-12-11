@@ -6,6 +6,8 @@ Use this when the `coach-run` issue opens or the model looks down.
 
 `generate-workout.yml` runs `npm run coach:run -- --all-expired` daily and writes a summary on its job page. When anything needs a look, it opens or updates **one** issue labelled `coach-run` ("Training block run needs attention").
 
+If the run stops altogether, nothing opens the issue. People then see "Your next block is late" on Today 2 days after their block's last day, with an "Email support" link: a support email about it means check the Actions tab, `ENABLE_SCHEDULED` and the `COACH_API_KEY` secret ([coach.md](../coach.md), "Plan overdue").
+
 - When the set of reasons changes it posts a **new comment** (GitHub notifies for a comment, not an edit). Otherwise it edits the body.
 - The issue closes only when a **full, real run** (no `user`, no dry run) reports nothing and the issue is more than 3 days old.
 - A dry, one-person or `enrich_only` run never edits or closes the issue; it may add a comment starting `manual run:`.
