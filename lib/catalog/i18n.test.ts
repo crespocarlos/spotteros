@@ -3,9 +3,10 @@ import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { LANGUAGES } from '../../frontend/brand-config.ts';
 import { loadValidBank } from '../../scripts/exercises/validate.ts';
-import { GUIDANCE_TEXT_FIELDS, loadBank, loadEquipment, translateList, translationPath } from './load.ts';
+import { staleTranslations } from '../../scripts/i18n-sources.ts';
+import { LANGUAGES } from '../i18n/language.ts';
+import { GUIDANCE_TEXT_FIELDS, loadBank, loadEquipment, translateList, translationPath, translationSource } from './load.ts';
 
 // The template's catalogue in each language (data/i18n/<language>/) and how a deployment reads it: template, then the
 // translation, then the deployment's own overlay (docs/i18n.md, "The catalogue").
@@ -56,6 +57,22 @@ for (const language of TRANSLATED) {
     );
   });
 }
+
+test('every translation still translates the template English it was made from (its `source` hash)', () => {
+  for (const { language, name, ids } of staleTranslations())
+    assert.deepEqual(
+      ids,
+      [],
+      `${language}/${name}: the English of these entries changed since they were translated: ${ids.join(', ')}. Translate them again, then run node scripts/i18n-sources.ts --write <id>...`,
+    );
+  // The hash follows each translated English field, and nothing else.
+  const guided = templateBank.find((e) => e.guidance !== undefined);
+  assert.ok(guided);
+  const hash = translationSource('exercises.json', guided);
+  assert.notEqual(translationSource('exercises.json', { ...guided, name: `${guided.name} 2` }), hash);
+  assert.notEqual(translationSource('exercises.json', { ...guided, guidance: { ...guided.guidance, summary: 'Changed.' } }), hash);
+  assert.equal(translationSource('exercises.json', { ...guided, pattern: 'squat', aliases: ['x'] }), hash);
+});
 
 test('the translation applies between the template and the deployment overlay, which wins', () => {
   const [first] = templateBank;

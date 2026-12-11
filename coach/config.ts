@@ -1,4 +1,5 @@
 import coachBands from '../data/coach-bands.json' with { type: 'json' };
+import type { Language } from '../lib/i18n/language.ts';
 import type { Band, Experience, Goal, Phase, ProfileInput, Role } from './types.ts';
 import { RunError } from './types.ts';
 
@@ -80,6 +81,11 @@ export const MAX_FALLBACK_SWAPS = 50;
 
 /** Version of the system prompt and the tool contract; bump it on any change to either. */
 export const PROMPT_VERSION = 'coach-3.3.2';
+/**
+ * The prompt version a block or a recording stores: `PROMPT_VERSION`, plus `+<language>` when the prompt carries a
+ * language section (`languageSection`, coach/model/generate.ts), so an English and a pt-BR answer never compare as one.
+ */
+export const promptVersionFor = (language: Language): string => (language === 'en' ? PROMPT_VERSION : `${PROMPT_VERSION}+${language}`);
 /** Model used unless `COACH_MODEL` or `--model` says otherwise. */
 export const DEFAULT_MODEL = 'claude-sonnet-5-5';
 export const MAX_ATTEMPTS = 3;

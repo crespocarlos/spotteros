@@ -11,7 +11,8 @@ import { after, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import type { ScratchDb } from '../../db/testing/scratch.ts';
 import { shortId } from '../../lib/identity/resolve.ts';
-import { PROMPT_VERSION } from '../config.ts';
+import { promptVersionFor } from '../config.ts';
+import { deploymentLanguage } from '../i18n/index.ts';
 import type { AlertPayload } from '../run/alerts.ts';
 import type { Summary } from '../run/batch.ts';
 import { REQUIRED_MIGRATION } from '../run/schema.ts';
@@ -20,6 +21,8 @@ import { insertLegacyBlocks, insertProfile, LEGACY_PROFILE, legacySchedule, pers
 import type { Db } from '../types.ts';
 
 const CLI = fileURLToPath(new URL('./generate.ts', import.meta.url));
+/** The CLIs read the checkout's config: they ask, and record, in its language. */
+const PROMPT_VERSION = promptVersionFor(deploymentLanguage());
 const PERSON = personIdOf('cli_user');
 /** Short ids sorted by full id. */
 const byId = (...names: string[]) => [...names].sort((a, b) => (personIdOf(a) < personIdOf(b) ? -1 : 1)).map(personOf);

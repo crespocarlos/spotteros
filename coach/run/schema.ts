@@ -21,3 +21,16 @@ export async function requireSchema(db: Db): Promise<void> {
   }
   if (!applied) throw new PublicError(`migration ${REQUIRED_MIGRATION} is not applied: run npm run migrate`);
 }
+
+/**
+ * Stops a run that writes blocks while the deployment's catalog syncs are still to write (`catalogSyncProblems`,
+ * db/catalog-sync.ts): `npm run migrate` refuses then, so the deploy failed and the live app is the previous one. A
+ * language change committed without its guidance sync would otherwise have the coach write blocks in the new language
+ * under the old screens. The same check as the deploy's, so the coach and the app move together.
+ */
+export function requireCatalogSynced(problems: readonly string[]): void {
+  if (problems.length === 0) return;
+  throw new PublicError(
+    `the deploy refuses to migrate until the catalog syncs are written, so no block is written either (commit the sync with the language or overlay change): ${problems.join('; ')}`,
+  );
+}

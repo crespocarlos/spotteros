@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { COUNTS, GUIDANCE_FIELDS, isBodyweight, isPortable, LIMITS, needsGuidance, OPTIONAL_GUIDANCE_FIELDS, SAFETY_AREAS } from './guidance.ts';
+import { COUNTS, GUIDANCE_FIELDS, isBodyweight, isPortable, LIMITS, needsGuidance, OPTIONAL_GUIDANCE_FIELDS, SAFETY_AREAS, SAFETY_RULES } from './guidance.ts';
 import { validateBank } from './validate.ts';
 import vocab from './vocab.ts';
 
@@ -261,6 +261,25 @@ test('safety-area: the safety line names the body area of each contra tag', () =
   assert.deepEqual(run('Stop if you feel sharp pain in the lower back.', ['lumbar-load']), []);
   assert.deepEqual(run('Stop if you feel sharp knee pain.', ['deep-knee-flexion']), []);
   assert.ok(has(run('Stop if you feel sharp pain in the knee.', ['overhead']), 'safety', 'overhead'));
+});
+
+test('pt-BR: safety-stop and safety-area read Portuguese, for the translation and the owner entries alike; no-template-cues is English only', () => {
+  for (const tag of vocab.CONTRA) assert.ok(SAFETY_RULES['pt-BR'].areas[tag], `${tag} needs a Portuguese body area`);
+  const run = (safety: string, contra: string[]) =>
+    validateBank([entry({ guidance: { ...guidance(), safety }, contra }), freePushUp()], KEYS, { language: 'pt-BR' }).filter((e) => e.includes('guidance.safety'));
+  assert.deepEqual(run('Pare se sentir dor aguda no ombro.', ['shoulder-extension-loaded']), []);
+  assert.deepEqual(run('Interrompa ao sentir dor no cotovelo ou no punho.', ['elbow-load', 'wrist-load']), []);
+  assert.deepEqual(run('Pare se a lombar doer.', ['lumbar-load']), []);
+  assert.deepEqual(run('Pare se sentir dor nos pés ou nas articulações.', ['impact']), []);
+  // An English line in a pt-BR bank says neither: an owner entry left in English is caught.
+  assert.ok(run('Stop if you feel sharp pain in the shoulder.', ['shoulder-extension-loaded']).some((e) => e.includes('safety-stop') && e.includes('Pare se')));
+  assert.ok(run('Pare se sentir dor no ombro.', ['deep-knee-flexion']).some((e) => e.includes('deep-knee-flexion')));
+  // "parar" and "comparecer" hold the letters of "pare" but are not the instruction.
+  for (const bad of ['Evite parar de respirar e mantenha o ombro leve.', 'Comparecer ao treino protege o ombro.', 'Mantenha o peso leve no ombro.'])
+    assert.ok(
+      run(bad, ['overhead']).some((e) => e.includes('safety-stop')),
+      bad,
+    );
 });
 
 test('reviewed status needs who and when, and no needs_review line', () => {

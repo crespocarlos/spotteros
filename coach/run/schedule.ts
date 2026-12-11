@@ -1,5 +1,5 @@
-import type { Language } from '../../frontend/brand-config.ts';
 import { loadEquipment } from '../../lib/catalog/load.ts';
+import type { Language } from '../../lib/i18n/language.ts';
 import type { LoggingKind } from '../../lib/logging/kind.ts';
 import { loggingKind } from '../../lib/logging/kind.ts';
 import { MACHINE_SEPARATOR } from '../../lib/schedule/machine.ts';
@@ -7,7 +7,7 @@ import { SCHEDULE_VERSION } from '../../lib/schedule/version.ts';
 import { HOLD_SECONDS } from '../config.ts';
 import { addDays } from '../dates.ts';
 import type { RequestReason } from '../history/request.ts';
-import { coachWords, dayTitle, deploymentLanguage } from '../i18n/index.ts';
+import { coachWords, dayTitle } from '../i18n/index.ts';
 import { adaptReasons, blockReasons } from '../plan/adapt.ts';
 import { repRange, restSeconds, skeletonWeeks } from '../plan/phase.ts';
 import { slotKey } from '../select/candidates.ts';
@@ -74,8 +74,8 @@ export interface Schedule {
   week_plan?: WeekEntry[];
   /** What the coach used for this block, shown as "What the coach used for this block". No free text. */
   inputs?: CoachInputs;
-  /** The language the block is written in (the deployment's then); the app notes a block whose language differs from its own. */
-  language?: Language;
+  /** The language the block is written in (the deployment's then), absent for English; the app notes a block whose language differs from its own. */
+  language?: Exclude<Language, 'en'>;
 }
 /** A compact summary of what a block was built from. Only answers and numbers the app already holds or the coach derived. */
 export interface CoachInputs {
@@ -197,7 +197,7 @@ export function planToSchedule({
   adjustments,
   swap,
   inputs,
-  language = deploymentLanguage(),
+  language,
 }: {
   skeleton: Skeleton;
   plan: Plan;
@@ -210,8 +210,11 @@ export function planToSchedule({
   swap?: SwapContext | undefined;
   /** What the block was built from (`BuiltBlock.inputs`), stored as `inputs`. */
   inputs?: CoachInputs | undefined;
-  /** The language of the day titles and reasons, stamped as `language`; the deployment's by default. The bank and the plan's briefs and note come in it already. */
-  language?: Language;
+  /**
+   * The language of the day titles and reasons, stamped as `language` unless English. A run passes `deploymentLanguage()`;
+   * the bank and the plan's briefs and note come in it already. Required, so a test that means English says so.
+   */
+  language: Language;
 }): Schedule {
   const words = coachWords(language);
   const byId = new Map(bank.map((e) => [e.id, e]));
@@ -249,6 +252,7 @@ export function planToSchedule({
   const reasons = [...(adjustments ? adaptReasons(adjustments, bank, skeleton.applied, deloadWeeks, words) : []), ...blockReasons(skeleton, words)];
   if (reasons.length > 0) schedule.adaptations = reasons;
   if (inputs) schedule.inputs = inputs;
-  schedule.language = language;
+  // Absent means English (blocks saved before the stamp too), so an English deployment stores what it always did.
+  if (language !== 'en') schedule.language = language;
   return schedule;
 }

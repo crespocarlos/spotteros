@@ -1,5 +1,7 @@
-import { PROMPT_VERSION } from '../config.ts';
+import { promptVersionFor } from '../config.ts';
+import { deploymentLanguage } from '../i18n/index.ts';
 import type { Generated } from './generate.ts';
+import { scheduleFor } from './generate.ts';
 import type { RecordedModel } from './recordings.ts';
 import type { Verdict } from './validators.ts';
 import { VALIDATORS, validate } from './validators.ts';
@@ -23,6 +25,8 @@ export function evaluate(g: Generated): EvalRow {
       candidates: g.candidates,
       excluded: g.case.excluded ?? [],
       preferences: g.preferences,
+      // A profile that names its language is checked against the same block in English.
+      ...(g.case.language !== undefined && g.case.language !== 'en' ? { translated: { language: g.case.language, english: scheduleFor(g, g.skeleton, g.plan, 'en').schedule } } : {}),
     }),
   };
 }
@@ -190,7 +194,7 @@ function renderRecorded(models: readonly RecordedModel[]): string[] {
     const s = summarizeRecorded(m);
     const dates = s.dates.length > 1 ? `${s.dates[0]} to ${s.dates[s.dates.length - 1]}` : (s.dates[0] ?? 'n/a');
     out.push(`### ${m.provider} / ${m.model}`, '');
-    out.push(`Recorded ${dates} with prompt ${s.promptVersions.join(', ')}; the current prompt is ${PROMPT_VERSION}.`, '');
+    out.push(`Recorded ${dates} with prompt ${s.promptVersions.join(', ')}; the current prompt is ${promptVersionFor(deploymentLanguage())}.`, '');
     if (s.staleProfiles.length > 0)
       out.push(
         `**Stale, left out of the fallback rate and the validator counts** (the replay no longer asks what was recorded: another prompt version or message, or more calls than recorded): ${s.staleProfiles.join(', ')}. Record them again with ${RECORD_COMMAND}.`,

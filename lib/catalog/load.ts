@@ -10,10 +10,10 @@
  * (vocabulary, cue length, guidance) are checked on the merged bank by `validateBank` (scripts/exercises/validate.ts),
  * which the coach and `npm run validate:exercises` run; the equipment list has no other check, so it is checked here.
  */
+import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
-import { pathToFileURL } from 'node:url';
-import { type Language, loadLanguage } from '../../frontend/brand-config.ts';
+import { type Language, readLanguage } from '../i18n/language.ts';
 
 const ROOT = join(import.meta.dirname, '..', '..');
 
@@ -170,7 +170,9 @@ function translate<T extends object>(template: readonly T[], translation: unknow
     }
     for (const [field, value] of Object.entries(fields)) {
       const check = spec.overrides[field];
-      if (field === 'guidance') {
+      if (field === 'source') {
+        if (typeof value !== 'string') errors.push(`"${id}": "source" must be the hash of the English it translates (translationSource)`);
+      } else if (field === 'guidance') {
         if (!isObject(value)) errors.push(`"${id}": "guidance" must be an object`);
         else if (entry !== undefined && !isObject(entry.guidance)) errors.push(`"${id}": "guidance" given, but the template entry has none`);
         else
@@ -187,17 +189,30 @@ function translate<T extends object>(template: readonly T[], translation: unknow
     const fields = translation[String((entry as Record<string, unknown>)[idField])] as Record<string, unknown> | undefined;
     if (fields === undefined) return entry;
     const own = entry as Record<string, unknown>;
-    const guidance = isObject(fields.guidance) ? { guidance: { ...(own.guidance as Record<string, unknown>), ...fields.guidance } } : {};
-    return { ...entry, ...fields, ...guidance };
+    const { source: _source, ...words } = fields;
+    const guidance = isObject(words.guidance) ? { guidance: { ...(own.guidance as Record<string, unknown>), ...words.guidance } } : {};
+    return { ...entry, ...words, ...guidance };
   });
+}
+
+/**
+ * A short hash of the English a translation entry translates: an exercise's name, cues and guidance words, an item's
+ * label and category. Each entry of `data/i18n/<language>/` stores it as `source`; lib/catalog/i18n.test.ts fails when
+ * the template's English changed since, naming the ids to translate again (`node scripts/i18n-sources.ts` then
+ * refreshes the hashes).
+ */
+export function translationSource(name: Overlay, entry: Readonly<Record<string, unknown>>): string {
+  const guidance = isObject(entry.guidance) ? entry.guidance : {};
+  const english = name === 'exercises.json' ? [entry.name, entry.cues, ...GUIDANCE_TEXT_FIELDS.map((f) => guidance[f] ?? null)] : [entry.label, entry.category];
+  return createHash('sha256').update(JSON.stringify(english)).digest('hex').slice(0, 12);
 }
 
 /** `translate` without reading a file, for the tests: the template list `template` in the words of `translation`. */
 export const translateList = (name: Overlay, template: readonly object[], translation: unknown, file = `data/i18n/<language>/${name}`): object[] =>
   translate(template, translation, name === 'exercises.json' ? BANK : EQUIPMENT, file);
 
-/** The deployment's language (`language` of `instance/spotter.config.json`, read as the build reads it); English for `null`. */
-export const catalogLanguage = (instanceRoot: string | null): Language => (instanceRoot === null ? 'en' : loadLanguage(pathToFileURL(`${instanceRoot}/`)));
+/** The deployment's language (`language` of `instance/spotter.config.json` alone, `readLanguage`, cached per folder); English for `null`. */
+export const catalogLanguage = (instanceRoot: string | null): Language => (instanceRoot === null ? 'en' : readLanguage(instanceRoot));
 
 /** The template's translation of a list into `language`, or null for English (the template's own words). */
 export const translationPath = (name: Overlay, language: Language): string | null => (language === 'en' ? null : join(ROOT, 'data', 'i18n', language, name));

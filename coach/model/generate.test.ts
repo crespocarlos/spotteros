@@ -60,12 +60,20 @@ function run(client: ModelClient, over: Partial<Parameters<typeof generateBlock>
     model: 'test-model',
     seed: 7,
     sleep: async (ms) => void sleeps.push(ms),
+    language: 'en',
     ...over,
   });
   return promise.then((result) => ({ result, sleeps }));
 }
 const hard = (result: Awaited<ReturnType<typeof run>>['result'], over: { skeleton?: typeof base.skeleton; candidates?: CandidateMap } = {}) =>
   validatePlan({ plan: result.plan, skeleton: over.skeleton ?? base.skeleton, candidates: over.candidates ?? base.candidates, profile, bank }).filter((v) => v.severity === 'hard');
+
+test('a pt-BR run sends the language section and records coach-<version>+pt-BR, so its answers never compare with an English one', async () => {
+  const { client, requests } = scripted([reply(valid())]);
+  const { result } = await run(client, { language: 'pt-BR' });
+  assert.equal(result.promptVersion, `${PROMPT_VERSION}+pt-BR`);
+  assert.match(JSON.stringify(requests[0]), /## Language/);
+});
 
 test('a valid first answer is accepted: one attempt, no fallback, the model briefs and note kept', async () => {
   const { client, requests } = scripted([reply(valid())]);

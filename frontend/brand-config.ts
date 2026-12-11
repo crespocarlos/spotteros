@@ -1,4 +1,5 @@
 import { existsSync, readFileSync } from 'node:fs'
+import { LANGUAGES, type Language, parseLanguage } from '../lib/i18n/language.ts'
 import { type OperatorConfig, parseOperator } from './operator-config.ts'
 import { parseTheme, type Theme } from './theme-config.ts'
 
@@ -10,13 +11,9 @@ export interface Brand {
   shortName: string
 }
 
-/**
- * The languages the app has dictionaries for, one folder each under `src/i18n/` (docs/i18n.md). The one list:
- * the build, doctor and the schema's enum accept exactly these.
- */
-export const LANGUAGES = ['en', 'pt-BR'] as const
-
-export type Language = (typeof LANGUAGES)[number]
+// The languages and the parse of `language` live in lib/ (lib/i18n/language.ts), so the coach and the catalogue
+// read the language without this file's other checks; re-exported here for the build's side.
+export { LANGUAGES, type Language }
 
 /** Everything the build reads from the instance config. */
 export interface Instance {
@@ -26,7 +23,6 @@ export interface Instance {
   language: Language
 }
 
-const DEFAULT_LANGUAGE: Language = 'en'
 const ROOT_KEYS = ['$schema', 'brand', 'theme', 'operator', 'language']
 const NAME_MAX = 30
 const SHORT_NAME_MAX = 12
@@ -71,18 +67,6 @@ export function parseBrand(raw: unknown): Brand {
   }
 }
 
-const isLanguage = (value: unknown): value is Language =>
-  LANGUAGES.some((language) => language === value)
-
-/** The `language` of a parsed config: one of `LANGUAGES`; absent is English. */
-export function parseLanguage(raw: unknown): Language {
-  if (raw === undefined) return DEFAULT_LANGUAGE
-  if (!isLanguage(raw)) {
-    throw new Error(`instance config: language must be one of ${LANGUAGES.join(', ')}`)
-  }
-  return raw
-}
-
 function readConfig(dir: URL): unknown {
   const own = new URL('spotter.config.json', dir)
   const file = existsSync(own) ? own : new URL('spotter.config.example.json', dir)
@@ -105,17 +89,6 @@ export function loadBrand(dir: URL): Brand {
  */
 export function loadInstance(dir: URL): Instance {
   return checkInstance(readConfig(dir))
-}
-
-/**
- * The deployment's language, for the Node side (the coach, the catalogue loader): `loadInstance(dir).language`, so it
- * is read and checked as the build reads it. A folder with neither config file (a test's scratch folder) is English.
- */
-export function loadLanguage(dir: URL): Language {
-  const any = ['spotter.config.json', 'spotter.config.example.json'].some((name) =>
-    existsSync(new URL(name, dir)),
-  )
-  return any ? loadInstance(dir).language : DEFAULT_LANGUAGE
 }
 
 function checkInstance(raw: unknown): Instance {

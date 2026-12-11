@@ -1,4 +1,5 @@
 import { writeFileSync } from 'node:fs';
+import { catalogSyncProblems } from '../../db/catalog-sync.ts';
 import { createDb } from '../../lib/db/client.ts';
 import { inCi } from '../../lib/env/ci.ts';
 import { loadLocalEnv } from '../../lib/env/load-env.ts';
@@ -8,7 +9,7 @@ import { defaultModelOf, modelSetupProblem, providerOf } from '../model/provider
 import { buildAlert, onboardedWithoutSchedule, renderSummary, unknownZones } from '../run/alerts.ts';
 import type { Summary } from '../run/batch.ts';
 import { messageOf, reasonOf, runBatch } from '../run/batch.ts';
-import { requireSchema } from '../run/schema.ts';
+import { requireCatalogSynced, requireSchema } from '../run/schema.ts';
 
 /** The time budget counts from process start: the connection and the enrichment use the workflow step's time too. */
 const STARTED_AT = Date.now();
@@ -119,6 +120,8 @@ async function main(): Promise<void> {
   if (!url) fail('DATABASE_URL is required');
   const setupProblem = args.enrichOnly || args.fallbackOnly ? null : modelSetupProblem(process.env, args.model);
   if (setupProblem) fail(setupProblem);
+  // Before any database work: a run that writes blocks waits for the deploy, which waits for the catalog syncs.
+  if (!args.enrichOnly) requireCatalogSynced(catalogSyncProblems());
 
   const db = createDb(url);
   let summary: Summary;

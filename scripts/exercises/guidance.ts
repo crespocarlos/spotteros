@@ -17,8 +17,10 @@
  *   - `status: reviewed` needs `reviewed_by` and `reviewed_at` and no `needs_review`;
  *   - guidance may not restate the cues (the three-sentence template) or nearly all their words;
  *   - the text never gives medical advice; an entry with `contra` tags says when to stop (`safety-stop`)
- *     and names the body area of each tag (`safety-area`).
+ *     and names the body area of each tag (`safety-area`), in the bank's language (`SAFETY_RULES`).
  */
+
+import type { Language } from '../../lib/i18n/language.ts';
 
 const GUIDANCE_STATUSES: string[] = ['draft', 'reviewed'];
 
@@ -79,7 +81,7 @@ export const isBodyweight = (equipment: unknown): boolean => Array.isArray(equip
 /** Whether an exercise needs no gym station (nothing, or only portable gear). */
 export const isPortable = (equipment: unknown): boolean => Array.isArray(equipment) && equipment.every((k) => PORTABLE.includes(String(k)));
 
-/** The body area a safety line must name for each `contra` tag. */
+/** The body area a safety line must name for each `contra` tag, in English. */
 export const SAFETY_AREAS: Record<string, RegExp> = {
   'lumbar-load': /\b(lower back|back|spine)\b/i,
   'elbow-load': /\belbows?\b/i,
@@ -90,8 +92,32 @@ export const SAFETY_AREAS: Record<string, RegExp> = {
   impact: /\b(knees?|ankles?|joints?|feet|foot)\b/i,
 };
 
-/** A stop instruction: "Stop if ...", "stop when ...", "Stop at ..." or a sentence starting with "Stop". */
-const STOP = /^\s*stop\b|\bstop (if|when|at)\b/i;
+/** A whole Portuguese word: `\b` knows no accented letter, so the edges are any non-letter. */
+const pt = (alternatives: string): RegExp => new RegExp(`(?<!\\p{L})(?:${alternatives})(?!\\p{L})`, 'iu');
+
+/**
+ * The safety rules in each language of the catalogue (`data/i18n/<language>/`): the stop instruction and the body area
+ * of each contra tag (the same tags as `SAFETY_AREAS`). A bank in that language, its translation and the owner's own
+ * entries alike, is checked with them.
+ */
+export const SAFETY_RULES: Record<Language, { stop: RegExp; stopExample: string; areas: Record<string, RegExp> }> = {
+  // "Stop if ...", "stop when ...", "Stop at ..." or a sentence starting with "Stop".
+  en: { stop: /^\s*stop\b|\bstop (if|when|at)\b/i, stopExample: 'Stop if ...', areas: SAFETY_AREAS },
+  // "Pare se ...", "pare quando ...", "Interrompa ...".
+  'pt-BR': {
+    stop: pt('pare|interrompa'),
+    stopExample: 'Pare se ...',
+    areas: {
+      'lumbar-load': pt('lombar|costas|coluna'),
+      'elbow-load': pt('cotovelos?'),
+      'wrist-load': pt('punhos?'),
+      overhead: pt('ombros?'),
+      'shoulder-extension-loaded': pt('ombros?'),
+      'deep-knee-flexion': pt('joelhos?'),
+      impact: pt('joelhos?|tornozelos?|articulações|articulação|pés|pé'),
+    },
+  },
+};
 
 /** The share of a text's words that the cues also use, from which it counts as a copy of them. */
 const COPY_SHARE = 0.9;
@@ -135,10 +161,11 @@ interface Context {
   /** Every bank id with its equipment, pattern and contra tags. */
   bank: ReadonlyMap<string, BankInfo>;
   /**
-   * False for a bank in another language (`data/i18n/<language>/exercises.json` applied): the rules that read English
-   * words (safety-stop, safety-area, no-template-cues) are left out, as the template's English text already passed them.
+   * The bank's language (`data/i18n/<language>/exercises.json` applied); English by default. safety-stop and safety-area
+   * read the words of that language (`SAFETY_RULES`). no-template-cues reads English words only, so another language
+   * leaves it out.
    */
-  english?: boolean;
+  language?: Language;
 }
 
 const checkText = (value: unknown, field: string, max: number, err: Err): value is string => {
@@ -246,17 +273,19 @@ export function validateGuidance(guidance: unknown, ctx: Context, err: Err): voi
 
   // An entry that carries a contra tag says when to stop and names the body area of each tag.
   const contra = Array.isArray(ctx.contra) ? ctx.contra.map(String) : [];
-  if (ctx.english !== false && safety !== null && contra.length > 0) {
-    if (!STOP.test(safety)) e('safety', 'rule safety-stop: an exercise with contra tags must say when to stop ("Stop if ...")');
+  const language = ctx.language ?? 'en';
+  const rules = SAFETY_RULES[language];
+  if (safety !== null && contra.length > 0) {
+    if (!rules.stop.test(safety)) e('safety', `rule safety-stop: an exercise with contra tags must say when to stop ("${rules.stopExample}")`);
     for (const tag of contra) {
-      const area = SAFETY_AREAS[tag];
+      const area = rules.areas[tag];
       if (area === undefined) e('safety', `rule safety-area: no body area is known for the contra tag "${tag}"`);
       else if (!area.test(safety)) e('safety', `rule safety-area: the safety line must name the body area of "${tag}"`);
     }
   }
 
   // Guidance adds to the cues; it does not repeat the three-sentence template or nearly all its words.
-  if (ctx.english !== false && isString(ctx.cues)) {
+  if (language === 'en' && isString(ctx.cues)) {
     const cueLines = new Set(sentences(ctx.cues).map(norm));
     const cueWords = new Set(words(ctx.cues));
     const repeats = (text: string): boolean => {

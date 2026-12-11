@@ -36,7 +36,9 @@ A schedule is JSON text in `schedules.content`. The `Schedule`, `Day` and `Exerc
 
 `coach/config.ts` owns every number: block length, splits' limits, rep and rest tables, time budget, volume bands (`data/coach-bands.json`, also read by the Progress charts through `frontend/src/stats/bands.ts`; `coach/config.test.ts` and `frontend/src/stats/bands.test.ts` fail when the two disagree), adherence and effort thresholds, retry and token limits. Change a rule there, not in the modules.
 
-The coach writes each block in the deployment's `language`: the model's briefs and note, the day titles and reasons (`coach/i18n/`) and the exercise names (the translated catalogue), and stamps it with that `language` ([i18n.md](i18n.md)).
+The coach writes each block in the deployment's `language`: the model's briefs and note, the day titles and reasons (`coach/i18n/`) and the exercise names (the translated catalogue). It stamps every language but English on the block as `language` (no stamp means English), and records the prompt as `coach-<version>+<language>` (`promptVersionFor`) ([i18n.md](i18n.md)). `coach:run` refuses to start while the deploy would refuse the catalog syncs (`catalogSyncProblems`), so a language change never reaches blocks before the screens.
+
+The offline `coach:eval` checks the Portuguese the code writes: the `pt-br-ledger-adapt-4d` profile compares its day titles and reasons with the same block in English (the `language` validator), and `coach/i18n/i18n.test.ts` checks that Portuguese fits the brief and note limits. The model's Portuguese output is unmeasured until someone records a pt-BR run with `coach:eval -- --record` (paid), in a deployment whose `language` is `pt-BR` or for that profile.
 
 Code decides, the model chooses:
 
