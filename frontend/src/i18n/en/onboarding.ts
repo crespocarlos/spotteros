@@ -1,6 +1,8 @@
-// The words of getting in: the invite code on the sign-in screen (`inviteFirst`) and after it (`InviteRedeem`), and
-// the profile form (`OnboardingForm`). One shared lazy chunk (`i18n-onboarding`), loaded on demand.
-// One export per message: `import * as onboarding`, so the names minify (docs/i18n.md).
+// The words of getting in: the invite code on the sign-in screen (`inviteFirst`) and after it (`InviteRedeem`), the
+// not-enrolled screen, the profile form (`OnboardingForm`) and the wait for the first block (`PreferencesHolding`).
+// One shared lazy chunk (`i18n-onboarding`), loaded on demand. One export per message: `import * as onboarding`,
+// so the names minify (docs/i18n.md).
+import { brand } from '../../brand.ts'
 import { plural } from '../format.ts'
 
 // ---------- the profile form: the first-run steps, "Edit my answers" and Preferences ----------
@@ -185,3 +187,26 @@ export const noEmail =
   'Could not read the address of that Google account. Use an email code instead.'
 export const inviteFirstOffline = "Can't reach the server. Check your connection and try again."
 export const notChecked = 'Could not check the invite code. Try again.'
+
+// ---------- the person may not use the app yet (`NotEnrolled`) ----------
+export const notEnrolledMessage = `This email address isn't on the list for ${brand.name}.`
+export const notEnrolledNext = `${brand.name} is invite-only. Have an invite code? Enter it below. If not, ask the person who invited you to add this address, or sign in with the address they invited.`
+export const notEnrolledSubject = 'Access request'
+export const haveInviteCode = 'Have an invite code?'
+
+// ---------- the profile is saved and the first block is not ready, or generation went wrong (`PreferencesHolding`) ----------
+export const holdingPostGeneration = "We're building your first block."
+export const holdingWaiting = 'Your answers are saved and your first block is being prepared.'
+export const holdingEscalatedTimeout = 'Your block is taking longer than expected.'
+export const holdingError = 'There was a problem building your block.'
+export const editAnswers = 'Edit my answers'
+export const holdingSubject = 'First block'
+export const holdingEmailUs = 'Email us and we will sort it out.'
+/**
+ * What the waiting screen says about how long the first block takes. True with and without the optional
+ * first-block run (COACH_FIRST_BLOCK_RUN, docs/coach.md "First block"): the build cannot know which is on.
+ */
+export const holdingUsualWait = 'Your first block usually arrives within a day.'
+export const holdingUnreachable = "Can't reach the server, trying again."
+export const holdingChecksItself =
+  'This page checks by itself. You can close the app and come back.'

@@ -1,9 +1,12 @@
-// The words of the lazy screens a workout or its error path may open with no connection: the set editor, the "How
-// to" sheet, an exercise's Feedback, Plan's coach note, the weight unit setting, the crash screen and the late-block
-// card. One shared lazy chunk (`i18n-session`), precached (offline-chunks.json). Exercise names, muscles and
-// guidance are the coach's data. One export per message: `import * as session` (docs/i18n.md).
+// The words of the precached lazy screens, which open with no connection: the set editor, the "How to" sheet, an
+// exercise's Feedback, Plan's coach note, the weight unit setting, the crash screen, the late-block card, the
+// sign-in screen, the Settings sheet and the effort prompt, plus the disclaimer several lazy screens show. One
+// shared lazy chunk (`i18n-session`), precached (offline-chunks.json). Exercise names, muscles and guidance are the
+// coach's data. One export per message: `import * as session` (docs/i18n.md).
+import { brand } from '../../brand.ts'
 import type { Exclusion, ReasonCode, Refusal } from '../../exerciseApi.ts'
 import type { Exercise } from '../../types.ts'
+import { plural } from '../format.ts'
 
 // ---------- the set editor (`SetEditorSheet`): the sets panel and the plate line ----------
 
@@ -122,7 +125,7 @@ export const match = {
   movement: 'Same movement',
   muscle: 'Same muscles',
 } satisfies Record<NonNullable<Exercise['match']>, string>
-export const offline = 'No connection. Nothing changed.'
+export const exerciseOptionsOffline = 'No connection. Nothing changed.'
 export const exerciseOptionsSaveFailed = "Couldn't save that. Nothing changed: try again."
 export const noSwapLeft = 'There is no other exercise to swap to in this block.'
 export const swapped = (name: string) => `Swapped for ${name}`
@@ -213,3 +216,101 @@ export const planOverdueBody = (ago: string) =>
 /** The subject of the email the support link starts (after the app's name). */
 export const supportSubject = 'My next block is late'
 export const emailSupport = 'Email support'
+
+// ---------- the sign-in screen (`AuthGate`); the disclaimer under it is `disclaimer` below ----------
+export const intro =
+  'A training plan built around your goals, equipment and schedule: a new four-week block every month, and your workouts tracked in one place.'
+export const inviteOnly = 'Invite-only. Sign in with the email address you were invited with.'
+export const haveInvite = 'I have an invite code'
+export const inviteLabel = 'Invite code'
+/** The code's shape in the empty field. */
+export const invitePlaceholder = 'xxxx-xxxx-xxxx-xxxx-xxxx-xxxx-xxxx-xxxx'
+export const inviteHint = 'New here? Enter the code you were given, then sign in below.'
+/** Between the Google button and the email form. */
+export const or = 'or'
+export const email = 'Email'
+export const emailMe = 'Email me a code'
+export const sending = 'Sending…'
+export const sentCode = (length: number, email: string) =>
+  `We sent a ${length}-digit code to ${email}.`
+export const code = 'Code'
+export const verify = 'Verify'
+export const checking = 'Checking…'
+export const resendIn = (seconds: number) => `Send a new code in ${seconds} s`
+export const resend = 'Send a new code'
+export const canResend = 'You can ask for a new code.'
+export const newCodeSent = 'A new code is on its way.'
+export const otherEmail = 'Use another email'
+export const acceptNotice = 'By continuing you accept the privacy notice.'
+export const enterCode = (length: number) => `Enter the ${length}-digit code from the email.`
+// Errors. Only these sentences are shown: the provider's own message is read to pick one, never displayed.
+export const tooManyCodes = 'Too many tries. Wait a minute, then ask for a new code.'
+export const codeWrong = 'That code is wrong or has expired. Check it, or ask for a new one.'
+export const authOffline = "Can't reach the server. Check your connection and try again."
+export const codeFailed = 'That code did not work. Check it, or ask for a new one.'
+export const notInvited =
+  'That address is not on the invite list. Use the email you were invited with.'
+export const tooManyEmails = 'Too many emails. Wait a minute, then try again.'
+export const sendFailed = 'Could not send the code. Check the address and try again.'
+export const googleFailed = 'Google sign-in did not work. Try again, or use an email code.'
+export const googleUnavailable = 'Google sign-in is unavailable. Use an email code instead.'
+/** The sign-up hook refused a new account: the address is not on the list and holds no reservation. */
+export const inviteRequired =
+  'This app is invite-only. Enter your invite code above, then sign in again.'
+
+// ---------- the Settings sheet (`SettingsSheet`): its rows, the glossary and the version line ----------
+// Loading and Privacy are app.ts's. Sign out is also the waiting screen's (`PreferencesHolding`).
+export const signOut = 'Sign out'
+export const preferences = 'Preferences'
+export const excluded = 'Excluded exercises'
+export const admin = 'Admin'
+export const exportData = 'Export my data'
+export const importWorkouts = 'Import workouts'
+export const help = 'Help and glossary'
+export const deleteAccount = 'Delete my account'
+export const version = (version: string) => `Version ${version}`
+/** One term per concept, the same words the screens use (docs/ux/glossary.md). Data: drawn as a list. */
+export const glossary: [term: string, meaning: string][] = [
+  [
+    'Block',
+    'Your workouts for a few weeks, ending in a lighter week. A new block is made when it ends.',
+  ],
+  ['Workout', 'One training day of the block: a list of exercises you do in one visit.'],
+  ['Exercise', 'One movement in a workout, such as a squat or a row.'],
+  ['Set', 'A group of repetitions done without a break.'],
+  ['Sets × reps', '"3 × 8" means 3 sets of 8 repetitions each.'],
+  ['Effort', 'How hard a workout felt, from 1 (easy) to 5 (max). It shapes your next block.'],
+  ['Rest', 'The pause between sets. The timer starts when you complete an exercise.'],
+]
+
+// ---------- after a workout: the effort prompt (`EffortPrompt`) and a new record (`NewRecord`) ----------
+/** The effort sheet after Done. */
+export const effortLogged = 'Workout logged'
+/** " · 45 min", after the lead. */
+export const effortMinutes = (n: number) => ` · ${n} min`
+/** " · 4/5 exercises". */
+export const effortCount = (done: number, total: number) =>
+  plural(total, {
+    one: ` · ${done}/${total} exercise`,
+    other: ` · ${done}/${total} exercises`,
+  })
+/** "New personal record: Squat, Bench". */
+export const effortRecords = (lead: string, names: string) => `${lead}: ${names}`
+export const effortTitle = 'How was that workout?'
+export const effortHelp =
+  'Effort is how hard the workout felt: 1 is easy, 5 is as hard as you can go.'
+/** The five ratings, easiest first. */
+export const effortLabels = ['Easy', 'Light', 'Moderate', 'Hard', 'Max'] as const
+/** The marker on an exercise row whose confirmed sets beat every earlier workout (glossary: personal record). */
+export const prMark = 'PR'
+/** Its accessible name, and the lead of the line in the summary after Done. */
+export const newPr = 'New personal record'
+/** The "PR" mark's name for a screen reader: "New personal record: about 100 kg for one rep". */
+export const prSpoken = (lead: string, weight: string) => `${lead}: about ${weight} for one rep`
+
+// ---------- shared by lazy screens: the disclaimer (sign-in, terms gate, first-run form) and a required field ----------
+// The disclaimer is part of the accepted terms (docs/i18n.md).
+/** The disclaimer line on the sign-in screen and the last onboarding step. */
+export const disclaimer = `${brand.name} gives general training guidance, not medical advice. If you have an injury or a health condition, check with a doctor or physio before you start.`
+/** After a label: the field must be filled in. */
+export const required = '(required)'

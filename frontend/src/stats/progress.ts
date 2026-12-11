@@ -4,6 +4,7 @@
 // or above 6 hours never counts (`durationStats`).
 import * as app from '../i18n/en/app.ts'
 import * as progress from '../i18n/en/progress.ts'
+import * as session from '../i18n/en/session.ts'
 import { plural } from '../i18n/format.ts'
 import type { SessionRow, SetRow } from '../types.ts'
 import { blockWeekCount, daysBetween } from '../utils/dates.ts'
@@ -16,7 +17,7 @@ import { shiftDay, weekStart } from './weeks.ts'
 
 /** "2026-11-09" as "9 Nov". */
 export const shortDay = (day: string): string =>
-  app.dayMonth(Number(day.slice(8, 10)), app.months[Number(day.slice(5, 7)) - 1] ?? '')
+  progress.dayMonth(Number(day.slice(8, 10)), app.months[Number(day.slice(5, 7)) - 1] ?? '')
 
 /** How many weeks the weekly charts show. */
 const WEEKS_SHOWN = 12
@@ -641,10 +642,14 @@ export const heatmapSummary = (days: readonly string[], months = 6): string => {
 }
 
 /** The word for an effort rating, the same five the rating sheet offers. */
-export const effortWord = (effort: number): string => app.effortLabels[effort - 1] ?? String(effort)
+export const effortWord = (effort: number): string =>
+  session.effortLabels[effort - 1] ?? String(effort)
 
 /** "Thu 26 Nov" for a `YYYY-MM-DD` date. */
 export const longDay = (day: string): string =>
   day === ''
     ? ''
-    : app.weekdayDate(app.weekdays[new Date(`${day}T12:00:00Z`).getUTCDay()] ?? '', shortDay(day))
+    : progress.weekdayDate(
+        progress.weekdays[new Date(`${day}T12:00:00Z`).getUTCDay()] ?? '',
+        shortDay(day),
+      )

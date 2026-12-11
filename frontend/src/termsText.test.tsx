@@ -5,10 +5,10 @@
 import { describe, expect, it } from 'vitest'
 import { TERMS_VERSION } from './constants/copy'
 import * as account from './i18n/en/account'
-import * as app from './i18n/en/app'
+import * as session from './i18n/en/session'
 import { DEFAULT_OPERATOR, type Operator } from './operatorFacts'
 
-const DISCLAIMER = app.disclaimer
+const DISCLAIMER = session.disclaimer
 const SCREENING_QUESTION = account.screeningQuestion
 const SCREENING_ADVICE = account.screeningAdvice
 const SCREENING_ACK = account.screeningAck

@@ -156,7 +156,7 @@ export const privacyAskInviter = 'Ask the person who invited you.'
 export const supportSubject = 'Privacy'
 
 // ---------- the terms gate before onboarding (`TermsGate`): the health question and the line a person ticks ----------
-// Part of the accepted terms, with the notice above and `disclaimer` in app.ts.
+// Part of the accepted terms, with the notice above and `disclaimer` in session.ts.
 
 export const termsTitle = 'One thing before you start'
 /** What the gate says the first time it appears for someone who was already using the app and never accepted any version. */

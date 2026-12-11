@@ -19,7 +19,7 @@ People are asked to accept again, on their next visit, when the version of the b
 - [ ] No analytics or advertising. True today. Keep it true or change the text.
 - [ ] YouTube. The no-cookie embed is contacted only after a tap on play (`GuidanceSheet`).
 - [ ] Age. The app is invite-only for adults you know and the notice does not mention age. Add a line if that is wrong.
-- [ ] Medical disclaimer. Same wording as the sign-in and onboarding line (`disclaimer` in `i18n/en/app.ts`) plus the line beside every coach note (`coachDisclaimer`). Have someone who would know read it.
+- [ ] Medical disclaimer. Same wording as the sign-in and onboarding line (`disclaimer` in `i18n/en/session.ts`) plus the line beside every coach note (`coachDisclaimer`). Have someone who would know read it.
 - [ ] Health question. The terms screen asks one yes/no question (`screeningQuestion` in `i18n/en/account.ts`); a "yes" shows `screeningAdvice` and needs the "I understand" tick (`screeningAck`) before Continue. It never blocks. The answer is never stored or sent, and the notice says so; only the accepted version is kept. Have someone who would know read the question too.
 - [ ] Export and delete. Run both on a throwaway account ([runbooks/security.md](runbooks/security.md)), including the export from the installed app on iOS and Android.
 - [ ] Terms gate. People who used the app before the notice see one card once, after any workout in progress ends. Someone who accepted an older version sees "We updated the privacy notice. Please read and continue."

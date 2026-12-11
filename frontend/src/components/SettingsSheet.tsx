@@ -2,6 +2,7 @@ import type { JSX } from 'preact'
 import { useEffect, useState } from 'preact/hooks'
 import { data } from '../data'
 import * as app from '../i18n/en/app'
+import * as session from '../i18n/en/session'
 import { logger } from '../logger'
 import { type AccountMode, SHEET_TITLE_ID } from '../sheets'
 import { Collapsible } from '../ui/Collapsible'
@@ -72,14 +73,14 @@ export const SettingsSheet = ({
         <WeightUnit />
       </div>
       <div class="flex flex-col gap-2">
-        <ListRow label={app.preferences} icon="sliders" onClick={onPreferences} />
-        <ListRow label={app.excluded} icon="slash" onClick={onExcluded} />
+        <ListRow label={session.preferences} icon="sliders" onClick={onPreferences} />
+        <ListRow label={session.excluded} icon="slash" onClick={onExcluded} />
         <ListRow label={app.privacy} icon="lock" onClick={onPrivacy} />
-        {isAdmin && <ListRow label={app.admin} icon="sliders" onClick={onAdmin} />}
-        <ListRow label={app.exportData} icon="plan" onClick={() => onAccount('export')} />
-        <ListRow label={app.importWorkouts} icon="plan" onClick={() => onAccount('import')} />
+        {isAdmin && <ListRow label={session.admin} icon="sliders" onClick={onAdmin} />}
+        <ListRow label={session.exportData} icon="plan" onClick={() => onAccount('export')} />
+        <ListRow label={session.importWorkouts} icon="plan" onClick={() => onAccount('import')} />
         <ListRow
-          label={app.help}
+          label={session.help}
           icon="help"
           expanded={helpOpen}
           controls="glossary"
@@ -87,7 +88,7 @@ export const SettingsSheet = ({
         />
         <Collapsible open={helpOpen} id="glossary">
           <dl class="flex flex-col gap-3 px-1 py-2 text-sm">
-            {app.glossary.map(([term, meaning]) => (
+            {session.glossary.map(([term, meaning]) => (
               <div key={term}>
                 <dt class="font-semibold text-text-primary">{term}</dt>
                 <dd class="text-text-secondary">{meaning}</dd>
@@ -95,15 +96,15 @@ export const SettingsSheet = ({
             ))}
           </dl>
         </Collapsible>
-        <ListRow label={app.signOut} icon="logout" danger onClick={onSignOut} />
+        <ListRow label={session.signOut} icon="logout" danger onClick={onSignOut} />
         <ListRow
-          label={app.deleteAccount}
+          label={session.deleteAccount}
           icon="close"
           danger
           onClick={() => onAccount('delete')}
         />
       </div>
-      <p class="mt-4 text-center text-caption text-text-muted">{app.version(version)}</p>
+      <p class="mt-4 text-center text-caption text-text-muted">{session.version(version)}</p>
     </>
   )
 }

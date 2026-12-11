@@ -1,8 +1,7 @@
-// Every word of the entry: the shell, the shared words and calendar names, sign-in, Today and the workout, the
-// Plan tab and Settings. A lazy chunk may import this file at no cost; its own words live in its group's file.
-// One export per message, read as `import * as app from '../i18n/en/app'`: the bundler turns `app.disclaimer`
-// into a plain local, so no key name reaches the bundle (docs/i18n.md).
-import { brand } from '../../brand.ts'
+// The words the entry itself draws: the shell and status screens, the calendar and unit words the formatters use,
+// Today and the workout, and the Plan tab. A message only lazy screens show lives in their group's file instead.
+// One export per message, read as `import * as app from '../i18n/en/app'`: the bundler turns `app.reload` into a
+// plain local, so no key name reaches the bundle (docs/i18n.md).
 import type { WeekAdjustment } from '../../utils/weekAdjust.ts'
 import { plural } from '../format.ts'
 
@@ -14,10 +13,7 @@ export const retry = 'Retry'
 export const reload = 'Reload'
 export const tryAgain = 'Try again'
 export const checkAgain = 'Check again'
-export const signOut = 'Sign out'
 export const close = 'Close'
-/** After a label: the field must be filled in. */
-export const required = '(required)'
 export const back = 'Back'
 /** The Back button's accessible name; `place` is one of the `place*` words. */
 export const backTo = (place: string) => `Back to ${place}`
@@ -64,25 +60,9 @@ export const notVerifiedMessage = 'Your email address has not been confirmed yet
 export const notVerifiedNext =
   'Open the confirmation email we sent and follow its link, or sign out and sign in with an email code.'
 export const notVerifiedSubject = 'Email not confirmed'
-export const notEnrolledMessage = `This email address isn't on the list for ${brand.name}.`
-export const notEnrolledNext = `${brand.name} is invite-only. Have an invite code? Enter it below. If not, ask the person who invited you to add this address, or sign in with the address they invited.`
-export const notEnrolledSubject = 'Access request'
-export const haveInviteCode = 'Have an invite code?'
 export const removedMessage = 'This account has been deactivated.'
 export const removedNext = 'If you would like to come back, email us and we will take a look.'
 export const removedSubject = 'Account deactivated'
-
-// The profile is saved and the first block is not ready (or generation went wrong).
-export const holdingPostGeneration = "We're building your first block."
-export const holdingWaiting = 'Your answers are saved and your first block is being prepared.'
-export const holdingEscalatedTimeout = 'Your block is taking longer than expected.'
-export const holdingError = 'There was a problem building your block.'
-export const editAnswers = 'Edit my answers'
-export const holdingSubject = 'First block'
-export const holdingEmailUs = 'Email us and we will sort it out.'
-export const holdingUnreachable = "Can't reach the server, trying again."
-export const holdingChecksItself =
-  'This page checks by itself. You can close the app and come back.'
 
 // The block could not be shown.
 export const scheduleErrorSubject = 'Block problem'
@@ -99,19 +79,8 @@ export const tooNewNext =
 
 // ---------- words used on more than one screen, and the calendar and unit words the formatters use ----------
 
-/** The disclaimer line on the sign-in screen and the last onboarding step. */
-export const disclaimer = `${brand.name} gives general training guidance, not medical advice. If you have an injury or a health condition, check with a doctor or physio before you start.`
 /** Beside every note the coach wrote. */
 export const coachDisclaimer = 'General training guidance, not medical advice.'
-/** The marker on an exercise row whose confirmed sets beat every earlier workout (glossary: personal record). */
-export const prMark = 'PR'
-/** Its accessible name, and the lead of the line in the summary after Done. */
-export const newPr = 'New personal record'
-/**
- * What the waiting screen says about how long the first block takes. True with and without the optional
- * first-block run (COACH_FIRST_BLOCK_RUN, docs/coach.md "First block"): the build cannot know which is on.
- */
-export const holdingUsualWait = 'Your first block usually arrives within a day.'
 /** Under the week line on Today and Plan, when this week's sets were adjusted from last week (`utils/weekAdjust.ts`). */
 export const weekAdjust: Record<Exclude<WeekAdjustment, 'none'>, string> = {
   fewer: 'This week: one set fewer on exercises with 3 or more sets. Last week felt hard.',
@@ -149,14 +118,8 @@ export const monthsLong = [
   'November',
   'December',
 ] as const
-/** Sunday first, as `Date.getUTCDay()` counts. */
-export const weekdays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const
 /** "Jun 1". */
 export const monthDay = (month: string, day: number) => `${month} ${day}`
-/** "9 Nov". */
-export const dayMonth = (day: number, month: string) => `${day} ${month}`
-/** "Thu 26 Nov": `date` is a `dayMonth`. */
-export const weekdayDate = (weekday: string, date: string) => `${weekday} ${date}`
 /** "June 2026". */
 export const monthYear = (month: string, year: number) => `${month} ${year}`
 
@@ -173,49 +136,6 @@ export const monthsAgo = (months: number) => `${months} months ago`
 
 /** A weight unit in words, for a screen reader and a chart summary. The symbols (kg, lb) are not translated. */
 export const unitNames = { kg: 'kilograms', lb: 'pounds' }
-
-// ---------- the sign-in screen (`AuthGate`); the disclaimer under it is `disclaimer` above ----------
-
-export const intro =
-  'A training plan built around your goals, equipment and schedule: a new four-week block every month, and your workouts tracked in one place.'
-export const inviteOnly = 'Invite-only. Sign in with the email address you were invited with.'
-export const haveInvite = 'I have an invite code'
-export const inviteLabel = 'Invite code'
-/** The code's shape in the empty field. */
-export const invitePlaceholder = 'xxxx-xxxx-xxxx-xxxx-xxxx-xxxx-xxxx-xxxx'
-export const inviteHint = 'New here? Enter the code you were given, then sign in below.'
-/** Between the Google button and the email form. */
-export const or = 'or'
-export const email = 'Email'
-export const emailMe = 'Email me a code'
-export const sending = 'Sending…'
-export const sentCode = (length: number, email: string) =>
-  `We sent a ${length}-digit code to ${email}.`
-export const code = 'Code'
-export const verify = 'Verify'
-export const checking = 'Checking…'
-export const resendIn = (seconds: number) => `Send a new code in ${seconds} s`
-export const resend = 'Send a new code'
-export const canResend = 'You can ask for a new code.'
-export const newCodeSent = 'A new code is on its way.'
-export const otherEmail = 'Use another email'
-export const acceptNotice = 'By continuing you accept the privacy notice.'
-export const enterCode = (length: number) => `Enter the ${length}-digit code from the email.`
-
-// Errors. Only these sentences are shown: the provider's own message is read to pick one, never displayed.
-export const tooManyCodes = 'Too many tries. Wait a minute, then ask for a new code.'
-export const codeWrong = 'That code is wrong or has expired. Check it, or ask for a new one.'
-export const offline = "Can't reach the server. Check your connection and try again."
-export const codeFailed = 'That code did not work. Check it, or ask for a new one.'
-export const notInvited =
-  'That address is not on the invite list. Use the email you were invited with.'
-export const tooManyEmails = 'Too many emails. Wait a minute, then try again.'
-export const sendFailed = 'Could not send the code. Check the address and try again.'
-export const googleFailed = 'Google sign-in did not work. Try again, or use an email code.'
-export const googleUnavailable = 'Google sign-in is unavailable. Use an email code instead.'
-/** The sign-up hook refused a new account: the address is not on the list and holds no reservation. */
-export const inviteRequired =
-  'This app is invite-only. Enter your invite code above, then sign in again.'
 
 // ---------- Today and the workout in progress ----------
 // The day cards, the exercise rows, the set circles, the rest and timer bars, the end-of-workout sheets and the
@@ -381,24 +301,6 @@ export const staleYesterday = (time: string) => `yesterday ${time}`
 /** The device's own date words, then the time. */
 export const staleOther = (date: string, time: string) => `${date} ${time}`
 
-/** The effort sheet after Done. */
-export const effortLogged = 'Workout logged'
-/** " · 45 min", after the lead. */
-export const effortMinutes = (n: number) => ` · ${n} min`
-/** " · 4/5 exercises". */
-export const effortCount = (done: number, total: number) =>
-  plural(total, {
-    one: ` · ${done}/${total} exercise`,
-    other: ` · ${done}/${total} exercises`,
-  })
-/** "New personal record: Squat, Bench". */
-export const effortRecords = (lead: string, names: string) => `${lead}: ${names}`
-export const effortTitle = 'How was that workout?'
-export const effortHelp =
-  'Effort is how hard the workout felt: 1 is easy, 5 is as hard as you can go.'
-/** The five ratings, easiest first. */
-export const effortLabels = ['Easy', 'Light', 'Moderate', 'Hard', 'Max'] as const
-
 /** The save of a finished workout (`useActiveWorkout`); its retry is `app.retry`. */
 export const saveWithoutSets = 'Save without sets'
 export const saveFailed = 'Failed to save the workout — it is still here'
@@ -415,9 +317,6 @@ export const swapUndoFailed = "Couldn't undo the swap. Nothing changed."
 
 /** The "How to" slot while its chunk loads or cannot load. */
 export const howToOffline = 'The how-to needs a connection the first time you open it.'
-
-/** The "PR" mark's name for a screen reader: "New personal record: about 100 kg for one rep". */
-export const prSpoken = (lead: string, weight: string) => `${lead}: about ${weight} for one rep`
 
 // ---------- the Plan tab, the shell around the tabs (`PlanView`) and the Progress tab's frame ----------
 
@@ -487,29 +386,3 @@ export const footer = (workouts: number, weeks: number) =>
 // ---------- the Progress tab's frame ----------
 export const progressOffline = 'Progress needs a connection the first time.'
 export const historyFailed = "Couldn't load your history."
-
-// ---------- the Settings sheet: its rows, the glossary and the version line ----------
-// Loading, Privacy and Sign out are the shell's, above.
-
-export const preferences = 'Preferences'
-export const excluded = 'Excluded exercises'
-export const admin = 'Admin'
-export const exportData = 'Export my data'
-export const importWorkouts = 'Import workouts'
-export const help = 'Help and glossary'
-export const deleteAccount = 'Delete my account'
-export const version = (version: string) => `Version ${version}`
-
-/** One term per concept, the same words the screens use (docs/ux/glossary.md). Data: drawn as a list. */
-export const glossary: [term: string, meaning: string][] = [
-  [
-    'Block',
-    'Your workouts for a few weeks, ending in a lighter week. A new block is made when it ends.',
-  ],
-  ['Workout', 'One training day of the block: a list of exercises you do in one visit.'],
-  ['Exercise', 'One movement in a workout, such as a squat or a row.'],
-  ['Set', 'A group of repetitions done without a break.'],
-  ['Sets × reps', '"3 × 8" means 3 sets of 8 repetitions each.'],
-  ['Effort', 'How hard a workout felt, from 1 (easy) to 5 (max). It shapes your next block.'],
-  ['Rest', 'The pause between sets. The timer starts when you complete an exercise.'],
-]

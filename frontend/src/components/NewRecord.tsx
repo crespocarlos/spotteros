@@ -5,7 +5,7 @@ import type { JSX } from 'preact'
 import { useEffect, useState } from 'preact/hooks'
 import { useSetsRow } from '../hooks/useSetsRow'
 import { useWeightUnit } from '../hooks/useWeightUnit'
-import * as app from '../i18n/en/app'
+import * as session from '../i18n/en/session'
 import { recordsApi } from '../recordsApi'
 import { confirmedSets, newRecord } from '../stats/records'
 import { recordsStore } from '../utils/recordsStore'
@@ -44,11 +44,11 @@ export const PrMark = ({ storageKey, rowKey, exerciseKey }: PrMarkProps): JSX.El
   return (
     <span
       role="img"
-      aria-label={app.prSpoken(app.newPr, formatWeight(value, unit))}
+      aria-label={session.prSpoken(session.newPr, formatWeight(value, unit))}
       data-pr
       class="whitespace-nowrap font-semibold text-success-soft"
     >
-      ★ {app.prMark}
+      ★ {session.prMark}
     </span>
   )
 }

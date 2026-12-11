@@ -195,7 +195,9 @@ export const ExerciseOptionsSheet = ({
     if (!res.ok) {
       if (!onFailure(res.error))
         setMessage(
-          res.error.kind === 'offline' ? session.offline : session.exerciseOptionsSaveFailed,
+          res.error.kind === 'offline'
+            ? session.exerciseOptionsOffline
+            : session.exerciseOptionsSaveFailed,
         )
       return null
     }
@@ -562,7 +564,9 @@ export const ExcludedExercises = ({
     }
     if (!res.ok && onFailure(res.error)) return
     setMessage(
-      !res.ok && res.error.kind === 'offline' ? session.offline : session.excludedRestoreFailed,
+      !res.ok && res.error.kind === 'offline'
+        ? session.exerciseOptionsOffline
+        : session.excludedRestoreFailed,
     )
   }
 

@@ -4,7 +4,7 @@ import { accountApi } from '../accountApi'
 import { TERMS_VERSION } from '../constants/copy'
 import type { DataFailure } from '../data'
 import * as account from '../i18n/en/account'
-import * as app from '../i18n/en/app'
+import * as session from '../i18n/en/session'
 import { StatusScreen } from '../ui/StatusScreen'
 import { HealthScreening, type ScreeningAnswer } from './HealthScreening'
 
@@ -79,7 +79,7 @@ export const TermsGate = ({
           {updated ? account.returningIntro : account.addedIntro}
         </p>
       )}
-      <p class="text-sm">{app.disclaimer}</p>
+      <p class="text-sm">{session.disclaimer}</p>
       <HealthScreening
         answer={answer}
         acknowledged={acknowledged}

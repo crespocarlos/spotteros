@@ -1,5 +1,5 @@
 // The version of the terms a person accepts. The words themselves live in `i18n/en/` (`account.ts` for the
-// notice and the gate, `app.ts` for the disclaimer).
+// notice and the gate, `session.ts` for the disclaimer).
 
 /**
  * The version of the template's own notice text and disclaimer. Change it when the text changes in a way

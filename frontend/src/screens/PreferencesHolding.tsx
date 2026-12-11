@@ -1,6 +1,8 @@
 import type { JSX } from 'preact'
 import { useBackoffPoll } from '../hooks/useBackoffPoll'
 import * as app from '../i18n/en/app'
+import * as onboarding from '../i18n/en/onboarding'
+import * as session from '../i18n/en/session'
 import type { EnrollmentState } from '../types'
 import { StatusScreen } from '../ui/StatusScreen'
 
@@ -30,27 +32,27 @@ export const PreferencesHolding = ({
   useBackoffPoll(onPoll, !isError)
   const msg =
     sub === 'post_generation'
-      ? app.holdingPostGeneration
+      ? onboarding.holdingPostGeneration
       : sub === 'waiting'
-        ? app.holdingWaiting
+        ? onboarding.holdingWaiting
         : sub === 'escalated_timeout'
-          ? app.holdingEscalatedTimeout
-          : app.holdingError
+          ? onboarding.holdingEscalatedTimeout
+          : onboarding.holdingError
   return (
     <StatusScreen
       title={msg}
       action={{ label: app.checkAgain, onClick: onCheckAgain }}
       secondary={[
-        { label: app.editAnswers, onClick: onEditAnswers },
-        { label: app.signOut, onClick: onLogout },
+        { label: onboarding.editAnswers, onClick: onEditAnswers },
+        { label: session.signOut, onClick: onLogout },
       ]}
-      support={app.holdingSubject}
+      support={onboarding.holdingSubject}
     >
-      <p class="text-sm">{isError ? app.holdingEmailUs : app.holdingUsualWait}</p>
+      <p class="text-sm">{isError ? onboarding.holdingEmailUs : onboarding.holdingUsualWait}</p>
       <p role="status" class="text-sm text-warning-soft">
-        {unreachable ? app.holdingUnreachable : ''}
+        {unreachable ? onboarding.holdingUnreachable : ''}
       </p>
-      {!isError && <p class="text-sm">{app.holdingChecksItself}</p>}
+      {!isError && <p class="text-sm">{onboarding.holdingChecksItself}</p>}
     </StatusScreen>
   )
 }
