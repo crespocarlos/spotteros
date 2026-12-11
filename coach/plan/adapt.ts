@@ -139,10 +139,11 @@ export function blockReasons(skeleton: Skeleton): { code: string; text: string }
   const last = lighter[lighter.length - 1];
   if (last) {
     const weeks = lighter.map((w) => w.week);
-    const sets = Math.round(last.setsMultiplier * 5);
+    // The app lists the week's sets already scaled (`frontend/src/utils/weekPlan.ts`), so the line says what to expect, not a ratio to apply.
+    const subject = weeks.length === 1 ? `Week ${weeks[0]} lists` : `Weeks ${weeks.slice(0, -1).join(', ')} and ${last.week} list`;
     out.push({
       code: 'deload_week',
-      text: `${weeks.length === 1 ? `Week ${weeks[0]}` : `Weeks ${weeks.slice(0, -1).join(', ')} and ${last.week}`}: do about ${sets} of every 5 sets${last.loadMultiplier < 1 ? ', a little lighter' : ''}.`,
+      text: `${subject} fewer sets${last.loadMultiplier < 1 ? '; use a little less weight' : ''}.`,
     });
   }
   return out;

@@ -80,6 +80,14 @@ export interface Day {
   exercises: Exercise[]
 }
 
+/** One week of the block: build or deload, and its sets and load against week 1. */
+export interface WeekPlanEntry {
+  week: number
+  kind: 'build' | 'deload'
+  sets_multiplier: number
+  load_multiplier: number
+}
+
 /** Why the coach changed this block after the last one, in plain words. */
 interface Adaptation {
   code: string
@@ -97,6 +105,8 @@ export interface Schedule {
   adaptations?: Adaptation[]
   /** The 1-based weeks of the block that are lighter (the last week; the one before it too after an early deload). */
   deload_weeks?: number[]
+  /** What each week asks against week 1 (written by the coach since the week plan; applied on read by `utils/weekPlan.ts`). */
+  week_plan?: WeekPlanEntry[]
   /**
    * The shape version (`lib/schedule/version.ts`). Absent: version 0, a block saved before versioning, whose
    * optional fields are detected one by one. `parseSchedule` refuses a version newer than the app knows.

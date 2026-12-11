@@ -36,7 +36,8 @@ const readNames = (file: string): string[] =>
 // precached nor listed there fails the budget check.
 const LAZY_CHUNK_NAMES = readNames('./lazy-chunks.json')
 // The lazy chunks a workout or its error path needs with no connection, on a device that may never have
-// opened them online: the set editor, the how-to and the crash screen. They stay out of the entry but are
+// opened them online: the set editor, the how-to and the crash screen; and Plan's coach card, which the
+// entry used to draw offline. They stay out of the entry but are
 // precached; `scripts/check-budget.ts` fails the build when one of them is missing from the precache.
 const OFFLINE_CHUNK_NAMES = readNames('./offline-chunks.json')
 // The rest: not precached, cached when first used.

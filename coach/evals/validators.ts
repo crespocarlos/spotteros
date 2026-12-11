@@ -329,7 +329,7 @@ export const VALIDATORS: readonly Validator[] = [
   },
   {
     id: 'deload',
-    title: 'Deload week marked, in the week plan and said in words (data only: the app does not show the week plan yet)',
+    title: 'Deload week marked, in the week plan (the app scales its sets) and said in words',
     independence: 'independent',
     check({ schedule, skeleton }) {
       const failures: string[] = [];

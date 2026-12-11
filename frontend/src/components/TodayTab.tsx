@@ -9,6 +9,8 @@ import { blockLabel } from '../utils/blockLabel'
 import { isNewBlock, markBlockSeen, takeSwipeHint } from '../utils/blockSeen'
 import { localToday } from '../utils/dates'
 import { withTransition } from '../utils/motion'
+import { blockWeek } from '../utils/weekPlan'
+import { BlockWeekLine } from './BlockWeekLine'
 import { DayCard, WORKOUT_CARD_TRANSITION_NAME } from './DayCard'
 import { WhatChangedCard } from './WhatChangedCard'
 
@@ -116,11 +118,17 @@ export const TodayTab = (p: TodayTabProps): JSX.Element => {
   const order = first >= 0 ? [first, ...rest] : rest
   const waiting = p.activeDay === null && !known
   const startHint = !p.planConfirmed ? 'Updating your block…' : 'Loading your history…'
+  const week = blockWeek(p.schedule, localToday())
 
   return (
     <>
       {!p.readOnly && <NewBlockBanner title={p.schedule.title} onSeePlan={p.onSeePlan} />}
       <WhatChangedCard schedule={p.schedule} readOnly={p.readOnly} />
+      {week && (
+        <Card class="flex flex-col gap-0.5 px-4 py-3">
+          <BlockWeekLine week={week} />
+        </Card>
+      )}
       {waiting && <HeroSkeleton />}
       {order.map((idx) => {
         const day = p.schedule.days[idx]

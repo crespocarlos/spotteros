@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/preact'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Schedule, SessionRow } from '../types'
+import { DELOAD_LINE } from './BlockWeekLine'
 import { TodayTab } from './TodayTab'
 
 const schedule: Schedule = {
@@ -293,5 +294,18 @@ describe('the new block banner', () => {
   it('writes nothing while the saved plan is still unconfirmed', () => {
     render(view({ readOnly: true }))
     expect(localStorage.getItem('spotter_blocks_seen')).toBeNull()
+  })
+})
+
+describe('the week of the block', () => {
+  it('says which week it is, and marks the deload week as lighter on purpose', () => {
+    const { unmount } = render(view())
+    expect(screen.getByText('Week 3 of 4')).toBeTruthy()
+    expect(screen.queryByText(DELOAD_LINE)).toBeNull()
+    unmount()
+    vi.setSystemTime(new Date(2026, 5, 23, 12))
+    render(view())
+    expect(screen.getByText('Week 4 of 4')).toBeTruthy()
+    expect(screen.getByText(DELOAD_LINE)).toBeTruthy()
   })
 })
