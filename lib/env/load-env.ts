@@ -9,7 +9,7 @@
  *   two it holds now would be wrong one time in two.
  * - A variable that is already set (even to an empty string) is never overridden, so Netlify, CI and
  *   an explicit `VAR=x node ...` always win over the file.
- * - No file is fine: production builds and CI have none.
+ * - No `.env.local` is fine: production builds and CI have none. With `--prod`, a missing `.env.production` is an error.
  * - SPOTTER_NO_DOTENV=1 skips every file. The CLI tests set it so a developer's real file cannot fill in a
  *   variable a test removed on purpose.
  * - The name of the file loaded goes to stderr, never a value.
@@ -41,7 +41,11 @@ function loadLocalEnv({ argv = process.argv, dir = ROOT, log = (line) => console
   }
   const name = prod ? '.env.production' : '.env.local';
   const file = join(dir, name);
-  if (!existsSync(file)) return null;
+  if (!existsSync(file)) {
+    // Asked for production by name: running on whatever the shell holds instead would be a silent guess.
+    if (prod) throw new Error(`--prod reads .env.production, and there is none in ${dir}. Create it from .env.example, or drop --prod`);
+    return null;
+  }
   process.loadEnvFile(file);
   log(`env: loaded ${name}`);
   return name;

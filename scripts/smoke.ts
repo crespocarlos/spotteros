@@ -16,7 +16,7 @@
  *      asymmetric key; an empty list means the project still uses the legacy secret and the API checks differ).
  *
  * It reads (a GET and a POST that must be refused) and writes nothing. It refuses to run without both variables
- * and never loads the repo `.env` (that file is production's: name the project on purpose). It never prints the
+ * and never loads an env file (`.env.local` or `.env.production`: name the project on purpose). It never prints the
  * key. `runSmoke` takes an injectable `fetch`, which is how the tests run it without a network.
  * Docs: docs/runbooks/smoke.md.
  */
@@ -163,7 +163,7 @@ export async function runSmoke({
 async function main(): Promise<void> {
   const { VITE_SUPABASE_URL: url, VITE_SUPABASE_ANON_KEY: anonKey } = process.env;
   if (!url || !anonKey) {
-    console.error('smoke needs VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in the environment (it does not read the repo .env).');
+    console.error('smoke needs VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in the environment (it reads no env file).');
     process.exit(2);
   }
   let base: string;

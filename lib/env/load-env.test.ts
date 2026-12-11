@@ -53,6 +53,12 @@ test('--prod reads .env.production instead, and is removed from the arguments th
   assert.ok(lines[0]?.includes('.env.production') && !lines[0].includes('LOAD_ENV_WHICH'), 'one line naming the file, never a variable');
 });
 
+test('--prod without a .env.production stops the command instead of running on the shell alone', (t) => {
+  isolateEnv(t);
+  assert.throws(() => loadLocalEnv({ argv: ['--prod'], dir: withFiles({ '.env.local': 'LOAD_ENV_UNUSED=1\n' }), ...quiet }), /\.env\.production/);
+  assert.equal(process.env.LOAD_ENV_UNUSED, undefined);
+});
+
 test('a plain .env stops the command before any file is read', (t) => {
   isolateEnv(t);
   delete process.env.LOAD_ENV_OLD_FILE;

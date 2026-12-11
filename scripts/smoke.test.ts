@@ -170,7 +170,7 @@ test('the project address must be https (or localhost) and loses any path', () =
   assert.throws(() => projectUrl('not a url'), /not a URL/);
 });
 
-test('the CLI refuses to run without both variables, and without reading the repo .env', async () => {
+test('the CLI refuses to run without both variables, and without reading an env file', async () => {
   const run = (env: Record<string, string>) =>
     new Promise<{ status: number | null; stderr: string; stdout: string }>((resolve) => {
       const child = spawn(process.execPath, [join(ROOT, 'scripts', 'smoke.ts')], { env: { PATH: process.env.PATH ?? '', ...env } });

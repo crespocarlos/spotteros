@@ -53,19 +53,28 @@ export interface PoolLike {
   end(): Promise<void>;
 }
 
-const LOCAL_HOST = /@(localhost|127\.0\.0\.1|\[::1\])([:/]|$)/;
+const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '::1', '[::1]']);
 
-/** Whether a connection URL names this machine (the same test that turns TLS off). */
-const isLocalUrl = (connectionString: string): boolean => LOCAL_HOST.test(connectionString);
+/**
+ * The host a connection URL reaches, as `pg` reads it: a `host` query parameter wins over the authority. Null when the
+ * URL does not parse.
+ */
+function connectionHost(url: string): { host: string; port: string; path: string } | null {
+  try {
+    const u = new URL(url);
+    return { host: u.searchParams.get('host') ?? u.hostname, port: u.port, path: u.pathname };
+  } catch {
+    return null;
+  }
+}
+
+/** Whether a connection URL reaches this machine (the same test that turns TLS off). An unparseable URL is not local. */
+const isLocalUrl = (connectionString: string): boolean => LOCAL_HOSTS.has(connectionHost(connectionString)?.host ?? '');
 
 /** The host and database of a connection URL, never the user or the password. */
 function dbHost(url: string): string {
-  try {
-    const u = new URL(url);
-    return `${u.hostname}${u.port ? `:${u.port}` : ''}${u.pathname}`;
-  } catch {
-    return '(unparseable DATABASE_URL)';
-  }
+  const c = connectionHost(url);
+  return c ? `${c.host}${c.port ? `:${c.port}` : ''}${c.path}` : '(unparseable DATABASE_URL)';
 }
 
 let warnedUnverified = false;

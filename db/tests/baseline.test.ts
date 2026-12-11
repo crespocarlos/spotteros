@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { BASELINE, nextMigrationNumber, REPLACED_BY_BASELINE } from '../baseline.ts';
-import { DEFAULT_DIR, migrate } from '../migrate.ts';
+import { DEFAULT_DIR, migrate, runMigrations } from '../migrate.ts';
 import type { ScratchDb } from '../testing/scratch.ts';
 import { makeScratchDb } from '../testing/scratch.ts';
 
@@ -53,6 +53,35 @@ test('a database with every replaced migration gets the baseline row only, then 
       lines.filter((l) => /without running it/.test(l)),
       [`  record ${BASELINE} without running it: this database already has the ${REPLACED_BY_BASELINE.length} migrations it replaces`],
     );
+  } finally {
+    await db.close();
+  }
+});
+
+test('the command plans the baseline of such a database as recorded only, and still writes the row only with --yes', async () => {
+  const db = await databaseWith(REPLACED_BY_BASELINE, { schema: true });
+  const dir = baselineDir();
+  const remote = 'postgres://u:p@db.example.com:5432/postgres';
+  try {
+    const lines: string[] = [];
+    assert.equal(await runMigrations(db, { url: remote, yes: false, dir, log: (m) => lines.push(m) }), 1);
+    assert.ok(lines.some((l) => l.includes(`record ${BASELINE}`) && l.includes('not run')));
+    assert.deepEqual(await recorded(db), [...REPLACED_BY_BASELINE].sort());
+    assert.equal(await runMigrations(db, { url: remote, yes: true, dir }), 0);
+    assert.deepEqual(await recorded(db), [BASELINE, ...REPLACED_BY_BASELINE, LATER].sort());
+  } finally {
+    await db.close();
+  }
+});
+
+test('the command refuses part of the replaced history at the plan, even with --yes, and names the catch-up', async () => {
+  const behind = REPLACED_BY_BASELINE.slice(0, 16);
+  const db = await databaseWith(behind);
+  try {
+    const lines: string[] = [];
+    assert.equal(await runMigrations(db, { url: 'postgres://u:p@db.example.com:5432/postgres', yes: true, dir: baselineDir(), log: (m) => lines.push(m) }), 1);
+    assert.ok(lines.some((l) => /missing: 017_delete_revokes_invite\.sql, 018_terms_version_digest\.sql\. Nothing was applied/.test(l) && l.includes('--prod --yes')));
+    assert.deepEqual(await recorded(db), [...behind]);
   } finally {
     await db.close();
   }

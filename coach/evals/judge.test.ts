@@ -265,7 +265,7 @@ test('the offline run reads no key, does not load the SDK client and never asks 
   const run = readFileSync(RUN, 'utf8');
   assert.ok(!/from '@anthropic-ai\/sdk'/.test(run), 'run.ts does not import the SDK');
   assert.match(run, /await import\('\.\/judge\.ts'\)/, 'the judge module is loaded only when --judge is given');
-  assert.ok(!/loadLocalEnv|dotenv/.test(run + readFileSync(fileURLToPath(new URL('./judge.ts', import.meta.url)), 'utf8')), 'the repo .env is never read');
+  assert.ok(!/loadLocalEnv|dotenv/.test(run + readFileSync(fileURLToPath(new URL('./judge.ts', import.meta.url)), 'utf8')), 'no env file is ever read');
 });
 
 test('--prompt-a before is the old system prompt with the old user message; current is the new pair; a file replaces only the system prompt', () => {

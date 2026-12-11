@@ -62,13 +62,13 @@ export interface Gate {
 
 /**
  * Whether a run that spends money may start (the judge, `--record`): `--yes-spend` and a key set in the shell, and
- * never under CI or a test runner. The repo `.env` is not read by this module.
+ * never under CI or a test runner. This module reads no env file (`.env.local`, `.env.production`).
  */
 export function spendGate(yesSpend: boolean, env: Record<string, string | undefined>): Gate {
   if (env.CI || env.GITHUB_ACTIONS) return { ok: false, reason: 'this run spends money and never runs in CI' };
   if (env.NODE_TEST_CONTEXT) return { ok: false, reason: 'a run that spends money never runs inside a test' };
   if (!yesSpend) return { ok: false, reason: 'this run spends money: add --yes-spend after reading the estimate (run without it to see the estimate only)' };
-  if (!env.COACH_API_KEY?.trim()) return { ok: false, reason: 'COACH_API_KEY must be set in the shell for this command (the repo .env is not read)' };
+  if (!env.COACH_API_KEY?.trim()) return { ok: false, reason: 'COACH_API_KEY must be set in the shell for this command (no env file is read)' };
   return { ok: true, reason: '' };
 }
 

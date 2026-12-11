@@ -76,7 +76,7 @@ No run has called the live model, so these are design claims:
 
 The report also cannot tell whether briefs read well in the app or whether people train better on these blocks. Those need people.
 
-Run the live commands from a shell where you set `COACH_API_KEY` yourself (the eval never reads `.env`). Without `--yes-spend` a command prints its estimate and stops.
+Run the live commands from a shell where you set `COACH_API_KEY` yourself (the eval never reads `.env.local` or `.env.production`). Without `--yes-spend` a command prints its estimate and stops.
 
 ```bash
 npm run coach:eval -- --judge                                      # estimate only

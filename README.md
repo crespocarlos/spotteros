@@ -27,7 +27,7 @@ npm run dev                    # http://localhost:5173
 
 The app needs a Supabase project ([docs/runbooks/supabase-cutover.md](docs/runbooks/supabase-cutover.md)) and, for plans, `COACH_API_KEY`.
 
-**The command-line tools read `.env.local` by default, and your production values only with `--prod`.** Keep a local or development database in `.env.local` and production in `.env.production`; `npm run migrate`, `coach:run` and the admin scripts reach production only when you type `--prod`, and `migrate` also asks for `--yes` before it writes to a database that is not on your machine. A plain `.env` stops every command until you rename it. `SPOTTER_NO_DOTENV=1` makes every command ignore the files.
+**The command-line tools read `.env.local` by default, and your production values only with `--prod`.** Keep a local or development database in `.env.local` and production in `.env.production`; `npm run migrate`, `coach:run` and the admin scripts reach production only when you type `--prod`, and `migrate` also asks for `--yes` before it writes to a database that is not on your machine. A variable already set in your shell wins over both files, so read the host each tool prints before you confirm. A plain `.env` stops every command until you rename it. `SPOTTER_NO_DOTENV=1` makes every command ignore the files.
 
 ## Documentation
 
