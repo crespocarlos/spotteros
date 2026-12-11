@@ -1,10 +1,49 @@
+import { registerSW } from 'virtual:pwa-register'
 import { render } from 'preact'
 import { App } from './App'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import './index.css'
 import { logger, setErrorReporter } from './logger'
 import { setDayZone } from './stats/localDay'
+import { createUpdater, updateGate } from './updateGate'
+import { reloadApp } from './utils/reloadApp'
 import { migrateStorageKeys, rememberedZone } from './utils/userData'
+
+// A new deploy's service worker waits. Taking over, and then the reload once it controls this page (also when
+// another open page made it take over), both go through the gate: only with no workout, no open sheet and the
+// page off screen, unless the person pressed Reload (updateGate.ts). `workbox-window` is its own lazy chunk,
+// loaded after the page has loaded.
+let registration: ServiceWorkerRegistration | undefined
+const sw = navigator.serviceWorker as ServiceWorkerContainer | undefined
+const hadController = Boolean(sw?.controller)
+const takeOver = createUpdater({
+  gate: updateGate,
+  updateSW: () => void updateSW(true),
+  hasWaiting: () => Boolean(registration?.waiting),
+  onControllerChange: (handler) => sw?.addEventListener('controllerchange', handler),
+  wasControlled: sw
+    ? sw
+        .getRegistration()
+        .then((r) => hadController || Boolean(r?.active))
+        .catch((error) => {
+          logger.warn('sw', error)
+          return hadController
+        })
+    : Promise.resolve(false),
+  reload: () => location.reload(),
+})
+const updateSW = registerSW({
+  onNeedRefresh: () => updateGate.waiting(takeOver),
+  // The controllerchange handler above reloads, through the gate; without this the plugin would reload at once.
+  onNeedReload: () => {},
+  onRegisteredSW: (_url, r) => {
+    registration = r
+  },
+  onRegisterError: (error) => logger.warn('sw', error),
+})
+const reportHidden = (): void => updateGate.setHidden(document.visibilityState === 'hidden')
+reportHidden()
+document.addEventListener('visibilitychange', reportHidden)
 
 // Errors leave the page through one lazy chunk: it sends nothing while signed out and never throws.
 setErrorReporter((scope, error) => {
@@ -24,8 +63,12 @@ try {
   logger.warn('zone', error)
 }
 
-// A stale chunk after a deploy: reload once per session (the guard keeps a missing file from looping).
+// A stale chunk after a deploy: reload once per session (the guard keeps a missing file from looping), into the
+// waiting version when there is one, since the old version's chunk is gone from the server. This reload is
+// automatic, so only when the app is known idle with no sheet open (not during a workout, sign-in or a form):
+// otherwise lazyComponent's fallback offers Reload.
 window.addEventListener('vite:preloadError', () => {
+  if (updateGate.busy()) return
   try {
     if (sessionStorage.getItem('preload-reloaded')) return
     sessionStorage.setItem('preload-reloaded', '1')
@@ -33,7 +76,7 @@ window.addEventListener('vite:preloadError', () => {
     logger.warn('preload', error)
     return
   }
-  location.reload()
+  reloadApp()
 })
 
 render(

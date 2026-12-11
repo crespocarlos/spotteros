@@ -2,6 +2,7 @@ import type { JSX } from 'preact'
 import { useState } from 'preact/hooks'
 import { signOut } from '../auth'
 import { StatusScreen } from '../ui/StatusScreen'
+import { reloadApp } from '../utils/reloadApp'
 import { supportAddress } from '../utils/support'
 
 /**
@@ -29,7 +30,7 @@ export const Crash = (): JSX.Element => {
   return (
     <StatusScreen
       title="Something went wrong."
-      action={{ label: 'Reload', onClick: () => location.reload() }}
+      action={{ label: 'Reload', onClick: reloadApp }}
       secondary={[
         confirming
           ? {

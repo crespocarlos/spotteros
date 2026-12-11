@@ -19,5 +19,6 @@
   "ExerciseOptionsSheet",
   "Crash",
   "clientOps",
-  "PlanOverdueBody"
+  "PlanOverdueBody",
+  "workbox-window"
 ]

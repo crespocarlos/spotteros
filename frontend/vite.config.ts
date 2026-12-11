@@ -11,24 +11,34 @@ import { launchWarnings } from './build-warnings'
 import { applyTheme, tokenOverrides } from './theme-config'
 
 // Vendor chunks: the framework and the Supabase auth and data clients. A named chunk keeps them
-// cacheable across app releases.
+// cacheable across app releases. `workbox-window` (the service worker registration loads it with a
+// dynamic import) gets a stable name so `lazy-chunks.json` can list it.
 const vendorChunk = (id: string): string | undefined => {
   if (!id.includes('node_modules')) return undefined
   if (/node_modules\/(preact|@preact)\//.test(id)) return 'preact'
   if (/node_modules\/@supabase\//.test(id)) return 'supabase'
+  if (/node_modules\/workbox-window\//.test(id)) return 'workbox-window'
   return undefined
 }
 
-// The chunks loaded on demand (the first-run form, the Progress tab with its calendar and hand-built
-// SVG charts, the sets panel, the exercise-id map old blocks need): not precached, cached when first
-// used. `Select` is the one small component the first-run form and Progress share. Progress is ONE
-// chunk on purpose: a second lazy import inside it would split the code they share into a chunk
-// named after one of its modules, which would be precached by accident.
+const readNames = (file: string): string[] =>
+  JSON.parse(readFileSync(new URL(file, import.meta.url), 'utf8'))
+
+// The chunks loaded on demand, kept out of the entry (the first-run form, the Progress tab with its
+// calendar and hand-built SVG charts, the sets panel, the exercise-id map old blocks need). `Select` is
+// the one small component the first-run form and Progress share. Progress is ONE chunk on purpose: a
+// second lazy import inside it would split the code they share into a chunk named after one of its
+// modules, which would be precached by accident.
 // The list is `lazy-chunks.json`, which `scripts/check-budget.ts` reads too: a built chunk that is neither
 // precached nor listed there fails the budget check.
-const LAZY_CHUNK_NAMES: string[] = JSON.parse(
-  readFileSync(new URL('./lazy-chunks.json', import.meta.url), 'utf8'),
-)
+const LAZY_CHUNK_NAMES = readNames('./lazy-chunks.json')
+// The lazy chunks a workout or its error path needs with no connection, on a device that may never have
+// opened them online: the set editor, the how-to and the crash screen. They stay out of the entry but are
+// precached; `scripts/check-budget.ts` fails the build when one of them is missing from the precache.
+const OFFLINE_CHUNK_NAMES = readNames('./offline-chunks.json')
+// The rest: not precached, cached when first used.
+const ON_DEMAND_CHUNK_NAMES = LAZY_CHUNK_NAMES.filter((name) => !OFFLINE_CHUNK_NAMES.includes(name))
+const escapeRegExp = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
 // The deployment's config, checked as a whole (`instance/spotter.config.json`, else the example beside it;
 // instance/README.md): the brand, the theme with its contrast rules and the operator facts. `npm run doctor` runs
@@ -155,7 +165,12 @@ export default defineConfig({
     tailwindcss(),
     preact(),
     VitePWA({
-      registerType: 'autoUpdate',
+      // A new deploy's worker installs and waits instead of taking over at once: src/main.tsx registers it
+      // (`virtual:pwa-register`, so no registerSW.js is injected) and src/updateGate.ts lets it take over, with a
+      // reload, only when no workout is running, no sheet or form is open and the page is off screen. Until then
+      // the running page keeps its own version's precache (docs/toolchain.md, "Updates").
+      registerType: 'prompt',
+      injectRegister: false,
       // Precached besides the code: the favicon only. The home-screen icons (the 192 px icon, the 180 px
       // apple-touch icon and the larger manifest icons) are read by the OS at install time, so they stay out of
       // the precache (about 95 KiB of the 400 KiB budget, see docs/toolchain.md and scripts/check-budget.ts); they
@@ -240,21 +255,29 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html}'],
-        // Only the shell (the entry, the vendor chunks, the CSS) and what Today needs are precached,
-        // so the app opens and shows the saved block offline. Every lazy chunk (a route or a sheet
-        // that is not the first screen) stays out and is cached when it is first used, below. When a
-        // lazy chunk is added, it is named in `LAZY_CHUNK_NAMES`; scripts/check-budget.ts fails the
-        // build if the shell or the entry's own files stop being precached (docs/toolchain.md).
-        globIgnores: LAZY_CHUNK_NAMES.map((name) => `assets/${name}-*.js`),
+        // Precached: the shell (the entry, the vendor chunks, the CSS) and what Today needs, so the app
+        // opens and shows the saved block offline, plus the workout's lazy chunks (`OFFLINE_CHUNK_NAMES`),
+        // so a workout started offline can log sets, open the how-to and show the crash screen. Every
+        // other lazy chunk (a route or a sheet that is not the first screen) stays out and is cached when
+        // it is first used, below. When a lazy chunk is added, it is named in `lazy-chunks.json`, and in
+        // `offline-chunks.json` too if a workout needs it; scripts/check-budget.ts fails the build if the
+        // shell or a listed offline chunk stops being precached (docs/toolchain.md).
+        globIgnores: ON_DEMAND_CHUNK_NAMES.map((name) => `assets/${name}-*.js`),
+        // First load: the page that installed the worker is controlled at once, so the lazy chunks it
+        // opens before any reload are cached too. On a later deploy this changes nothing: the new worker
+        // only activates when updateGate.ts says so.
+        clientsClaim: true,
         // Lazy chunks have content-hashed names, so a cached one never goes stale: cache on first use.
         // This is code only; nothing from Supabase is cached (see below).
         runtimeCaching: [
           {
-            urlPattern: new RegExp(`/assets/(?:${LAZY_CHUNK_NAMES.join('|')})-[^/]+\\.js$`),
+            urlPattern: new RegExp(
+              `/assets/(?:${ON_DEMAND_CHUNK_NAMES.map(escapeRegExp).join('|')})-[^/]+\\.js$`,
+            ),
             handler: 'CacheFirst',
             options: {
               cacheName: 'lazy-chunks',
-              expiration: { maxEntries: LAZY_CHUNK_NAMES.length },
+              expiration: { maxEntries: ON_DEMAND_CHUNK_NAMES.length },
             },
           },
         ],

@@ -1,0 +1,29 @@
+{
+  // The local Supabase of the real-backend e2e test (docs/e2e.md "Against a local Supabase"), started with
+  // `supabase start --workdir e2e/local-supabase`. Every key not set here keeps the CLI's local default. The
+  // schema is not managed here: the repo's own runner applies db/migrations (`npm run migrate`) after the start.
+  "project_id": "spotteros-e2e",
+  "auth": {
+    // The origin playwright.local-supabase.config.ts serves the build on.
+    "site_url": "http://127.0.0.1:4174",
+    "rate_limit": {
+      // Room for the warm-up emails of e2e/local-supabase/global-setup.ts and a few local reruns within the hour.
+      "email_sent": 100
+    },
+    "email": {
+      // As production (docs/runbooks/supabase-cutover.md): "Confirm email" on, and the email carries a code.
+      "enable_confirmations": true,
+      "otp_length": 6,
+      "template": {
+        "confirmation": {
+          "subject": "Your sign-in code",
+          "content_path": "./supabase/templates/code.html"
+        },
+        "magic_link": {
+          "subject": "Your sign-in code",
+          "content_path": "./supabase/templates/code.html"
+        }
+      }
+    }
+  }
+}

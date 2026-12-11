@@ -9,6 +9,7 @@ What a deployment may change without conflicting with a template update.
 | `instance/spotter.config.json` | Name, short name, theme, and the operator facts the privacy notice states (model company, host, backups). Keys: [instance/README.md](../instance/README.md). Schema: `instance/spotter.config.schema.json` |
 | `instance/logo.svg` | Your logo. The build and the dev server render the icon set and favicon from it into `frontend/.generated/`, which git ignores |
 | `instance/icons/` | Optional: a ready-made icon set, for a deployment with no SVG logo. Used as it is instead of rendering |
+| `instance/template-version` | The template version you last merged. `npm run upgrade -- --apply` writes and commits it; do not edit it |
 | `instance/migrations/` | Optional: your own schema changes, `NNN_description.sql`, applied after the template's. Not ignored: commit them as usual. [runbooks/migrations.md](runbooks/migrations.md#your-own-migrations) |
 | `instance/rls-expected.json` | Optional: the policies, grants and functions your own migrations add, in the shape of `EXPECTED` (`db/tests/inventory-lib.ts`), so the access inventory accepts them. Not ignored |
 | `instance/exercises.json`, `instance/equipment.json` | Optional overlays on `data/exercises.json` and `data/equipment.json`: entries of your own, and other names, cues, guidance or labels for the template's. Everything reads the merged lists; their database syncs go in `instance/migrations/`. Not ignored. [instance/README.md](../instance/README.md#your-own-exercises-and-equipment) |

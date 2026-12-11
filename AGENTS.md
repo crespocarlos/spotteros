@@ -42,7 +42,7 @@ npm run coach:eval -- --record [--yes-spend --max-usd <n>] [--case <name>]   # s
 # Template setup and updates (docs/self-hosting.md)
 npm run doctor [-- --strict]        # the launch gate, read only: the build's instance checks, missing variables, and via `gh` the GitHub secrets, visibility and Issues; names, never values
 npm run upstream:link [-- <github-url>]
-npm run upgrade [-- --apply | --bridge]
+npm run upgrade [-- --to <tag>|main] [--apply [--ack-required] | --bridge]   # default target: the latest release tag; a "Required action" in between needs --ack-required; records instance/template-version
 
 # Operations
 node scripts/admin/errors.ts list|summary [--days 7]  # read only, prints the host first
@@ -126,7 +126,7 @@ Locally these live in `.env.local` (development) or `.env.production` (read with
 - 2-space indent, LF. `frontend/`: width 100, no semicolons. `coach/`, `lib/`, `db/`, `scripts/`: width 200, semicolons.
 - **No bare `catch {}`.** Route a swallowed error through `logger.warn` (expected) or `logger.error` (a defect: also reported).
 - Days come from `stats/localDay` (`localToday`, `localDay`), which use the stored time zone, never `Date` getters. Every date is LOCAL (`utils/dates.ts`).
-- **The entry is at its budget.** New code goes in a lazy chunk listed in `frontend/lazy-chunks.json` (`check:budget` fails on an unlisted one). Run `npm run check:budget` after any change. Progress (calendar and charts) is one lazy chunk, `StatsBody`.
+- **The entry is at its budget.** New code goes in a lazy chunk listed in `frontend/lazy-chunks.json` (`check:budget` fails on an unlisted one). A lazy chunk a workout needs offline is also listed in `frontend/offline-chunks.json`, which precaches it (`check:budget` fails when one is missing from the precache). Run `npm run check:budget` after any change. Progress (calendar and charts) is one lazy chunk, `StatsBody`.
 
 Data and state:
 

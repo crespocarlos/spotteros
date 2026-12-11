@@ -1,5 +1,5 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/preact'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest'
 import type { AuthData } from '../auth'
 import { SheetHost } from '../components/SheetHost'
 import { Toast } from '../components/Toast'
@@ -7,6 +7,7 @@ import { resetEntries } from '../nav'
 import { resetSheets } from '../sheets'
 import { type FakeHistory, installFakeHistory, settle } from '../testing/fakeHistory'
 import type { Schedule, SessionRow } from '../types'
+import { updateGate, type WorkoutState } from '../updateGate'
 import { readActiveWorkout } from '../utils/activeWorkout'
 import { setsStore } from '../utils/setsStore'
 import { useActiveWorkout } from './useActiveWorkout'
@@ -825,5 +826,91 @@ describe('what Done sends and says', () => {
       { exercise_key: 'plank', set_index: 1, weight_kg: 0, reps: null, seconds: 45 },
     ])
     expect(payload.exercises_done).toEqual(['press', 'push-up', 'plank'])
+  })
+})
+
+describe('what the update gate is told (no new version takes over mid-workout)', () => {
+  // What the gate heard, a repeat of the same state counted once.
+  const reported = (): WorkoutState[] =>
+    setWorkout.mock.calls.map(([s]) => s).filter((s, i, all) => i === 0 || all[i - 1] !== s)
+  let setWorkout: MockInstance<(state: WorkoutState) => void>
+  beforeEach(() => {
+    setWorkout = vi.spyOn(updateGate, 'setWorkout').mockImplementation(() => {})
+  })
+  afterEach(() => setWorkout.mockRestore())
+
+  it.each<{
+    name: string
+    stored: boolean
+    planVisible: boolean
+    act: string[]
+    expected: WorkoutState[]
+  }>([
+    { name: 'nothing stored: idle', stored: false, planVisible: true, act: [], expected: ['idle'] },
+    {
+      name: 'a stored workout: active',
+      stored: true,
+      planVisible: true,
+      act: [],
+      expected: ['active'],
+    },
+    {
+      name: 'not looked for yet: nothing',
+      stored: true,
+      planVisible: false,
+      act: [],
+      expected: [],
+    },
+    {
+      name: 'Start, then discard',
+      stored: false,
+      planVisible: true,
+      act: ['start', 'reset'],
+      expected: ['idle', 'active', 'idle'],
+    },
+    // Off the plan App.tsx reports (App.test.tsx); from 'leave plan' on, only what the hook says once
+    // the plan is back is counted.
+    {
+      // Signed out, then in again with the workout still on screen.
+      name: 'Start, sign out, sign in again: active again',
+      stored: false,
+      planVisible: true,
+      act: ['start', 'leave plan', 'back to plan'],
+      expected: ['active'],
+    },
+    {
+      name: 'idle, a form, back to the plan: idle again',
+      stored: false,
+      planVisible: true,
+      act: ['leave plan', 'back to plan'],
+      expected: ['idle'],
+    },
+    {
+      name: 'off the plan the hook says nothing',
+      stored: false,
+      planVisible: true,
+      act: ['start', 'leave plan'],
+      expected: [],
+    },
+  ])('$name', async ({ stored, planVisible, act, expected }) => {
+    if (stored) {
+      localStorage.setItem(`${KEY}::active`, JSON.stringify({ day: 1, startedAt: Date.now() }))
+    }
+    const { rerender } = render(<Harness planVisible={planVisible} />)
+    for (const step of act) {
+      if (step === 'leave plan') setWorkout.mockClear()
+      if (step === 'leave plan' || step === 'back to plan') {
+        rerender(<Harness planVisible={step === 'back to plan'} />)
+      } else fireEvent.click(screen.getByText(step))
+      await flush()
+    }
+    expect(reported()).toEqual(expected)
+  })
+
+  it('a saved workout reports idle once the server has it', async () => {
+    logSession.mockResolvedValue({ ok: true, data: { id: 7 } })
+    await startWorkout()
+    fireEvent.click(screen.getByText('done'))
+    await waitFor(() => expect(reported().at(-1)).toBe('idle'))
   })
 })

@@ -7,13 +7,18 @@ import test from 'node:test';
 import { BASELINE, REPLACED_BY_BASELINE } from '../db/baseline.ts';
 import { DEFAULT_OPERATOR } from '../frontend/src/operatorFacts.ts';
 import { diagnose } from './doctor.ts';
-import { divergedOutsideSurface, planUpgrade, postMergeMigrationProblems, SURFACE, sensitiveChanges, type UpgradeState } from './upgrade.ts';
+import { divergedOutsideSurface, exposureOf, planUpgrade, postMergeMigrationProblems, SURFACE, type UpgradeState } from './upgrade.ts';
 import { isTemplateUrl } from './upstream.ts';
 
 const state = (over: Partial<UpgradeState> = {}): UpgradeState => ({
   dirty: false,
   branch: 'main',
   hasUpstream: true,
+  target: 'v1.1.0',
+  targetError: null,
+  from: 'v1.0.0',
+  sections: [],
+  seenRequired: [],
   related: true,
   behind: 3,
   newMigrations: [],
@@ -21,7 +26,7 @@ const state = (over: Partial<UpgradeState> = {}): UpgradeState => ({
   migrationProblems: [],
   missingReplacedMigrations: [],
   missingDeletedHere: [],
-  sensitiveFiles: [],
+  changedFiles: [],
   divergedFiles: [],
   ...over,
 });
@@ -44,7 +49,7 @@ test('upgrade tells new migrations apart from changed ones, and says when there 
   assert.match(plan.lines.join('\n'), /1 new commit\b/);
   assert.match(plan.lines.join('\n'), /1 new migration .*016_x\.sql/);
   assert.match(plan.lines.join('\n'), /warning: .* changed migrations you already have: 014_allowed_users_id\.sql/);
-  assert.deepEqual(planUpgrade(state({ behind: 0 })).lines, ['already up to date with the template']);
+  assert.deepEqual(planUpgrade(state({ behind: 0 })).lines, ['already up to date with v1.1.0']);
 });
 
 test('upgrade runs the migration runner checks on db/migrations/ as the merge would leave it, and names the fix', () => {
@@ -143,15 +148,51 @@ test('doctor fails only on an old Node or a bad instance config, and advises on 
   );
 });
 
-test('files that run with your credentials are flagged for a read before the merge', () => {
-  assert.deepEqual(sensitiveChanges(['frontend/src/App.tsx', 'package.json', '.github/workflows/ci.yml', 'netlify.toml', '.husky/pre-commit', 'package-lock.json', 'docs/x.md']), [
-    'package.json',
-    '.github/workflows/ci.yml',
-    'netlify.toml',
-    '.husky/pre-commit',
-    'package-lock.json',
-  ]);
-  assert.match(planUpgrade(state({ sensitiveFiles: ['package.json'] })).lines.join('\n'), /review before merging: .*package\.json/);
+test('every changed file is named under where it runs and with what, before the merge; only docs are left out, and an unknown file is unclassified, never safe', () => {
+  const where = (file: string) => {
+    const { groups, docs, unclassified } = exposureOf([file]);
+    return groups[0]?.runs ?? (docs.length > 0 ? 'docs' : unclassified.length > 0 ? 'unclassified' : '');
+  };
+  for (const [file, runs] of [
+    ['package-lock.json', /npm ci/],
+    ['.husky/pre-commit', /npm ci/],
+    ['.github/workflows/generate-workout.yml', /GitHub Actions.*COACH_API_KEY/],
+    ['netlify.toml', /Netlify production build.*DATABASE_URL_DIRECT/],
+    ['frontend/vite.config.ts', /Netlify production build/],
+    ['scripts/icons.ts', /Netlify production build/],
+    ['db/migrations/020_x.sql', /database owner/],
+    ['instance/migrations/100_x.sql', /^migrations, run as the database owner/],
+    ['instance/rls-expected.json', /npm ci/],
+    ['db/migrate.ts', /DATABASE_URL_DIRECT/],
+    ['coach/run/run.ts', /COACH_API_KEY and DATABASE_URL/],
+    ['scripts/admin/people.ts', /env files on your machine/],
+    ['frontend/src/App.tsx', /browsers/],
+    ['e2e/today.spec.ts', /npm ci/],
+    ['playwright.config.ts', /npm ci/],
+    ['instance/spotter.config.example.json', /Netlify production build/],
+    ['coach/model/prompts/system.md', /COACH_API_KEY/],
+    ['docs/coach.md', /^docs$/],
+    ['README.md', /^docs$/],
+    ['AGENTS.md', /coding agent/],
+    ['docs/x/AGENTS.md', /coding agent/],
+    ['GEMINI.md', /coding agent/],
+    ['.github/copilot-instructions.md', /coding agent/],
+    ['.claude/settings.json', /coding agent/],
+    ['.github/pull_request_template.md', /^docs$/],
+    ['.gitignore', /env files .*out of commits/],
+    ['.python-version', /^unclassified$/],
+    ['tools/new.sh', /^unclassified$/],
+  ] as const)
+    assert.match(where(file), runs, file);
+  const lines = planUpgrade(state({ changedFiles: ['coach/run/run.ts', 'tools/new.sh', 'docs/x.md'] })).lines.join('\n');
+  assert.match(lines, /before merging, read the code .*git diff HEAD\.\.\.upstream-tags\/v1\.1\.0/);
+  assert.match(lines, / - the coach .*: coach\/run\/run\.ts\n - unclassified, .*: tools\/new\.sh\n - not run \(docs\): 1 file$/m);
+  // Only the app's files are capped; every file that runs with a secret is named.
+  const many = (dir: string) => Array.from({ length: 13 }, (_, i) => `${dir}/f${i}.ts`);
+  const long = planUpgrade(state({ changedFiles: [...many('coach'), ...many('frontend/src')] })).lines.join('\n');
+  assert.match(long, /coach\/f12\.ts/);
+  assert.match(long, /browsers.*\(first 12 of 13\): frontend\/src\/f0\.ts/);
+  assert.doesNotMatch(long, /frontend\/src\/f12\.ts/);
 });
 
 test('a file both sides changed outside the customization surface is warned about as a likely conflict; the surface never is', () => {
@@ -234,7 +275,7 @@ test('bridge needs --yes, then a later apply merges only what the template chang
     assert.match(planned.out, /1 new commit\b/);
     assert.match(planned.out, /new migrations? .*001_renamed\.sql, 003_c\.sql/);
     assert.match(planned.out, /changed migrations you already have: 001_a\.sql, 002_b\.sql/);
-    assert.match(planned.out, /review before merging: .*package\.json/);
+    assert.match(planned.out, / - npm ci .*: package\.json/);
 
     assert.equal(upgrade(mine, '--apply').code, 0);
     assert.equal(readFileSync(join(mine, 'f.txt'), 'utf8'), 'a\nb\n');
@@ -296,7 +337,7 @@ test('a branch behind v0.3.0 is blocked, by merge or by bridge, from the templat
     git(unrelated, 'remote', 'add', 'upstream', template);
     const bridged = upgrade(unrelated, '--bridge', '--yes');
     assert.equal(bridged.code, 1);
-    assert.match(bridged.out, /lacks 017_delete_revokes_invite\.sql, 018_terms_version_digest\.sql: .*git checkout v0\.3\.0 -- db\/migrations\/017_delete_revokes_invite\.sql/);
+    assert.match(bridged.out, /lacks 017_delete_revokes_invite\.sql, 018_terms_version_digest\.sql: .*git checkout upstream-tags\/v0\.3\.0 -- db\/migrations\/017_delete_revokes_invite\.sql/);
     assert.equal(git(unrelated, 'rev-list', '--count', 'HEAD'), '1', 'nothing was bridged');
   } finally {
     rmSync(root, { recursive: true, force: true });
@@ -319,4 +360,188 @@ test('a failed merge-base that is not "no common ancestor" is an error, never a 
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
+});
+
+// Upgrades to a release tag: a template with four tagged releases and an unreleased change, and a deployment on v1.0.0.
+const RELEASES = [
+  ['v0.9.0', '- Added the start.'],
+  ['v1.0.0', '- Added a.'],
+  ['v1.1.0', '- Added b.'],
+  ['v1.2.0', '- **Required action, before you merge:** rename the secret OLD_KEY to NEW_KEY.\n- Added c.'],
+] as const;
+
+/**
+ * Runs `fn` with a template (tags v0.9.0 to v1.2.0, then an untagged "Unreleased" commit with a required action) and a
+ * deployment on v1.0.0 that recorded it (unless `recorded` is false). The deployment owns tags of its own: v5.0.0, and
+ * v1.2.0 on its own commit, which would make a plain `git fetch --tags` refuse to clobber it.
+ */
+function withTaggedTemplate(fn: (mine: string, template: string) => void, recorded = true): void {
+  const root = mkdtempSync(join(tmpdir(), 'upgrade-'));
+  try {
+    const template = join(root, 'template');
+    const mine = join(root, 'mine');
+    mkdirSync(template);
+    git(template, 'init', '-q', '-b', 'main');
+    writeFileSync(join(template, '.gitignore'), 'instance/template-version\n');
+    let changelog = '';
+    for (const [tag, notes] of RELEASES) {
+      changelog = `## ${tag} (2026-12-11): release\n\n${notes}\n\n${changelog}`;
+      // v1.1.0 was tagged with an "Unreleased" section left in: a tag target never shows it nor stops on it.
+      const unreleased = tag === 'v1.1.0' ? '## Unreleased\n\n- Required action: never shown for a tag.\n\n' : '';
+      writeFileSync(join(template, 'CHANGELOG.md'), `# Changelog\n\n${unreleased}${changelog}`);
+      writeFileSync(join(template, `${tag}.txt`), `${tag}\n`);
+      commit(template, tag);
+      git(template, 'tag', '-a', tag, '-m', tag);
+    }
+    writeFileSync(join(template, 'CHANGELOG.md'), `# Changelog\n\n## Unreleased\n\n- Required action: set NEW_FLAG.\n- Added d.\n\n${changelog}`);
+    commit(template, 'unreleased');
+
+    git(root, 'clone', '-q', template, mine);
+    git(mine, 'remote', 'rename', 'origin', 'upstream');
+    git(mine, 'reset', '-q', '--hard', 'v1.0.0');
+    if (recorded) {
+      mkdirSync(join(mine, 'instance'));
+      writeFileSync(join(mine, 'instance', 'template-version'), 'v1.0.0\n');
+      git(mine, 'add', '-f', 'instance/template-version');
+    }
+    writeFileSync(join(mine, 'own.txt'), 'mine\n');
+    git(mine, 'add', 'own.txt');
+    git(mine, 'commit', '-q', '-m', 'own');
+    git(mine, 'tag', 'v5.0.0');
+    git(mine, 'tag', '-f', 'v1.2.0', 'HEAD');
+    fn(mine, template);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+}
+
+test('upgrade --to refuses a tag older than the recorded version, an unknown tag and a moved one, before it merges anything', () => {
+  withTaggedTemplate((mine, template) => {
+    const before = git(mine, 'rev-parse', 'HEAD');
+    for (const [to, refusal] of [
+      ['v0.9.0', /error: v0\.9\.0 is older than the version you are on \(v1\.0\.0\)/],
+      ['v9.9.9', /error: unknown tag v9\.9\.9: the template's release tags are .*v1\.2\.0/],
+      ['v5.0.0', /error: unknown tag v5\.0\.0/],
+      ['latest', /error: unknown tag latest/],
+    ] as const) {
+      const result = upgrade(mine, '--to', to, '--apply', '--ack-required');
+      assert.equal(result.code, 1, to);
+      assert.match(result.out, refusal, to);
+    }
+    assert.equal(git(mine, 'rev-parse', 'HEAD'), before, 'nothing was merged');
+    // A release tag the template moved fails the fetch instead of changing what was previewed.
+    git(template, 'tag', '-f', '-a', 'v1.1.0', '-m', 'moved', 'v0.9.0');
+    const moved = upgrade(mine);
+    assert.equal(moved.code, 1);
+    assert.match(moved.out, /\[rejected\].*upstream-tags\/v1\.1\.0/);
+    assert.match(moved.out, /fix: the template moved a release tag/);
+    assert.equal(git(mine, 'rev-parse', 'HEAD'), before, 'nothing was merged');
+  });
+});
+
+test('the preview prints the CHANGELOG sections after the recorded version up to the target, and the default target is the latest tag', () => {
+  withTaggedTemplate((mine) => {
+    for (const [args, shown, hidden] of [
+      [['--to', 'v1.1.0'], ['v1.1.0'], ['v0.9.0', 'v1.0.0', 'v1.2.0', 'Unreleased']],
+      [[], ['v1.1.0', 'v1.2.0'], ['v1.0.0', 'Unreleased']],
+      [['--to', 'main'], ['v1.1.0', 'v1.2.0', 'Unreleased'], ['v1.0.0']],
+    ] as const) {
+      const { code, out } = upgrade(mine, ...args);
+      assert.equal(code, 0, args.join(' '));
+      for (const heading of shown) assert.match(out, new RegExp(`^## ${heading}\\b`, 'm'), `${args.join(' ')} shows ${heading}`);
+      for (const heading of hidden) assert.doesNotMatch(out, new RegExp(`^## ${heading}\\b`, 'm'), `${args.join(' ')} hides ${heading}`);
+    }
+  });
+});
+
+test('a "Required action" in between stops --apply until --ack-required; a merge records the version it took; an unreleased one merged before does not stop it again', () => {
+  withTaggedTemplate((mine, template) => {
+    const before = git(mine, 'rev-parse', 'HEAD');
+    const stopped = upgrade(mine, '--apply');
+    assert.equal(stopped.code, 1);
+    assert.match(stopped.out, /^ - v1\.2\.0: \*\*Required action, before you merge:\*\* rename the secret OLD_KEY/m);
+    assert.match(stopped.out, /error: nothing merged: 1 required action up to v1\.2\.0/);
+    assert.equal(git(mine, 'rev-parse', 'HEAD'), before, 'nothing was merged');
+
+    assert.match(stopped.out, /fix: .*npm run upgrade -- --to v1\.2\.0 --apply --ack-required/, 'the fix pins the previewed target');
+
+    const recorded = () => git(mine, 'show', 'HEAD:instance/template-version');
+    const editChangelog = (from: string, to: string, message: string) => {
+      const file = join(template, 'CHANGELOG.md');
+      writeFileSync(file, readFileSync(file, 'utf8').replace(from, to));
+      commit(template, message);
+    };
+    const OLD_KEY = '- **Required action, before you merge:** rename the secret OLD_KEY to NEW_KEY.\n';
+    // Unreleased gains the same text v1.2.0 had: merged under an older release is not merged under Unreleased.
+    const sameTextUnreleased = () => editChangelog('- Required action: set NEW_FLAG.\n', `- Required action: set NEW_FLAG.\n${OLD_KEY}`, 'same text');
+    const laterCommit = () => {
+      writeFileSync(join(template, 'e.txt'), 'e\n');
+      commit(template, 'more unreleased');
+    };
+    // Unreleased becomes v1.3.0 with its lines unchanged: both were merged through main already.
+    const release = () => {
+      editChangelog('## Unreleased', '## v1.3.0 (2026-12-12): release', 'v1.3.0');
+      git(template, 'tag', '-a', 'v1.3.0', '-m', 'v1.3.0');
+    };
+    // code 0: the pattern is the recorded version; code 1: the output.
+    for (const [args, setup, code, pattern] of [
+      [['--to', 'v1.1.0', '--apply'], null, 0, /^v1\.1\.0$/],
+      [['--apply', '--ack-required'], null, 0, /^v1\.2\.0$/],
+      [['--to', 'main', '--apply'], sameTextUnreleased, 1, /^ - Unreleased: \*\*Required action, before you merge:\*\* rename the secret OLD_KEY/m],
+      [['--to', 'main', '--apply', '--ack-required'], null, 0, /^v1\.2\.0-2-g[0-9a-f]+$/],
+      [['--to', 'main', '--apply'], laterCommit, 0, /^v1\.2\.0-3-g[0-9a-f]+$/],
+      [[], null, 1, /error: v1\.2\.0 is older than the version you are on \(v1\.2\.0-3-g/],
+      [['--apply'], release, 0, /^v1\.3\.0$/],
+      [['--to', 'v1.2.0'], null, 1, /error: v1\.2\.0 is older than the version you are on \(v1\.3\.0\)/],
+    ] as const) {
+      setup?.();
+      const result = upgrade(mine, ...args);
+      assert.equal(result.code, code, `${args.join(' ')}: ${result.out}`);
+      assert.match(code === 0 ? recorded() : result.out, pattern, args.join(' '));
+      assert.equal(git(mine, 'status', '--porcelain'), '', 'the version file is committed with the merge');
+    }
+    assert.equal(readFileSync(join(mine, 'own.txt'), 'utf8'), 'mine\n');
+  });
+});
+
+test('a first upgrade with no recorded version counts from the template releases in its history, never its own tags, and never from a file an aborted merge left', () => {
+  withTaggedTemplate((mine) => {
+    const preview = upgrade(mine);
+    assert.equal(preview.code, 0);
+    assert.match(preview.out, /you are on v1\.0\.0\)/);
+    assert.match(preview.out, /^## v1\.2\.0\b/m);
+    assert.match(upgrade(mine, '--apply').out, /error: nothing merged: 1 required action up to v1\.2\.0/);
+
+    writeFileSync(join(mine, 'CHANGELOG.md'), 'mine\n');
+    commit(mine, 'own changelog');
+    const conflicted = upgrade(mine, '--to', 'v1.1.0', '--apply');
+    assert.equal(conflicted.code, 1);
+    assert.match(conflicted.out, /conflicting file.*\n - CHANGELOG\.md/);
+    git(mine, 'merge', '--abort');
+    // `git merge --abort` removes the staged file; one left in the working tree any other way (ignored, so the tree is clean) is not a merge.
+    mkdirSync(join(mine, 'instance'), { recursive: true });
+    writeFileSync(join(mine, 'instance', 'template-version'), 'v1.1.0\n');
+    assert.equal(git(mine, 'status', '--porcelain'), '');
+    assert.match(upgrade(mine, '--to', 'v1.1.0').out, /you are on v1\.0\.0\)/);
+  }, false);
+});
+
+test('a bridge records the template main that "Use this template" copied, or with --to the release the repository was made from', () => {
+  withTaggedTemplate((mine, template) => {
+    for (const [args, merged, version] of [
+      [[], 'upstream/main', /^v1\.2\.0-1-g[0-9a-f]+$/],
+      [['--to', 'v1.1.0'], 'upstream-tags/v1.1.0', /^v1\.1\.0$/],
+    ] as const) {
+      const copy = join(mine, '..', `copy-${args.length}`);
+      mkdirSync(copy);
+      git(copy, 'init', '-q', '-b', 'main');
+      writeFileSync(join(copy, 'own.txt'), 'mine\n');
+      commit(copy, 'own');
+      git(copy, 'remote', 'add', 'upstream', template);
+      const result = upgrade(copy, ...args, '--bridge', '--yes');
+      assert.equal(result.code, 0, `${args.join(' ')}: ${result.out}`);
+      assert.equal(git(copy, 'rev-parse', 'HEAD^2'), git(copy, 'rev-parse', `${merged}^{commit}`), args.join(' '));
+      assert.match(git(copy, 'show', 'HEAD:instance/template-version'), version, args.join(' '));
+    }
+  });
 });

@@ -24,6 +24,7 @@ import { PublicPrivacy } from './screens/PublicPrivacy'
 import { Removed } from './screens/Removed'
 import { ScheduleError } from './screens/ScheduleError'
 import { closeSheet } from './sheets'
+import { updateGate } from './updateGate'
 import { readActiveWorkout } from './utils/activeWorkout'
 import { lazyComponent } from './utils/lazyComponent'
 
@@ -39,7 +40,10 @@ const TermsGate = lazyComponent<TermsGateProps>(
   () => <Blank />,
 )
 
-type View = { plan: true; readOnly: boolean } | { plan: false; element: JSX.Element }
+// `settled`: a screen with no form to fill, where a reload loses nothing (updateGate.ts).
+type View =
+  | { plan: true; readOnly: boolean }
+  | { plan: false; element: JSX.Element; settled?: boolean }
 
 export const App = (): JSX.Element => {
   const { authState, auth, authUnavailable, setAuthUnavailable, handleAuth, handleLogout } =
@@ -61,6 +65,7 @@ export const App = (): JSX.Element => {
   // Which screen is on show. The ladder runs before the workout hooks because they need to know
   // whether the plan is the one on screen (Back belongs to the workout only there).
   const screen = (element: JSX.Element): View => ({ plan: false, element })
+  const settled = (element: JSX.Element): View => ({ plan: false, element, settled: true })
   const plan = (readOnly: boolean): View => ({ plan: true, readOnly })
   const pickView = (): View => {
     if (authState === 'login') {
@@ -78,23 +83,23 @@ export const App = (): JSX.Element => {
     if (authState === 'checking') return schedule ? plan(true) : screen(<Blank />)
     // auth is guaranteed non-null from here — authState === 'authenticated' requires auth to be set
     if (!auth) return screen(<Blank />)
-    if (authUnavailable) return screen(<AuthUnavailable onRetry={d.retryAfterAuthUnavailable} />)
+    if (authUnavailable) return settled(<AuthUnavailable onRetry={d.retryAfterAuthUnavailable} />)
     // Offline with a saved plan: keep showing it (the notice offers a retry) instead of an error screen.
     if (d.enrollmentFetchError && !schedule) {
-      return screen(<ConnectionError onRetry={d.retryEnrollment} />)
+      return settled(<ConnectionError onRetry={d.retryEnrollment} />)
     }
     if (enrollmentState === null) return schedule ? plan(false) : screen(<Blank />)
 
     if (enrollmentState.state === 'removed') {
-      return screen(<Removed email={auth.user.email} onLogout={handleLogout} />)
+      return settled(<Removed email={auth.user.email} onLogout={handleLogout} />)
     }
     if (enrollmentState.state === 'unknown') {
       const blocked = { email: auth.user.email, onLogout: handleLogout }
       if (enrollmentState.reason === 'email_not_verified') {
-        return screen(<EmailNotVerified {...blocked} />)
+        return settled(<EmailNotVerified {...blocked} />)
       }
       if (enrollmentState.reason === 'account_conflict') {
-        return screen(<AccountConflict {...blocked} />)
+        return settled(<AccountConflict {...blocked} />)
       }
       return screen(
         <NotEnrolled {...blocked} onJoined={d.checkEnrollmentAgain} onFailure={handleFailure} />,
@@ -129,7 +134,7 @@ export const App = (): JSX.Element => {
     if (enrollmentState.state === 'needs_preferences') {
       // Wait until we've attempted to fetch existing preferences before showing the form
       if (profile === undefined && !d.preferencesFetchError) return screen(<Blank />)
-      if (d.preferencesFetchError) return screen(<PreferencesError onRetry={d.retryPreferences} />)
+      if (d.preferencesFetchError) return settled(<PreferencesError onRetry={d.retryPreferences} />)
       return screen(
         <OnboardingForm
           onFailure={handleFailure}
@@ -162,9 +167,9 @@ export const App = (): JSX.Element => {
             />,
           )
         }
-        if (editingAnswers) return screen(<PreferencesError onRetry={d.retryPreferences} />)
+        if (editingAnswers) return settled(<PreferencesError onRetry={d.retryPreferences} />)
       }
-      return screen(
+      return settled(
         <PreferencesHolding
           sub={sub}
           unreachable={d.enrollmentUnreachable}
@@ -193,14 +198,14 @@ export const App = (): JSX.Element => {
     }
 
     if (d.scheduleFetchError && !schedule) {
-      return screen(<ScheduleError kind="load_failed" onRetry={d.retrySchedule} />)
+      return settled(<ScheduleError kind="load_failed" onRetry={d.retrySchedule} />)
     }
     if (d.scheduleNotFound) {
-      return screen(<ScheduleError kind="not_ready" onRetry={d.checkScheduleAgain} />)
+      return settled(<ScheduleError kind="not_ready" onRetry={d.checkScheduleAgain} />)
     }
     if (schedule === null) return screen(<Blank />)
     if (schedule.days.length === 0) {
-      return screen(<ScheduleError kind="empty" onRetry={d.reloadPlan} />)
+      return settled(<ScheduleError kind="empty" onRetry={d.reloadPlan} />)
     }
     return plan(false)
   }
@@ -212,6 +217,15 @@ export const App = (): JSX.Element => {
     // wait invisibly with its own history entry.
     if (!planVisible) closeSheet()
   }, [planVisible])
+  // Off the plan the update gate hears `active` while a workout is stored (Preferences opened mid-workout),
+  // `idle` on a settled screen, and `unknown` on sign-in, the forms, the invite screen and the loading
+  // screen (updateGate.ts). On the plan the workout hook reports.
+  const settledView = !view.plan && view.settled === true
+  useEffect(() => {
+    if (view.plan) return
+    const stored = readActiveWorkout(d.storageKey) !== null
+    updateGate.setWorkout(stored ? 'active' : settledView ? 'idle' : 'unknown')
+  }, [view.plan, settledView, d.storageKey])
 
   const rest = useRest(d.storageKey)
   const w = useActiveWorkout({

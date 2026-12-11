@@ -39,11 +39,17 @@ import { setsStore } from '../utils/setsStore'
 import { type SetChange, SetCircles } from './SetCircles'
 import { SwipeRow } from './SwipeRow'
 
-/** Fetch the editor sheet chunk, the "How to" sheet chunk and the exercise-id map ahead of need; failures are ignored (the chunk is retried when opened). */
+/**
+ * Load the editor sheet, the "How to" sheet and the crash screen ahead of need, and the exercise-id map when
+ * online; failures are ignored (the chunk is retried when opened). The three chunks are precached, so this
+ * works offline too, and once loaded they stay in memory even if another open page switches the app to a new
+ * version and its precache replaces this version's files (docs/toolchain.md, "Updates").
+ */
 export const warmSets = (): void => {
   void import('./SetEditorSheet').catch(() => {})
   void import('./GuidanceSheet').catch(() => {})
-  void preloadExerciseIds()
+  void import('../screens/Crash').catch(() => {})
+  if (navigator.onLine) void preloadExerciseIds()
 }
 
 /** What the card needs to log sets; absent while the workout has not started (the card is a preview). */
