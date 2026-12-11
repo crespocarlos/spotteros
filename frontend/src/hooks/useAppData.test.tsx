@@ -121,6 +121,22 @@ describe('the plan and its swaps', () => {
     expect(api.swapsFailed).toBe(0)
   })
 
+  it("in the deload week the plan shows that week's sets; the title, and so the storage key, stay the same", async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 10, 25, 12))
+    const deload = { week: 4, kind: 'deload' as const, sets_multiplier: 0.6, load_multiplier: 0.9 }
+    loadSessions.mockResolvedValue(ok([]))
+    loadSchedule.mockResolvedValue({
+      ok: true,
+      data: { schedule: { ...plan('bench'), week_plan: [deload] }, fromCache: false },
+    })
+    render(<Harness />)
+    await settle()
+    vi.useRealTimers()
+    expect(api.schedule?.days[0]?.exercises[0]?.prescription).toBe('2 / 8')
+    expect(api.storageKey).toBe('workout_30')
+  })
+
   it('counts each load whose swaps could not be read, so the app can say so', async () => {
     loadSessions.mockResolvedValue(ok([]))
     loadSchedule.mockResolvedValue({

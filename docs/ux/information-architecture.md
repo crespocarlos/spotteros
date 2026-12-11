@@ -6,8 +6,8 @@ Three tabs, one Settings sheet and one privacy page, all on hash routes. The rou
 
 | Route | Screen |
 |---|---|
-| `#/today` (default) | The recommended workout as a card, the other workouts as rows, the workout in progress |
-| `#/plan` | Block name, day count, the coach's note, the weeks, every workout |
+| `#/today` (default) | The week of the block, the recommended workout as a card, the other workouts as rows, the workout in progress |
+| `#/plan` | Block name, day count, the week of the block, the coach's note and reasons, the weeks, every workout |
 | `#/progress` | A summary, then History, Charts and Exercises behind a sticky tab bar |
 | `#/privacy` | Privacy notice and medical disclaimer. Public: it opens signed out |
 
@@ -17,6 +17,13 @@ The end of a block on Today and Plan:
 - From the day after, Plan says "This block has ended" and "A new one is on its way"; Today shows nothing new.
 - From 2 days after the last day (`stats/planOverdue.ts`), when no new block has arrived, Today carries one more card above the rest: "Your next block is late", with "Email support" when a support address is set (`components/PlanOverdueBody.tsx`). Plan's line under "This block has ended" becomes "The next one is late: see Today". Both need a schedule the server sent on the same local day (not the device copy served offline, nor an answer from an earlier day in an app left open), and neither shows during a workout or before sign-in is confirmed.
 - Throughout, the workouts of the ended block stay on Today and can still be started.
+
+The week of a running block on Today and Plan (`utils/weekPlan.ts`):
+
+- Today carries a small card above the workouts, and Plan a line in its headline card: "Week 3 of 4". Neither shows before the block starts or after it ends.
+- In a deload week both add one sentence: "Deload week: lighter on purpose, so you recover before the next block." The deload weeks are the block's `week_plan` entries of kind `deload`, else its `deload_weeks`, else the last week; Plan's week strip marks the same weeks.
+- The workout shows that week's sets: each exercise's sets (and the number in its prescription, "4 × 6–8" becoming "3 × 6–8") times the week's `sets_multiplier`, rounded up with a floor of 1, as the coach rounds a deload. Applied on read, like a swap: the saved block keeps week 1's numbers. A block without `week_plan` shows its saved sets every week. The app suggests no weight (the steppers start at last time's numbers), so `load_multiplier` is not applied; the deload sentence and the coach's reasons say to go lighter. What is logged and counted stays what the person confirmed.
+- Plan's "Coach's note" card holds the coach's note and the reasons stored with the block (`schedule.adaptations`, which include what the deload week asks). With more than two lines, or more than 280 characters, it shows the first line and "Show all N" opens the rest. It is a lazy chunk kept in the offline copy (`CoachNoteBody`).
 
 Not routes, because they must not survive a reload as a place:
 
@@ -42,7 +49,7 @@ Counted from launch, signed in; a task that needs an earlier state is counted fr
 | see progress | 1 | Progress tab. Charts and lifts are one more tap on the sticky tab bar |
 | read a chart | 1 (plus 1 per value) | Progress, Charts: the takeaway is in view; tap a column for its value |
 | rate a past workout | 1 or 2 | Progress, History: Rate effort on a workout under 24 hours old, then a face |
-| see why the block changed | 0 | the "What changed and why" card on Today for the first 14 days of a block, dismissed with Got it |
+| see why the block changed | 0 | the "What changed and why" card on Today for the first 14 days of a block, dismissed with Got it; afterwards 1, the "Coach's note" card on Plan |
 | open the block plan | 1 | Plan tab |
 | find an exercise's how-to | 2 | Show exercises on any workout, then How to. In a workout in progress: 1 |
 | change a preference | 2 | avatar, Preferences |

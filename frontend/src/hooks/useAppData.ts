@@ -6,6 +6,7 @@ import type { EnrollmentState, Profile, Schedule, SessionRow } from '../types'
 import { localToday } from '../utils/dates'
 import { buildLog } from '../utils/statsUtils'
 import { hasStoredSession, USER_ID_KEY } from '../utils/userData'
+import { applySetsMultiplier, blockWeek } from '../utils/weekPlan'
 import { failureAction } from './failureAction'
 import type { AuthState } from './useAuthSession'
 
@@ -138,7 +139,14 @@ export const useAppData = (
   // not even for one frame, and no saved plan is drawn when there is no session to confirm.
   const foreign = auth !== null && scheduleOwner !== null && scheduleOwner !== auth.user.id
   const unconfirmedNoSession = authState === 'checking' && !hadStoredSession
-  const schedule = foreign || unconfirmedNoSession ? null : rawSchedule
+  const shown = foreign || unconfirmedNoSession ? null : rawSchedule
+  // This week's sets, applied on read (`utils/weekPlan.ts`); keyed on the multiplier, not the day,
+  // so the schedule object changes only when the week's prescription does.
+  const setsMultiplier = shown ? (blockWeek(shown, localToday())?.setsMultiplier ?? 1) : 1
+  const schedule = useMemo(
+    () => (shown ? applySetsMultiplier(shown, setsMultiplier) : null),
+    [shown, setsMultiplier],
+  )
   const planConfirmed = scheduleAnswered || schedule === null
   const [scheduleFetchError, setScheduleFetchError] = useState(false)
   const [scheduleNotFound, setScheduleNotFound] = useState(false)

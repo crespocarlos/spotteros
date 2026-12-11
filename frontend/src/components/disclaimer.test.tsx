@@ -24,7 +24,7 @@ const schedule: Schedule = {
 }
 
 describe('the disclaimer beside the coach notes', () => {
-  it('Plan note, what-changed card (Today) and the day brief each carry it', () => {
+  it('Plan note, what-changed card (Today) and the day brief each carry it', async () => {
     render(
       <PlanTab
         schedule={schedule}
@@ -34,7 +34,7 @@ describe('the disclaimer beside the coach notes', () => {
         onStartDay={() => {}}
       />,
     )
-    expect(screen.getByText(COACH_DISCLAIMER)).toBeTruthy()
+    expect(await screen.findByText(COACH_DISCLAIMER)).toBeTruthy()
     cleanup()
     render(<WhatChangedCard schedule={schedule} readOnly={false} />)
     expect(screen.getByText(COACH_DISCLAIMER)).toBeTruthy()
@@ -43,8 +43,9 @@ describe('the disclaimer beside the coach notes', () => {
     expect(screen.getByText(COACH_DISCLAIMER)).toBeTruthy()
   })
 
-  it('a plan with no coach note shows no stray disclaimer', () => {
-    const { coach_note: _drop, ...bare } = schedule
+  it('a plan with no coach note or reasons shows no stray disclaimer', () => {
+    // Plan's coach card shows the stored reasons too, so a bare plan has neither.
+    const { coach_note: _drop, adaptations: _reasons, ...bare } = schedule
     render(
       <PlanTab
         schedule={bare}

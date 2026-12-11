@@ -1,8 +1,10 @@
 import type { JSX } from 'preact'
-import { COACH_DISCLAIMER } from '../constants/copy'
 import type { Schedule } from '../types'
 import { Card } from '../ui/Card'
 import { blockProgress, blockWeekCount, formatDate, localToday } from '../utils/dates'
+import { lazyComponent } from '../utils/lazyComponent'
+import { blockWeek, deloadWeeks } from '../utils/weekPlan'
+import { BlockWeekLine } from './BlockWeekLine'
 import { DaySummary } from './DaySummary'
 
 interface PlanTabProps {
@@ -15,19 +17,44 @@ interface PlanTabProps {
   onStartDay: (idx: number) => void
 }
 
-// The schedule carries no per-week phase, so the strip shows only what a block always is: weeks
-// that build and a lighter last week (the deload). The block's length is its own dates.
-const weekStrip = (weeks: number): { week: number; label: 'Build' | 'Deload' }[] =>
+/** A stand-in for the coach's card while its chunk loads. */
+const CoachNoteSkeleton = (): JSX.Element => (
+  <div
+    class="h-24 animate-pulse rounded-card border border-border bg-surface-2"
+    aria-hidden="true"
+  />
+)
+
+const CoachNote = lazyComponent(
+  () => import('./CoachNoteBody').then((m) => m.CoachNoteBody),
+  CoachNoteSkeleton,
+)
+
+// The strip shows weeks that build and the lighter ones (`deloadWeeks`: the week plan's, else the
+// last week). The block's length is its own dates.
+const weekStrip = (
+  weeks: number,
+  lighter: readonly number[],
+): { week: number; label: 'Build' | 'Deload' }[] =>
   Array.from({ length: weeks }, (_, i) => ({
     week: i + 1,
-    label: i + 1 === weeks ? 'Deload' : 'Build',
+    label: lighter.includes(i + 1) ? 'Deload' : 'Build',
   }))
 
 const WORDS = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight']
 
-/** Which weeks build up, for any week count (a lone week has nothing before the deload). */
-const buildUpCopy = (weeks: number): string =>
-  weeks <= 1 ? '' : weeks === 2 ? 'Week 1 builds up.' : `Weeks 1 to ${weeks - 1} build up.`
+/** Which weeks build up and which are lighter, for any week count (the deloads end the block). */
+const weeksCopy = (weeks: number, lighter: readonly number[]): string => {
+  const first = Math.min(weeks + 1, ...lighter)
+  const build =
+    first <= 1 ? '' : first === 2 ? 'Week 1 builds up.' : `Weeks 1 to ${first - 1} build up.`
+  if (lighter.length === 0) return build
+  const which =
+    lighter.length === 1
+      ? `Week ${lighter[0]} is`
+      : `Weeks ${lighter.slice(0, -1).join(', ')} and ${lighter[lighter.length - 1]} are`
+  return `${build} ${which} lighter so you recover before the next block.`.trim()
+}
 
 // Whole class names, so Tailwind finds them: up to four weeks share a row, more wrap onto two.
 const columnsFor = (weeks: number): string =>
@@ -57,34 +84,33 @@ export const PlanTab = ({
   nextBlockLate,
   onStartDay,
 }: PlanTabProps): JSX.Element => {
-  const progress = blockProgress(schedule.from_date, schedule.to_date, localToday())
+  const today = localToday()
+  const progress = blockProgress(schedule.from_date, schedule.to_date, today)
   const { main, sub } = headline(progress, nextBlockLate)
   const weeks = blockWeekCount(progress.totalDays)
+  const lighter = deloadWeeks(schedule, weeks)
+  const thisWeek = blockWeek(schedule, today)
+  const hasNote = Boolean(schedule.coach_note) || (schedule.adaptations?.length ?? 0) > 0
   return (
     <>
       <Card class="flex flex-col gap-1 p-4">
         <h2 class="text-xl font-semibold text-text-primary">{main}</h2>
         <p class="text-sm text-text-secondary">{sub}</p>
+        {thisWeek && <BlockWeekLine week={thisWeek} />}
         <p class="text-caption text-text-muted">
           {formatDate(schedule.from_date)} → {formatDate(schedule.to_date)} · {schedule.days.length}{' '}
           workouts
         </p>
       </Card>
 
-      {schedule.coach_note && (
-        <Card class="flex flex-col gap-1 p-4">
-          <h2 class="text-base font-semibold text-text-primary">Coach's note</h2>
-          <p class="text-sm text-text-secondary">{schedule.coach_note}</p>
-          <p class="text-caption text-text-muted">{COACH_DISCLAIMER}</p>
-        </Card>
-      )}
+      {hasNote && <CoachNote schedule={schedule} />}
 
       <Card class="p-4">
         <h2 class="mb-2 text-base font-semibold text-text-primary">
           {weeks === 1 ? 'The week' : `The ${WORDS[weeks] ?? weeks} weeks`}
         </h2>
         <ol class={`grid ${columnsFor(weeks)} gap-2`}>
-          {weekStrip(weeks).map((w) => {
+          {weekStrip(weeks, lighter).map((w) => {
             const current = progress.state === 'active' && progress.week === w.week
             return (
               <li
@@ -104,9 +130,7 @@ export const PlanTab = ({
             )
           })}
         </ol>
-        <p class="mt-2 text-caption text-text-muted">
-          {buildUpCopy(weeks)} Week {weeks} is lighter so you recover before the next block.
-        </p>
+        <p class="mt-2 text-caption text-text-muted">{weeksCopy(weeks, lighter)}</p>
       </Card>
 
       <h2 class="mt-2 text-base font-semibold text-text-primary">Workouts in this block</h2>

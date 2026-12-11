@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/preact'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Schedule } from '../types'
+import { DELOAD_LINE } from './BlockWeekLine'
 import { PlanTab } from './PlanTab'
 
 const schedule: Schedule = {
@@ -68,10 +69,10 @@ describe('Plan', () => {
     expect(screen.getByText('Starts soon')).toBeTruthy()
   })
 
-  it('shows the coach note when there is one, and not otherwise', () => {
+  it('shows the coach note when there is one, and not otherwise', async () => {
     today(2026, 6, 10)
     const { unmount } = render(view())
-    expect(screen.getByText('Keep your form clean.')).toBeTruthy()
+    expect(await screen.findByText('Keep your form clean.')).toBeTruthy()
     unmount()
     render(view({ schedule: { ...schedule, coach_note: undefined as never } }))
     expect(screen.queryByText("Coach's note")).toBeNull()
@@ -108,6 +109,40 @@ describe('Plan', () => {
     expect(weeks[7]?.textContent).toBe('Week 8Deload')
     expect(weeks[2]?.textContent).toBe('Week 3Build')
     expect(screen.getByText(/Weeks 1 to 7 build up\. Week 8 is lighter/)).toBeTruthy()
+  })
+
+  it('marks the weeks the week plan lightens, and the deload week in the headline', () => {
+    today(2026, 6, 16)
+    const plan = [1, 2, 3, 4].map((week) => ({
+      week,
+      kind: week >= 3 ? ('deload' as const) : ('build' as const),
+      sets_multiplier: week >= 3 ? 0.6 : 1,
+      load_multiplier: week >= 3 ? 0.9 : 1,
+    }))
+    render(view({ schedule: { ...schedule, week_plan: plan } }))
+    expect(screen.getAllByRole('listitem').map((w) => w.textContent)).toEqual([
+      'Week 1Build',
+      'Week 2Build',
+      'Week 3Deload',
+      'Week 4Deload',
+    ])
+    expect(screen.getByText(/Weeks 1 to 2 build up\. Weeks 3 and 4 are lighter/)).toBeTruthy()
+    expect(screen.getByText('Week 3 of 4')).toBeTruthy()
+    expect(screen.getByText(DELOAD_LINE)).toBeTruthy()
+  })
+
+  it("shows the coach's reasons with the note, the rest behind Show all when long", async () => {
+    today(2026, 6, 10)
+    const adaptations = ['One day less.', 'Week 4: do about 3 of every 5 sets.'].map((text, i) => ({
+      code: `c${i}`,
+      text,
+    }))
+    render(view({ schedule: { ...schedule, adaptations } }))
+    const more = await screen.findByRole('button', { name: 'Show all 3' })
+    expect(more.getAttribute('aria-expanded')).toBe('false')
+    fireEvent.click(more)
+    expect(screen.getByText('Week 4: do about 3 of every 5 sets.')).toBeTruthy()
+    expect(more.getAttribute('aria-expanded')).toBe('true')
   })
 
   it('reads a 30-day block as four weeks and a one-day placeholder as four too', () => {

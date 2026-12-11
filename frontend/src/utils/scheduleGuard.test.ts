@@ -61,6 +61,8 @@ describe('parseSchedule', () => {
     }
     bad.deload_weeks = 'week four'
     bad.block_id = 'seven'
+    // A multiplier of 0 would scale every exercise to one set: the whole plan is dropped.
+    bad.week_plan = [{ week: 4, kind: 'deload', sets_multiplier: 0, load_multiplier: 0.9 }]
     const res = parseSchedule(bad)
     assert.equal(res.ok, true)
     if (!res.ok) return
@@ -73,6 +75,7 @@ describe('parseSchedule', () => {
     assert.equal(ex.extra, 'kept')
     assert.equal(res.schedule.deload_weeks, undefined)
     assert.equal(res.schedule.block_id, undefined)
+    assert.equal(res.schedule.week_plan, undefined)
     assert.equal(warn.mock.callCount(), 1)
     parseSchedule(structuredClone(bad))
     assert.equal(warn.mock.callCount(), 1, 'the same repair is reported once')
@@ -84,10 +87,12 @@ describe('parseSchedule', () => {
       block_id: 3,
       deload_weeks: [3, 4],
       adaptations: [{ code: 'x', text: 'y' }],
+      week_plan: [{ week: 4, kind: 'deload', sets_multiplier: 0.6, load_multiplier: 0.9 }],
     }
     const res = parseSchedule(ok)
     assert.equal(res.ok, true)
     if (res.ok) assert.deepEqual(res.schedule.deload_weeks, [3, 4])
+    if (res.ok) assert.deepEqual(res.schedule.week_plan, ok.week_plan)
     assert.equal(warn.mock.callCount(), 0)
   })
 
