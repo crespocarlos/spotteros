@@ -99,3 +99,19 @@ npm ci && npm run doctor && npm test    # then push; your build applies any new 
 - The privacy notice and terms in `frontend/src/content/privacy.ts` are a **draft template**, not legal advice. Review every sentence against how you run the app ([privacy-review.md](privacy-review.md)) before you invite anyone. The facts about your deployment (who runs it, the model company, the host, your backups) are the `operator` object of `instance/spotter.config.json`, so stating them needs no edit to that file ([instance/README.md](../instance/README.md)). When you change one and deploy, people are asked to accept the notice again.
 - Your database URL, service keys and model key never go in the repository or in a `VITE_*` variable: those reach the browser.
 - Security reports about the template go to [SECURITY.md](../SECURITY.md). Problems in your own deployment are yours to fix ([runbooks/security.md](runbooks/security.md)).
+
+## Docker
+
+The template ships no Docker image and no compose file. Nothing of its own needs a container: the app is a static build, the coach and the command-line tools are Node scripts, and the database and sign-in are Supabase's. An image would have to be built, pinned, bumped and tested in CI, and a compose file for a self-hosted Supabase would copy Supabase's own, which changes with every Supabase release. Use the paths that already exist:
+
+- **A look at the app:** `npm run demo`, one Node process, no account, no Docker ([README](../README.md#try-it-in-one-command)).
+- **Local development against real Postgres and Auth:** the Supabase CLI's local stack, which runs in Docker (`supabase start`). The repository already uses it for one real first sign-in: the config in `e2e/local-supabase/`, the pinned CLI version and the exact commands are in [e2e.md](e2e.md#against-a-local-supabase). Point `.env.local` at the URLs `supabase status` prints and run `npm run migrate`; the email code lands in the local Mailpit.
+- **CI:** the "E2E (local Supabase)" workflow starts that same stack on the runner.
+
+**Self-hosting Supabase** with its [Docker setup](https://supabase.com/docs/guides/self-hosting/docker) instead of Supabase cloud works in principle, but it is yours to run and the template does not test it. Before you invite anyone:
+
+- Configure what the dashboard sets for you on the cloud ([runbooks/supabase-cutover.md](runbooks/supabase-cutover.md)): "Confirm email" on, an email template with `{{ .Token }}`, the OTP length equal to `VITE_OTP_LENGTH`, and an SMTP sender (the stack's own mail catcher sends nothing out).
+- Turn on the **Before User Created** hook (`public.hook_before_user_created`, [auth.md](auth.md)) in the auth server's settings. Without it anyone with the anon key can create accounts, and `npm run doctor` cannot see it.
+- Replace `https://*.supabase.co` in the `netlify.toml` Content Security Policy with your API origin, as for a custom domain ([runbooks/csp.md](runbooks/csp.md)). Another static host needs the same headers that `netlify.toml` sets.
+- Give `DATABASE_URL` and `DATABASE_URL_DIRECT` a certificate the tools can verify: `DATABASE_CA` for your own CA, `DATABASE_TLS=no-verify` only as a last resort.
+- Backups, upgrades and uptime of Postgres and the auth server are yours. The coach still runs from GitHub Actions and the Netlify build still migrates, so the database must be reachable from both.
