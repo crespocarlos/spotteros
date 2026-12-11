@@ -94,10 +94,36 @@ export function describeConflicts(files: string[]): string[] {
   );
 }
 
+/** The errors when the merged bank no longer parses or lost the deployment's cues on SIM_EXERCISE_ID. */
+export function patchKept(mergedBank: string): string[] {
+  let rows: unknown;
+  try {
+    rows = JSON.parse(mergedBank);
+  } catch (error) {
+    return [`error: data/exercises.json no longer parses after the merge: ${(error as Error).message}`];
+  }
+  const row = Array.isArray(rows) ? (rows as { id?: unknown; cues?: unknown }[]).find((r) => r?.id === SIM_EXERCISE_ID) : undefined;
+  return row?.cues === SIM_CUES ? [] : [`error: the merge lost the deployment's cues on "${SIM_EXERCISE_ID}" in data/exercises.json without a conflict`];
+}
+
+/**
+ * The tracked files of a surface path, when HEAD has any: then this is a deployment's own repository (it keeps its
+ * config with `git add -f`), not the template, and the simulation would only conflict with itself.
+ */
+export function trackedSurface(trackedFiles: string[]): string[] {
+  return trackedFiles.filter((file) => SURFACE.some((p) => p.test(file)));
+}
+
 export type MergeResult = { ok: true; tagCommit: string; mergeCommit: string; templateFiles: number } | { ok: false; errors: string[] };
 
 const GIT_CONFIG = ['-c', 'rerere.enabled=false', '-c', 'commit.gpgsign=false', '-c', 'core.hooksPath=/dev/null', '-c', 'user.name=downstream-sim', '-c', 'user.email=downstream-sim@example.invalid'];
-const git = (cwd: string, args: string[]): string => execFileSync('git', [...GIT_CONFIG, ...args], { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+/** The environment without the variables a git hook sets, so each call acts on the repository of its `cwd`. */
+const gitEnv = (): NodeJS.ProcessEnv => {
+  const env = { ...process.env };
+  for (const name of ['GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE', 'GIT_COMMON_DIR', 'GIT_OBJECT_DIRECTORY', 'GIT_PREFIX']) delete env[name];
+  return env;
+};
+const git = (cwd: string, args: string[]): string => execFileSync('git', [...GIT_CONFIG, ...args], { cwd, env: gitEnv(), encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 
 /**
  * Steps 1 to 3 in `dir`, a new worktree of `repo`: the tag, the deployment's commit, the merge of `head`. Git only,
@@ -131,7 +157,10 @@ export function simulateMerge(repo: string, tag: string, head: string, dir: stri
   const status = git(dir, ['status', '--porcelain']);
   if (status) errors.push(`error: the merge left the tree unclean:\n${status}`);
   for (const [path, text] of written) {
-    if (readFileSync(join(dir, path), 'utf8') !== text) errors.push(`error: the merge changed ${path} without a conflict: a template change rewrote a file the deployment owns or patched`);
+    const merged = readFileSync(join(dir, path), 'utf8');
+    // The template may edit other exercises: the patched file only has to keep the deployment's cues.
+    if (path === 'data/exercises.json') errors.push(...patchKept(merged));
+    else if (merged !== text) errors.push(`error: the merge changed ${path} without a conflict: a template change rewrote a file the deployment owns`);
   }
   if (errors.length > 0) return { ok: false, errors };
   return { ok: true, tagCommit, mergeCommit: git(dir, ['rev-parse', 'HEAD']), templateFiles };
@@ -189,6 +218,11 @@ function main(): void {
   const { values } = parseArgs({ options: { tag: { type: 'string' }, keep: { type: 'boolean', default: false } } });
   const started = performance.now();
   const repo = git(process.cwd(), ['rev-parse', '--show-toplevel']);
+  const owned = trackedSurface(git(repo, ['ls-files']).split('\n'));
+  if (owned.length > 0) {
+    console.log(`skip: this repository tracks ${owned.join(', ')}: a deployment, not the template; the simulation checks template changes only`);
+    return;
+  }
   if (git(repo, ['rev-parse', '--is-shallow-repository']) === 'true') {
     console.error('error: shallow clone: the simulation needs the history and the tags (actions/checkout with fetch-depth: 0)');
     process.exit(1);

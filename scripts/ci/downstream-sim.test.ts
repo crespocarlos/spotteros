@@ -8,10 +8,14 @@ import { pathToFileURL } from 'node:url';
 import { loadInstance } from '../../frontend/brand-config.ts';
 import { validateBank } from '../exercises/validate.ts';
 import { checkLogo } from '../icons.ts';
-import { describeConflicts, previousReleaseTag, SIM_CONFIG, SIM_CUES, SIM_EXERCISE_ID, SIM_LOGO, setCues, simulateMerge } from './downstream-sim.ts';
+import { describeConflicts, patchKept, previousReleaseTag, SIM_CONFIG, SIM_CUES, SIM_EXERCISE_ID, SIM_LOGO, setCues, simulateMerge, trackedSurface } from './downstream-sim.ts';
 
 const ROOT = join(import.meta.dirname, '..', '..');
 const EXERCISES = readFileSync(join(ROOT, 'data', 'exercises.json'), 'utf8');
+/** No variables a git hook sets (a pre-commit run of the tests), so each git call acts on the repository of its cwd. */
+const cleanGitEnv = Object.fromEntries(
+  Object.entries(process.env).filter(([name]) => !['GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE', 'GIT_COMMON_DIR', 'GIT_OBJECT_DIRECTORY', 'GIT_PREFIX'].includes(name)),
+);
 
 test('the previous release is the highest vX.Y.Z in version order; pre-releases and other tags do not count', () => {
   assert.equal(previousReleaseTag(['v0.3.0', 'v0.10.0', 'v0.9.1', 'v1.0.0-rc.1', 'nightly', '']), 'v0.10.0');
@@ -62,13 +66,14 @@ test('a conflict on a file the deployment owns reads as a broken contract, one o
 });
 
 // A small template repository: the release tag, then one template commit per case on its own branch.
-test('simulateMerge: a clean template change merges; tracking an owned file or rewriting the patched cues fails', (t) => {
+test('simulateMerge: a clean template change or an edit to another exercise merges; tracking an owned file or rewriting the patched cues fails', (t) => {
   const root = mkdtempSync(join(tmpdir(), 'downstream-sim-repo-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const repo = join(root, 'template');
   const git = (...args: string[]): string =>
     execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.invalid', '-c', 'commit.gpgsign=false', '-c', 'tag.gpgsign=false', '-c', 'core.hooksPath=/dev/null', ...args], {
       cwd: repo,
+      env: cleanGitEnv,
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'pipe'],
     }).trim();
@@ -76,8 +81,8 @@ test('simulateMerge: a clean template change merges; tracking an owned file or r
     mkdirSync(join(repo, path, '..'), { recursive: true });
     writeFileSync(join(repo, path), text);
   };
-  const bank = (cues: string): string =>
-    `[\n  {\n    "id": "dip",\n    "cues": "Lean forward."\n  },\n  {\n    "id": "${SIM_EXERCISE_ID}",\n    "cues": "${cues}"\n  },\n  {\n    "id": "row",\n    "cues": "Pull."\n  }\n]\n`;
+  const bank = (cues: string, dipCues = 'Lean forward.'): string =>
+    `[\n  {\n    "id": "dip",\n    "cues": "${dipCues}"\n  },\n  {\n    "id": "${SIM_EXERCISE_ID}",\n    "cues": "${cues}"\n  },\n  {\n    "id": "row",\n    "cues": "Pull."\n  }\n]\n`;
 
   mkdirSync(repo);
   git('init', '--quiet', '--initial-branch=main');
@@ -98,6 +103,7 @@ test('simulateMerge: a clean template change merges; tracking an owned file or r
   const clean = branch('clean', () => write('README.md', 'template, later\n'));
   const owned = branch('owned', () => write('instance/logo.svg', '<svg viewBox="0 0 1 1"/>\n'));
   const patched = branch('patched', () => write('data/exercises.json', bank('Body in one line.')));
+  const otherExercise = branch('other-exercise', () => write('data/exercises.json', bank('Body straight.', 'Lean forward, chest up.')));
 
   const run = (head: string, n: number) => simulateMerge(repo, 'v1.0.0', head, join(root, `wt-${n}`));
   const ok = run(clean, 1);
@@ -112,4 +118,36 @@ test('simulateMerge: a clean template change merges; tracking an owned file or r
   const hit = run(patched, 3);
   assert.equal(hit.ok, false);
   assert.match(hit.ok ? '' : hit.errors.join('\n'), /conflict in data\/exercises\.json: the template changed the lines/);
+
+  // The template's edit to another exercise merges beside the deployment's patch.
+  const other = run(otherExercise, 4);
+  assert.equal(other.ok, true, other.ok ? '' : other.errors.join('\n'));
+  const merged = JSON.parse(readFileSync(join(root, 'wt-4', 'data', 'exercises.json'), 'utf8')) as { id: string; cues: string }[];
+  assert.deepEqual(
+    merged.map((r) => r.cues),
+    ['Lean forward, chest up.', SIM_CUES, 'Pull.'],
+  );
+});
+
+test('the merged bank passes when it parses and keeps the cues of SIM_EXERCISE_ID, whatever else changed', () => {
+  assert.deepEqual(
+    patchKept(
+      JSON.stringify([
+        { id: 'other', cues: 'Changed by the template.' },
+        { id: SIM_EXERCISE_ID, cues: SIM_CUES },
+      ]),
+    ),
+    [],
+  );
+  assert.match(patchKept(JSON.stringify([{ id: SIM_EXERCISE_ID, cues: 'The template wins.' }])).join(''), /lost the deployment's cues/);
+  assert.match(patchKept(JSON.stringify([])).join(''), /lost the deployment's cues/);
+  assert.match(patchKept('[{').join(''), /no longer parses/);
+});
+
+test('a repository that tracks a surface file is a deployment, and the simulation skips there', () => {
+  assert.deepEqual(trackedSurface(['README.md', 'instance/spotter.config.example.json', 'instance/README.md', 'data/exercises.json']), []);
+  assert.deepEqual(trackedSurface(['README.md', 'instance/spotter.config.json', 'instance/icons/favicon.ico', '']), ['instance/spotter.config.json', 'instance/icons/favicon.ico']);
+  // This checkout is the template: the CI job runs here.
+  const files = execFileSync('git', ['ls-files'], { cwd: ROOT, env: cleanGitEnv, encoding: 'utf8' }).split('\n');
+  assert.deepEqual(trackedSurface(files), []);
 });
