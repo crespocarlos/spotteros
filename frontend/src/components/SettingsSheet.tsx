@@ -18,7 +18,7 @@ const WeightUnit = lazyComponent(
 /** Who is an admin, by email, for this page load: Settings opens often and the answer rarely changes. */
 const adminAnswers = new Map<string, boolean>()
 
-interface SettingsSheetProps {
+export interface SettingsSheetProps {
   name: string
   email: string
   version: string

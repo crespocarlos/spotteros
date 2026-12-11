@@ -1,0 +1,39 @@
+// The full screens App shows only on some paths, each a lazy chunk named in `frontend/lazy-chunks.json`, so the
+// entry holds what a signed-in person's first screen needs. A chunk that must open offline is also named in
+// `frontend/offline-chunks.json` (precached).
+import type { AuthGateProps } from '../components/AuthGate'
+import type { TermsGateProps } from '../components/TermsGate'
+import { lazyComponent } from '../utils/lazyComponent'
+import { Blank } from './Blank'
+import type { NotEnrolledProps } from './NotEnrolled'
+import type { PreferencesHoldingProps } from './PreferencesHolding'
+
+/** The sign-in screen: a signed-in person never needs it. Precached, so a signed-out phone still opens it offline. */
+export const AuthGate = lazyComponent<AuthGateProps>(
+  () => import('../components/AuthGate').then((m) => m.AuthGate),
+  () => <Blank />,
+)
+
+/** The privacy-notice gate: shown once per notice version, before onboarding or the plan. */
+export const TermsGate = lazyComponent<TermsGateProps>(
+  () => import('../components/TermsGate').then((m) => m.TermsGate),
+  () => <Blank />,
+)
+
+/** The first-run form, shown once (and to edit the answers). */
+export const OnboardingForm = lazyComponent(
+  () => import('../components/OnboardingForm').then((m) => m.OnboardingForm),
+  () => <Blank />,
+)
+
+/** Not on the list: reached only from the server's answer, so online. */
+export const NotEnrolled = lazyComponent<NotEnrolledProps>(
+  () => import('./NotEnrolled').then((m) => m.NotEnrolled),
+  () => <Blank />,
+)
+
+/** Waiting for the first block: reached only from the server's answer, so online. */
+export const PreferencesHolding = lazyComponent<PreferencesHoldingProps>(
+  () => import('./PreferencesHolding').then((m) => m.PreferencesHolding),
+  () => <Blank />,
+)

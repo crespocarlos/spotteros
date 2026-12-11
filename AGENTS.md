@@ -15,7 +15,7 @@ One `npm ci` at the root installs every package. `frontend` is the one npm works
 npm test                            # test:node, test:ui, typecheck
 npx biome ci .                      # lint and format check
 npm run knip
-npm run build -w frontend && npm run check:budget
+VITE_SUPABASE_URL=https://x.supabase.co VITE_SUPABASE_ANON_KEY=x npm run build -w frontend && npm run check:budget   # placeholders unless .env.local has them: check:budget fails on a build without the Supabase client
 
 npm run dev                         # Vite dev server (:5173)
 npm run demo [-- --port <n>]        # the app signed in on the e2e fake Supabase, a fallback block and history (:5180); no env file, no network (frontend/demo/)
@@ -143,7 +143,7 @@ Locally these live in `.env.local` (development) or `.env.production` (read with
 - 2-space indent, LF. `frontend/`: width 100, no semicolons. `coach/`, `lib/`, `db/`, `scripts/`: width 200, semicolons.
 - **No bare `catch {}`.** Route a swallowed error through `logger.warn` (expected) or `logger.error` (a defect: also reported).
 - Days come from `stats/localDay` (`localToday`, `localDay`), which use the stored time zone, never `Date` getters. Every date is LOCAL (`utils/dates.ts`).
-- **The entry is at its budget.** New code goes in a lazy chunk listed in `frontend/lazy-chunks.json` (`check:budget` fails on an unlisted one). A lazy chunk a workout needs offline is also listed in `frontend/offline-chunks.json`, which precaches it (`check:budget` fails when one is missing from the precache). Run `npm run check:budget` after any change. Progress (calendar and charts) is one lazy chunk, `StatsBody`.
+- **The entry is at its budget.** New code goes in a lazy chunk listed in `frontend/lazy-chunks.json` (`check:budget` fails on an unlisted one). A lazy chunk a workout needs offline is also listed in `frontend/offline-chunks.json`, which precaches it (`check:budget` fails when one is missing from the precache). Run `npm run check:budget` after any change, on a build with `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` set (placeholders do): without them the build drops the Supabase client and `check:budget` refuses it ([docs/toolchain.md](docs/toolchain.md#budget)). Progress (calendar and charts) is one lazy chunk, `StatsBody`.
 
 Data and state:
 

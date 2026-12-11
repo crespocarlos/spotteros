@@ -1,11 +1,12 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/preact'
 import { options } from 'preact'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { App } from './App'
 import type { AuthData } from './auth'
 import { DayCard } from './components/DayCard'
 import { TERMS_VERSION } from './constants/copy'
 import { resetEntries } from './nav'
+import { PreferencesHolding } from './screens/lazy'
 import { resetSheets } from './sheets'
 import { installFakeHistory, settle } from './testing/fakeHistory'
 import type { Schedule, SessionRow } from './types'
@@ -331,6 +332,16 @@ describe('the waiting screen when the connection drops', () => {
   }
   const offline = { ok: false, error: { kind: 'offline' } }
   const NOTICE = "Can't reach the server, trying again."
+
+  // The waiting screen is a lazy chunk: load it once with real timers, so the fake ones below never wait on it.
+  beforeAll(async () => {
+    const noop = (): void => {}
+    render(
+      <PreferencesHolding sub="waiting" onCheckAgain={noop} onEditAnswers={noop} onLogout={noop} />,
+    )
+    await screen.findByRole('button', { name: 'Check again' })
+    cleanup()
+  })
 
   beforeEach(() => {
     vi.useFakeTimers()

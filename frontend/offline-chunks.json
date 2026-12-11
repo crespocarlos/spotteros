@@ -1,1 +1,9 @@
-["SetEditorSheet", "GuidanceSheet", "Crash", "CoachNoteBody"]
+[
+  "SetEditorSheet",
+  "GuidanceSheet",
+  "Crash",
+  "CoachNoteBody",
+  "AuthGate",
+  "SettingsSheet",
+  "EffortPrompt"
+]

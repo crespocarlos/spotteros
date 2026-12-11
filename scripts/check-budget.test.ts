@@ -1,9 +1,22 @@
 import assert from 'node:assert/strict';
+import { randomBytes } from 'node:crypto';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { gzipBytes, initialScriptPaths, isLazyChunk, largestPrecached, measure, offlineNotPrecached, precacheUrls, shellPaths, unclassified, violations } from './check-budget.ts';
+import {
+  gzipBytes,
+  initialScriptPaths,
+  isLazyChunk,
+  largestPrecached,
+  MIN_SUPABASE_CLIENT_GZIP_BYTES,
+  measure,
+  offlineNotPrecached,
+  precacheUrls,
+  shellPaths,
+  unclassified,
+  violations,
+} from './check-budget.ts';
 
 const HTML = `<head>
 <script type="module" crossorigin src="/assets/index-A.js"></script>
@@ -13,6 +26,12 @@ const HTML = `<head>
 <link rel="manifest" href="/manifest.webmanifest"></head>`;
 
 const SW = `e.precacheAndRoute([{url:"manifest.webmanifest",revision:"x"},{url:"index.html",revision:"h"},{url:"assets/index-A.js",revision:null},{url:"assets/preact-B.js",revision:null},{url:"assets/supabase-C.js",revision:null},{url:"assets/index-D.css",revision:null},{url:"favicon.ico",revision:"y"}],{}),e.cleanupOutdatedCaches()`;
+
+const SUPABASE = 'assets/supabase-C.js';
+/** A Supabase chunk that holds the client: random bytes, so its gzip size stays above the minimum. */
+const CLIENT = randomBytes(MIN_SUPABASE_CLIENT_GZIP_BYTES + 2000);
+/** What a fixture file holds: the client for the Supabase chunk, a byte for the rest. */
+const contentOf = (file: string): Buffer | string => (file === SUPABASE ? CLIENT : 'x');
 
 test('initial scripts are the module entry and its modulepreloads only', () => {
   assert.deepEqual(initialScriptPaths(HTML), ['assets/index-A.js', 'assets/preact-B.js', 'assets/supabase-C.js']);
@@ -34,21 +53,21 @@ test('measure sizes a fixture dist and violations apply the limits', () => {
     writeFileSync(join(dist, 'favicon.ico'), 'f'.repeat(200));
     writeFileSync(join(dist, 'assets/index-A.js'), 'a'.repeat(1000));
     writeFileSync(join(dist, 'assets/preact-B.js'), 'b'.repeat(1000));
-    writeFileSync(join(dist, 'assets/supabase-C.js'), 'c'.repeat(1000));
+    writeFileSync(join(dist, SUPABASE), CLIENT);
     writeFileSync(join(dist, 'assets/index-D.css'), 'd'.repeat(500));
     const m = measure(dist, []);
-    assert.equal(m.precacheBytes, HTML.length + 100 + 1000 * 3 + 500 + 200);
+    assert.equal(m.precacheBytes, HTML.length + 100 + 1000 * 2 + CLIENT.length + 500 + 200);
     assert.deepEqual(m.missingFromPrecache, []);
     assert.deepEqual(
       largestPrecached(dist, 3).map((f) => [f.file, f.bytes]),
       [
+        [SUPABASE, CLIENT.length],
         ['assets/index-A.js', 1000],
         ['assets/preact-B.js', 1000],
-        ['assets/supabase-C.js', 1000],
       ],
       'the biggest files first',
     );
-    assert.equal(m.initialGzipBytes, 3 * gzipBytes(Buffer.from('a'.repeat(1000))));
+    assert.equal(m.initialGzipBytes, 2 * gzipBytes(Buffer.from('a'.repeat(1000))) + gzipBytes(CLIENT));
     assert.deepEqual(violations(m), []);
     assert.match(violations({ ...m, initialGzipBytes: 90_001 })[0] ?? '', /over 90 kB/);
     assert.match(violations({ ...m, precacheBytes: 400 * 1024 + 1 })[0] ?? '', /over 400 KiB/);
@@ -58,6 +77,29 @@ test('measure sizes a fixture dist and violations apply the limits', () => {
     assert.equal(violations({ ...m, precacheBytes: 400 * 1024 }).length, 0);
     rmSync(join(dist, 'favicon.ico'));
     assert.throws(() => measure(dist, []), /favicon\.ico is listed but missing/);
+  } finally {
+    rmSync(dist, { recursive: true, force: true });
+  }
+});
+
+test('a build without the Supabase client (no VITE_SUPABASE_* at build time) fails instead of under-measuring', () => {
+  const dist = mkdtempSync(join(tmpdir(), 'budget-no-client-'));
+  try {
+    mkdirSync(join(dist, 'assets'));
+    writeFileSync(join(dist, 'index.html'), HTML);
+    writeFileSync(join(dist, 'sw.js'), SW);
+    for (const f of ['manifest.webmanifest', 'favicon.ico', 'assets/index-A.js', 'assets/preact-B.js', 'assets/index-D.css']) writeFileSync(join(dist, f), contentOf(f));
+    // What such a build keeps in the chunk: about 1 kB of auth helpers, no client.
+    writeFileSync(join(dist, SUPABASE), 'const helpers=1;'.repeat(64));
+    const m = measure(dist, []);
+    assert.deepEqual(violations(m).length, 1);
+    assert.match(violations(m)[0] ?? '', /no Supabase client in the initial JS.*VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY/);
+    // No Supabase chunk at all fails the same way.
+    writeFileSync(join(dist, 'index.html'), HTML.replace(`<link rel="modulepreload" crossorigin href="/${SUPABASE}">\n`, ''));
+    assert.match(violations(measure(dist, [])).join('\n'), /no Supabase client/);
+    writeFileSync(join(dist, 'index.html'), HTML);
+    writeFileSync(join(dist, SUPABASE), CLIENT);
+    assert.deepEqual(violations(measure(dist, [])), []);
   } finally {
     rmSync(dist, { recursive: true, force: true });
   }
@@ -74,7 +116,7 @@ test('a shell file missing from the precache is a violation; a lazy chunk being 
     writeFileSync(join(dist, 'index.html'), HTML);
     // The lazy chunks (OnboardingForm, StatsBody, ...) are not listed and exist on disk.
     writeFileSync(join(dist, 'assets/OnboardingForm-E.js'), 'o');
-    for (const f of ['manifest.webmanifest', 'favicon.ico', 'assets/index-A.js', 'assets/preact-B.js', 'assets/supabase-C.js', 'assets/index-D.css']) writeFileSync(join(dist, f), 'x');
+    for (const f of ['manifest.webmanifest', 'favicon.ico', 'assets/index-A.js', 'assets/preact-B.js', 'assets/supabase-C.js', 'assets/index-D.css']) writeFileSync(join(dist, f), contentOf(f));
     writeFileSync(join(dist, 'sw.js'), SW);
     assert.deepEqual(violations(measure(dist, [])), []);
     // The service worker forgets the stylesheet and the page itself.
@@ -101,7 +143,7 @@ test('measure reports a built script that is neither precached nor lazy, and vio
     mkdirSync(join(dist, 'assets'));
     writeFileSync(join(dist, 'index.html'), HTML);
     writeFileSync(join(dist, 'sw.js'), SW);
-    for (const f of ['manifest.webmanifest', 'favicon.ico', 'assets/index-A.js', 'assets/preact-B.js', 'assets/supabase-C.js', 'assets/index-D.css']) writeFileSync(join(dist, f), 'x');
+    for (const f of ['manifest.webmanifest', 'favicon.ico', 'assets/index-A.js', 'assets/preact-B.js', 'assets/supabase-C.js', 'assets/index-D.css']) writeFileSync(join(dist, f), contentOf(f));
     writeFileSync(join(dist, 'assets/StatsBody-zz.js'), 'lazy');
     writeFileSync(join(dist, 'assets/mystery-q1.js'), 'surprise');
     const m = measure(dist, []);
@@ -146,7 +188,7 @@ test('measure fails the build when a workout chunk falls out of the precache', (
     mkdirSync(join(dist, 'assets'));
     writeFileSync(join(dist, 'index.html'), HTML);
     for (const f of ['manifest.webmanifest', 'favicon.ico', 'assets/index-A.js', 'assets/preact-B.js', 'assets/supabase-C.js', 'assets/index-D.css', 'assets/Crash-E.js'])
-      writeFileSync(join(dist, f), 'x');
+      writeFileSync(join(dist, f), contentOf(f));
     writeFileSync(join(dist, 'sw.js'), SW.replace('{url:"favicon.ico"', '{url:"assets/Crash-E.js",revision:null},{url:"favicon.ico"'));
     assert.deepEqual(violations(measure(dist, ['Crash'])), []);
     writeFileSync(join(dist, 'sw.js'), SW);
