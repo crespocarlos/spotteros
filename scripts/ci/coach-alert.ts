@@ -3,7 +3,10 @@
  * The last word of generate-workout.yml: opens, updates or closes the one `coach-run` issue from the run's alert
  * file (`{ alert, title, reasons, body }`, written by coach/run/alerts.ts).
  *
- *   node scripts/ci/coach-alert.ts <alert-file>
+ *   node scripts/ci/coach-alert.ts <alert-file> [<done-file>]
+ *
+ * The done-file is written last, once the outcome is reported. The workflow step reads its absence as "the script
+ * could not run" (no checkout, no Node that runs .ts, a crash) and falls back to a plain `gh` issue of its own.
  *
  * Environment: RUN_OUTCOME (the generator step's outcome), PERSON, DRY_RUN, ENRICH_ONLY (the dispatch inputs),
  * GITHUB_STEP_SUMMARY, GITHUB_SERVER_URL, GITHUB_REPOSITORY, GITHUB_RUN_ID; `gh` reads GH_TOKEN and GH_REPO.
@@ -12,16 +15,17 @@
  *  - a missing or unreadable alert file after a generator that did not succeed is itself an alert (`nofile`);
  *  - a full, real run (no person, no dry run, not enrich-only) opens, edits and closes the issue; a manual run never
  *    edits or closes it, it may only comment "manual run:" on an open one;
- *  - when the SET of reasons changes, a comment is posted (GitHub notifies for a comment, not for an edit), then the
- *    body is edited; every edit stamps `<!-- last-alert:<ISO> -->`;
+ *  - every edit stamps `<!-- last-alert:<ISO> -->`; when the SET of reasons changes, a comment follows the edit
+ *    (GitHub notifies for a comment, not for an edit), only once the edit landed;
  *  - the issue closes after a full run that succeeded and whose own report says alert:false, once the last alert is
  *    more than 3 days old (the stamp, else the issue's creation for an issue older than the stamp);
- *  - when GitHub refuses (Issues switched off, the label or the token unusable), the alert goes to the job summary and
- *    a warning annotation instead, and the step fails, so the run is red; with no alert, it is a warning only.
+ *  - when GitHub refuses, the alert goes to the job summary and a warning annotation instead ("Issues unavailable" when
+ *    the refusal says Issues are off, else "GitHub refused"), and the step fails, so the run is red; with no alert, it
+ *    is a warning only.
  */
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { appendFileSync, readFileSync } from 'node:fs';
+import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
 import { ALERT_TITLE } from '../../coach/run/alerts.ts';
 
 const LABEL = 'coach-run';
@@ -111,26 +115,26 @@ function lastAlertAt(issue: { body: string; createdAt: string }): number | null 
 /** A workflow command's message: `%`, CR and LF escaped, so text can never start a command of its own. */
 const escapeCommand = (text: string): string => text.replaceAll('%', '%25').replaceAll('\r', '%0D').replaceAll('\n', '%0A');
 
+/** gh's own refusal (`the 'o/r' repository has disabled issues`) and the REST one (`Issues are disabled for this repo`). */
+const ISSUES_OFF = /has disabled issues|issues are disabled/i;
+
 function notFiled(alert: Alert, message: string): StepResult {
   const why = message.replaceAll('`', "'");
+  const issuesOff = ISSUES_OFF.test(why);
+  // Only a refusal that says Issues are off is called that; anything else (token, rate limit, outage) is named as it came.
+  const cause = issuesOff ? 'Issues unavailable' : 'GitHub refused';
   if (!alert.alert) {
     return {
       exitCode: 0,
       summary: '',
-      log: [`::warning::alert issue not checked: Issues unavailable (${escapeCommand(why)}). The run found nothing to report; an open ${LABEL} issue stays as it is.`],
+      log: [`::warning::alert issue not checked: ${cause} (${escapeCommand(why)}). The run found nothing to report; an open ${LABEL} issue stays as it is.`],
     };
   }
-  const summary = [
-    '### Alert not filed: Issues unavailable',
-    '',
-    `The ${LABEL} issue could not be written (${why}). Issues are switched off or unusable on this repository, so this alert is shown only here and the run is marked failed. Switch Issues on: Settings, General, Features (npm run doctor checks it).`,
-    '',
-    `**${alert.title}**`,
-    '',
-    alert.body,
-    '',
-  ].join('\n');
-  return { exitCode: 1, summary, log: [`::warning::alert not filed: Issues unavailable (${escapeCommand(why)}). ${escapeCommand(`${alert.title}\n\n${alert.body}`)}`] };
+  const fix = issuesOff
+    ? 'Issues are switched off on this repository, so this alert is shown only here and the run is marked failed. Switch Issues on: Settings, General, Features (npm run doctor checks it).'
+    : 'This alert is shown only here and the run is marked failed. Open the log of this step for the refusal.';
+  const summary = [`### Alert not filed: ${cause}`, '', `The ${LABEL} issue could not be written (${why}). ${fix}`, '', `**${alert.title}**`, '', alert.body, ''].join('\n');
+  return { exitCode: 1, summary, log: [`::warning::alert not filed: ${cause} (${escapeCommand(why)}). ${escapeCommand(`${alert.title}\n\n${alert.body}`)}`] };
 }
 
 function parseIssues(stdout: string): OpenIssue | null | 'unreadable' {
@@ -181,15 +185,15 @@ export function fileAlert(input: StepInput, gh: GhRun): StepResult {
     const created = gh(['issue', 'create', '--label', LABEL, '--title', alert.title, '--body-file', '-'], body);
     return created.ok ? { exitCode: 0, summary: '', log: [`opened ${created.stdout.trim()}`] } : notFiled(alert, created.message);
   }
-  const log: string[] = [];
+  // Edit first: the comment follows only an edit that landed, so a refused edit cannot repeat "reasons changed" on every run.
+  const edited = gh(['issue', 'edit', String(issue.number), '--title', alert.title, '--body-file', '-'], body);
+  if (!edited.ok) return notFiled(alert, edited.message);
+  const log = [`updated #${issue.number}`];
   if (!issue.body.includes(reasonsMarker)) {
     const said = gh(['issue', 'comment', String(issue.number), '--body-file', '-'], `The reasons changed in the latest run:\n\n${alert.body}\n`);
     if (!said.ok) return notFiled(alert, said.message);
     log.push(`commented on #${issue.number}: the reasons changed`);
   }
-  const edited = gh(['issue', 'edit', String(issue.number), '--title', alert.title, '--body-file', '-'], body);
-  if (!edited.ok) return notFiled(alert, edited.message);
-  log.push(`updated #${issue.number}`);
   return { exitCode: 0, summary: '', log };
 }
 
@@ -218,9 +222,9 @@ function readText(path: string): string | null {
 }
 
 function main(): void {
-  const path = process.argv[2];
+  const [path, done] = process.argv.slice(2);
   if (!path) {
-    console.error('usage: node scripts/ci/coach-alert.ts <alert-file>');
+    console.error('usage: node scripts/ci/coach-alert.ts <alert-file> [<done-file>]');
     process.exit(2);
   }
   const env = process.env;
@@ -241,6 +245,8 @@ function main(): void {
     if (env.GITHUB_STEP_SUMMARY) appendFileSync(env.GITHUB_STEP_SUMMARY, `\n${result.summary}`);
     else console.log(result.summary);
   }
+  // Last: the step's shell fallback files the alert itself when this file is missing (the script did not run or crashed).
+  if (done) writeFileSync(done, `${result.exitCode}\n`);
   process.exitCode = result.exitCode;
 }
 

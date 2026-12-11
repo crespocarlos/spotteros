@@ -104,12 +104,15 @@ jobs:
       # not be written), that is itself an alert. scripts/ci/coach-alert.ts holds the rules (tested beside it):
       #  - a full, real run (no person, no dry run, not enrich-only) opens, edits and closes the issue; a manual
       #    run never edits or closes it, it may only add a comment starting "manual run:";
-      #  - when the SET of reasons changes, a new comment is posted (GitHub notifies for a comment, not for an
-      #    edit) and the body is edited; every edit stamps the time of this alert in the body;
+      #  - every edit stamps the time of this alert in the body; when the SET of reasons changes, a new comment
+      #    follows a successful edit (GitHub notifies for a comment, not for an edit);
       #  - the issue closes only when the alert file exists, parses and says alert:false after a full run that
       #    succeeded, and the last alert is more than 3 days old (a fallback or skip is not forgotten by the next clean day);
-      #  - when the issue cannot be written (Issues switched off), the alert goes to the job summary and a warning,
-      #    and this step fails so the run is red; with no alert, that is a warning only.
+      #  - when the issue cannot be written (Issues switched off, another refusal), the alert goes to the job summary
+      #    and a warning, and this step fails so the run is red; with no alert, that is a warning only;
+      #  - when the script itself cannot run (a failed checkout or setup-node, a crash: it writes its done-file last),
+      #    the shell below files a plain issue, or a comment on the open one, with the run link and the generator's
+      #    outcome, writes the job summary and fails the step (scripts/workflows.test.ts keeps this fallback).
       - name: Open or update the issue when something needs attention
         if: always()
         env:
@@ -119,7 +122,25 @@ jobs:
           PERSON: ${{ inputs.user }}
           DRY_RUN: ${{ inputs.dry_run }}
           ENRICH_ONLY: ${{ inputs.enrich_only }}
-        run: node scripts/ci/coach-alert.ts "$RUNNER_TEMP/run-alert.json"
+        run: |
+          done="$RUNNER_TEMP/coach-alert.done"
+          rm -f "$done"
+          status=0
+          node scripts/ci/coach-alert.ts "$RUNNER_TEMP/run-alert.json" "$done" || status=$?
+          if [ -f "$done" ]; then exit "$status"; fi
+          # No done-file: the script did not run to its end. File what is known with gh alone, and keep the run red.
+          text="The alert step could not run scripts/ci/coach-alert.ts (exit $status), so the run's report was not read (run $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID, generator outcome: $RUN_OUTCOME). Open the run to read the log."
+          printf '### Alert step could not run\n\n%s\n' "$text" >> "$GITHUB_STEP_SUMMARY"
+          existing="$(gh issue list --label coach-run --state open --json number --jq '.[0].number // empty')" || existing=""
+          if [ -n "$PERSON" ] || [ "$DRY_RUN" = "true" ] || [ "$ENRICH_ONLY" = "true" ]; then
+            if [ -n "$existing" ]; then gh issue comment "$existing" --body "manual run: $text" || echo "::warning::alert not filed: $text"; fi
+          elif [ -n "$existing" ]; then
+            gh issue comment "$existing" --body "$text" || echo "::warning::alert not filed: $text"
+          else
+            gh label create coach-run --description "The training block run needs attention" --color D93F0B 2>/dev/null || true
+            gh issue create --label coach-run --title "Training block run needs attention" --body "$text" || echo "::warning::alert not filed: $text"
+          fi
+          exit 1
 
       # Keep the run red when the generator failed, after the issue is written.
       - name: Fail the run when the generator failed

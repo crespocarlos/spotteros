@@ -21,7 +21,8 @@ const base: StepInput = {
   now: NOW,
 };
 const issue = (body: string, createdAt = daysAgo(30)) => ({ number: 7, body, createdAt });
-const refused: GhOut = { ok: false, message: 'gh issue list failed: the repository has disabled issues' };
+const refused: GhOut = { ok: false, message: "gh issue list failed: the 'o/r' repository has disabled issues" };
+const forbidden: GhOut = { ok: false, message: 'gh issue edit failed: HTTP 403: Resource not accessible by integration' };
 
 /** A fake `gh`: answers by its first two arguments (`issue list`), and every call it got. */
 const fakeGh = (answers: Record<string, GhOut>): GhRun & { calls: { args: string[]; stdin?: string }[] } => {
@@ -36,10 +37,20 @@ const listing = (...issues: object[]): GhOut => ({ ok: true, stdout: JSON.string
 const verbs = (gh: { calls: { args: string[] }[] }): string[] => gh.calls.map((c) => c.args.slice(0, 2).join(' '));
 
 test('when GitHub refuses the issue, an alert goes to the job summary and a warning and the step fails; no alert is a warning only', () => {
-  const cases: { name: string; input: Partial<StepInput>; answers: Record<string, GhOut>; exitCode: 0 | 1; summary: RegExp | null }[] = [
+  type Case = { name: string; input: Partial<StepInput>; answers: Record<string, GhOut>; exitCode: 0 | 1; summary: RegExp | null; cause?: string; calls?: string[] };
+  const cases: Case[] = [
     { name: 'alert, list refused', input: {}, answers: { 'issue list': refused }, exitCode: 1, summary: /ab12cd34 skipped: the model is unavailable/ },
     { name: 'alert, no issue, create refused', input: {}, answers: { 'issue list': listing(), 'label create': refused, 'issue create': refused }, exitCode: 1, summary: /ab12cd34 skipped/ },
     { name: 'alert, edit refused', input: {}, answers: { 'issue list': listing(issue(SHELL_MARKER)), 'issue edit': refused }, exitCode: 1, summary: /ab12cd34 skipped/ },
+    {
+      name: 'alert, reasons changed, edit refused for another cause: no "reasons changed" comment',
+      input: {},
+      answers: { 'issue list': listing(issue('old')), 'issue edit': forbidden },
+      exitCode: 1,
+      summary: /ab12cd34 skipped/,
+      cause: 'GitHub refused',
+      calls: ['issue list', 'issue edit'],
+    },
     {
       name: 'run died before its report, list refused',
       input: { alertFile: null, runOutcome: 'failure' },
@@ -52,8 +63,11 @@ test('when GitHub refuses the issue, an alert goes to the job summary and a warn
     { name: 'no alert, close refused', input: { alertFile: alertFile(false) }, answers: { 'issue list': listing(issue('')), 'issue close': refused }, exitCode: 0, summary: null },
   ];
   for (const c of cases) {
-    const result = fileAlert({ ...base, ...c.input }, fakeGh(c.answers));
+    const gh = fakeGh(c.answers);
+    const result = fileAlert({ ...base, ...c.input }, gh);
+    const cause = c.cause ?? 'Issues unavailable';
     assert.equal(result.exitCode, c.exitCode, c.name);
+    if (c.calls) assert.deepEqual(verbs(gh), c.calls, c.name);
     assert.ok(
       result.log.some((l) => l.startsWith('::warning::')),
       `${c.name}: a warning annotation`,
@@ -63,10 +77,11 @@ test('when GitHub refuses the issue, an alert goes to the job summary and a warn
       `${c.name}: a workflow command stays on one line`,
     );
     if (c.summary) {
-      assert.match(result.summary, /^### Alert not filed: Issues unavailable$/m, c.name);
+      assert.match(result.summary, new RegExp(`^### Alert not filed: ${cause}$`, 'm'), c.name);
+      assert.equal(result.summary.includes('Switch Issues on'), cause === 'Issues unavailable', `${c.name}: the fix only for Issues off`);
       assert.match(result.summary, /Training block run needs attention/, `${c.name}: the title`);
       assert.match(result.summary, c.summary, `${c.name}: the body`);
-      assert.match(result.log.join('\n'), /::warning::alert not filed: Issues unavailable/, c.name);
+      assert.ok(result.log.join('\n').includes(`::warning::alert not filed: ${cause} (`), c.name);
     } else {
       assert.equal(result.summary, '', `${c.name}: no summary`);
     }
@@ -105,12 +120,12 @@ test('a manual run never edits or closes the issue: it only comments "manual run
   }
 });
 
-test('a full run with an alert comments only when the set of reasons changed, and every write stamps the last alert', () => {
+test('a full run with an alert comments, after the edit, only when the set of reasons changed, and every write stamps the last alert', () => {
   const stamp = `<!-- last-alert:${NOW.toISOString()} -->`;
   const cases: { name: string; open: object[]; calls: string[] }[] = [
     { name: 'no open issue', open: [], calls: ['issue list', 'label create', 'issue create'] },
     { name: 'same reasons as the shell step wrote', open: [issue(`old body\n${SHELL_MARKER}`)], calls: ['issue list', 'issue edit'] },
-    { name: 'reasons changed', open: [issue('old body\n<!-- reasons:000000000000 -->')], calls: ['issue list', 'issue comment', 'issue edit'] },
+    { name: 'reasons changed', open: [issue('old body\n<!-- reasons:000000000000 -->')], calls: ['issue list', 'issue edit', 'issue comment'] },
   ];
   for (const c of cases) {
     // The label usually exists already, so its create fails: that is not a refusal.

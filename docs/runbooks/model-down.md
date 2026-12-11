@@ -8,9 +8,10 @@ Use this when the `coach-run` issue opens or the model looks down.
 
 If the run stops altogether, nothing opens the issue. People then see "Your next block is late" on Today 2 days after their block's last day, with an "Email support" link: a support email about it means check the Actions tab, `ENABLE_SCHEDULED` and the `COACH_API_KEY` secret ([coach.md](../coach.md), "Plan overdue").
 
-- When the set of reasons changes it posts a **new comment** (GitHub notifies for a comment, not an edit). Otherwise it edits the body.
+- It edits the body on every alert. When the set of reasons changes it also posts a **new comment** (GitHub notifies for a comment, not an edit), once the edit went through.
 - The issue closes only when a **full, real run** (no `user`, no dry run) reports nothing and its **last alert** is more than 3 days old: every alert of a full run stamps its time in the body, so a long-open issue whose problem came back yesterday stays open. An issue opened before the stamp counts from its creation. Your own comments do not delay the close.
-- With Issues switched off (`npm run doctor` warns about it), the alert cannot be filed: the job summary shows "Alert not filed: Issues unavailable" with the alert's title and body, a warning annotation says the same, and the run is red. A clean run with Issues off only warns. Switch Issues on: Settings, General, Features.
+- With Issues switched off (`npm run doctor` warns about it), the alert cannot be filed: the job summary shows "Alert not filed: Issues unavailable" with the alert's title and body, a warning annotation says the same, and the run is red. A clean run with Issues off only warns. Switch Issues on: Settings, General, Features. Any other refusal from GitHub (the token, an outage) shows "Alert not filed: GitHub refused (<message>)" instead, also red.
+- If the alert step cannot run its script at all (a failed checkout or Node setup), it opens the issue, or comments on the open one, with the run link and the generator's outcome only, writes "Alert step could not run" in the job summary, and the run is red. Open the run's log.
 - A dry, one-person or `enrich_only` run never edits or closes the issue; it may add a comment starting `manual run:`.
 - A run that failed before writing its report (a failed step, the 30-minute step timeout) also opens the issue. A slow model no longer reaches that timeout: every model call is cut to `COACH_TIME_BUDGET_MINUTES` (default 25, at most 28), and the people the budget did not reach are listed under "Deferred to the next run (time budget)". If the timeout still hits, the step's `timeout-minutes` was lowered in the workflow file: keep it above 28.
 - Enriched live schedules are listed in the job summary under "Live schedules enriched".
@@ -46,4 +47,4 @@ Signs: several `skipped ... model is unavailable` lines, or `fallback` lines nam
 
 ## Try the alert
 
-Actions, Generate Training Blocks, Run workflow with `dry_run` ticked and `user` set to an id that does not exist (such as `deadbeef`). The run stops before building anything and the issue appears with the "run died before its report" reason. A clean full run closes it.
+A manual run never opens the issue: it only comments on one that is already open. With a `coach-run` issue open, run Actions, Generate Training Blocks, Run workflow with `dry_run` ticked and `user` set to an id that does not exist (such as `deadbeef`). The run stops before building anything and adds a comment starting `manual run:` with the reason; with no issue open, the reason is only in the job summary. The issue itself opens from a full, real run, and closes on a clean full run once its last alert is more than 3 days old.

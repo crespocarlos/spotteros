@@ -1,11 +1,13 @@
 // The workflow files are code that holds secrets. These checks guard what a wrong edit would turn into a leak or
 // a lost database, and nothing else: what runs is pinned, no job reads a secret it was not given on purpose, the
 // scheduled jobs stay off in a fork, the migration and the backup keep their safety properties, the block run's
-// alert reaches its tested script whatever the generator did. Step names,
-// inputs and the wording of scripts are not checked here; `actionlint` (the CI job) checks the syntax.
-// Text checks: no YAML parser is a direct dependency.
+// alert reaches its tested script whatever the generator did, with a gh-only fallback when that script cannot run.
+// Step names, inputs and the wording of scripts are not checked here; `actionlint` (the CI job) checks the syntax.
+// Text checks: no YAML parser is a direct dependency. The alert step's shell alone is also run, with a fake node and gh.
 import assert from 'node:assert/strict';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { MAX_TIME_BUDGET_MINUTES } from '../coach/config.ts';
@@ -112,15 +114,58 @@ test('the block generator step outlasts the longest time budget the run accepts,
   assert.ok(minutes > MAX_TIME_BUDGET_MINUTES, `step timeout-minutes (${minutes}) must be above MAX_TIME_BUDGET_MINUTES (${MAX_TIME_BUDGET_MINUTES}, coach/config.ts)`);
 });
 
-test("the block run's alert step runs whatever the generator did and hands its outcome and the alert file to scripts/ci/coach-alert.ts", () => {
+test("the block run's alert step runs whatever the generator did, hands its outcome and the alert file to scripts/ci/coach-alert.ts, and files with gh alone when the script cannot run", () => {
   const steps = code('generate-workout.yml').split(/^ {6}- /m);
   const alert = steps.filter((s) => s.includes('scripts/ci/coach-alert.ts'));
   assert.equal(alert.length, 1, 'one step runs the alert script');
   const step = alert[0] ?? '';
   assert.match(step, /^ {8}if: always\(\)$/m, 'it runs after a failed or timed-out generator');
   assert.match(step, /^ {10}RUN_OUTCOME: \$\{\{ steps\.run\.outcome \}\}$/m);
-  assert.match(step, /run: node scripts\/ci\/coach-alert\.ts "\$RUNNER_TEMP\/run-alert\.json"$/m, 'the file the generator writes with --alert-file');
+  assert.match(step, /node scripts\/ci\/coach-alert\.ts "\$RUNNER_TEMP\/run-alert\.json" /, 'the file the generator writes with --alert-file');
   assert.ok(existsSync(join(DIR, '..', '..', 'scripts', 'ci', 'coach-alert.ts')));
+
+  // Run the step's shell as GitHub does (bash -eo pipefail) with a fake node and gh on the PATH.
+  const script = (/^ {8}run: \|\n((?: {10}.*\n?)+)/m.exec(step)?.[1] ?? '').replace(/^ {10}/gm, '');
+  assert.ok(script, 'the step runs a shell script');
+  const tmp = mkdtempSync(join(tmpdir(), 'alert-step-'));
+  try {
+    const bin = join(tmp, 'bin');
+    mkdirSync(bin);
+    // FAKE_NODE=ran: the script reached its end (writes the done-file, its 3rd argument) and exits FAKE_EXIT; else it could not run.
+    writeFileSync(join(bin, 'node'), '#!/bin/bash\nif [ "$FAKE_NODE" = ran ]; then echo "$FAKE_EXIT" > "$3"; exit "$FAKE_EXIT"; fi\necho SyntaxError >&2\nexit 1\n', { mode: 0o755 });
+    writeFileSync(join(bin, 'gh'), '#!/bin/bash\necho "$*" >> "$GH_LOG"\nif [ "$1 $2" = "issue list" ]; then echo "$FAKE_EXISTING"; fi\n', { mode: 0o755 });
+    const cases: { name: string; env: Record<string, string>; exitCode: number; gh: RegExp[]; fallback: boolean }[] = [
+      { name: 'no script, full run, no issue', env: {}, exitCode: 1, gh: [/^issue list /, /^label create coach-run /, /^issue create --label coach-run .*generator outcome: skipped/], fallback: true },
+      { name: 'no script, full run, open issue', env: { FAKE_EXISTING: '7' }, exitCode: 1, gh: [/^issue list /, /^issue comment 7 --body The alert step could not run/], fallback: true },
+      { name: 'no script, manual run, no issue', env: { DRY_RUN: 'true' }, exitCode: 1, gh: [/^issue list /], fallback: true },
+      { name: 'the script ran and could not file', env: { FAKE_NODE: 'ran', FAKE_EXIT: '1' }, exitCode: 1, gh: [], fallback: false },
+      { name: 'the script ran and filed', env: { FAKE_NODE: 'ran', FAKE_EXIT: '0' }, exitCode: 0, gh: [], fallback: false },
+    ];
+    for (const [i, c] of cases.entries()) {
+      const dir = join(tmp, String(i));
+      mkdirSync(dir);
+      const env = {
+        PATH: `${bin}:${process.env.PATH}`,
+        RUNNER_TEMP: dir,
+        GITHUB_STEP_SUMMARY: join(dir, 'summary.md'),
+        GH_LOG: join(dir, 'gh.log'),
+        RUN_OUTCOME: 'skipped',
+        FAKE_EXISTING: '',
+        ...c.env,
+      };
+      const run = spawnSync('bash', ['--noprofile', '--norc', '-eo', 'pipefail', '-c', script], { cwd: dir, env, encoding: 'utf8' });
+      assert.equal(run.status, c.exitCode, `${c.name}: ${run.stderr}`);
+      const calls = existsSync(env.GH_LOG) ? readFileSync(env.GH_LOG, 'utf8').trim().split('\n') : [];
+      assert.equal(calls.length, c.gh.length, `${c.name}: ${calls.join(' | ')}`);
+      c.gh.forEach((re, n) => {
+        assert.match(calls[n] ?? '', re, c.name);
+      });
+      const summary = existsSync(env.GITHUB_STEP_SUMMARY) ? readFileSync(env.GITHUB_STEP_SUMMARY, 'utf8') : '';
+      assert.equal(summary.includes('### Alert step could not run'), c.fallback, `${c.name}: the summary line`);
+    }
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
 });
 
 test('the Netlify production build migrates only after the frontend built, with --yes', () => {
