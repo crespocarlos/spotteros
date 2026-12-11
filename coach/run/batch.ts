@@ -5,6 +5,7 @@ import { DEFAULT_MAX_USERS_PER_RUN, PERSON_RESERVE_MS, REQUEST_URGENT_AFTER_DAYS
 import { addDays, todayIn } from '../dates.ts';
 import type { DuePerson } from '../history/due.ts';
 import { dueUsers, NEW_PROFILE_WINDOW_HOURS, newUsers } from '../history/due.ts';
+import { deploymentLanguage } from '../i18n/index.ts';
 import type { GenerateResult } from '../model/generate.ts';
 import type { ModelClient } from '../model/llm.ts';
 import { dollars, priceOf } from '../model/prices.ts';
@@ -330,6 +331,7 @@ export async function runBatch(db: Db, args: BatchOptions): Promise<Summary> {
         adjustments: built.adjustments,
         swap: built.swap,
         inputs: built.inputs,
+        language: deploymentLanguage(),
       });
       if (!args.dryRun) {
         await saveBlock(db, {

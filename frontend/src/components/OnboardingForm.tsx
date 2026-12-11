@@ -5,7 +5,7 @@ import { usePageEntry } from '../hooks/usePageEntry'
 import { useStepEntries } from '../hooks/useStepEntries'
 import * as app from '../i18n/en/app'
 import * as onboarding from '../i18n/en/onboarding'
-import { formatList } from '../i18n/format'
+import { formatList, LANGUAGE, languageName } from '../i18n/format'
 import type { Profile } from '../types'
 import { Button } from '../ui/Button'
 import { PageHeader } from '../ui/PageHeader'
@@ -225,8 +225,10 @@ export function OnboardingForm({
     : resubmit
       ? onboarding.titleResubmit
       : onboarding.titleFirst
-  const description =
-    resubmit || updateOnly ? onboarding.descriptionUpdate : onboarding.descriptionFirst
+  // Before the first block, the form says which language the coach writes it in (one per deployment).
+  const description = updateOnly
+    ? onboarding.descriptionUpdate
+    : `${resubmit ? onboarding.descriptionUpdate : onboarding.descriptionFirst} ${onboarding.programLanguage(languageName(LANGUAGE))}`
   const submitLabel = isSubmitting
     ? onboarding.saving
     : noChanges

@@ -13,7 +13,7 @@ import { loadEquipmentLabels, planToSchedule } from '../run/schedule.ts';
 import { seedFor } from '../select/fallback.ts';
 import type { Facts, Profile } from '../types.ts';
 import type { Generated } from './generate.ts';
-
+import { caseLanguage } from './generate.ts';
 import type { EvalRow, PassRate } from './report.ts';
 import { evaluate, passRates } from './report.ts';
 import type { Options } from './run.ts';
@@ -409,6 +409,7 @@ export async function runJudge({ generated, options, env }: { generated: readonl
               client: genClient,
               model: genModel,
               seed: seedFor(g.case.name, g.case.blockNumber),
+              language: caseLanguage(g.case),
               systemPrompt: prompt.system,
               userMessage: prompt.message({ skeleton: g.skeleton, candidates: g.candidates, profile: g.case.profile, facts: { lines: [] } }),
               maxAttempts,
@@ -428,6 +429,7 @@ export async function runJudge({ generated, options, env }: { generated: readonl
               fromDate: '2026-01-05',
               adjustments: g.adjustments,
               swap: g.swap,
+              language: caseLanguage(g.case),
             });
             target = { ...g, skeleton: result.skeleton, plan: result.plan, schedule };
           }

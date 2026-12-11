@@ -6,7 +6,7 @@ import { brand } from '../../brand.ts'
 import { plural } from '../format.ts'
 
 // ---------- the profile form: the first-run steps, "Edit my answers" and Preferences ----------
-// The equipment names, categories and presets are the catalogue's (data/equipment.json) and are not here.
+// The equipment names and categories are the catalogue's (data/equipment.json, translated in data/i18n/) and are not here.
 
 const days = (n: number) => plural(n, { one: `${n} day`, other: `${n} days` })
 
@@ -86,6 +86,8 @@ export const titleFirst = 'Set up your training'
 export const descriptionUpdate =
   "Review and update your preferences below. We'll use these to build your next block."
 export const descriptionFirst = 'Tell us about your training so we can build your first block.'
+/** On the first run, under the description: `language` names the deployment's language in itself (`LANGUAGE_NAMES`). */
+export const programLanguage = (language: string) => `Your program will be written in ${language}.`
 export const saving = 'Saving…'
 export const noChanges = 'No changes'
 export const updatePreferences = 'Update preferences'
@@ -128,6 +130,12 @@ export const haveIt = 'Have it'
 export const neverUse = 'Never use'
 export const quickStart = 'Quick start'
 export const presetHint = 'Start with a preset, then adjust below.'
+/** The equipment presets, by key (`EQUIPMENT_PRESETS` in constants/equipment.ts). */
+export const presets = {
+  commercial_gym: 'Commercial gym',
+  home_dumbbells: 'Home: dumbbells + bench',
+  bodyweight: 'Bodyweight only',
+}
 export const categoryNone = 'None'
 export const categoryAll = 'All'
 /** An item's state, for a screen reader, by state. */

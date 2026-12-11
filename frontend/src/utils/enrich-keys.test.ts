@@ -80,7 +80,14 @@ test('the frozen legacy Workout 27 keys the same before and after enrichment', (
 })
 
 test('every legacy name and every bank alias keys the same before and after enrichment', () => {
-  const names = [...legacyNames, ...bank.flatMap((e) => e.aliases), ...bank.map((e) => e.name)]
+  // A legacy block (saved before ids) predates every translation: its names are the template's English ones, which
+  // the generated map knows. The enrichment reads the deployment's bank, whose translation keeps them as aliases.
+  const template = loadBank(null)
+  const names = [
+    ...legacyNames,
+    ...template.flatMap((e) => e.aliases),
+    ...template.map((e) => e.name),
+  ]
   assert.ok(names.length > 100)
   const legacy: Content = {
     title: 'Workout 3',

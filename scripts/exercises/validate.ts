@@ -17,7 +17,8 @@
  */
 
 import { readFileSync } from 'node:fs';
-import { type BankRow, INSTANCE_ROOT, loadBank, loadEquipment } from '../../lib/catalog/load.ts';
+import { type BankRow, catalogLanguage, INSTANCE_ROOT, loadBank, loadEquipment } from '../../lib/catalog/load.ts';
+import type { Language } from '../../lib/i18n/language.ts';
 import { type BankInfo, needsGuidance, validateGuidance } from './guidance.ts';
 import type { BankEntry } from './vocab.ts';
 import vocab from './vocab.ts';
@@ -43,7 +44,8 @@ const countSentences = (text: string): number =>
     .map((s) => s.trim())
     .filter(Boolean).length;
 
-function validateBank(bank: unknown, equipmentKeys: Iterable<string>): string[] {
+/** `language`: the bank's words (English by default); the guidance rules that read words read that language (`validateGuidance`). */
+function validateBank(bank: unknown, equipmentKeys: Iterable<string>, { language = 'en' }: { language?: Language } = {}): string[] {
   if (!Array.isArray(bank)) return ['bank: not an array'];
 
   const errors: string[] = [];
@@ -175,7 +177,7 @@ function validateBank(bank: unknown, equipmentKeys: Iterable<string>): string[] 
 
     // guidance: required for main and secondary entries, complete and within limits wherever present
     if ('guidance' in entry) {
-      validateGuidance(entry.guidance, { id, pattern: entry.pattern, cues: entry.cues, contra: entry.contra, bank: infoById }, err);
+      validateGuidance(entry.guidance, { id, pattern: entry.pattern, cues: entry.cues, contra: entry.contra, bank: infoById, language }, err);
     } else if (needsGuidance(entry.roles)) {
       err('guidance', 'rule guidance-required: every main and secondary exercise needs guidance');
     }
@@ -212,7 +214,7 @@ function validateBank(bank: unknown, equipmentKeys: Iterable<string>): string[] 
 }
 
 /**
- * The merged bank (data/exercises.json with instance/exercises.json applied) checked against the merged equipment
+ * The merged bank (data/exercises.json in the deployment's language, with instance/exercises.json applied) checked against the merged equipment
  * keys, or a throw that lists every error: what the coach plans from, and what the build and `npm run doctor` check.
  */
 function loadValidBank(instanceRoot: string | null = INSTANCE_ROOT): BankRow[] {
@@ -220,6 +222,7 @@ function loadValidBank(instanceRoot: string | null = INSTANCE_ROOT): BankRow[] {
   const errors = validateBank(
     bank,
     loadEquipment(instanceRoot).map((e) => e.key),
+    { language: catalogLanguage(instanceRoot) },
   );
   if (errors.length > 0) throw new Error(`the exercise bank does not pass npm run validate:exercises:\n${errors.join('\n')}`);
   return bank;
@@ -274,7 +277,8 @@ function main(argv: string[]): void {
     process.exit(1);
   }
 
-  const errors = validateBank(bank, equipmentKeys);
+  // A --bank file is checked as English; the deployment's own bank in the deployment's language.
+  const errors = validateBank(bank, equipmentKeys, { language: options.bank === null ? catalogLanguage(INSTANCE_ROOT) : 'en' });
 
   if (options.required !== null) {
     const min = options.min === null ? 4 : Number(options.min);

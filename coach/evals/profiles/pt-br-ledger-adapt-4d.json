@@ -1,0 +1,25 @@
+{
+  "name": "pt-br-ledger-adapt-4d",
+  "description": "The ledger-adapt-4d athlete in a pt-BR deployment: the day titles and every reason the coach writes are checked in Brazilian Portuguese against the same block in English.",
+  "language": "pt-BR",
+  "profile": {
+    "experience": "intermediate",
+    "goal": "hypertrophy",
+    "days_min": 4,
+    "days_max": 4,
+    "session_minutes": 60,
+    "equipment": ["@all"],
+    "avoid_equipment": [],
+    "injuries": []
+  },
+  "phase": "volume",
+  "blockNumber": 4,
+  "priorBlocks": 3,
+  "facts": {
+    "adherence": 0.5,
+    "avgSessionMinutes": 80,
+    "recentEfforts": [4.6, 4.7],
+    "skippedCount": 2,
+    "stalledCount": 2
+  }
+}

@@ -1,8 +1,10 @@
 import { createDb } from '../../lib/db/client.ts';
 import { loadLocalEnv } from '../../lib/env/load-env.ts';
+import type { Language } from '../../lib/i18n/language.ts';
 import { resolveUser, shortId } from '../../lib/identity/resolve.ts';
 import { loadCases } from '../evals/cases.ts';
-import { planCase } from '../evals/generate.ts';
+import { caseLanguage, planCase } from '../evals/generate.ts';
+import { coachWords, dayTitle, deploymentLanguage } from '../i18n/index.ts';
 import { defaultModelOf, modelSetupProblem, providerOf } from '../model/provider.ts';
 import { buildForUser } from '../run/run.ts';
 import type { Db, Plan, Skeleton } from '../types.ts';
@@ -54,11 +56,12 @@ function parseArgs(argv: string[]): Args {
   return { user, profile, fallbackOnly, model };
 }
 
-/** The plan as a reader wants it: per day, each slot with the exercise chosen. */
-function describePlan(skeleton: Skeleton, plan: Plan, names: Map<string, string>) {
+/** The plan as a reader wants it: per day, each slot with the exercise chosen. The title is the one the person sees, in `language`. */
+function describePlan(skeleton: Skeleton, plan: Plan, names: Map<string, string>, language: Language) {
+  const words = coachWords(language);
   return skeleton.days.map((day) => ({
     index: day.index,
-    title: day.title,
+    title: dayTitle(day.title, words),
     kind: day.kind,
     estimatedMinutes: Math.round(day.estimatedMinutes * 10) / 10,
     brief: plan.briefs?.[day.index] ?? null,
@@ -95,12 +98,15 @@ function runProfile(name: string): void {
         blockNumber: c.blockNumber,
         phase: c.phase,
         adjustments: g.adjustments,
+        // What the person reads at the start of the block ("What changed and why"), in the block's language.
+        language: g.schedule.language,
+        whatChanged: (g.schedule.adaptations ?? []).map((a) => a.text),
         mode: 'fallback-only',
         fallbackUsed: true,
         fallbackReason: 'requested with --fallback-only',
         warnings,
         unreachable,
-        days: describePlan(g.skeleton, g.plan, names),
+        days: describePlan(g.skeleton, g.plan, names, caseLanguage(g.case)),
         plan: g.plan,
       },
       null,
@@ -142,7 +148,7 @@ async function run(db: Db, { personId, fallbackOnly, model }: { personId: string
   const built = await buildForUser(db, { personId, fallbackOnly, model, log: say });
   const names = new Map(built.bank.map((e) => [e.id, e.name]));
   const common = { person: shortId(personId), blockNumber: built.blockNumber, phase: built.phase, adjustments: built.adjustments };
-  const days = describePlan(built.skeleton, built.plan, names);
+  const days = describePlan(built.skeleton, built.plan, names, deploymentLanguage());
   if (built.mode === 'fallback-only') {
     const { warnings, unreachable, fallbackUsed, fallbackReason } = built.result;
     console.log(JSON.stringify({ ...common, mode: 'fallback-only', fallbackUsed, fallbackReason, warnings, unreachable, days, plan: built.plan }, null, 2));
