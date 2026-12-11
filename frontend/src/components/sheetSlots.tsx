@@ -4,6 +4,7 @@ import type { OpenSheet, SheetId, SheetProps, Slot } from '../sheets'
 import type { Exercise } from '../types'
 import { lazyComponent } from '../utils/lazyComponent'
 import type { AccountDataProps } from './AccountData'
+import type { CoachInputsSheetProps, NewBlockSheetProps } from './BlockRequestSheet'
 import { CoachBrief } from './CoachBriefSheet'
 import { EffortPrompt } from './EffortPrompt'
 import type { ExerciseOptionsProps } from './ExerciseOptionsSheet'
@@ -47,7 +48,25 @@ const Excluded = lazyComponent<SheetProps['excludedExercises'] & { onClose: () =
   () => <p class="text-sm text-text-muted">Loading…</p>,
 )
 
+/** Asking for a new block and what the coach used: one chunk with its calls, opened from Plan. */
+const NewBlock = lazyComponent<NewBlockSheetProps>(
+  () => import('./BlockRequestSheet').then((m) => m.NewBlockSheet),
+  () => <p class="text-sm text-text-muted">Loading…</p>,
+)
+const CoachInputsBody = lazyComponent<CoachInputsSheetProps>(
+  () => import('./BlockRequestSheet').then((m) => m.CoachInputsSheet),
+  () => <p class="text-sm text-text-muted">Loading…</p>,
+)
+
 const SLOTS = {
+  newBlock: {
+    panelClass: SCROLLING_PANEL,
+    render: ({ onFailure }, close) => <NewBlock onFailure={onFailure} onClose={close} />,
+  },
+  coachInputs: {
+    panelClass: SCROLLING_PANEL,
+    render: ({ inputs }, close) => <CoachInputsBody inputs={inputs} onClose={close} />,
+  },
   excludedExercises: {
     panelClass: SCROLLING_PANEL,
     render: ({ onFailure }, close) => <Excluded onFailure={onFailure} onClose={close} />,

@@ -1,5 +1,6 @@
 import type { JSX } from 'preact'
 import type { Schedule } from '../types'
+import { Button } from '../ui/Button'
 import { Card } from '../ui/Card'
 import { coachLines } from '../utils/coachLines'
 import { blockProgress, blockWeekCount, formatDate, localToday } from '../utils/dates'
@@ -16,6 +17,10 @@ interface PlanTabProps {
   nextBlockLate: boolean
   /** "Start this day instead": begin that day's workout now. */
   onStartDay: (idx: number) => void
+  /** "Ask for a new block": opens the request sheet. Absent: no button. */
+  onNewBlock?: () => void
+  /** "What the coach used for this block": opens the summary; shown only when given and the block stores one. */
+  onCoachInputs?: () => void
 }
 
 /** A stand-in for the coach's card while its chunk loads. */
@@ -84,6 +89,8 @@ export const PlanTab = ({
   startDisabled,
   nextBlockLate,
   onStartDay,
+  onNewBlock,
+  onCoachInputs,
 }: PlanTabProps): JSX.Element => {
   const today = localToday()
   const progress = blockProgress(schedule.from_date, schedule.to_date, today)
@@ -145,6 +152,19 @@ export const PlanTab = ({
           />
         </Card>
       ))}
+
+      <div class="mt-2 flex flex-col gap-2">
+        {schedule.inputs && onCoachInputs && (
+          <Button full variant="ghost" onClick={onCoachInputs}>
+            What the coach used for this block
+          </Button>
+        )}
+        {onNewBlock && (
+          <Button full variant="secondary" onClick={onNewBlock}>
+            Ask for a new block
+          </Button>
+        )}
+      </div>
     </>
   )
 }

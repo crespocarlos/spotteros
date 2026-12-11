@@ -503,7 +503,7 @@ test('coach:run --new-only builds only for people waiting for a first block, hon
 
   const again = await runCli(['--new-only'], url, { COACH_FALLBACK_ONLY: 'true' });
   assert.equal(again.status, 0, again.stderr);
-  assert.match(again.stderr, /nobody is waiting for a first block: nothing to do/);
+  assert.match(again.stderr, /nobody is waiting for a first or requested block: nothing to do/);
   for (const args of [
     ['--new-only', '--all-expired'],
     ['--new-only', '--user', personIdOf('due_a')],

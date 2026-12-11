@@ -4,7 +4,7 @@
 import type { JSX } from 'preact'
 import { useEffect, useState } from 'preact/hooks'
 import type { DataFailure } from './data'
-import type { Day, Exercise, SetRow } from './types'
+import type { CoachInputs, Day, Exercise, SetRow } from './types'
 import { updateGate } from './updateGate'
 
 /** The account sheet's content: Settings, "Export my data", "Import workouts" or "Delete my account". */
@@ -69,6 +69,13 @@ export interface SheetProps {
     /** After an import added workouts: read the history again. */
     onImported: () => void
   }
+  /** Plan, "Ask for a new block": the reason picker and the budget left, or the pending request. */
+  newBlock: {
+    /** `handleFailure`: true when the app has acted on the failure. */
+    onFailure: (failure: DataFailure) => boolean
+  }
+  /** Plan, "What the coach used for this block": the summary the coach stored on the schedule. */
+  coachInputs: { inputs: CoachInputs }
   /** A workout whose timer is older than 8 hours. */
   staleWorkout: {
     dayTitle: string

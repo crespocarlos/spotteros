@@ -114,6 +114,28 @@ test('a model run consumes the newest notes it was shown and leaves older ones f
   assert.equal(notes.filter((n) => n.consumed_at !== null).length, 10);
 });
 
+test('a person who asked for a new block gets one from the daily run: it starts today, the model is told the reason, and the request is closed on the block', async () => {
+  const db = await world();
+  await db.query("UPDATE preferences SET block_request_at = '2026-11-30 18:00:00', block_request_reason = 'too_hard' WHERE user_id = $1", [id(4)]);
+  const { client, calls } = firstChoice();
+  const summary = await runBatch(db, { ...base, fallbackOnly: false, model: 'stub-model', client });
+  assert.ok(people(summary.saved).includes(personOf('later')), 'due because they asked, though their block runs to 2026-12-20');
+  const live = (await db.query('SELECT from_date, content FROM schedules WHERE user_id = $1', [id(4)])).rows[0];
+  assert.equal(live?.from_date, TODAY, 'the new block replaces the current one today');
+  const { inputs } = JSON.parse(String(live?.content));
+  const saved = (await db.query('SELECT goal, days_min, days_max FROM preferences WHERE user_id = $1', [id(4)])).rows[0];
+  assert.deepEqual([inputs.planner, inputs.request], ['model', { reason: 'too_hard' }], 'what the coach used: the model, and the reason');
+  assert.deepEqual([inputs.profile.goal, inputs.profile.days_min, inputs.profile.days_max], [saved?.goal, saved?.days_min, saved?.days_max]);
+  const asked = calls.filter((c) => JSON.stringify(c).includes('asked to replace their current block'));
+  assert.equal(asked.length, 1, 'only the person who asked has the line, once');
+  assert.match(JSON.stringify(asked[0]), /felt too hard/);
+  const block = (await db.query("SELECT requested_at, request_reason FROM blocks WHERE user_id = $1 AND status = 'active'", [id(4)])).rows[0];
+  assert.deepEqual(block, { requested_at: '2026-11-30 18:00:00', request_reason: 'too_hard' });
+  assert.equal((await db.query('SELECT block_request_at FROM preferences WHERE user_id = $1', [id(4)])).rows[0]?.block_request_at, null);
+  const second = await runBatch(db, { ...base, fallbackOnly: false, model: 'stub-model', client });
+  assert.deepEqual(second.saved, [], 'fulfilled: not due again');
+});
+
 test('--user builds for a person who is not due', async () => {
   const db = await world();
   const summary = await runBatch(db, { ...base, allExpired: false, personId: personIdOf('later') });

@@ -35,6 +35,8 @@ async function seed() {
   await db.query("INSERT INTO schedules (user_id, content, from_date, to_date) VALUES ($1, '{\"title\":\"Workout 4\"}', '2026-11-01', '2026-11-28')", [USER]);
   await db.query('INSERT INTO schedule_history (user_id, content) VALUES ($1, \'{"title":"Workout 4"}\')', [USER]);
   await db.query("INSERT INTO session_notes (user_id, text) VALUES ($1, 'one'), ($1, 'two'), ($2, 'theirs')", [USER, OTHER]);
+  // both asked for a new block
+  await db.query("UPDATE preferences SET block_request_at = '2026-11-20 10:00:00', block_request_reason = CASE WHEN user_id = $1 THEN 'too_hard' ELSE 'other' END", [USER]);
   return db;
 }
 
@@ -48,7 +50,8 @@ const snapshot = async (db: Db) =>
         'SELECT user_id, content, from_date, to_date FROM schedules ORDER BY user_id',
         'SELECT user_id, content FROM schedule_history ORDER BY id',
         'SELECT id, consumed_at FROM session_notes ORDER BY id',
-        'SELECT user_id, resubmit_count FROM preferences ORDER BY user_id',
+        'SELECT user_id, resubmit_count, block_request_at, block_request_reason FROM preferences ORDER BY user_id',
+        'SELECT number, requested_at, request_reason FROM blocks ORDER BY id',
       ].map(async (sql) => (await db.query(sql)).rows),
     ),
   );
@@ -118,11 +121,20 @@ test('a save archives the old block and writes the new one everywhere, in one go
   const notes = (await db.query('SELECT user_id, consumed_at FROM session_notes ORDER BY id')).rows;
   assert.ok(must(notes[0], 'note 0').consumed_at && must(notes[1], 'note 1').consumed_at);
   assert.equal(must(notes[2], 'note 2').consumed_at, null, "another person's note is untouched");
-  const prefs = (await db.query('SELECT user_id, resubmit_count FROM preferences ORDER BY user_id')).rows;
+  const prefs = (await db.query('SELECT user_id, resubmit_count, block_request_at, block_request_reason FROM preferences ORDER BY user_id')).rows;
   assert.deepEqual(
-    prefs.map((p) => p.resubmit_count),
-    [0, 3],
+    prefs.map((p) => [p.resubmit_count, p.block_request_at, p.block_request_reason]),
+    [
+      [0, null, null],
+      [3, '2026-11-20 10:00:00', 'other'],
+    ],
+    "the request is fulfilled; another person's stays open",
   );
+  const fulfilled = (await db.query('SELECT number, requested_at, request_reason FROM blocks WHERE user_id = $1 ORDER BY number', [USER])).rows;
+  assert.deepEqual(fulfilled, [
+    { number: 4, requested_at: null, request_reason: null },
+    { number: 5, requested_at: '2026-11-20 10:00:00', request_reason: 'too_hard' },
+  ]);
 });
 
 test('noteIds limits which notes are consumed', async () => {
@@ -158,7 +170,7 @@ test('a failure on the last statement changes nothing', async () => {
       ),
   };
   await assert.rejects(saveBlock(failing, { userId: USER, skeleton: run.skeleton, plan, schedule, result: audit }), /forced failure/);
-  assert.equal(await snapshot(db), before, 'no new block, old schedule and notes untouched');
+  assert.equal(await snapshot(db), before, 'no new block, old schedule, notes and the open request untouched');
 });
 
 test('a second save of the same number fails cleanly and changes nothing', async () => {

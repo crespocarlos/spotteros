@@ -26,6 +26,8 @@ interface Person {
   timezone?: string;
   /** When the profile was last saved, as `save_profile` writes it (UTC `YYYY-MM-DD HH:MI:SS`); default `SAVED`. */
   updatedAt?: string;
+  /** When the person asked for a new block (`request_new_block`, the same format); unset: no open request. */
+  requestedAt?: string;
 }
 
 const SAVED = '2026-12-01 09:00:00';
@@ -44,11 +46,12 @@ async function seed(people: Person[]) {
       p.removed ? '2026-11-01' : null,
     ]);
     if (uid && !p.noPrefs) {
-      await db.query('INSERT INTO preferences (user_id, onboarding_complete, timezone, updated_at) VALUES ($1, $2, $3, $4)', [
+      await db.query('INSERT INTO preferences (user_id, onboarding_complete, timezone, updated_at, block_request_at) VALUES ($1, $2, $3, $4, $5)', [
         uid,
         p.onboarded === false ? 0 : 1,
         p.timezone ?? null,
         p.updatedAt ?? SAVED,
+        p.requestedAt ?? null,
       ]);
     }
     if (uid && p.toDate !== undefined) await db.query("INSERT INTO schedules (user_id, content, to_date) VALUES ($1, '{}', $2)", [uid, p.toDate]);
@@ -63,15 +66,18 @@ test('who is due, one reason per person, longest waiting first', async () => {
     { name: 'ends_today', toDate: '2026-12-01' },
     { name: 'ends_tomorrow', toDate: '2026-12-02' },
     { name: 'ends_later', toDate: '2026-12-03' },
+    { name: 'asked_for_new', toDate: '2026-12-20', requestedAt: '2026-11-30 18:00:00' },
     { name: 'no_schedule' },
     { name: 'no_end_date', toDate: null },
     { name: 'removed', removed: true },
+    { name: 'removed_asked', removed: true, toDate: '2026-12-20', requestedAt: '2026-11-30 18:00:00' },
     { name: 'unbound', bound: false },
     { name: 'not_onboarded', onboarded: false },
     { name: 'no_prefs', noPrefs: true },
   ]);
   // No end date (or no schedule) first, then the oldest end date: people a run deferred are reached first by the next one.
-  assert.deepEqual(await dueUsers(db, TODAY), [...idsOf('no_end_date', 'no_schedule'), ...['expired', 'ended_yesterday', 'ends_today', 'ends_tomorrow'].map(personIdOf)]);
+  // A person who asked for a new block is due whatever their end date, after those whose block has ended.
+  assert.deepEqual(await dueUsers(db, TODAY), [...idsOf('no_end_date', 'no_schedule'), ...['expired', 'ended_yesterday', 'ends_today', 'ends_tomorrow', 'asked_for_new'].map(personIdOf)]);
 });
 
 test('the cutoff moves with today, across a month end', async () => {
@@ -102,12 +108,14 @@ test('due-ness is decided on the calendar day of each person: the same instant, 
   assert.deepEqual(await dueUsers(db, new Date('2026-11-30T05:00:00Z')), idsOf('auckland', 'badzone', 'lisbon', 'newyork', 'utc'));
 });
 
-test('the new-only run selects people waiting for a first block whose profile was saved within the window, oldest first', async () => {
+test('the new-only run selects people waiting for a first block whose profile was saved, or who asked for a new block, within the window, oldest first', async () => {
   const db = await seed([
     { name: 'new' },
     { name: 'new_earlier', updatedAt: '2026-12-01 08:00:00' },
     { name: 'at_window_start', updatedAt: '2026-12-01 07:00:00' },
     { name: 'saved_too_long_ago', updatedAt: '2026-12-01 06:59:59' },
+    { name: 'asked', toDate: '2026-12-20', updatedAt: '2026-01-01 00:00:00', requestedAt: '2026-12-01 07:30:00' },
+    { name: 'asked_too_long_ago', toDate: '2026-12-20', requestedAt: '2026-12-01 06:59:59' },
     { name: 'has_block', toDate: '2026-12-20' },
     { name: 'has_block_no_end', toDate: null },
     { name: 'removed', removed: true },
@@ -119,9 +127,12 @@ test('the new-only run selects people waiting for a first block whose profile wa
   const people = await newUsers(db, new Date('2026-12-01T10:00:00Z'));
   assert.deepEqual(
     people.map((p) => p.id),
-    ['at_window_start', 'new_earlier', 'new'].map(personIdOf),
+    ['at_window_start', 'asked', 'new_earlier', 'new'].map(personIdOf),
   );
-  assert.ok(people.every((p) => p.toDate === null && p.today === '2026-12-01'));
+  assert.deepEqual(
+    people.map((p) => [p.toDate, p.today]),
+    [null, '2026-12-20', null, null].map((toDate) => [toDate, '2026-12-01']),
+  );
 });
 
 test('a date text is one day for everyone, whatever the zone', async () => {

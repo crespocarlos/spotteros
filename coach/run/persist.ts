@@ -12,7 +12,8 @@ export interface SaveAudit {
 /**
  * Save a generated block as the person's live block, in one transaction (the stored schedule gets the new block's id as `block_id`): archive the active
  * block, insert `blocks` and `block_exercises`, upsert `schedules`, add a `schedule_history` row,
- * mark the pending `session_notes` consumed and reset `preferences.resubmit_count`. If any
+ * mark the pending `session_notes` consumed, reset `preferences.resubmit_count` and fulfil an open request for a new
+ * block (`preferences.block_request_at`, moved onto the new `blocks` row as `requested_at`). If any
  * statement fails nothing changes. A second save of the same block number fails on
  * `UNIQUE (user_id, number)`. `noteIds` limits which notes are consumed to the ones the run
  * read, so a note written while the plan was being built stays pending; without it every pending
@@ -24,10 +25,26 @@ export async function saveBlock(
 ): Promise<number> {
   const now = "to_char(now() at time zone 'utc', 'YYYY-MM-DD HH24:MI:SS')";
   return db.tx(async (c) => {
+    // An open request for a new block is fulfilled by this block: locked here, recorded on the block row (the budget
+    // counts those rows) and cleared with the resubmit count below, so both happen or neither.
+    const open = await c.query('SELECT block_request_at, block_request_reason FROM preferences WHERE user_id = $1 FOR UPDATE', [userId]);
+    const request = open.rows[0] as { block_request_at: string | null; block_request_reason: string | null } | undefined;
     await c.query("UPDATE blocks SET status = 'archived' WHERE user_id = $1 AND status = 'active'", [userId]);
     const header = await c.query(
-      "INSERT INTO blocks (user_id, number, phase, from_date, to_date, status, source, coach_note, model, prompt_version, input_hash) VALUES ($1, $2, $3, $4, $5, 'active', 'coach', $6, $7, $8, $9) RETURNING id::int AS id",
-      [userId, skeleton.blockNumber, skeleton.phase, schedule.from_date, schedule.to_date, schedule.coach_note ?? null, result.model, result.promptVersion, result.inputHash],
+      "INSERT INTO blocks (user_id, number, phase, from_date, to_date, status, source, coach_note, model, prompt_version, input_hash, requested_at, request_reason) VALUES ($1, $2, $3, $4, $5, 'active', 'coach', $6, $7, $8, $9, $10, $11) RETURNING id::int AS id",
+      [
+        userId,
+        skeleton.blockNumber,
+        skeleton.phase,
+        schedule.from_date,
+        schedule.to_date,
+        schedule.coach_note ?? null,
+        result.model,
+        result.promptVersion,
+        result.inputHash,
+        request?.block_request_at ?? null,
+        request?.block_request_at ? request.block_request_reason : null,
+      ],
     );
     const blockId = Number(header.rows[0]?.id);
     // The app keys a logged session to the block, and the id exists only now.
@@ -60,7 +77,7 @@ export async function saveBlock(
     } else {
       await c.query(`UPDATE session_notes SET consumed_at = ${now} WHERE user_id = $1 AND consumed_at IS NULL`, [userId]);
     }
-    await c.query('UPDATE preferences SET resubmit_count = 0 WHERE user_id = $1', [userId]);
+    await c.query('UPDATE preferences SET resubmit_count = 0, block_request_at = NULL, block_request_reason = NULL WHERE user_id = $1', [userId]);
     return skeleton.blockNumber;
   });
 }

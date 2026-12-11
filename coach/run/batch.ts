@@ -131,7 +131,7 @@ interface EnrichedSchedule {
 export interface BatchOptions {
   allExpired: boolean;
   /**
-   * Only people waiting for their first block (`newUsers`), for the frequent scheduled run: no enrichment, and a
+   * Only people waiting for their first block or one they asked for within the window (`newUsers`), for the frequent scheduled run: no enrichment, and a
    * deferral never alerts (the next frequent run is minutes away). The cap and the time budget apply as with `allExpired`.
    */
   newOnly?: boolean;
@@ -206,7 +206,7 @@ export async function runBatch(db: Db, args: BatchOptions): Promise<Summary> {
   const everyone = !args.enrichOnly && (args.allExpired || args.newOnly === true);
   if (everyone && ids.length > limit && args.newOnly) {
     throw new RunLimitError(
-      `${ids.length} people finished onboarding in the last ${NEW_PROFILE_WINDOW_HOURS} hours and have no block, above COACH_MAX_USERS_PER_RUN=${limit}: nothing was built. If that many new people are expected, run again with a higher limit or leave them to the daily run; otherwise find out who enrolled them (waiting: ${dueList})`,
+      `${ids.length} people finished onboarding or asked for a new block in the last ${NEW_PROFILE_WINDOW_HOURS} hours, above COACH_MAX_USERS_PER_RUN=${limit}: nothing was built. If that many are expected, run again with a higher limit or leave them to the daily run; otherwise find out who enrolled them (waiting: ${dueList})`,
     );
   }
   if (everyone && ids.length > limit) {
@@ -214,7 +214,8 @@ export async function runBatch(db: Db, args: BatchOptions): Promise<Summary> {
       `${ids.length} people are due, above COACH_MAX_USERS_PER_RUN=${limit}: nothing was built. If that many blocks are expected, run again with a higher limit; otherwise find out why so many schedules ended (due: ${dueList})`,
     );
   }
-  if (everyone && ids.length === 0) say(args.newOnly ? 'nobody is waiting for a first block: nothing to do' : 'no schedule has expired or ends tomorrow: nothing to do');
+  if (everyone && ids.length === 0)
+    say(args.newOnly ? 'nobody is waiting for a first or requested block: nothing to do' : 'no schedule has expired or ends tomorrow, and nobody asked for a new block: nothing to do');
   else if (everyone) say(`due: ${dueList}`);
   if (args.dryRun) say('dry run: everything runs except the save');
   const summary: Summary = {
@@ -294,7 +295,8 @@ export async function runBatch(db: Db, args: BatchOptions): Promise<Summary> {
       // The model could not be reached or answered with an HTTP error: do not set a month-long plan
       // without briefs while the person's current block still has days left. The run is daily, so it
       // tries again tomorrow; once the block has ended (or there is none) the fallback is saved.
-      if (args.allExpired && built.mode === 'model' && built.result.fallbackCause === 'unavailable' && liveUntil !== null && liveUntil >= today) {
+      // The same for a requested block in a new-only run (a first block has no live one).
+      if ((args.allExpired || args.newOnly) && built.mode === 'model' && built.result.fallbackCause === 'unavailable' && liveUntil !== null && liveUntil >= today) {
         summary.skipped.push({
           person,
           reason: `the model is unavailable (${built.result.fallbackReason}); the current block runs until ${liveUntil}, so the next run tries again`,
@@ -304,7 +306,16 @@ export async function runBatch(db: Db, args: BatchOptions): Promise<Summary> {
       }
       // The block replaces the live one as soon as it is saved, so it starts today.
       const fromDate = today;
-      const schedule = planToSchedule({ skeleton: built.skeleton, plan: built.plan, bank: built.bank, equipmentLabels: labels, fromDate, adjustments: built.adjustments, swap: built.swap });
+      const schedule = planToSchedule({
+        skeleton: built.skeleton,
+        plan: built.plan,
+        bank: built.bank,
+        equipmentLabels: labels,
+        fromDate,
+        adjustments: built.adjustments,
+        swap: built.swap,
+        inputs: built.inputs,
+      });
       if (!args.dryRun) {
         await saveBlock(db, { userId: built.userId, skeleton: built.skeleton, plan: built.plan, schedule, result: built.result, noteIds: built.noteIds });
       }

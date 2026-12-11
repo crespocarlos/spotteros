@@ -5,6 +5,8 @@ import { blockWeeks, MAX_SESSION_NOTES } from '../config.ts';
 import { loadExclusions, loadFeedback, loadPreferences } from '../history/choices.ts';
 import { loadFacts } from '../history/facts.ts';
 import { loadBlockHistory, phaseHistory } from '../history/ledger.ts';
+import type { BlockRequest } from '../history/request.ts';
+import { readRequest, requestLine } from '../history/request.ts';
 import { lastTimeFor } from '../history/sets.ts';
 import type { GenerateResult } from '../model/generate.ts';
 import { generateBlock } from '../model/generate.ts';
@@ -21,6 +23,7 @@ import { prepareSkeleton } from '../select/repair.ts';
 import type { SwapContext } from '../select/swapOptions.ts';
 import type { AdaptResult, BankEntry, Db, Plan, Profile, Skeleton, Violation, Warning } from '../types.ts';
 import { RunError } from '../types.ts';
+import type { CoachInputs } from './schedule.ts';
 import { titleNumber } from './schedule.ts';
 
 /** How a plan was chosen, in one shape for a model run and a fallback-only run. */
@@ -55,6 +58,10 @@ export interface BuiltBlock {
   bank: BankEntry[];
   /** The filters the candidates were built with, for the swap options the schedule stores. */
   swap: SwapContext;
+  /** The person's open request for a new block (`request_new_block`) as read before planning; null when none. */
+  request: BlockRequest | null;
+  /** What the block was built from, stored on the schedule as `inputs` ("What the coach used for this block"). */
+  inputs: CoachInputs;
   /**
    * Ids of the pending session notes the model was shown (the newest `MAX_SESSION_NOTES` non-blank
    * ones), and only when the plan carries model-written briefs; the save consumes exactly these.
@@ -225,7 +232,23 @@ export async function buildForUser(
   // The stalled list the person is told about is what the candidates really rotated (never an anchored main lift, capped).
   const applied: AdaptResult = { ...adjustments, forceRotate: prepared.rotatedStalled, ...(excluded.length > 0 ? { excluded } : {}) };
   const timezone = typeof row.timezone === 'string' && row.timezone !== '' ? row.timezone : null;
-  const base = { person, userId, timezone, blockNumber, phase, bank, swap };
+  const request = readRequest(row);
+  if (request) log('a new block was requested');
+  const base = { person, userId, timezone, blockNumber, phase, bank, swap, request };
+  const inputsFor = (planner: CoachInputs['planner']): CoachInputs => ({
+    profile: {
+      experience: profile.experience,
+      goal: profile.goal,
+      days_min: profile.days_min,
+      days_max: profile.days_max,
+      session_minutes: profile.session_minutes,
+      equipment_count: profile.equipment.length,
+    },
+    adherence: facts.adherence === null ? null : Math.round(facts.adherence * 100) / 100,
+    avg_effort: facts.avgEffort === null ? null : Math.round(facts.avgEffort * 10) / 10,
+    planner,
+    ...(request ? { request: { reason: request.reason } } : {}),
+  });
   // Where the ratings changed the final plan against the newest coach block: the "Used your ratings" reason.
   const adjustmentsFor = (plan: Plan): AdaptResult =>
     withRatings(applied, ratingsUsed({ plan, candidates: prepared.candidates, history, bank, preferences, releasedAnchors: prepared.releasedAnchors }));
@@ -236,6 +259,7 @@ export async function buildForUser(
     return {
       ...base,
       adjustments: adjustmentsFor(fb.plan),
+      inputs: inputsFor('fallback'),
       noteIds: [],
       mode: 'fallback-only',
       skeleton: fb.skeleton,
@@ -265,7 +289,8 @@ export async function buildForUser(
     profile,
     bank,
     history,
-    facts,
+    // A requested block tells the model so in one line of its facts; the fallback planner never reads it.
+    facts: request ? { ...facts, lines: [...facts.lines, requestLine(request)] } : facts,
     notes,
     lastTime: lastTimeFor(
       facts.setHistory,
@@ -284,5 +309,14 @@ export async function buildForUser(
   if (detail && generated.modelErrorDetail) warn(`the model call failed, in full: ${generated.modelErrorDetail}`);
   const { plan, skeleton: finalSkeleton, modelErrorDetail: _detail, ...result } = generated;
   const modelWroteBriefs = Object.keys(plan.briefs ?? {}).length > 0;
-  return { ...base, adjustments: adjustmentsFor(plan), noteIds: modelWroteBriefs ? shownNoteIds : [], mode: 'model', skeleton: finalSkeleton, plan, result };
+  return {
+    ...base,
+    adjustments: adjustmentsFor(plan),
+    inputs: inputsFor(result.fallbackUsed ? 'fallback' : 'model'),
+    noteIds: modelWroteBriefs ? shownNoteIds : [],
+    mode: 'model',
+    skeleton: finalSkeleton,
+    plan,
+    result,
+  };
 }

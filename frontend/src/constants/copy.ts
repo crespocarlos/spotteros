@@ -72,3 +72,14 @@ export const COACH_DISCLAIMER = 'General training guidance, not medical advice.'
  * first-block run (COACH_FIRST_BLOCK_RUN, docs/coach.md "First block"): the build cannot know which is on.
  */
 export const HOLDING_USUAL_WAIT = 'Your first block usually arrives within a day.'
+
+/** After "Ask for a new block", and while that request is open. True with and without the first-block run, as above. */
+export const BLOCK_REQUESTED = 'Requested. Your new block usually arrives within a day.'
+
+/** What the new-block sheet says when `request_new_block` refuses (the codes of db/migrations/022_block_requests.sql). */
+export const BLOCK_REQUEST_REFUSED: Readonly<Record<string, string>> = {
+  limit_reached:
+    'You have asked for two new blocks in the last 30 days. You can ask again once one of them is more than 30 days old.',
+  no_block: 'Your first block is still on its way. You can ask for another once it arrives.',
+  invalid: 'That reason was not accepted. Choose one from the list and try again.',
+}

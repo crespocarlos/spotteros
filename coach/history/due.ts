@@ -28,7 +28,8 @@ function waitOrder(a: string | null, b: string | null): number {
 
 /**
  * The people who need a new block: not removed, bound to an id and onboarded, whose live schedule has no end date,
- * has expired, or ends tomorrow or earlier (or who have no schedule).
+ * has expired, or ends tomorrow or earlier (or who have no schedule), or who asked for a new block
+ * (`preferences.block_request_at`, `request_new_block`) whatever their end date.
  *
  * Ordered by how long they have waited, so a run that stops early (the time budget) reaches the people it deferred
  * first next time: no schedule or no end date first, then the oldest end date, then by id.
@@ -40,7 +41,7 @@ function waitOrder(a: string | null, b: string | null): number {
  */
 export async function dueUsers(db: Db, now: Date | string = new Date()): Promise<DuePerson[]> {
   const result = await db.query(
-    `SELECT au.id, p.timezone, s.to_date FROM allowed_users au
+    `SELECT au.id, p.timezone, s.to_date, p.block_request_at IS NOT NULL AS requested FROM allowed_users au
      JOIN preferences p ON au.user_id = p.user_id
      LEFT JOIN schedules s ON au.user_id = s.user_id
      WHERE au.removed_at IS NULL
@@ -48,30 +49,31 @@ export async function dueUsers(db: Db, now: Date | string = new Date()): Promise
        AND p.onboarding_complete = 1
      ORDER BY au.id`,
   );
-  return (result.rows as { id: unknown; timezone: string | null; to_date: string | null }[])
-    .map((r) => ({ id: String(r.id), toDate: r.to_date, today: typeof now === 'string' ? now : todayIn(r.timezone, now) }))
-    .filter((p) => p.toDate === null || p.toDate <= addDays(p.today, 1))
-    .sort((a, b) => waitOrder(a.toDate, b.toDate));
+  return (result.rows as { id: unknown; timezone: string | null; to_date: string | null; requested: boolean }[])
+    .map((r) => ({ id: String(r.id), toDate: r.to_date, today: typeof now === 'string' ? now : todayIn(r.timezone, now), requested: r.requested }))
+    .filter((p) => p.requested || p.toDate === null || p.toDate <= addDays(p.today, 1))
+    .sort((a, b) => waitOrder(a.toDate, b.toDate))
+    .map(({ requested: _requested, ...p }) => p);
 }
 
 /**
- * The people waiting for their first block, for the frequent `--new-only` run: not removed, bound, onboarded, no
- * schedule row, and a profile saved (`preferences.updated_at`, UTC `YYYY-MM-DD HH:MI:SS` from `save_profile`) within
- * `NEW_PROFILE_WINDOW_HOURS` of `now`. Oldest profile first, then by id. One query; an empty answer is the usual one.
+ * The people waiting for a block, for the frequent `--new-only` run: not removed, bound, onboarded, and either with
+ * no schedule row and a profile saved (`preferences.updated_at`, UTC `YYYY-MM-DD HH:MI:SS` from `save_profile`)
+ * within `NEW_PROFILE_WINDOW_HOURS` of `now`, or with a request for a new block (`preferences.block_request_at`, the
+ * same format) made within that window. Oldest first, then by id. One query; an empty answer is the usual one.
  */
 export async function newUsers(db: Db, now: Date = new Date()): Promise<DuePerson[]> {
   const since = new Date(now.getTime() - NEW_PROFILE_WINDOW_HOURS * MS_PER_HOUR).toISOString().slice(0, 19).replace('T', ' ');
   const result = await db.query(
-    `SELECT au.id, p.timezone FROM allowed_users au
+    `SELECT au.id, p.timezone, s.to_date FROM allowed_users au
      JOIN preferences p ON au.user_id = p.user_id
      LEFT JOIN schedules s ON au.user_id = s.user_id
      WHERE au.removed_at IS NULL
        AND au.user_id IS NOT NULL
        AND p.onboarding_complete = 1
-       AND s.user_id IS NULL
-       AND p.updated_at >= $1
-     ORDER BY p.updated_at, au.id`,
+       AND ((s.user_id IS NULL AND p.updated_at >= $1) OR p.block_request_at >= $1)
+     ORDER BY COALESCE(p.block_request_at, p.updated_at), au.id`,
     [since],
   );
-  return (result.rows as { id: unknown; timezone: string | null }[]).map((r) => ({ id: String(r.id), toDate: null, today: todayIn(r.timezone, now) }));
+  return (result.rows as { id: unknown; timezone: string | null; to_date: string | null }[]).map((r) => ({ id: String(r.id), toDate: r.to_date, today: todayIn(r.timezone, now) }));
 }

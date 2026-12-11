@@ -5,6 +5,7 @@ One word per idea, on every screen, in copy and in tests.
 | Term | Means | Not |
 |---|---|---|
 | Block | The weeks of workouts the coach makes for you. A new block starts when the last one ends. The stored title is `Workout 7`; the screen says "Block 7". | programme, cycle, plan (as a thing; "Plan" is only the tab) |
+| Ask for a new block | A request, from Plan, that the coach replace the current block; the new one usually arrives within a day and starts that day. Two in 30 days. | regenerate, refresh, reset |
 | Planned | The workouts a block asks for. Older blocks estimate it from how often you trained (a screen reader hears "estimated"). Written "9 of 12 workouts". | target, goal |
 | Workout | One training day of a block, done in one visit. | session, routine, training day |
 | Exercise | One movement in a workout. | lift, move |
