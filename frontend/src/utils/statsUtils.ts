@@ -1,4 +1,4 @@
-import * as common from '../i18n/en/common.ts'
+import * as app from '../i18n/en/app.ts'
 import type { SessionRow, WorkoutLog } from '../types'
 import { localToday } from './dates.ts'
 
@@ -68,7 +68,7 @@ export function buildMonthGrid(
   }
   const rows: DayCell[][] = []
   for (let i = 0; i < cells.length; i += 7) rows.push(cells.slice(i, i + 7))
-  return { label: common.monthYear(common.monthsLong[month] ?? '', year), rows }
+  return { label: app.monthYear(app.monthsLong[month] ?? '', year), rows }
 }
 
 const COMPACT_WEEKS = 26

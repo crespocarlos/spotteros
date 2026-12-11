@@ -1,5 +1,5 @@
 import type { JSX } from 'preact'
-import * as common from '../i18n/en/common'
+import * as app from '../i18n/en/app'
 import * as progress from '../i18n/en/progress'
 import { ChartShell, type ChartTable, type Column } from './ChartShell'
 import { LABEL, STEP, xOf, yOf } from './layout'
@@ -197,7 +197,7 @@ export const LineChart = ({
                       stroke-width={3}
                       paint-order="stroke"
                     >
-                      ★ {common.prMark}
+                      ★ {app.prMark}
                     </text>
                   )}
                 </g>

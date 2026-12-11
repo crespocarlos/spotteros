@@ -4,19 +4,18 @@
 // the question is asked.
 import { describe, expect, it } from 'vitest'
 import { TERMS_VERSION } from './constants/copy'
-import * as common from './i18n/en/common'
-import * as privacy from './i18n/en/privacy'
-import * as terms from './i18n/en/terms'
+import * as account from './i18n/en/account'
+import * as app from './i18n/en/app'
 import { DEFAULT_OPERATOR, type Operator } from './operatorFacts'
 
-const DISCLAIMER = common.disclaimer
-const SCREENING_QUESTION = terms.screeningQuestion
-const SCREENING_ADVICE = terms.screeningAdvice
-const SCREENING_ACK = terms.screeningAck
-const TERMS_LABEL = terms.label
-const PRIVACY_UPDATED = privacy.updated
+const DISCLAIMER = app.disclaimer
+const SCREENING_QUESTION = account.screeningQuestion
+const SCREENING_ADVICE = account.screeningAdvice
+const SCREENING_ACK = account.screeningAck
+const TERMS_LABEL = account.label
+const PRIVACY_UPDATED = account.updated
 // The template's default: Google sign-in on (vitest.config.ts).
-const privacySections = (op: Operator) => privacy.sections(op, true)
+const privacySections = (op: Operator) => account.sections(op, true)
 
 /**
  * The hash of the text below at the version recorded next to it. The test build's brand is "Spotter"

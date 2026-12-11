@@ -15,7 +15,7 @@ import {
   type ReasonCode,
   type Refusal,
 } from '../exerciseApi'
-import * as exerciseOptions from '../i18n/en/exerciseOptions'
+import * as session from '../i18n/en/session'
 import { logger } from '../logger'
 import { undoRefusedText, undoSwap } from '../planActions'
 import { SHEET_TITLE_ID, type SheetProps } from '../sheets'
@@ -28,18 +28,18 @@ import { prescriptionLabel } from '../utils/prescription'
 
 export type ExerciseOptionsProps = SheetProps['exerciseOptions'] & { onClose: () => void }
 
-const REASON_LABELS: Record<ReasonCode, string> = exerciseOptions.reasons
+const REASON_LABELS: Record<ReasonCode, string> = session.reasons
 
 const RATINGS: { value: Rating; label: string }[] = [
-  { value: 1, label: exerciseOptions.ratingGood },
-  { value: 0, label: exerciseOptions.ratingOk },
-  { value: -1, label: exerciseOptions.ratingNotForMe },
+  { value: 1, label: session.ratingGood },
+  { value: 0, label: session.ratingOk },
+  { value: -1, label: session.ratingNotForMe },
 ]
 
-const REFUSAL_TEXT: Partial<Record<Refusal, string>> = exerciseOptions.refusals
+const REFUSAL_TEXT: Partial<Record<Refusal, string>> = session.refusals
 
 /** Why an alternative is offered (`match`, written by the coach). */
-const MATCH_LABEL: Record<NonNullable<Exercise['match']>, string> = exerciseOptions.match
+const MATCH_LABEL: Record<NonNullable<Exercise['match']>, string> = session.match
 
 const MAX_NOTE = 500
 
@@ -171,7 +171,7 @@ export const ExerciseOptionsSheet = ({
     (o) => o.id !== undefined && !excluded.has(o.id) && !dayIds.includes(o.id),
   )
   // Why this exercise cannot be swapped now: the workout in progress locks it, or no option is left.
-  const whyNoSwap = swapLocked || (options.length === 0 ? exerciseOptions.noSwapLeft : null)
+  const whyNoSwap = swapLocked || (options.length === 0 ? session.noSwapLeft : null)
   const canSwap = whyNoSwap === null
 
   useEffect(() => {
@@ -195,12 +195,12 @@ export const ExerciseOptionsSheet = ({
     if (!res.ok) {
       if (!onFailure(res.error))
         setMessage(
-          res.error.kind === 'offline' ? exerciseOptions.offline : exerciseOptions.saveFailed,
+          res.error.kind === 'offline' ? session.offline : session.exerciseOptionsSaveFailed,
         )
       return null
     }
     if (!res.data.done) {
-      setMessage(REFUSAL_TEXT[res.data.reason] ?? exerciseOptions.refusedOther)
+      setMessage(REFUSAL_TEXT[res.data.reason] ?? session.refusedOther)
       if (res.data.reason === 'stale_block') onChanged()
       return null
     }
@@ -222,7 +222,7 @@ export const ExerciseOptionsSheet = ({
     if (!settle(res)) return
     onClose()
     onChanged()
-    onNotice(exerciseOptions.swapped(option.name), () => void undo())
+    onNotice(session.swapped(option.name), () => void undo())
   }
 
   const unswapNow = async (): Promise<void> => {
@@ -262,8 +262,7 @@ export const ExerciseOptionsSheet = ({
     const res = await exerciseApi.rateExercise(id, value, nextReasons, text)
     if (res.ok && res.data.done) {
       if (res.data.excluded) setLeftOut(true)
-      if (call === rateCall.current)
-        setSaved(text ? exerciseOptions.noteSaved : exerciseOptions.saved)
+      if (call === rateCall.current) setSaved(text ? session.noteSaved : session.saved)
       return
     }
     // A block not yet enriched: the server does not know this exercise as the person's until the
@@ -282,7 +281,7 @@ export const ExerciseOptionsSheet = ({
       return
     }
     if (call !== rateCall.current) return
-    setRateError(exerciseOptions.rateFailed)
+    setRateError(session.rateFailed)
   }
 
   const chooseRating = (value: Rating): void => {
@@ -313,11 +312,11 @@ export const ExerciseOptionsSheet = ({
   const hurts = reasons.includes('hurts') && leftOut
   const swapNote =
     unknown && options.length === 0
-      ? exerciseOptions.swapNoteNotInList
+      ? session.swapNoteNotInList
       : stored === undefined
-        ? exerciseOptions.swapNoteNotReady
+        ? session.swapNoteNotReady
         : options.length === 0
-          ? exerciseOptions.swapNoteNothingFits
+          ? session.swapNoteNothingFits
           : null
   // Rating and Never again need an id: none while the name map loads, or for a name it does not know.
   const noId = id === undefined
@@ -328,7 +327,7 @@ export const ExerciseOptionsSheet = ({
     <div class="flex flex-col gap-section-gap">
       <header>
         <p class="text-caption font-semibold uppercase tracking-wide text-text-muted">
-          {exerciseOptions.feedback}
+          {session.feedback}
         </p>
         <h2 id={SHEET_TITLE_ID} class="text-lg font-semibold text-text-primary">
           {exercise.name}
@@ -337,7 +336,7 @@ export const ExerciseOptionsSheet = ({
         {exercise.swappedFrom && (
           <div class="mt-2 flex items-center justify-between gap-2">
             <p class="text-sm text-text-secondary">
-              {exerciseOptions.swappedFrom(exercise.swappedFrom.name)}
+              {session.swappedFrom(exercise.swappedFrom.name)}
             </p>
             <Button
               variant="ghost"
@@ -345,7 +344,7 @@ export const ExerciseOptionsSheet = ({
               disabled={!!swapLocked}
               onClick={() => void unswapNow()}
             >
-              {exerciseOptions.undoSwap}
+              {session.undoSwap}
             </Button>
           </div>
         )}
@@ -364,7 +363,7 @@ export const ExerciseOptionsSheet = ({
           tabIndex={-1}
           class="text-sm font-semibold text-text-primary outline-none"
         >
-          {exerciseOptions.swapTitle}
+          {session.swapTitle}
         </h3>
         {swapNote ? (
           <p class="text-sm text-text-muted">{swapNote}</p>
@@ -386,9 +385,9 @@ export const ExerciseOptionsSheet = ({
 
       <section aria-labelledby="options-rate" class="flex flex-col gap-2">
         <h3 id="options-rate" class="text-sm font-semibold text-text-primary">
-          {exerciseOptions.rateTitle}
+          {session.rateTitle}
         </h3>
-        {unknown && <p class="text-sm text-text-secondary">{exerciseOptions.cannotRate}</p>}
+        {unknown && <p class="text-sm text-text-secondary">{session.cannotRate}</p>}
         <div class="grid grid-cols-3 gap-2">
           {RATINGS.map((r) => (
             <button
@@ -422,7 +421,7 @@ export const ExerciseOptionsSheet = ({
         {rating !== null && (
           <>
             <fieldset class="flex flex-col gap-2">
-              <legend class="text-sm text-text-secondary">{exerciseOptions.anythingToAdd}</legend>
+              <legend class="text-sm text-text-secondary">{session.anythingToAdd}</legend>
               <div class="flex flex-wrap gap-2">
                 {REASON_CODES.map((code) => (
                   <Chip
@@ -439,11 +438,11 @@ export const ExerciseOptionsSheet = ({
             {hurts && (
               <div role="status" class="flex flex-col gap-2 rounded-card bg-surface-2 p-3">
                 <p class="text-sm text-text-primary">
-                  {exerciseOptions.leftOutNow(exercise.name, whyNoSwap)}
+                  {session.leftOutNow(exercise.name, whyNoSwap)}
                 </p>
                 {canSwap && (
                   <Button variant="primary" onClick={showSwap}>
-                    {exerciseOptions.swapNow}
+                    {session.swapNow}
                   </Button>
                 )}
               </div>
@@ -455,7 +454,7 @@ export const ExerciseOptionsSheet = ({
                 void rate(rating, reasons, note, { rating, reasons })
               }}
             >
-              <Field id="options-note" label={exerciseOptions.noteLabel}>
+              <Field id="options-note" label={session.noteLabel}>
                 {(control) => (
                   <textarea
                     {...control}
@@ -467,7 +466,7 @@ export const ExerciseOptionsSheet = ({
                 )}
               </Field>
               <Button type="submit" variant="secondary" disabled={!note.trim()}>
-                {exerciseOptions.saveNote}
+                {session.saveNote}
               </Button>
             </form>
           </>
@@ -476,20 +475,20 @@ export const ExerciseOptionsSheet = ({
 
       <section aria-labelledby="options-never" class="flex flex-col gap-2">
         <h3 id="options-never" class="sr-only">
-          {exerciseOptions.neverAgain}
+          {session.neverAgain}
         </h3>
         {leftOut && !hurts ? (
           <p role="status" class="text-sm text-text-secondary">
-            {exerciseOptions.leftOut}
+            {session.leftOut}
           </p>
         ) : !leftOut && confirming ? (
           <div class="flex flex-col gap-2 rounded-card border border-border p-3">
             <p class="text-sm text-text-primary">
-              {exerciseOptions.confirmLeaveOut(exercise.name, whyNoSwap)}
+              {session.confirmLeaveOut(exercise.name, whyNoSwap)}
             </p>
             {canSwap && (
               <Button full loading={pending === 'exclude'} onClick={() => void exclude(true)}>
-                {exerciseOptions.swapItNow}
+                {session.swapItNow}
               </Button>
             )}
             <Button
@@ -498,10 +497,10 @@ export const ExerciseOptionsSheet = ({
               loading={!canSwap && pending === 'exclude'}
               onClick={() => void exclude(false)}
             >
-              {exerciseOptions.leaveOut}
+              {session.leaveOut}
             </Button>
             <Button full variant="ghost" onClick={() => setConfirming(false)}>
-              {exerciseOptions.cancel}
+              {session.cancel}
             </Button>
           </div>
         ) : (
@@ -512,7 +511,7 @@ export const ExerciseOptionsSheet = ({
               onClick={() => setConfirming(true)}
               class={`${choiceBox} min-h-11 w-full border-danger font-semibold text-danger-soft hover:bg-surface-2`}
             >
-              {exerciseOptions.neverAgain}
+              {session.neverAgain}
             </button>
           )
         )}
@@ -521,7 +520,7 @@ export const ExerciseOptionsSheet = ({
   )
 }
 
-const EXCLUDED_REASON: Record<Exclusion['reason'], string> = exerciseOptions.excludedReasons
+const EXCLUDED_REASON: Record<Exclusion['reason'], string> = session.excludedReasons
 
 /** Settings, "Excluded exercises": what every next block leaves out, by stored name, with Restore. */
 export const ExcludedExercises = ({
@@ -558,14 +557,12 @@ export const ExcludedExercises = ({
     setPending(null)
     if (res.ok && res.data.done) {
       setItems((list) => list?.filter((x) => x.exercise_id !== item.exercise_id) ?? null)
-      setMessage(exerciseOptions.excludedRestored(item.exercise_name))
+      setMessage(session.excludedRestored(item.exercise_name))
       return
     }
     if (!res.ok && onFailure(res.error)) return
     setMessage(
-      !res.ok && res.error.kind === 'offline'
-        ? exerciseOptions.offline
-        : exerciseOptions.excludedRestoreFailed,
+      !res.ok && res.error.kind === 'offline' ? session.offline : session.excludedRestoreFailed,
     )
   }
 
@@ -573,9 +570,9 @@ export const ExcludedExercises = ({
     <div class="flex flex-col gap-section-gap">
       <header>
         <h2 id={SHEET_TITLE_ID} class="text-lg font-semibold text-text-primary">
-          {exerciseOptions.excludedTitle}
+          {session.excludedTitle}
         </h2>
-        <p class="text-sm text-text-secondary">{exerciseOptions.excludedIntro}</p>
+        <p class="text-sm text-text-secondary">{session.excludedIntro}</p>
       </header>
       {message && (
         <p role="status" class="text-sm text-text-secondary">
@@ -585,19 +582,19 @@ export const ExcludedExercises = ({
       {items === null ? (
         loadFailed ? (
           <div role="alert" class="flex flex-col gap-2">
-            <p class="text-sm text-danger-soft">{exerciseOptions.excludedLoadFailed}</p>
+            <p class="text-sm text-danger-soft">{session.excludedLoadFailed}</p>
             <Button variant="secondary" onClick={load}>
-              {exerciseOptions.excludedTryAgain}
+              {session.excludedTryAgain}
             </Button>
           </div>
         ) : (
           <p role="status" class="text-sm text-text-muted">
-            {exerciseOptions.excludedLoading}
+            {session.excludedLoading}
           </p>
         )
       ) : items.length === 0 ? (
         <p class="rounded-card bg-surface-2 p-4 text-sm text-text-secondary">
-          {exerciseOptions.excludedEmpty}
+          {session.excludedEmpty}
         </p>
       ) : (
         <ul class="flex flex-col gap-2">
@@ -617,17 +614,17 @@ export const ExcludedExercises = ({
                 class="shrink-0"
                 loading={pending === item.exercise_id}
                 disabled={pending !== null && pending !== item.exercise_id}
-                aria-label={exerciseOptions.excludedRestoreFor(item.exercise_name)}
+                aria-label={session.excludedRestoreFor(item.exercise_name)}
                 onClick={() => void restore(item)}
               >
-                {exerciseOptions.excludedRestore}
+                {session.excludedRestore}
               </Button>
             </li>
           ))}
         </ul>
       )}
       <Button full variant="secondary" onClick={onClose}>
-        {exerciseOptions.excludedClose}
+        {session.excludedClose}
       </Button>
     </div>
   )

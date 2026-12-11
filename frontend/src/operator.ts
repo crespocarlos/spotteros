@@ -1,4 +1,4 @@
-import * as privacy from './i18n/en/privacy'
+import * as account from './i18n/en/account'
 import type { Operator } from './operatorFacts'
 
 /**
@@ -12,4 +12,4 @@ declare const __OPERATOR__: Operator
 export const operator: Operator = __OPERATOR__
 
 /** The backup sentence of this deployment, in the privacy notice and the delete sheet. */
-export const DELETION_RETENTION = privacy.deletionRetention(operator)
+export const DELETION_RETENTION = account.deletionRetention(operator)

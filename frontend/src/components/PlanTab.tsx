@@ -1,5 +1,5 @@
 import type { JSX } from 'preact'
-import * as plan from '../i18n/en/plan'
+import * as app from '../i18n/en/app'
 import type { Schedule } from '../types'
 import { Button } from '../ui/Button'
 import { Card } from '../ui/Card'
@@ -55,8 +55,8 @@ const weekStrip = (
 
 /** Which weeks build up and which are lighter, for any week count (the deloads end the block). */
 const weeksCopy = (weeks: number, lighter: readonly number[]): string => {
-  const build = plan.weeksBuild(Math.min(weeks + 1, ...lighter))
-  return lighter.length === 0 ? build : plan.weeksLighter(build, lighter)
+  const build = app.weeksBuild(Math.min(weeks + 1, ...lighter))
+  return lighter.length === 0 ? build : app.weeksLighter(build, lighter)
 }
 
 // Whole class names, so Tailwind finds them: up to four weeks share a row, more wrap onto two.
@@ -68,12 +68,12 @@ const headline = (
   late: boolean,
 ): { main: string; sub: string } => {
   if (p.state === 'upcoming')
-    return { main: plan.headlineUpcoming, sub: plan.headlineDays(p.totalDays) }
+    return { main: app.headlineUpcoming, sub: app.headlineDays(p.totalDays) }
   if (p.state === 'ended')
-    return { main: plan.headlineEnded, sub: late ? plan.headlineLate : plan.headlineOnItsWay }
+    return { main: app.headlineEnded, sub: late ? app.headlineLate : app.headlineOnItsWay }
   return {
-    main: plan.headlineDay(p.dayNumber, p.totalDays),
-    sub: plan.headlineDaysLeft(p.daysLeft),
+    main: app.headlineDay(p.dayNumber, p.totalDays),
+    sub: app.headlineDaysLeft(p.daysLeft),
   }
 }
 
@@ -103,7 +103,7 @@ export const PlanTab = ({
         <p class="text-sm text-text-secondary">{sub}</p>
         {thisWeek && <BlockWeekLine week={thisWeek} adjustment={weekAdjustment} />}
         <p class="text-caption text-text-muted">
-          {plan.dates(
+          {app.dates(
             formatDate(schedule.from_date),
             formatDate(schedule.to_date),
             schedule.days.length,
@@ -114,7 +114,7 @@ export const PlanTab = ({
       {hasNote && <CoachNote schedule={schedule} />}
 
       <Card class="p-4">
-        <h2 class="mb-2 text-base font-semibold text-text-primary">{plan.weeksTitle(weeks)}</h2>
+        <h2 class="mb-2 text-base font-semibold text-text-primary">{app.weeksTitle(weeks)}</h2>
         <ol class={`grid ${columnsFor(weeks)} gap-2`}>
           {weekStrip(weeks, lighter).map((w) => {
             const current = progress.state === 'active' && progress.week === w.week
@@ -126,11 +126,11 @@ export const PlanTab = ({
                   current ? 'border-accent bg-accent/15' : 'border-border'
                 } ${w.deload ? 'border-dashed' : ''}`}
               >
-                <span class="text-caption text-text-muted">{plan.week(w.week)}</span>
+                <span class="text-caption text-text-muted">{app.week(w.week)}</span>
                 <span
                   class={`text-sm font-semibold ${w.deload ? 'text-warning-soft' : 'text-text-primary'}`}
                 >
-                  {w.deload ? plan.deload : plan.build}
+                  {w.deload ? app.deload : app.build}
                 </span>
               </li>
             )
@@ -139,12 +139,12 @@ export const PlanTab = ({
         <p class="mt-2 text-caption text-text-muted">{weeksCopy(weeks, lighter)}</p>
       </Card>
 
-      <h2 class="mt-2 text-base font-semibold text-text-primary">{plan.workoutsTitle}</h2>
+      <h2 class="mt-2 text-base font-semibold text-text-primary">{app.workoutsTitle}</h2>
       {schedule.days.map((day, idx) => (
         <Card key={idx} class={activeDay !== null && activeDay !== idx ? 'opacity-60' : ''}>
           <DaySummary
             day={day}
-            startLabel={activeDay === null ? plan.startInstead : undefined}
+            startLabel={activeDay === null ? app.startInstead : undefined}
             startDisabled={startDisabled}
             onStart={() => onStartDay(idx)}
           />
@@ -154,12 +154,12 @@ export const PlanTab = ({
       <div class="mt-2 flex flex-col gap-2">
         {schedule.inputs && onCoachInputs && (
           <Button full variant="ghost" onClick={onCoachInputs}>
-            {plan.coachInputs}
+            {app.coachInputs}
           </Button>
         )}
         {onNewBlock && (
           <Button full variant="secondary" onClick={onNewBlock}>
-            {plan.newBlock}
+            {app.newBlock}
           </Button>
         )}
       </div>

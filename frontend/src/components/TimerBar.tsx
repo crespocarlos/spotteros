@@ -1,6 +1,6 @@
 import type { JSX } from 'preact'
 import { useEffect, useState } from 'preact/hooks'
-import * as workout from '../i18n/en/workout'
+import * as app from '../i18n/en/app'
 
 interface TimerBarProps {
   startedAt: number
@@ -48,7 +48,7 @@ export const TimerBar = ({ startedAt }: TimerBarProps): JSX.Element => {
       style={{ bottom: 'var(--bar-bottom)', viewTransitionName: 'timer-bar' }}
       class="fixed left-1/2 z-40 min-h-11 -translate-x-1/2 rounded-pill border-[1.5px] border-time/60 bg-surface-float px-4 text-sm tabular-nums text-text-primary shadow-floating transition-colors duration-(--duration-fast) ease-out"
     >
-      {expanded ? formatElapsed(elapsed) : workout.timer(formatCompact(elapsed))}
+      {expanded ? formatElapsed(elapsed) : app.timer(formatCompact(elapsed))}
     </button>
   )
 }

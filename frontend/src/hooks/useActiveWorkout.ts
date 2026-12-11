@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'preact/hooks'
 import type { AuthData } from '../auth'
 import { type DataFailure, data, newClientId } from '../data'
 import * as app from '../i18n/en/app'
-import * as workout from '../i18n/en/workout'
 import { logger } from '../logger'
 import { adoptEntry, hasEntry, onPopped, pushEntry, releaseEntry } from '../nav'
 import { openSheet } from '../sheets'
@@ -315,7 +314,7 @@ export const useActiveWorkout = ({
       },
     }
     const saveWithoutSets = {
-      label: workout.saveWithoutSets,
+      label: app.saveWithoutSets,
       run: () => {
         if (capturedDayIdx === null || activeDayRef.current !== capturedDayIdx) return
         void handleDoneRef.current(dayTitle, durationSeconds, true)
@@ -374,18 +373,18 @@ export const useActiveWorkout = ({
         })
       } catch (error) {
         logger.error('save', error)
-        flash(workout.saveFailed, retry)
+        flash(app.saveFailed, retry)
         return
       }
       if (!res.ok) {
         if (res.error.kind === 'sets_conflict') {
-          flash(workout.saveConflict, saveWithoutSets)
+          flash(app.saveConflict, saveWithoutSets)
         } else if (handleFailure(res.error)) {
-          flash(workout.saveNotYet, retry)
+          flash(app.saveNotYet, retry)
         } else if (res.error.kind === 'offline') {
-          flash(workout.saveOffline, retry)
+          flash(app.saveOffline, retry)
         } else {
-          flash(workout.saveFailed, retry)
+          flash(app.saveFailed, retry)
         }
         return
       }
@@ -415,9 +414,9 @@ export const useActiveWorkout = ({
       afterSave('end the workout', endWorkout)
       afterSave('dismiss the toast', dismissToast)
       if (res.data.created === false)
-        afterSave('say the earlier save was kept', () => flash(workout.saveEarlierKept))
+        afterSave('say the earlier save was kept', () => flash(app.saveEarlierKept))
       else if (keyless && !withoutSets) {
-        afterSave('say sets were left out', () => flash(workout.saveSetsLeftOut))
+        afterSave('say sets were left out', () => flash(app.saveSetsLeftOut))
       }
       afterSave('open the effort prompt', () =>
         openSheet('effort', {

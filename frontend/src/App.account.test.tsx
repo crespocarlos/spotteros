@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { App } from './App'
 import type { AuthData } from './auth'
 import { TERMS_VERSION } from './constants/copy'
-import * as terms from './i18n/en/terms'
+import * as account from './i18n/en/account'
 import { resetEntries } from './nav'
 import { DELETION_RETENTION } from './operator'
 import { resetSheets } from './sheets'
@@ -17,7 +17,7 @@ const {
   addedIntro: TERMS_ADDED_INTRO,
   label: TERMS_LABEL,
   returningIntro: TERMS_RETURNING_INTRO,
-} = terms
+} = account
 
 const loadSession = vi.fn<() => Promise<AuthData | null>>()
 const signOut = vi.fn(async () => {})

@@ -9,7 +9,7 @@ import {
   type ErrorGroup,
 } from '../adminApi'
 import { usePageEntry } from '../hooks/usePageEntry'
-import * as admin from '../i18n/en/admin'
+import * as account from '../i18n/en/account'
 import { PageHeader } from '../ui/PageHeader'
 import { InvitesSection } from './admin/InvitesSection'
 import { PeopleSection } from './admin/PeopleSection'
@@ -44,7 +44,7 @@ export const AdminPage = ({ onBack, backTo, api = adminApi }: AdminPageProps): J
   const load = useCallback(async (): Promise<void> => {
     const access = await api.isAdmin()
     if (!access.ok)
-      return setView({ kind: 'error', message: access.error.message ?? admin.failedAccess })
+      return setView({ kind: 'error', message: access.error.message ?? account.failedAccess })
     if (!access.data) return setView({ kind: 'forbidden' })
     const [people, invites, errors, activity] = await Promise.all([
       api.people(),
@@ -53,13 +53,13 @@ export const AdminPage = ({ onBack, backTo, api = adminApi }: AdminPageProps): J
       api.activity(),
     ])
     if (!people.ok)
-      return setView({ kind: 'error', message: people.error.message ?? admin.failedPeople })
+      return setView({ kind: 'error', message: people.error.message ?? account.failedPeople })
     if (!invites.ok)
-      return setView({ kind: 'error', message: invites.error.message ?? admin.failedInvites })
+      return setView({ kind: 'error', message: invites.error.message ?? account.failedInvites })
     if (!errors.ok)
-      return setView({ kind: 'error', message: errors.error.message ?? admin.failedErrors })
+      return setView({ kind: 'error', message: errors.error.message ?? account.failedErrors })
     if (!activity.ok)
-      return setView({ kind: 'error', message: activity.error.message ?? admin.failedActivity })
+      return setView({ kind: 'error', message: activity.error.message ?? account.failedActivity })
     setView({
       kind: 'ready',
       data: {
@@ -78,15 +78,15 @@ export const AdminPage = ({ onBack, backTo, api = adminApi }: AdminPageProps): J
   return (
     <>
       <PageHeader
-        title={admin.title}
-        description={admin.description}
+        title={account.adminTitle}
+        description={account.description}
         onBack={goBack}
         {...(backTo ? { backTo } : {})}
       />
-      {view.kind === 'loading' && <p class="text-sm text-text-muted">{admin.loading}</p>}
+      {view.kind === 'loading' && <p class="text-sm text-text-muted">{account.loading}</p>}
       {view.kind === 'forbidden' && (
         <p role="alert" class="text-sm text-text-secondary">
-          {admin.forbidden}
+          {account.forbidden}
         </p>
       )}
       {view.kind === 'error' && (
@@ -99,7 +99,7 @@ export const AdminPage = ({ onBack, backTo, api = adminApi }: AdminPageProps): J
             class="min-h-11 self-start text-sm font-semibold text-accent-hover underline"
             onClick={() => void load()}
           >
-            {admin.tryAgain}
+            {account.tryAgain}
           </button>
         </div>
       )}

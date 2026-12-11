@@ -3,7 +3,7 @@
 // A weight shown in pounds is rounded to 0.1 lb: 0.01 kg is 0.022 lb, so any weight typed to 0.1 lb comes back
 // as the same number after it is stored in kilograms.
 
-import * as common from '../i18n/en/common.ts'
+import * as app from '../i18n/en/app.ts'
 import { formatNumber } from '../i18n/format.ts'
 
 export type WeightUnit = 'kg' | 'lb'
@@ -51,4 +51,4 @@ export const formatLoad = (kg: number, unit: WeightUnit): string =>
   `${formatNumber(displayLoad(kg, unit))} ${unit}`
 
 /** "kilograms" or "pounds", for a screen reader and a chart summary. */
-export const unitName = (unit: WeightUnit): string => common.unitNames[unit]
+export const unitName = (unit: WeightUnit): string => app.unitNames[unit]

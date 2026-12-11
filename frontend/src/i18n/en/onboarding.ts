@@ -1,7 +1,10 @@
-// The profile form (`OnboardingForm`, a lazy chunk): the first-run steps, "Edit my answers" and Preferences.
-// The equipment names, categories and presets are the catalogue's (data/equipment.json) and are not here.
-// One export per message: consumers `import * as onboarding`, so the names minify (docs/i18n.md).
+// The words of getting in: the invite code on the sign-in screen (`inviteFirst`) and after it (`InviteRedeem`), and
+// the profile form (`OnboardingForm`). One shared lazy chunk (`i18n-onboarding`), loaded on demand.
+// One export per message: `import * as onboarding`, so the names minify (docs/i18n.md).
 import { plural } from '../format.ts'
+
+// ---------- the profile form: the first-run steps, "Edit my answers" and Preferences ----------
+// The equipment names, categories and presets are the catalogue's (data/equipment.json) and are not here.
 
 const days = (n: number) => plural(n, { one: `${n} day`, other: `${n} days` })
 
@@ -147,3 +150,38 @@ export const favourites = 'Favourite exercises'
 export const favouritesPlaceholder = 'e.g. barbell bench press, Romanian deadlift'
 export const remarks = 'Other remarks'
 export const remarksPlaceholder = 'Anything else for the coach…'
+
+// ---------- "Have an invite code?" after sign-in (`InviteRedeem`) ----------
+
+export const label = 'Invite code'
+/** The code's shape in the empty field. */
+export const placeholder = 'xxxx-xxxx-xxxx-xxxx-xxxx-xxxx-xxxx-xxxx'
+export const join = 'Join'
+export const checking = 'Checking…'
+export const empty = 'Enter the code you were given.'
+export const inviteOffline = 'Could not check the code. Check your connection and try again.'
+/** Why `redeem_invite` refused, by reason. */
+export const inviteRefusals = {
+  invalid_code: 'That code is wrong, already used or expired. Check it, or ask for a new one.',
+  too_many_attempts: 'Too many tries. Wait an hour, then try again.',
+  already_enrolled: 'This address is already on the list.',
+  removed: 'This account was removed. Email support if that is a mistake.',
+}
+/** `google`: the build offers Google sign-in. */
+export const notVerified = (google: boolean) =>
+  `Your email address is not confirmed. Sign out, sign in with an email code${google ? ' or Google' : ''}, and try again.`
+
+// ---------- the invite code typed on the sign-in screen (`inviteFirst`) ----------
+// What the invite field says when the address could not be reserved.
+
+/** Why `reserve_invite` refused, by reason. */
+export const inviteFirstRefusals = {
+  invalid_code:
+    'That invite code is wrong, already used or expired. Check it, or ask for a new one.',
+  too_many_attempts: 'This invite code was tried with too many addresses. Ask for a new one.',
+  invalid_email: 'Enter a valid email address.',
+}
+export const noEmail =
+  'Could not read the address of that Google account. Use an email code instead.'
+export const inviteFirstOffline = "Can't reach the server. Check your connection and try again."
+export const notChecked = 'Could not check the invite code. Try again.'

@@ -26,5 +26,8 @@
   "CoachNoteBody",
   "WeightUnitField",
   "NewRecord",
-  "workbox-window"
+  "workbox-window",
+  "i18n-session",
+  "i18n-onboarding",
+  "i18n-account"
 ]

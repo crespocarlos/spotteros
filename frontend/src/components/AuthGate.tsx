@@ -6,8 +6,6 @@ import { mapError } from '../data'
 import { googleSignInOn } from '../googleSignInOn'
 import { useCooldown } from '../hooks/useCooldown'
 import * as app from '../i18n/en/app'
-import * as auth from '../i18n/en/auth'
-import * as common from '../i18n/en/common'
 import { logger } from '../logger'
 import { Button } from '../ui/Button'
 import { Field } from '../ui/Field'
@@ -41,21 +39,20 @@ const messageOf = (err: unknown): string => (err instanceof Error ? err.message 
 
 const codeProblem = (err: unknown): string => {
   const message = messageOf(err)
-  if (/rate|limit|seconds|too many/i.test(message)) return auth.tooManyCodes
-  if (/expired|invalid|incorrect|wrong/i.test(message)) return auth.codeWrong
-  if (isNetwork(message)) return auth.offline
-  return auth.codeFailed
+  if (/rate|limit|seconds|too many/i.test(message)) return app.tooManyCodes
+  if (/expired|invalid|incorrect|wrong/i.test(message)) return app.codeWrong
+  if (isNetwork(message)) return app.offline
+  return app.codeFailed
 }
 
 // An address that is not invited is refused by the sign-in service or, once it is in, by the
 // enrollment check (the "isn't on the list" screen).
 const emailProblem = (err: unknown): string => {
   const message = messageOf(err)
-  if (/signups? not allowed|not allowed|invite|not authorized/i.test(message))
-    return auth.notInvited
-  if (/rate|limit|seconds|too many/i.test(message)) return auth.tooManyEmails
-  if (isNetwork(message)) return auth.offline
-  return auth.sendFailed
+  if (/signups? not allowed|not allowed|invite|not authorized/i.test(message)) return app.notInvited
+  if (/rate|limit|seconds|too many/i.test(message)) return app.tooManyEmails
+  if (isNetwork(message)) return app.offline
+  return app.sendFailed
 }
 
 const inviteRequired = (err: unknown): boolean => mapError(err).kind === 'invite_required'
@@ -105,7 +102,7 @@ export const AuthGate = ({ onAuth }: AuthGateProps): JSX.Element => {
   /** The hook refused the sign-up: open the invite field and say why there. */
   const askForInvite = (): void => {
     setInviteOpen(true)
-    setInviteError(auth.inviteRequired)
+    setInviteError(app.inviteRequired)
     requestAnimationFrame(() => inviteInput.current?.focus())
   }
 
@@ -134,11 +131,11 @@ export const AuthGate = ({ onAuth }: AuthGateProps): JSX.Element => {
           } catch (error) {
             logger.warn('google', error)
             if (inviteRequired(error)) askForInvite()
-            else setError(auth.googleFailed)
+            else setError(app.googleFailed)
           }
         }),
       )
-      .catch(() => setGoogleError(auth.googleUnavailable))
+      .catch(() => setGoogleError(app.googleUnavailable))
   }, [])
 
   const sendCode = async (e: Event): Promise<void> => {
@@ -173,7 +170,7 @@ export const AuthGate = ({ onAuth }: AuthGateProps): JSX.Element => {
 
   const verify = async (value: string): Promise<void> => {
     if (value.length !== length) {
-      setError(auth.enterCode(length))
+      setError(app.enterCode(length))
       return
     }
     setError('')
@@ -200,7 +197,7 @@ export const AuthGate = ({ onAuth }: AuthGateProps): JSX.Element => {
     setLoading(true)
     try {
       await requestEmailCode(email)
-      setNotice(auth.newCodeSent)
+      setNotice(app.newCodeSent)
       cooldown.start()
     } catch (err) {
       setError(emailProblem(err))
@@ -217,16 +214,16 @@ export const AuthGate = ({ onAuth }: AuthGateProps): JSX.Element => {
           <div class="mb-4 flex flex-col items-center gap-2">
             <img src="/icon-192x192.png" alt="" class="h-16 w-16 rounded-card" />
             <h1 class="text-2xl font-bold text-accent-hover">{brand.name}</h1>
-            <p class="text-sm text-text-secondary">{auth.intro}</p>
-            <p class="text-sm font-medium text-text-primary">{auth.inviteOnly}</p>
+            <p class="text-sm text-text-secondary">{app.intro}</p>
+            <p class="text-sm font-medium text-text-primary">{app.inviteOnly}</p>
           </div>
 
           <div class="mb-4 text-left">
             {inviteOpen ? (
               <Field
                 id="auth-invite"
-                label={auth.inviteLabel}
-                hint={auth.inviteHint}
+                label={app.inviteLabel}
+                hint={app.inviteHint}
                 error={inviteError}
                 errorRole="alert"
               >
@@ -242,7 +239,7 @@ export const AuthGate = ({ onAuth }: AuthGateProps): JSX.Element => {
                     autocorrect="off"
                     autocomplete="off"
                     spellcheck={false}
-                    placeholder={auth.invitePlaceholder}
+                    placeholder={app.invitePlaceholder}
                   />
                 )}
               </Field>
@@ -255,7 +252,7 @@ export const AuthGate = ({ onAuth }: AuthGateProps): JSX.Element => {
                   requestAnimationFrame(() => inviteInput.current?.focus())
                 }}
               >
-                {auth.haveInvite}
+                {app.haveInvite}
               </Button>
             )}
           </div>
@@ -269,7 +266,7 @@ export const AuthGate = ({ onAuth }: AuthGateProps): JSX.Element => {
 
               <div class="my-5 flex items-center gap-3 text-caption text-text-muted">
                 <span class="h-px flex-1 bg-border" />
-                {auth.or}
+                {app.or}
                 <span class="h-px flex-1 bg-border" />
               </div>
             </>
@@ -277,7 +274,7 @@ export const AuthGate = ({ onAuth }: AuthGateProps): JSX.Element => {
 
           {step === 'email' && (
             <form onSubmit={sendCode} class="flex flex-col gap-3 text-left">
-              <Field id="auth-email" label={auth.email} error={error} hideLabel>
+              <Field id="auth-email" label={app.email} error={error} hideLabel>
                 {(control) => (
                   <input
                     {...control}
@@ -288,13 +285,13 @@ export const AuthGate = ({ onAuth }: AuthGateProps): JSX.Element => {
                     autocorrect="off"
                     autocomplete="email"
                     spellcheck={false}
-                    placeholder={auth.email}
+                    placeholder={app.email}
                     required
                   />
                 )}
               </Field>
               <Button type="submit" full loading={loading}>
-                {loading ? auth.sending : auth.emailMe}
+                {loading ? app.sending : app.emailMe}
               </Button>
             </form>
           )}
@@ -307,8 +304,8 @@ export const AuthGate = ({ onAuth }: AuthGateProps): JSX.Element => {
               }}
               class="flex flex-col gap-3 text-left"
             >
-              <p class="text-sm text-text-secondary">{auth.sentCode(length, email)}</p>
-              <Field id="auth-code" label={auth.code} error={error} hideLabel>
+              <p class="text-sm text-text-secondary">{app.sentCode(length, email)}</p>
+              <Field id="auth-code" label={app.code} error={error} hideLabel>
                 {(control) => (
                   <input
                     {...control}
@@ -319,7 +316,7 @@ export const AuthGate = ({ onAuth }: AuthGateProps): JSX.Element => {
                     maxLength={length}
                     value={code}
                     onInput={(e) => typeCode(e.currentTarget.value)}
-                    placeholder={auth.code}
+                    placeholder={app.code}
                     autocomplete="one-time-code"
                     autocapitalize="off"
                     autocorrect="off"
@@ -329,13 +326,13 @@ export const AuthGate = ({ onAuth }: AuthGateProps): JSX.Element => {
               </Field>
               {notice && <p class="text-caption text-success-soft">{notice}</p>}
               <Button type="submit" full loading={loading}>
-                {loading ? auth.checking : auth.verify}
+                {loading ? app.checking : app.verify}
               </Button>
               <Button variant="ghost" onClick={resend} disabled={loading || cooldown.remaining > 0}>
-                {cooldown.remaining > 0 ? auth.resendIn(cooldown.remaining) : auth.resend}
+                {cooldown.remaining > 0 ? app.resendIn(cooldown.remaining) : app.resend}
               </Button>
               <span role="status" class="sr-only">
-                {cooldown.remaining === 0 ? auth.canResend : ''}
+                {cooldown.remaining === 0 ? app.canResend : ''}
               </span>
               <Button
                 variant="ghost"
@@ -345,13 +342,13 @@ export const AuthGate = ({ onAuth }: AuthGateProps): JSX.Element => {
                   setNotice('')
                 }}
               >
-                {auth.otherEmail}
+                {app.otherEmail}
               </Button>
             </form>
           )}
 
-          <p class="mt-5 text-caption text-text-muted">{common.disclaimer}</p>
-          <p class="mt-2 text-caption text-text-muted">{auth.acceptNotice}</p>
+          <p class="mt-5 text-caption text-text-muted">{app.disclaimer}</p>
+          <p class="mt-2 text-caption text-text-muted">{app.acceptNotice}</p>
           <a
             href="#/privacy"
             class="mt-2 inline-flex min-h-11 items-center text-sm font-semibold text-accent-hover underline"

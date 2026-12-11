@@ -1,7 +1,6 @@
 import type { JSX } from 'preact'
 import { useState } from 'preact/hooks'
-import * as common from '../i18n/en/common'
-import * as plan from '../i18n/en/plan'
+import * as app from '../i18n/en/app'
 import type { Schedule } from '../types'
 import { Button } from '../ui/Button'
 import { Card } from '../ui/Card'
@@ -35,9 +34,9 @@ export const WhatChangedCard = ({
   return (
     <Card class="flex flex-col gap-3 p-4">
       <div>
-        <h2 class="text-base font-semibold text-text-primary">{plan.whatChangedTitle}</h2>
+        <h2 class="text-base font-semibold text-text-primary">{app.whatChangedTitle}</h2>
         <p class="mt-0.5 text-sm text-text-secondary">
-          {plan.whatChangedIntro(blockLabel(schedule.title))}
+          {app.whatChangedIntro(blockLabel(schedule.title))}
         </p>
       </div>
       <ul class="flex flex-col gap-2">
@@ -47,7 +46,7 @@ export const WhatChangedCard = ({
           </li>
         ))}
       </ul>
-      <p class="text-caption text-text-muted">{common.coachDisclaimer}</p>
+      <p class="text-caption text-text-muted">{app.coachDisclaimer}</p>
       <div>
         <Button
           variant="ghost"
@@ -56,7 +55,7 @@ export const WhatChangedCard = ({
             setDismissed(true)
           }}
         >
-          {plan.whatChangedGotIt}
+          {app.whatChangedGotIt}
         </Button>
       </div>
     </Card>

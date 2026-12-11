@@ -2,7 +2,6 @@ import type { JSX } from 'preact'
 import { useEffect, useState } from 'preact/hooks'
 import { data } from '../data'
 import * as app from '../i18n/en/app'
-import * as settings from '../i18n/en/settings'
 import { logger } from '../logger'
 import { type AccountMode, SHEET_TITLE_ID } from '../sheets'
 import { Collapsible } from '../ui/Collapsible'
@@ -73,14 +72,14 @@ export const SettingsSheet = ({
         <WeightUnit />
       </div>
       <div class="flex flex-col gap-2">
-        <ListRow label={settings.preferences} icon="sliders" onClick={onPreferences} />
-        <ListRow label={settings.excluded} icon="slash" onClick={onExcluded} />
+        <ListRow label={app.preferences} icon="sliders" onClick={onPreferences} />
+        <ListRow label={app.excluded} icon="slash" onClick={onExcluded} />
         <ListRow label={app.privacy} icon="lock" onClick={onPrivacy} />
-        {isAdmin && <ListRow label={settings.admin} icon="sliders" onClick={onAdmin} />}
-        <ListRow label={settings.exportData} icon="plan" onClick={() => onAccount('export')} />
-        <ListRow label={settings.importWorkouts} icon="plan" onClick={() => onAccount('import')} />
+        {isAdmin && <ListRow label={app.admin} icon="sliders" onClick={onAdmin} />}
+        <ListRow label={app.exportData} icon="plan" onClick={() => onAccount('export')} />
+        <ListRow label={app.importWorkouts} icon="plan" onClick={() => onAccount('import')} />
         <ListRow
-          label={settings.help}
+          label={app.help}
           icon="help"
           expanded={helpOpen}
           controls="glossary"
@@ -88,7 +87,7 @@ export const SettingsSheet = ({
         />
         <Collapsible open={helpOpen} id="glossary">
           <dl class="flex flex-col gap-3 px-1 py-2 text-sm">
-            {settings.glossary.map(([term, meaning]) => (
+            {app.glossary.map(([term, meaning]) => (
               <div key={term}>
                 <dt class="font-semibold text-text-primary">{term}</dt>
                 <dd class="text-text-secondary">{meaning}</dd>
@@ -98,13 +97,13 @@ export const SettingsSheet = ({
         </Collapsible>
         <ListRow label={app.signOut} icon="logout" danger onClick={onSignOut} />
         <ListRow
-          label={settings.deleteAccount}
+          label={app.deleteAccount}
           icon="close"
           danger
           onClick={() => onAccount('delete')}
         />
       </div>
-      <p class="mt-4 text-center text-caption text-text-muted">{settings.version(version)}</p>
+      <p class="mt-4 text-center text-caption text-text-muted">{app.version(version)}</p>
     </>
   )
 }

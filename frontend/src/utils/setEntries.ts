@@ -2,7 +2,7 @@
 // same bounds (`session_sets`), so a value outside them can never be sent. An exercise is logged in
 // one of three ways (`LoggingKind`): weight and reps, reps only (bodyweight) or seconds (a hold).
 import { type LoggingKind, loggingKind } from '../../../lib/logging/kind.ts'
-import * as workout from '../i18n/en/workout.ts'
+import * as app from '../i18n/en/app.ts'
 import { formatList, formatNumber } from '../i18n/format.ts'
 import type { Exercise, SetInput, SetRow } from '../types.ts'
 import { parsePrescription } from './prescription.ts'
@@ -121,10 +121,10 @@ export const targetLabel = (exercise: Exercise, kind: LoggingKind = 'weight_reps
   if (min === undefined || max === undefined) return ''
   const unit =
     p?.unit === 'seconds'
-      ? workout.controlTargetSeconds
+      ? app.controlTargetSeconds
       : p?.unit === 'minutes'
-        ? workout.controlTargetMinutes
-        : workout.controlTargetReps
+        ? app.controlTargetMinutes
+        : app.controlTargetReps
   return min === max ? `${min} ${unit}` : `${min}–${max} ${unit}`
 }
 
@@ -213,21 +213,21 @@ export const entryFrom = (kind: LoggingKind, ctl: Control): SetEntry => {
  * "132.3 lb × 8"), "12 reps", "Add kg · 8 reps", "45 s". The control holds kilograms.
  */
 export const chipLabel = (kind: LoggingKind, ctl: Control, unit: WeightUnit = 'kg'): string => {
-  if (kind === 'time') return workout.seconds(ctl.seconds)
-  const load = workout.weightTimesReps(formatWeight(ctl.weight, unit), `${ctl.reps}`)
-  if (kind === 'reps') return ctl.weighted && ctl.weight > 0 ? load : workout.controlReps(ctl.reps)
-  return ctl.weight === 0 ? workout.controlAddWeight(unit, ctl.reps) : load
+  if (kind === 'time') return app.seconds(ctl.seconds)
+  const load = app.weightTimesReps(formatWeight(ctl.weight, unit), `${ctl.reps}`)
+  if (kind === 'reps') return ctl.weighted && ctl.weight > 0 ? load : app.controlReps(ctl.reps)
+  return ctl.weight === 0 ? app.controlAddWeight(unit, ctl.reps) : load
 }
 
 /** The same for a screen reader, as part of a button name: "60 kilograms, 8 reps". */
 export const spokenControl = (kind: LoggingKind, ctl: Control, unit: WeightUnit = 'kg'): string => {
-  if (kind === 'time') return workout.controlSecondsSpoken(ctl.seconds)
-  if (kind === 'reps' && !(ctl.weighted && ctl.weight > 0)) return workout.controlReps(ctl.reps)
+  if (kind === 'time') return app.controlSecondsSpoken(ctl.seconds)
+  if (kind === 'reps' && !(ctl.weighted && ctl.weight > 0)) return app.controlReps(ctl.reps)
   const weight =
     ctl.weight === 0
-      ? workout.controlBodyweight
+      ? app.controlBodyweight
       : `${formatNumber(displayWeight(ctl.weight, unit))} ${unitName(unit)}`
-  return workout.controlWeightSpoken(weight, ctl.reps)
+  return app.controlWeightSpoken(weight, ctl.reps)
 }
 
 /** Last time as one line: "60 kg × 8, 8, 7; 55 kg × 6", "12, 10, 9 reps" or "45 s, 40 s". */
@@ -238,9 +238,9 @@ export const lastSummary = (
 ): string => {
   if (!last || last.length === 0) return ''
   const reps = (rows: readonly number[]): string => formatList(rows.map(String))
-  if (kind === 'time') return formatList(last.map((s) => workout.seconds(s.seconds ?? 0)))
+  if (kind === 'time') return formatList(last.map((s) => app.seconds(s.seconds ?? 0)))
   if (kind === 'reps' && last.every((s) => s.weight_kg === 0)) {
-    return workout.controlLastReps(reps(last.map((s) => s.reps ?? 0)))
+    return app.controlLastReps(reps(last.map((s) => s.reps ?? 0)))
   }
   // Grouped by the weight as shown: two sets that read the same in the person's unit are one group.
   const groups: { weight: number; reps: number[] }[] = []
@@ -252,12 +252,12 @@ export const lastSummary = (
   }
   return groups
     .map((g) =>
-      workout.weightTimesReps(
-        g.weight === 0 ? workout.controlLastBodyweight : `${formatNumber(g.weight)} ${unit}`,
+      app.weightTimesReps(
+        g.weight === 0 ? app.controlLastBodyweight : `${formatNumber(g.weight)} ${unit}`,
         reps(g.reps),
       ),
     )
-    .join(workout.controlLastGroupSeparator)
+    .join(app.controlLastGroupSeparator)
 }
 
 /**

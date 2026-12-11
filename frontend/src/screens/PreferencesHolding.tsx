@@ -1,7 +1,6 @@
 import type { JSX } from 'preact'
 import { useBackoffPoll } from '../hooks/useBackoffPoll'
 import * as app from '../i18n/en/app'
-import * as common from '../i18n/en/common'
 import type { EnrollmentState } from '../types'
 import { StatusScreen } from '../ui/StatusScreen'
 
@@ -47,7 +46,7 @@ export const PreferencesHolding = ({
       ]}
       support={app.holdingSubject}
     >
-      <p class="text-sm">{isError ? app.holdingEmailUs : common.holdingUsualWait}</p>
+      <p class="text-sm">{isError ? app.holdingEmailUs : app.holdingUsualWait}</p>
       <p role="status" class="text-sm text-warning-soft">
         {unreachable ? app.holdingUnreachable : ''}
       </p>

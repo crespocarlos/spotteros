@@ -4,7 +4,7 @@ import type { JSX } from 'preact'
 import { useEffect, useState } from 'preact/hooks'
 import { type BlockRequestStatus, createBlockRequestApi } from '../blockRequestApi'
 import { type DataFailure, data } from '../data'
-import * as blockRequest from '../i18n/en/blockRequest'
+import * as account from '../i18n/en/account'
 import { SHEET_TITLE_ID } from '../sheets'
 import type { BlockRequestReason, CoachInputs } from '../types'
 import { Button } from '../ui/Button'
@@ -28,12 +28,12 @@ const REASON_VALUES: readonly BlockRequestReason[] = [
   'wrong_equipment',
   'other',
 ]
-const REASON_WORDS: Record<BlockRequestReason, string> = blockRequest.reasonWords
+const REASON_WORDS: Record<BlockRequestReason, string> = account.reasonWords
 // The form's labels (`GOALS`, `EXPERIENCE_OPTIONS` in onboarding/model.ts), copied: importing that module would split
 // it into a shared chunk of its own. BlockRequestSheet.test.tsx keeps the two equal.
-export const GOAL_LABELS: Readonly<Record<string, string>> = blockRequest.goals
-export const EXPERIENCE_LABELS: Readonly<Record<string, string>> = blockRequest.experience
-const SEND_FAILED = blockRequest.sendFailed
+export const GOAL_LABELS: Readonly<Record<string, string>> = account.goals
+export const EXPERIENCE_LABELS: Readonly<Record<string, string>> = account.experience
+const SEND_FAILED = account.sendFailed
 
 const api = createBlockRequestApi(data.rpc)
 
@@ -71,19 +71,19 @@ export const NewBlockSheet = ({ onFailure, onClose }: NewBlockSheetProps): JSX.E
       return
     }
     if (res.data.requested) setView({ kind: 'requested' })
-    else setError(blockRequest.refused(res.data.refusal, limitNow) ?? SEND_FAILED)
+    else setError(account.blockRequestRefused(res.data.refusal, limitNow) ?? SEND_FAILED)
   }
 
   const heading = (
     <h2 id={SHEET_TITLE_ID} class="mb-2 text-lg font-semibold text-text-primary">
-      {blockRequest.title}
+      {account.blockRequestTitle}
     </h2>
   )
   if (view.kind === 'loading') {
     return (
       <>
         {heading}
-        <p class="text-sm text-text-muted">{blockRequest.loading}</p>
+        <p class="text-sm text-text-muted">{account.loading}</p>
       </>
     )
   }
@@ -92,10 +92,10 @@ export const NewBlockSheet = ({ onFailure, onClose }: NewBlockSheetProps): JSX.E
       <div class="flex flex-col gap-3">
         {heading}
         <p role="alert" class="text-sm text-danger-soft">
-          {blockRequest.loadFailed}
+          {account.loadFailed}
         </p>
         <Button full onClick={() => void load()}>
-          {blockRequest.tryAgain}
+          {account.tryAgain}
         </Button>
       </div>
     )
@@ -105,11 +105,11 @@ export const NewBlockSheet = ({ onFailure, onClose }: NewBlockSheetProps): JSX.E
       <div class="flex flex-col gap-3">
         {heading}
         <p role="status" class="text-sm text-text-primary">
-          {blockRequest.requested}
+          {account.requested}
         </p>
-        <p class="text-sm text-text-secondary">{blockRequest.keepTraining}</p>
+        <p class="text-sm text-text-secondary">{account.keepTraining}</p>
         <Button full variant="secondary" onClick={onClose}>
-          {blockRequest.close}
+          {account.close}
         </Button>
       </div>
     )
@@ -118,9 +118,9 @@ export const NewBlockSheet = ({ onFailure, onClose }: NewBlockSheetProps): JSX.E
   return (
     <div class="flex flex-col gap-3">
       {heading}
-      <p class="text-sm text-text-secondary">{blockRequest.intro}</p>
+      <p class="text-sm text-text-secondary">{account.blockRequestIntro}</p>
       <fieldset class="flex flex-col gap-2">
-        <legend class="text-sm text-text-secondary">{blockRequest.why}</legend>
+        <legend class="text-sm text-text-secondary">{account.why}</legend>
         <div class="flex flex-wrap gap-2">
           {REASON_VALUES.map((value) => (
             <Chip
@@ -128,22 +128,24 @@ export const NewBlockSheet = ({ onFailure, onClose }: NewBlockSheetProps): JSX.E
               selected={reason === value}
               onClick={() => setReason(reason === value ? null : value)}
             >
-              {blockRequest.reasons[value]}
+              {account.blockRequestReasons[value]}
             </Chip>
           ))}
         </div>
       </fieldset>
-      <p class="text-caption text-text-muted">{blockRequest.budget(limit, left)}</p>
+      <p class="text-caption text-text-muted">{account.budget(limit, left)}</p>
       {error && (
         <p role="alert" class="text-sm text-danger-soft">
           {error}
         </p>
       )}
       {left === 0 && !error && (
-        <p class="text-sm text-text-secondary">{blockRequest.refused('limit_reached', limit)}</p>
+        <p class="text-sm text-text-secondary">
+          {account.blockRequestRefused('limit_reached', limit)}
+        </p>
       )}
       <Button full variant="primary" disabled={busy || left === 0} onClick={() => void send()}>
-        {busy ? blockRequest.sending : blockRequest.send}
+        {busy ? account.sending : account.send}
       </Button>
     </div>
   )
@@ -167,41 +169,33 @@ const inputLines = (inputs: CoachInputs): { term: string; value: string }[] => {
   const add = (term: string, value: string | null): void => {
     if (value !== null) lines.push({ term, value })
   }
-  add(blockRequest.goalTerm, labelOf(GOAL_LABELS, p.goal))
-  add(blockRequest.experienceTerm, labelOf(EXPERIENCE_LABELS, p.experience))
+  add(account.goalTerm, labelOf(GOAL_LABELS, p.goal))
+  add(account.experienceTerm, labelOf(EXPERIENCE_LABELS, p.experience))
   const low = num(p.days_min)
   const high = num(p.days_max)
-  add(
-    blockRequest.daysTerm,
-    low === null || high === null ? null : blockRequest.daysRange(low, high),
-  )
+  add(account.daysTerm, low === null || high === null ? null : account.daysRange(low, high))
   const minutes = num(p.session_minutes)
-  add(blockRequest.lengthTerm, minutes === null ? null : blockRequest.minutes(minutes))
+  add(account.lengthTerm, minutes === null ? null : account.minutes(minutes))
   const equipment = num(p.equipment_count)
-  add(blockRequest.equipmentTerm, equipment === null ? null : blockRequest.items(equipment))
+  add(account.equipmentTerm, equipment === null ? null : account.items(equipment))
   const adherence = num(inputs.adherence)
   add(
-    blockRequest.adherenceTerm,
-    adherence === null
-      ? null
-      : blockRequest.percentPlanned(Math.round(Math.min(adherence, 1) * 100)),
+    account.adherenceTerm,
+    adherence === null ? null : account.percentPlanned(Math.round(Math.min(adherence, 1) * 100)),
   )
   const effort = num(inputs.avg_effort)
-  add(blockRequest.effortTerm, effort === null ? null : blockRequest.effortOf5(effort))
+  add(account.effortTerm, effort === null ? null : account.effortOf5(effort))
   add(
-    blockRequest.chosenByTerm,
+    account.chosenByTerm,
     inputs.planner === 'model'
-      ? blockRequest.chosenByModel
+      ? account.chosenByModel
       : inputs.planner === 'fallback'
-        ? blockRequest.chosenByPlanner
+        ? account.chosenByPlanner
         : null,
   )
   if (inputs.request) {
     const r = inputs.request.reason
-    add(
-      blockRequest.askedTerm,
-      isReason(r) ? blockRequest.because(REASON_WORDS[r]) : blockRequest.noReason,
-    )
+    add(account.askedTerm, isReason(r) ? account.because(REASON_WORDS[r]) : account.noReason)
   }
   return lines
 }
@@ -212,10 +206,10 @@ export const CoachInputsSheet = ({ inputs, onClose }: CoachInputsSheetProps): JS
   return (
     <div class="flex flex-col gap-3">
       <h2 id={SHEET_TITLE_ID} class="text-lg font-semibold text-text-primary">
-        {blockRequest.inputsTitle}
+        {account.inputsTitle}
       </h2>
       {lines.length === 0 ? (
-        <p class="text-sm text-text-secondary">{blockRequest.inputsNothing}</p>
+        <p class="text-sm text-text-secondary">{account.inputsNothing}</p>
       ) : (
         <dl class="flex flex-col gap-2">
           {lines.map((l) => (
@@ -227,10 +221,10 @@ export const CoachInputsSheet = ({ inputs, onClose }: CoachInputsSheetProps): JS
         </dl>
       )}
       <p class="text-caption text-text-muted">
-        {inputs.planner === 'model' ? blockRequest.modelCaption : blockRequest.plannerCaption}
+        {inputs.planner === 'model' ? account.modelCaption : account.plannerCaption}
       </p>
       <Button full variant="secondary" onClick={onClose}>
-        {blockRequest.close}
+        {account.close}
       </Button>
     </div>
   )

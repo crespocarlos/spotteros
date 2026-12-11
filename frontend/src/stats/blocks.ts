@@ -26,7 +26,7 @@
 // Planned workouts: the current block knows its plan (non-bonus days of the week times its weeks).
 // Any other block estimates it: the median of workouts per week the block had, times its ACTIVE weeks (weeks
 // with a workout, at most the block's own weeks (4 to 8), so a paused block does not get an absurd plan), never fewer than done.
-import * as plan from '../i18n/en/plan.ts'
+import * as app from '../i18n/en/app.ts'
 import * as progress from '../i18n/en/progress.ts'
 import type { Schedule, SessionRow } from '../types.ts'
 import { blockLabel } from '../utils/blockLabel.ts'
@@ -90,7 +90,7 @@ const titleOf = (s: SessionRow): string => (s.workout ?? '').trim()
 /** The label for a block from its stored title. */
 const labelFor = (title: string, blockId: number | null): string => {
   if (title !== '') return blockLabel(title)
-  return blockId !== null ? plan.blockLabel(blockId) : progress.blocksEarlier
+  return blockId !== null ? app.blockLabel(blockId) : progress.blocksEarlier
 }
 
 const NUMBERED = /^Workout \d+$/

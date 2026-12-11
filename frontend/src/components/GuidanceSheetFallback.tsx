@@ -2,7 +2,6 @@
 // out of the sheet's own chunk (and out of the slot map, which is only wiring).
 import type { JSX } from 'preact'
 import * as app from '../i18n/en/app'
-import * as workout from '../i18n/en/workout'
 import { SHEET_TITLE_ID } from '../sheets'
 import type { Exercise } from '../types'
 import { Button } from '../ui/Button'
@@ -35,7 +34,7 @@ export const GuidanceLoadError = ({
 }): JSX.Element => (
   <>
     <Title exercise={exercise} />
-    <p class="mt-3 text-sm text-text-secondary">{workout.howToOffline}</p>
+    <p class="mt-3 text-sm text-text-secondary">{app.howToOffline}</p>
     <div class="mt-4 flex flex-col gap-3">
       <Button full onClick={onAction}>
         {label}

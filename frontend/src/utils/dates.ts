@@ -2,7 +2,7 @@
 // comes from `localToday()`: a session logged at 23:30 is still that evening's workout, and a block
 // that ends on the 28th is still running on the evening of the 28th, whatever UTC says.
 
-import * as common from '../i18n/en/common.ts'
+import * as app from '../i18n/en/app.ts'
 import { localDay } from '../stats/localDay.ts'
 
 /** The calendar date of an instant (default: now) in the app's zone: the server's stored one, else the device's. */
@@ -57,17 +57,17 @@ export const blockProgress = (fromDate: string, toDate: string, today: string): 
  * clock set back) reads as "today".
  */
 export const relativeDay = (from: string | null, today: string): string => {
-  if (from === null) return common.never
+  if (from === null) return app.never
   const days = daysBetween(from, today)
-  if (days <= 0) return common.today
-  if (days === 1) return common.yesterday
-  if (days < 14) return common.daysAgo(days)
-  if (days < 70) return common.weeksAgo(Math.floor(days / 7))
-  return common.monthsAgo(Math.floor(days / 30))
+  if (days <= 0) return app.today
+  if (days === 1) return app.yesterday
+  if (days < 14) return app.daysAgo(days)
+  if (days < 70) return app.weeksAgo(Math.floor(days / 7))
+  return app.monthsAgo(Math.floor(days / 30))
 }
 
 /** "2026-06-01" as "Jun 1". */
 export const formatDate = (iso: string): string => {
   const [, m = 1, d = 0] = iso.split('-').map(Number)
-  return common.monthDay(common.months[m - 1] ?? '', d)
+  return app.monthDay(app.months[m - 1] ?? '', d)
 }
