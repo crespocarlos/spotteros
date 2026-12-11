@@ -186,8 +186,17 @@ function diagnoseGitHub(github: DoctorInput['github'], backupsEnabled: boolean):
       const waived = (waiver?.secrets ?? []).filter((s) => !has(s));
       const required = needs.secrets.filter((s) => !waived.includes(s));
       const absent = required.filter((s) => !has(s));
+      // Names only: doctor cannot tell `true` from `false`, so it says what it cannot know.
+      const unused = waiver ? waiver.secrets.filter(has) : [];
+      if (waiver && unused.length > 0) {
+        checks.push({
+          level: 'warn',
+          name: `github ${waiver.variable}`,
+          detail: `${unused.join(', ')} is set and ${waiver.variable} exists: if it is true the key is unused; delete the variable to use the model`,
+        });
+      }
       if (absent.length === 0) {
-        const without = waiver && waived.length > 0 ? `; no ${waived.join(', ')}: the repository variable ${waiver.variable} is set (its value is not read), so it runs only with it true` : '';
+        const without = waiver && waived.length > 0 ? `; no ${waived.join(', ')}: runs with no key only if ${waiver.variable} is exactly true (doctor does not read values)` : '';
         checks.push({ level: 'ok', name, detail: `${needs.title}: ${plural(required.length, 'secret')} ${required.join(', ')} found${without}` });
       } else if (!('names' in envSecrets) && envSecrets.status === 404) {
         // The repository secrets were readable, so a 404 here means the environment does not exist.

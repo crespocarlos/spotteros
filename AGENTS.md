@@ -30,7 +30,7 @@ npm run migrate [-- --prod --yes]   # pending migrations (DATABASE_URL_DIRECT, e
 node db/gen-equipment-migration.ts --next   # after editing data/equipment.json (or instance/equipment.json: writes into instance/migrations/)
 node db/gen-guidance-migration.ts --next    # after editing a `guidance` in data/exercises.json (or instance/exercises.json: likewise)
 
-# Coach (COACH_API_KEY + DATABASE_URL, or --fallback-only / COACH_FALLBACK_ONLY=true for no key)
+# Coach (COACH_API_KEY + DATABASE_URL, or --fallback-only for no key; COACH_FALLBACK_ONLY=true for coach:run)
 npm run coach:run -- --user <id|prefix|email> [--fallback-only] [--model <id>] [--dry-run]   # one person, due or not
 npm run coach:run -- --all-expired [--dry-run]       # what the Action runs; --summary-file/--alert-file <path>
 npm run coach:generate -- --user <id|prefix|email> [--fallback-only] [--model <id>]   # prints a plan, writes nothing

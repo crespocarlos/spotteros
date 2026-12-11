@@ -150,7 +150,25 @@ test('the no-key mode: COACH_FALLBACK_ONLY=true here, or the repository variable
   assert.match(without?.detail ?? '', /fails without secret COACH_API_KEY/);
   const withMode = byName(diagnose({ ...base, github: repo(['COACH_FALLBACK_ONLY']) }), 'github generate-workout.yml');
   assert.equal(withMode?.level, 'ok');
-  assert.match(withMode?.detail ?? '', /secret DATABASE_URL found; no COACH_API_KEY: the repository variable COACH_FALLBACK_ONLY is set \(its value is not read\)/);
+  assert.match(withMode?.detail ?? '', /secret DATABASE_URL found; no COACH_API_KEY: runs with no key only if COACH_FALLBACK_ONLY is exactly true \(doctor does not read values\)/);
+  assert.equal(byName(diagnose({ ...base, github: repo(['COACH_FALLBACK_ONLY']) }), 'github COACH_FALLBACK_ONLY'), undefined, 'no key: nothing to warn about');
+});
+
+test('the no-key variable beside a COACH_API_KEY secret is a warning: doctor cannot read the value, so the key may be unused', () => {
+  const github = readGitHub(
+    ORIGIN,
+    fakeGh({
+      'repos/someone/their-fit': { ok: true, json: { private: true, has_issues: true } },
+      'repos/someone/their-fit/actions/secrets': list('secrets', ['COACH_API_KEY', 'DATABASE_URL']),
+      'repos/someone/their-fit/actions/variables': list('variables', ['COACH_FALLBACK_ONLY']),
+    }),
+  );
+  const checks = diagnose({ ...base, github });
+  const check = byName(checks, 'github COACH_FALLBACK_ONLY');
+  assert.equal(check?.level, 'warn');
+  assert.equal(check?.detail, 'COACH_API_KEY is set and COACH_FALLBACK_ONLY exists: if it is true the key is unused; delete the variable to use the model');
+  assert.equal(byName(checks, 'github generate-workout.yml')?.level, 'ok');
+  assert.ok(fails(checks, true), '--strict fails until one of the two is removed');
 });
 
 test('Google sign-in is optional: an unset client id is info, never a warning', () => {
