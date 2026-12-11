@@ -25,6 +25,7 @@ People are asked to accept again, on their next visit, when the version of the b
 - [ ] Terms gate. People who used the app before the notice see one card once, after any workout in progress ends. Someone who accepted an older version sees "We updated the privacy notice. Please read and continue."
 - [ ] Error reports. The notice says the app may send a short report (screen, kind of error, app version, never anything typed), at most 20 different errors a day, kept up to 90 days and removed with the account. True of `report_error()` and `frontend/src/errorReport.ts`; re-read both if either changes.
 - [ ] Time zone. The phone's time zone name is stored with the profile. The notice's list does not name it; add "your time zone" if you want it listed.
+- [ ] New block requests. "Ask for a new block" stores when the person asked and an optional reason code (too hard, too easy, wrong equipment, other; never free text) on the profile row, then on the block that answers it, and the next coach run sends the model one line saying the person asked and why. Each block also stores a summary of what it was built from (profile answers without injuries or notes, rounded adherence and effort, model or standard planner) in the schedule, shown on Plan. All of it is exported and deleted with the account. The notice's list of what the model company receives does not name the request; add it if you want it listed (a wording change asks everyone to accept again).
 
 ## Pending item: the restore drill
 
