@@ -26,7 +26,7 @@ import type { SessionRow, SetRow } from '../types'
 import { Button } from '../ui/Button'
 import { Card } from '../ui/Card'
 import { Select } from '../ui/Select'
-import { displayWeight, unitName } from '../utils/units'
+import { displayLoad, displayWeight, unitName } from '../utils/units'
 import { BandBars, type BandRow } from './BandBars'
 import { BarChart } from './BarChart'
 import { LineChart } from './LineChart'
@@ -215,7 +215,7 @@ export const VolumeChart = ({ weeks }: { weeks: readonly VolumeWeek[] }): JSX.El
         tickLabel={compact}
         legend="Weight × reps of every set you logged. A shaded column is the lighter deload week."
         data={weeks.map((w) => {
-          const value = Math.round(displayWeight(w.load, unit))
+          const value = displayLoad(w.load, unit)
           return {
             key: w.start,
             label: w.label,

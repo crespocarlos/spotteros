@@ -224,17 +224,16 @@ export const lastSummary = (
   if (kind === 'reps' && last.every((s) => s.weight_kg === 0)) {
     return `${last.map((s) => s.reps ?? 0).join(', ')} reps`
   }
+  // Grouped by the weight as shown: two sets that read the same in the person's unit are one group.
   const groups: { weight: number; reps: number[] }[] = []
   for (const s of last) {
     const g = groups[groups.length - 1]
-    if (g && g.weight === s.weight_kg) g.reps.push(s.reps ?? 0)
-    else groups.push({ weight: s.weight_kg, reps: [s.reps ?? 0] })
+    const shown = displayWeight(s.weight_kg, unit)
+    if (g && g.weight === shown) g.reps.push(s.reps ?? 0)
+    else groups.push({ weight: shown, reps: [s.reps ?? 0] })
   }
   return groups
-    .map(
-      (g) =>
-        `${g.weight === 0 ? 'Bodyweight' : formatWeight(g.weight, unit)} × ${g.reps.join(', ')}`,
-    )
+    .map((g) => `${g.weight === 0 ? 'Bodyweight' : `${g.weight} ${unit}`} × ${g.reps.join(', ')}`)
     .join('; ')
 }
 

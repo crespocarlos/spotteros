@@ -82,11 +82,14 @@ export function rememberedZone(storage: StorageLike): string | null {
   }
 }
 
-/** The weight unit remembered for the person who owns this device's data, read synchronously; kg when none. */
-export function rememberedUnit(storage: StorageLike): WeightUnit {
+/**
+ * The weight unit remembered for `userId` (by default the person who owns this device's data), read
+ * synchronously; kg when none, or when there is no person.
+ */
+export function rememberedUnit(storage: StorageLike, userId?: string | null): WeightUnit {
   try {
-    const userId = storage.getItem(USER_ID_KEY)
-    const raw = userId ? storage.getItem(unitKey(userId)) : null
+    const who = userId === undefined ? storage.getItem(USER_ID_KEY) : userId
+    const raw = who ? storage.getItem(unitKey(who)) : null
     const unit: unknown = raw === null ? null : JSON.parse(raw)
     return isWeightUnit(unit) ? unit : 'kg'
   } catch (error) {

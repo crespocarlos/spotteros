@@ -90,9 +90,13 @@ export const syncTimezone = async (): Promise<void> => {
 
 /**
  * The person's weight unit as the server holds it (`preferences.weight_unit`), remembered on this device for the
- * next first render; null when it cannot be read (offline, no row yet), and the remembered one stays.
+ * next first render; null when it cannot be read (offline, no row yet), and the remembered one stays. Also null,
+ * remembering nothing, when `stale()` says the answer came too late (the person saved a unit meanwhile).
  */
-export const syncWeightUnit = async (userId: string): Promise<WeightUnit | null> => {
+export const syncWeightUnit = async (
+  userId: string,
+  stale: () => boolean,
+): Promise<WeightUnit | null> => {
   const res = await data.query<{ weight_unit?: unknown }>((c) =>
     c.from('preferences').select('weight_unit').maybeSingle(),
   )
@@ -101,7 +105,7 @@ export const syncWeightUnit = async (userId: string): Promise<WeightUnit | null>
     return null
   }
   const unit = res.data?.weight_unit
-  if (!isWeightUnit(unit)) return null
+  if (!isWeightUnit(unit) || stale()) return null
   writeJson(unitKey(userId), unit)
   return unit
 }

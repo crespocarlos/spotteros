@@ -1,5 +1,5 @@
 import { createContext } from 'preact'
-import { useCallback, useContext, useEffect, useMemo, useState } from 'preact/hooks'
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { logger } from '../logger'
 import type { WeightUnit } from '../utils/units'
 import { rememberedUnit } from '../utils/userData'
@@ -11,9 +11,10 @@ export interface WeightUnitState {
   setUnit: (unit: WeightUnit) => Promise<boolean>
 }
 
-const remembered = (): WeightUnit => {
+/** The unit remembered for `userId`; with no argument, for the device's owner. */
+const remembered = (userId?: string | null): WeightUnit => {
   try {
-    return rememberedUnit(localStorage)
+    return rememberedUnit(localStorage, userId)
   } catch (error) {
     logger.warn('weight-unit', error)
     return 'kg'
@@ -32,16 +33,27 @@ export const useWeightUnit = (): WeightUnit => useContext(WeightUnitContext).uni
 /**
  * The provider's value, held once at the root: the unit remembered on this device first (so the first render
  * already shows it), then the server's once the person is enrolled. The calls are in the lazy `clientOps` chunk.
+ * A change of person (sign-out does not reload the page) starts again from that person's remembered unit, kg
+ * when they have none or nobody is signed in. A unit the person saves wins over a startup read still in flight.
  */
 export const useWeightUnitState = (userId: string | null, enrolled: boolean): WeightUnitState => {
-  const [unit, setUnitState] = useState<WeightUnit>(remembered)
+  const [unit, setUnitState] = useState<WeightUnit>(() => remembered())
+  const [shownFor, setShownFor] = useState(userId)
+  // Set once this person saved a unit: a startup read that answers later must not undo it.
+  const chosen = useRef(false)
+  if (shownFor !== userId) {
+    setShownFor(userId)
+    setUnitState(remembered(userId))
+    chosen.current = false
+  }
   useEffect(() => {
     if (!userId || !enrolled) return
     let live = true
+    const stale = (): boolean => !live || chosen.current
     import('../clientOps')
-      .then((m) => m.syncWeightUnit(userId))
+      .then((m) => m.syncWeightUnit(userId, stale))
       .then((server) => {
-        if (live && server) setUnitState(server)
+        if (server && !stale()) setUnitState(server)
       })
       .catch((e) => logger.warn('weight-unit', e))
     return () => {
@@ -52,7 +64,10 @@ export const useWeightUnitState = (userId: string | null, enrolled: boolean): We
     async (next: WeightUnit): Promise<boolean> => {
       if (!userId) return false
       const saved = await import('../clientOps').then((m) => m.saveWeightUnit(userId, next))
-      if (saved) setUnitState(next)
+      if (saved) {
+        chosen.current = true
+        setUnitState(next)
+      }
       return saved
     },
     [userId],

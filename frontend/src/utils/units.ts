@@ -28,9 +28,13 @@ export const kgFrom = (value: number, unit: WeightUnit): number =>
 export const formatWeight = (kg: number, unit: WeightUnit): string =>
   `${displayWeight(kg, unit)} ${unit}`
 
+/** A large total in the person's unit, whole: the bar of a chart and its sentence both use it. */
+export const displayLoad = (kg: number, unit: WeightUnit): number =>
+  Math.round(unit === 'kg' ? kg : kg * LB_PER_KG)
+
 /** A large total, whole and grouped: "12,400 kg", "27,337 lb". */
 export const formatLoad = (kg: number, unit: WeightUnit): string =>
-  `${Math.round(unit === 'kg' ? kg : kg * LB_PER_KG).toLocaleString('en-US')} ${unit}`
+  `${displayLoad(kg, unit).toLocaleString('en-US')} ${unit}`
 
 /** "kilograms" or "pounds", for a screen reader and a chart summary. */
 export const unitName = (unit: WeightUnit): string => UNIT_NAMES[unit]
