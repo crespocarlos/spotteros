@@ -81,8 +81,11 @@ export interface SheetProps {
   /** Just after Done: the summary and the effort rating of the session that was saved. */
   effort: {
     sessionId: number
-    /** `label` replaces "Workout logged" when a past workout is rated from the history. */
-    summary: { minutes: number; done: number; total: number; label?: string }
+    /**
+     * `label` replaces "Workout logged" when a past workout is rated from the history; `records` names the
+     * exercises that set a personal record.
+     */
+    summary: { minutes: number; done: number; total: number; label?: string; records?: string[] }
     onRate: (id: number, effort: number | null) => void
   }
 }

@@ -9,8 +9,25 @@ import { DayCard } from './DayCard'
 import { SheetHost } from './SheetHost'
 
 const loadLastSets = vi.fn()
+/** Earlier sets by exercise key, as the personal-record read (`recordsApi`) gets them. */
+let earlier: Record<string, { weight_kg: string; reps: number }[]> = {}
+/** A table read: runs the query on a chain that notes the exercise key, answers its earlier sets. */
+const query = async (run: (c: unknown) => unknown) => {
+  let key = ''
+  const chain: Record<string, (...a: unknown[]) => unknown> = {}
+  for (const m of ['from', 'select', 'gt', 'order', 'limit']) chain[m] = () => chain
+  chain.eq = (_column, value) => {
+    key = String(value)
+    return chain
+  }
+  run(chain)
+  return { ok: true, data: earlier[key] ?? [] }
+}
 vi.mock('../data', () => ({
-  data: { loadLastSets: (...a: unknown[]) => loadLastSets(...a) },
+  data: {
+    loadLastSets: (...a: unknown[]) => loadLastSets(...a),
+    query: (run: (c: unknown) => unknown) => query(run),
+  },
   newClientId: () => 'id',
 }))
 
@@ -20,6 +37,7 @@ const day: Day = {
     {
       id: 'bench-press',
       name: 'Bench',
+      machine: 'Barbell + Adjustable Bench',
       prescription: '3 / 6 to 8',
       rest: '2m',
       sets: 3,
@@ -112,6 +130,7 @@ beforeEach(() => {
   onRestCancel.mockReset()
   loadLastSets.mockReset()
   loadLastSets.mockResolvedValue({ ok: true, data: { 'bench-press': lastBench } })
+  earlier = {}
 })
 afterEach(() => {
   cleanup()
@@ -597,5 +616,60 @@ describe('in pounds', () => {
     fireEvent.click(circle(1))
     expect(setsStore.get('day-0-ex-0')[0]).toEqual({ weight: 63.5, reps: 8, done: true })
     expect(value(chip)).toBe('140 lb × 8')
+  })
+
+  it('the plates per side are in lb, and a weight they cannot make says the closest load', async () => {
+    const lb: WeightUnitState = { unit: 'lb', setUnit: () => Promise.resolve(true) }
+    render(<WeightUnitContext.Provider value={lb}>{card()}</WeightUnitContext.Provider>)
+    const panel = await openControls('Bench')
+    // 62.5 kg is 137.8 lb: between 135 and 140, nearer 140.
+    expect(within(panel).getByText('Closest: 140 lb · per side: 45 + 2.5 lb')).toBeTruthy()
+    const weight = within(panel).getByRole('textbox', { name: 'Weight in lb for Bench' })
+    fireEvent.input(weight, { target: { value: '225' } })
+    expect(within(panel).getByText('Per side: 45 + 45 lb · bar 45 lb')).toBeTruthy()
+  })
+})
+
+describe('the plate calculator', () => {
+  it('shows the plates per side for the weight on the steppers of a barbell exercise', async () => {
+    render(card())
+    const panel = await openControls('Bench')
+    expect(within(panel).getByText('Per side: 20 + 1.25 kg · bar 20 kg')).toBeTruthy()
+    fireEvent.click(within(panel).getByRole('button', { name: 'Increase weight for Bench' }))
+    expect(within(panel).getByText('Per side: 20 + 2.5 kg · bar 20 kg')).toBeTruthy()
+    const weight = within(panel).getByRole('textbox', { name: 'Weight in kg for Bench' })
+    fireEvent.input(weight, { target: { value: '15' } })
+    expect(within(panel).getByText('Lighter than the bar (20 kg)')).toBeTruthy()
+  })
+
+  it('is not shown for an exercise without a barbell', async () => {
+    render(card())
+    await screen.findByRole('button', { name: /^Weight and reps for Bench: 62.5/ })
+    const panel = await openControls('Press')
+    expect(panel.querySelector('[data-plates]')).toBeNull()
+  })
+})
+
+describe('a personal record', () => {
+  it('marks the row once a confirmed set beats every earlier workout, and names it for the summary', async () => {
+    // Earlier best: 62.5 kg × 6 is about 75 kg for one rep. Press has no counted set yet: its baseline.
+    earlier = { 'bench-press': [{ weight_kg: '62.5', reps: 6 }] }
+    render(card())
+    await screen.findByRole('button', { name: /^Weight and reps for Bench: 62.5/ })
+    fireEvent.click(circle(1))
+    // 62.5 kg × 8 is about 79.2 kg for one rep.
+    const pr = await within(screen.getByRole('group', { name: 'Bench' })).findByRole('img', {
+      name: /^New personal record/,
+    })
+    expect(pr.getAttribute('aria-label')).toBe('New personal record: about 79.2 kg for one rep')
+    expect(pr.textContent).toBe('★ PR')
+    const { recordNames } = await import('./NewRecord')
+    const row = (i: number) => setsStore.get(`day-0-ex-${i}`)
+    expect(
+      recordNames([
+        { key: 'bench-press', name: 'Bench', row: row(0) },
+        { key: 'ohp', name: 'Press', row: row(1) },
+      ]),
+    ).toEqual(['Bench'])
   })
 })

@@ -20,6 +20,7 @@ import { keysWithSets, payloadSets } from '../utils/setEntries'
 import { setsStore } from '../utils/setsStore'
 import { isRecord, readJson, removeKey, writeJson } from '../utils/storage'
 import type { AuthState } from './useAuthSession'
+import { recordNamesNow } from './useRecords'
 import { restStorageKey } from './useRest'
 import { useToast } from './useToast'
 import { useWakeLock } from './useWakeLock'
@@ -338,6 +339,10 @@ export const useActiveWorkout = ({
         (_, i) => !keys[i] && drafted[i]?.row.some((e) => e?.done),
       )
       const started_at = startedMs !== null ? new Date(startedMs).toISOString() : undefined
+      // The personal records these sets set, against the earlier bests read at Start: for the summary.
+      const records = withoutSets
+        ? []
+        : recordNamesNow(drafted.map((d, i) => ({ ...d, name: capturedExercises[i]?.name ?? '' })))
       let res: Awaited<ReturnType<typeof data.logSession>>
       try {
         res = await data.logSession({
@@ -407,6 +412,7 @@ export const useActiveWorkout = ({
             minutes: Math.round(durationSeconds / 60),
             done: Object.keys(exercise_end_at).length,
             total: capturedExercises.length,
+            ...(records.length > 0 ? { records } : {}),
           },
           onRate: (id, effort) => void rateRef.current(id, effort),
         }),

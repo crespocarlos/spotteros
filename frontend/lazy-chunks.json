@@ -24,5 +24,7 @@
   "PlanOverdueBody",
   "CoachNoteBody",
   "WeightUnitField",
+  "NewRecord",
+  "records",
   "workbox-window"
 ]

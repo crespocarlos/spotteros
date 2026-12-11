@@ -18,6 +18,7 @@
 // square sits in the same absolute group, centred on the name's first line, ending where How to's starts.
 import type { JSX } from 'preact'
 import { useEffect, useId, useRef } from 'preact/hooks'
+import type { RowRecord } from '../hooks/useRecords'
 import { resolveControl, useControl, useSetsRow } from '../hooks/useSetsRow'
 import { useWeightUnit } from '../hooks/useWeightUnit'
 import { openSheet } from '../sheets'
@@ -63,6 +64,8 @@ export interface SetsConfig {
   last: readonly SetRow[] | undefined
   /** The suggested weight (`utils/progression.ts`): the controls start at it, the pill says why. */
   suggestion?: LoadSuggestion | undefined
+  /** The earlier best and the "PR" marker, once read (`useRecords`); absent: nothing to mark. */
+  record?: RowRecord | undefined
   /** A set was confirmed or undone. */
   onSetDone: (change: SetChange) => void
   /** A swipe confirmed this many sets (the caller offers Undo). */
@@ -256,6 +259,13 @@ const MetaLine = ({
     )}
     {!checked && !open && sets && (
       <Progress storageKey={sets.storageKey} rowKey={sets.rowKey} count={setCount(exercise)} />
+    )}
+    {sets?.record && (
+      <sets.record.Mark
+        storageKey={sets.storageKey}
+        rowKey={sets.rowKey}
+        previous={sets.record.previous}
+      />
     )}
   </span>
 )
