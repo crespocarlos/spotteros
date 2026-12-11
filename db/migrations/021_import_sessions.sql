@@ -13,7 +13,8 @@
 -- the calendar. They carry no block_id and the block title "Imported from Strong|Hevy", so the app groups them as
 -- blocks of their own; one dated inside the current block counts toward it, as a workout logged then would.
 -- exercises_done lists the imported exercise ids; no planned day matches the source's workout names, so the
--- coach's skip rates read nothing from them. The mark lets a later change tell them apart.
+-- coach's skip rates read nothing from them. The mark lets a later change tell them apart, and lets a person undo
+-- an import (remove_imported_sessions, below), for instance one read in the wrong unit.
 
 alter table sessions add column imported_from text check (imported_from is null or imported_from in ('strong', 'hevy'));
 
@@ -83,7 +84,7 @@ begin
     if logged is null or logged !~ stamp or logged::timestamptz < '2000-01-01T00:00:00Z' or logged::timestamptz > now() + interval '1 day' then
       raise exception 'logged_at must be an ISO time from 2000 to today' using errcode = '22023';
     end if;
-    if started is not null and (started !~ stamp or started > logged) then
+    if started is not null and (started !~ stamp or started::timestamptz < '2000-01-01T00:00:00Z' or started > logged) then
       raise exception 'started_at must be an ISO time not after logged_at' using errcode = '22023';
     end if;
     sets := coalesce(nullif(item -> 'sets', 'null'::jsonb), '[]'::jsonb);
@@ -134,3 +135,34 @@ end
 $$;
 revoke all on function public.import_sessions(jsonb) from public, anon;
 grant execute on function public.import_sessions(jsonb) to authenticated;
+
+-- ---------------------------------------------------------------------------
+-- remove_imported_sessions(source): undo the imports from one app. Deletes the caller's sessions whose
+-- imported_from is `source` (their session_sets go with them: on delete cascade); sessions logged in the app and
+-- the other source's imports stay. Returns { ok: true, removed } or { ok: false, error: 'not_enrolled' | 'invalid' };
+-- raises 42501 without a subject. SECURITY DEFINER because `authenticated` holds no DELETE on sessions.
+-- ---------------------------------------------------------------------------
+create function public.remove_imported_sessions(source text) returns jsonb
+language plpgsql security definer
+set search_path = ''
+as $$
+declare
+  me uuid := (select auth.uid());
+  n  integer;
+begin
+  if me is null then
+    raise exception 'not signed in' using errcode = '42501';
+  end if;
+  if not public.is_enrolled() then
+    return jsonb_build_object('ok', false, 'error', 'not_enrolled');
+  end if;
+  if source is null or source not in ('strong', 'hevy') then
+    return jsonb_build_object('ok', false, 'error', 'invalid');
+  end if;
+  delete from public.sessions s where s.user_id = me and s.imported_from = source;
+  get diagnostics n = row_count;
+  return jsonb_build_object('ok', true, 'removed', n);
+end
+$$;
+revoke all on function public.remove_imported_sessions(text) from public, anon;
+grant execute on function public.remove_imported_sessions(text) to authenticated;

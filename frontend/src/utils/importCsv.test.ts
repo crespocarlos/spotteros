@@ -1,7 +1,5 @@
 // The Strong and Hevy CSV reader: formats by header, units, logging kinds, what is left out, and the client ids
 // that make a second import of the same file write nothing.
-process.env.TZ = 'UTC'
-
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import ids from '../generated/exercise-ids.json' with { type: 'json' }
@@ -13,6 +11,7 @@ const opts = (extra: Partial<ImportOptions> = {}): ImportOptions => ({
   unit: 'kg',
   ids,
   now: NOW,
+  tz: 'UTC',
   ...extra,
 })
 
@@ -93,6 +92,13 @@ test('a file that does not say its unit is read in the unit chosen: Strong in po
   const r = parseImport(STRONG, opts({ unit: 'lb' }))
   assert.ok(r.ok)
   assert.equal(r.preview.sessions[0]?.sets[2]?.weight_kg, 45.36)
+})
+
+test("the file's local times are read in the person's stored zone, whatever the device's", () => {
+  const r = parseImport(STRONG, opts({ tz: 'America/New_York' }))
+  assert.ok(r.ok)
+  assert.equal(r.preview.sessions[0]?.started_at, '2024-03-01T13:00:00.000Z')
+  assert.equal(r.preview.sessions[0]?.logged_at, '2024-03-01T14:05:00.000Z')
 })
 
 test('table: header detection, quoting, refusals', () => {

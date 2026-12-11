@@ -75,6 +75,8 @@ export const RPC_ARGS: Record<string, Record<string, unknown>> = {
   log_session: { payload: {} },
   rate_exercise: { exercise_id: 'smoke', rating: 0, reasons: [], note: null },
   redeem_invite: { code: 'smoke' },
+  // 'smoke' is not a source: answered `invalid`, nothing is removed.
+  remove_imported_sessions: { source: 'smoke' },
   report_error: { payload: {} },
   save_profile: { mode: 'smoke', profile: {} },
   set_timezone: { tz: 'UTC' },

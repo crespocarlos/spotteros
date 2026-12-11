@@ -26,6 +26,13 @@ const choose = async (content: string, name = 'strong.csv'): Promise<void> => {
   await flush()
 }
 
+const chooseUnit = async (unit: 'kg' | 'lb'): Promise<void> => {
+  fireEvent.change(screen.getByLabelText('Weights in this file are in'), {
+    target: { value: unit },
+  })
+  await flush()
+}
+
 beforeEach(() => rpc.mockReset())
 afterEach(cleanup)
 
@@ -41,10 +48,16 @@ it('previews the file in words, imports it once, says what was added, and reads 
       /1 exercise not recognised, so their 1 set will be left out: Bench Press \(Barbell\)/,
     ),
   ).toBeTruthy()
-  fireEvent.change(screen.getByLabelText('Weights in this file are in'), {
-    target: { value: 'lb' },
-  })
+  // Strong does not record its unit: nothing is preselected and Import waits for a choice
+  const importButton = screen.getByRole('button', {
+    name: 'Import 2 workouts',
+  }) as HTMLButtonElement
+  expect(importButton.disabled).toBe(true)
+  expect(screen.getByText(/This file does not record its unit/)).toBeTruthy()
+  fireEvent.click(importButton)
   await flush()
+  expect(rpc).not.toHaveBeenCalled()
+  await chooseUnit('lb')
   fireEvent.click(screen.getByRole('button', { name: 'Import 2 workouts' }))
   await flush()
   expect(rpc).toHaveBeenCalledTimes(1)
@@ -79,8 +92,28 @@ it('a failed import is passed on and says to import the same file again', async 
   rpc.mockResolvedValue({ ok: false, error: { kind: 'offline' } })
   render(<ImportHistory onFailure={onFailure} onImported={vi.fn()} onClose={() => {}} />)
   await choose(STRONG)
+  await chooseUnit('kg')
   fireEvent.click(screen.getByRole('button', { name: 'Import 2 workouts' }))
   await flush()
   expect(onFailure).toHaveBeenCalledWith({ kind: 'offline' })
   expect(screen.getByRole('alert').textContent).toMatch(/import the same file again/)
+})
+
+it('removes the workouts imported from one app after a confirm, says how many, and reads the history again', async () => {
+  const onImported = vi.fn()
+  rpc.mockResolvedValue({ ok: true, data: { ok: true, removed: 3 } })
+  render(<ImportHistory onFailure={vi.fn()} onImported={onImported} onClose={() => {}} />)
+  fireEvent.click(screen.getByRole('button', { name: 'Remove workouts imported from Strong' }))
+  await flush()
+  expect(rpc).not.toHaveBeenCalled()
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+  await flush()
+  fireEvent.click(screen.getByRole('button', { name: 'Remove workouts imported from Hevy' }))
+  await flush()
+  expect(screen.getByText(/Remove every workout imported from Hevy/)).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Remove workouts imported from Hevy' }))
+  await flush()
+  expect(rpc).toHaveBeenCalledWith('remove_imported_sessions', { source: 'hevy' })
+  expect(screen.getByText('Removed 3 workouts.')).toBeTruthy()
+  expect(onImported).toHaveBeenCalledTimes(1)
 })

@@ -14,6 +14,9 @@
 // A set becomes the app's logging kinds (lib/logging/kind.ts): seconds and no reps is a hold (`time`), reps with
 // no weight is bodyweight (`reps`, weight 0), else weight and reps. Warm-ups and rows with neither reps nor
 // seconds (cardio distance) are left out and counted.
+// Both write local times with no zone: they are read in the person's stored zone (the one `localDay` uses), so a
+// workout lands on the same day in the app as in the file. The client id hashes the time as written.
+import { type WallTime, wallTimeInstant } from '../stats/zoneTime.ts'
 import { normalizeName } from './exerciseKeys.ts'
 import { kgFrom, type WeightUnit } from './units.ts'
 
@@ -63,15 +66,8 @@ export interface ImportOptions {
   ids: Readonly<Record<string, string>>
   /** Workouts after this instant are left out (the server refuses them). */
   now: Date
-}
-
-interface Wall {
-  y: number
-  mo: number
-  d: number
-  h: number
-  mi: number
-  s: number
+  /** The zone the file's local times are read in: the person's stored zone (`dayZone()`); undefined is the device's. */
+  tz: string | undefined
 }
 
 /** The title of every imported session's block, by source. */
@@ -89,7 +85,8 @@ const MAX_KG = 1000
 const MAX_SET_INDEX = 50
 const MAX_SETS_PER_SESSION = 400
 const MAX_DAY_LENGTH = 200
-const MIN_YEAR = 2000
+/** The server refuses anything earlier (021_import_sessions.sql). */
+const MIN_INSTANT = Date.parse('2000-01-01T00:00:00Z')
 const FALLBACK_DAY = 'Imported workout'
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec']
 const ISO_WALL = /^(\d{4})-(\d\d)-(\d\d)[ T](\d\d):(\d\d)(?::(\d\d))?/
@@ -141,7 +138,7 @@ const numberCell = (raw: string | undefined): number | null => {
   return t === '' ? null : Number(t.replace(',', '.'))
 }
 
-const wallOf = (raw: string): Wall | null => {
+const wallOf = (raw: string): WallTime | null => {
   const t = raw.trim()
   const iso = ISO_WALL.exec(t)
   if (iso) {
@@ -161,12 +158,6 @@ const wallOf = (raw: string): Wall | null => {
   const mo = MONTHS.indexOf((mon ?? '').toLowerCase()) + 1
   if (mo === 0) return null
   return { y: Number(y), mo, d: Number(d), h: Number(h), mi: Number(mi), s: 0 }
-}
-
-/** The instant of a local wall time, in the device's zone; null when it does not exist (31 February). */
-const instantOf = (w: Wall): Date | null => {
-  const at = new Date(w.y, w.mo - 1, w.d, w.h, w.mi, w.s)
-  return at.getFullYear() === w.y && at.getMonth() === w.mo - 1 && at.getDate() === w.d ? at : null
 }
 
 /** "1h 5m", "45m", "30s", or a bare number of seconds. */
@@ -292,7 +283,8 @@ interface Draft {
  * The workouts of a Strong or Hevy CSV export, or a message to show when the file is not one. Sessions are
  * oldest first; a workout with no set left to import is dropped.
  */
-export const parseImport = (input: string, { unit, ids, now }: ImportOptions): ImportParse => {
+export const parseImport = (input: string, { unit, ids, now, tz }: ImportOptions): ImportParse => {
+  const instantOf = (w: WallTime): Date | null => wallTimeInstant(w, tz)
   const [header, ...rows] = parseCsv(input)
   const c = header ? columnsOf(header) : null
   if (!c) return { ok: false, error: UNKNOWN_HEADER }
@@ -307,7 +299,7 @@ export const parseImport = (input: string, { unit, ids, now }: ImportOptions): I
     const title = cell(c.title).trim()
     const wall = wallOf(startRaw)
     const start = wall ? instantOf(wall) : null
-    if (!start || start.getFullYear() < MIN_YEAR || start > now) {
+    if (!start || start.getTime() < MIN_INSTANT || start > now) {
       otherSkipped += 1
       continue
     }

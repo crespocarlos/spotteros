@@ -71,6 +71,7 @@ test('a bad payload is refused and nothing of it is written', async () => {
     ['a future time', { source: 'strong', sessions: [session(9, { logged_at: '2999-01-01T00:00:00.000Z' })] }, /logged_at must be/],
     ['before 2000', { source: 'strong', sessions: [session(9, { logged_at: '1999-12-31T00:00:00.000Z' })] }, /logged_at must be/],
     ['not the app format', { source: 'strong', sessions: [session(9, { logged_at: '2024-03-01 09:00' })] }, /logged_at must be/],
+    ['started before 2000', { source: 'strong', sessions: [session(9, { started_at: '1999-12-31T00:00:00.000Z' })] }, /started_at must be/],
     ['started after it ended', { source: 'strong', sessions: [session(9, { started_at: '2024-03-01T10:00:00.000Z' })] }, /started_at must be/],
     ['401 sets', { source: 'strong', sessions: [session(9, { sets: Array.from({ length: 401 }, (_, i) => ({ exercise_key: `k${i}`, set_index: 1, weight_kg: 1, reps: 1 })) })] }, /at most 400/],
     ['a set out of range', { source: 'strong', sessions: [session(9, { sets: [{ exercise_key: 'k', set_index: 51, weight_kg: 1, reps: 1 }] })] }, /check/],
@@ -103,6 +104,35 @@ test('without a subject it raises, and a removed person is answered not_enrolled
   await assert.rejects(db.query("select public.import_sessions('{}'::jsonb)"), /not signed in/);
   const gone = await person(db, 3, { removed: true });
   assert.deepEqual(await call(gone, { source: 'strong', sessions: [session(1)] }), { ok: false, error: 'not_enrolled' });
+});
+
+test("remove_imported_sessions: the caller's imports from one source go with their sets; the other source, logged workouts and other people stay", async () => {
+  const dee = await person(db, 5);
+  const eve = await person(db, 6);
+  await call(dee, { source: 'strong', sessions: [session(1), session(2)] });
+  await call(dee, { source: 'hevy', sessions: [session(3)] });
+  await call(eve, { source: 'strong', sessions: [session(1)] });
+  await asUser(db, dee, (c) =>
+    c.query('select public.log_session($1::jsonb)', [JSON.stringify({ client_id: uid(7000), workout: 'Workout 1', day: 'D', sets: [{ exercise_key: 'k', set_index: 1, weight_kg: 1, reps: 1 }] })]),
+  );
+  const remove = (who: string, source: unknown): Promise<Reply & { removed?: number }> =>
+    asUser(db, who, async (c) => (await c.query('select public.remove_imported_sessions($1) as r', [source])).rows[0]?.r);
+  assert.deepEqual(await remove(dee, 'strong'), { ok: true, removed: 2 });
+  assert.deepEqual(await remove(dee, 'strong'), { ok: true, removed: 0 });
+  assert.deepEqual(await remove(dee, null), { ok: false, error: 'invalid' });
+  const left = async (who: string) =>
+    (await db.query('select coalesce(imported_from, $2) as source, count(*)::int as n from sessions where user_id = $1 group by 1 order by 1', [who, 'app'])).rows.map((r) => [r.source, r.n]);
+  assert.deepEqual(await left(dee), [
+    ['app', 1],
+    ['hevy', 1],
+  ]);
+  assert.deepEqual(await left(eve), [['strong', 1]]);
+  const orphans = await db.query('select count(*)::int as n from session_sets ss where not exists (select 1 from sessions s where s.id = ss.session_id)');
+  assert.equal(orphans.rows[0]?.n, 0);
+  assert.equal((await db.query('select count(*)::int as n from session_sets where user_id = $1', [dee])).rows[0]?.n, 3, 'the hevy session (2 sets) and the logged one (1)');
+  await assert.rejects(db.query("select public.remove_imported_sessions('strong')"), /not signed in/);
+  const gone = await person(db, 7, { removed: true });
+  assert.deepEqual(await remove(gone, 'strong'), { ok: false, error: 'not_enrolled' });
 });
 
 test('at most 5000 imported sessions per person: the call that would pass it writes nothing', async () => {

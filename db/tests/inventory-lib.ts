@@ -87,6 +87,7 @@ const EXPECTED: Expected = {
     'log_session(jsonb)',
     'rate_exercise(text, integer, jsonb, text)',
     'redeem_invite(text)',
+    'remove_imported_sessions(text)',
     'report_error(jsonb)',
     'reserve_invite(text, text)',
     'save_profile(text, jsonb)',

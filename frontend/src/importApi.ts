@@ -52,7 +52,7 @@ export const importBatches = (sessions: readonly ImportSession[]): ImportSession
 
 /**
  * Import every session, batch after batch. On a failure the batches already written stay written (a second import
- * of the file finds them and adds the rest); the failure carries what was written before it in `message`.
+ * of the file finds them and adds the rest); the failure carries what was written before it in `written`.
  */
 export const importSessions = async (
   rpc: Rpc,
@@ -84,4 +84,15 @@ export const importSessions = async (
     total.existing += Number(body.existing ?? 0)
   }
   return { ok: true, data: total }
+}
+
+/** Undo the imports from one source (`remove_imported_sessions`): how many workouts were removed. */
+export const removeImported = async (rpc: Rpc, source: ImportSource): Promise<Result<number>> => {
+  const res = await rpc<{ ok?: boolean; error?: string; removed?: number }>(
+    'remove_imported_sessions',
+    { source },
+  )
+  if (!res.ok) return res
+  if (res.data?.ok !== true) return { ok: false, error: refusal(res.data?.error) }
+  return { ok: true, data: Number(res.data.removed ?? 0) }
 }

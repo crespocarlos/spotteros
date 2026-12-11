@@ -1,15 +1,15 @@
 import type { JSX } from 'preact'
-import { useState } from 'preact/hooks'
+import { useMemo, useState } from 'preact/hooks'
 import { type DataFailure, data } from '../data'
-import { useWeightUnit } from '../hooks/useWeightUnit'
-import { importSessions } from '../importApi'
+import { importSessions, removeImported } from '../importApi'
 import { logger } from '../logger'
 import { SHEET_TITLE_ID } from '../sheets'
+import { dayZone } from '../stats/localDay'
 import { Button } from '../ui/Button'
 import { Field } from '../ui/Field'
 import { Select } from '../ui/Select'
 import { loadIds } from '../utils/exerciseKeys'
-import { type ImportPreview, parseImport } from '../utils/importCsv'
+import { type ImportPreview, type ImportSource, parseImport } from '../utils/importCsv'
 import { isWeightUnit, type WeightUnit } from '../utils/units'
 
 export interface ImportHistoryProps {
@@ -19,6 +19,15 @@ export interface ImportHistoryProps {
   onClose: () => void
 }
 
+/** A file as read: its text, the name map, and the clock and zone it is parsed against (fixed when chosen). */
+interface ChosenFile {
+  text: string
+  ids: Record<string, string>
+  now: Date
+  tz: string | undefined
+}
+
+const SOURCE_NAMES: Record<ImportSource, string> = { strong: 'Strong', hevy: 'Hevy' }
 const MAX_FILE_BYTES = 5 * 1024 * 1024
 const UNMATCHED_SHOWN = 5
 const TOO_LARGE = 'This file is larger than 5 MB. Export a shorter date range and try again.'
@@ -56,25 +65,110 @@ const Summary = ({ preview }: { preview: ImportPreview }): JSX.Element => {
   )
 }
 
+/** Undo an import: every workout imported from one app goes, with its sets, after a confirm. */
+const RemoveImported = ({
+  disabled,
+  onFailure,
+  onRemoved,
+}: {
+  disabled: boolean
+  onFailure: (failure: DataFailure) => void
+  onRemoved: () => void
+}): JSX.Element => {
+  const [asking, setAsking] = useState<ImportSource | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [message, setMessage] = useState<{ text: string; failed: boolean } | null>(null)
+
+  const remove = async (source: ImportSource): Promise<void> => {
+    setBusy(true)
+    const res = await removeImported(data.rpc, source)
+    setBusy(false)
+    setAsking(null)
+    if (!res.ok) {
+      onFailure(res.error)
+      setMessage({
+        text: 'Could not remove the workouts. Check your connection and try again.',
+        failed: true,
+      })
+      return
+    }
+    if (res.data > 0) onRemoved()
+    setMessage({ text: `Removed ${plural(res.data, 'workout')}.`, failed: false })
+  }
+
+  if (asking) {
+    return (
+      <div class="flex flex-col gap-2">
+        <p class="text-sm text-text-primary">
+          Remove every workout imported from {SOURCE_NAMES[asking]}, with its sets? Workouts you
+          logged in the app stay. You can import the file again afterwards.
+        </p>
+        <Button full variant="danger" loading={busy} onClick={() => void remove(asking)}>
+          {busy ? 'Removing…' : `Remove workouts imported from ${SOURCE_NAMES[asking]}`}
+        </Button>
+        <Button full variant="ghost" disabled={busy} onClick={() => setAsking(null)}>
+          Cancel
+        </Button>
+      </div>
+    )
+  }
+  return (
+    <div class="flex flex-col gap-2">
+      {message && (
+        <p
+          role={message.failed ? 'alert' : 'status'}
+          class={`text-sm ${message.failed ? 'text-danger-soft' : 'text-text-secondary'}`}
+        >
+          {message.text}
+        </p>
+      )}
+      {(['strong', 'hevy'] as const).map((source) => (
+        <Button
+          key={source}
+          full
+          variant="secondary"
+          disabled={disabled}
+          onClick={() => {
+            setMessage(null)
+            setAsking(source)
+          }}
+        >
+          Remove workouts imported from {SOURCE_NAMES[source]}
+        </Button>
+      ))}
+    </div>
+  )
+}
+
 /** Settings, "Import workouts": past workouts from a Strong or Hevy CSV export (a lazy chunk). */
 export const ImportHistory = ({
   onFailure,
   onImported,
   onClose,
 }: ImportHistoryProps): JSX.Element => {
-  const personUnit = useWeightUnit()
-  const [csv, setCsv] = useState<{ text: string; ids: Record<string, string> } | null>(null)
-  const [unit, setUnit] = useState<WeightUnit>(personUnit)
+  const [csv, setCsv] = useState<ChosenFile | null>(null)
+  // No default: a file that does not record its unit waits for the person to say it (a wrong guess would store
+  // every weight 2.2 times off).
+  const [unit, setUnit] = useState<WeightUnit | null>(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [done, setDone] = useState('')
 
-  const parsed = csv ? parseImport(csv.text, { unit, ids: csv.ids, now: new Date() }) : null
+  // Parsed once per file and unit; Import sends exactly this preview.
+  const parsed = useMemo(
+    () =>
+      csv
+        ? parseImport(csv.text, { unit: unit ?? 'kg', ids: csv.ids, now: csv.now, tz: csv.tz })
+        : null,
+    [csv, unit],
+  )
   const preview = parsed?.ok ? parsed.preview : null
   const fileError = parsed && !parsed.ok ? parsed.error : ''
+  const unitMissing = preview !== null && preview.unitInFile === null && unit === null
 
   const choose = async (file: File | undefined): Promise<void> => {
     setCsv(null)
+    setUnit(null)
     setError('')
     setDone('')
     if (!file) return
@@ -84,7 +178,7 @@ export const ImportHistory = ({
     }
     try {
       const [text, ids] = await Promise.all([file.text(), loadIds()])
-      setCsv({ text, ids })
+      setCsv({ text, ids, now: new Date(), tz: dayZone() })
     } catch (e) {
       logger.warn('import-read', e)
       setError(UNREADABLE)
@@ -92,7 +186,7 @@ export const ImportHistory = ({
   }
 
   const run = async (): Promise<void> => {
-    if (!preview) return
+    if (!preview || unitMissing) return
     setError('')
     setBusy(true)
     const res = await importSessions(data.rpc, preview.source, preview.sessions)
@@ -151,18 +245,21 @@ export const ImportHistory = ({
           <Field
             id="import-unit"
             label="Weights in this file are in"
-            hint="Strong exports weights in the unit the app was set to."
+            hint="This file does not record its unit: Strong writes weights in the unit the app was set to. Choose it before you import."
           >
             {(control) => (
               <Select
                 {...control}
-                value={unit}
+                value={unit ?? ''}
                 disabled={busy}
                 onChange={(e) => {
                   const next = e.currentTarget.value
                   if (isWeightUnit(next)) setUnit(next)
                 }}
               >
+                <option value="" disabled>
+                  Choose a unit
+                </option>
                 <option value="kg">Kilograms (kg)</option>
                 <option value="lb">Pounds (lb)</option>
               </Select>
@@ -176,10 +273,11 @@ export const ImportHistory = ({
           </p>
         )}
         {preview && preview.sessions.length > 0 && (
-          <Button full loading={busy} onClick={() => void run()}>
+          <Button full loading={busy} disabled={unitMissing} onClick={() => void run()}>
             {busy ? 'Importing…' : `Import ${plural(preview.sessions.length, 'workout')}`}
           </Button>
         )}
+        <RemoveImported disabled={busy} onFailure={onFailure} onRemoved={onImported} />
         <Button full variant="ghost" onClick={onClose}>
           Close
         </Button>
