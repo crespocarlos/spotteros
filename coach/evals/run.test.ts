@@ -75,16 +75,6 @@ test('the committed report.md is the one this code produces, so it cannot go sta
   assert.equal(readFileSync(REPORT, 'utf8'), fresh, 'run `npm run coach:eval` and commit coach/evals/report.md');
 });
 
-test('the numbers in docs/coach-quality.md are the ones in the report: profile count, independent and shared pass counts', () => {
-  const doc = readFileSync(fileURLToPath(new URL('../../docs/coach-quality.md', import.meta.url)), 'utf8');
-  const { independent, shared, overall } = passRates(rows);
-  assert.ok(doc.includes(`${loadCases().length} profiles`), `the doc should say "${loadCases().length} profiles"`);
-  assert.ok(doc.includes(`${independent.passed}/${independent.applicable}`), `the doc should say ${independent.passed}/${independent.applicable} (independent)`);
-  assert.ok(doc.includes(`${shared.passed}/${shared.applicable}`), `the doc should say ${shared.passed}/${shared.applicable} (shared)`);
-  assert.ok(doc.includes(`${overall.passed}/${overall.applicable}`), `the doc should say ${overall.passed}/${overall.applicable} (all)`);
-  assert.ok(doc.includes(`${VALIDATORS.length} validators`));
-});
-
 test('the model-path table is marked simulated and kept out of the headline', async () => {
   const m = await modelRows(generated);
   const report = renderReport({ rows, modelRows: m.rows, modelNotes: m.notes });

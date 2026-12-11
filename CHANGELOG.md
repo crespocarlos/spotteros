@@ -4,6 +4,15 @@ Owner-facing, newest first. Friends never see it and the app does not link it. R
 
 ## Unreleased
 
+- **Required action:** the Python admin scripts are gone, and Python with them (no `psycopg`, no `python-dotenv`). Use `scripts/admin/people.ts`, which prints the database host first:
+  - `python3 scripts/admin/enroll_user.py enroll --email <email> --name <name>` is now `node scripts/admin/people.ts enroll --email <email> --name <name>`.
+  - `enroll_user.py set-email --user <person> --email <new>` is now `node scripts/admin/people.ts set-email --user <person> --email <new> --yes`. Without `--yes` it is a dry run.
+  - `enroll_user.py remove --user <person>` is now `node scripts/admin/people.ts remove --user <person> --yes`. Without `--yes` it is a dry run. `--purge-history` is gone: `remove` never deletes data; to delete a person's data use `scripts/admin/purge.ts`.
+  - `list_users.py [--all]` is now `node scripts/admin/people.ts list [--all]`.
+  - `enroll` no longer fetches the site before it writes (`--skip-deploy-check` and `NETLIFY_SITE_URL` are gone).
+  - `__pycache__/` and `*.pyc` left `.gitignore`: delete `scripts/admin/__pycache__/` from your checkout if you ran the old scripts.
+- **Required action:** the **Check Exercise Videos** workflow (`videos.yml`), `npm run check:videos` and its script are removed. Nothing checks recorded videos against YouTube any more. Close any open `video-check` issue; the label can be deleted.
+- Workflow tests now check only what protects secrets and data (pinned actions, job timeouts, no input or secret in a shell script, the secrets each workflow may read, the `ENABLE_SCHEDULED` gate, the migration and backup safety properties). CI gains an `actionlint` job. Tests that pinned step names, CSS text, file lists or a sentence of a document were deleted; `docs/privacy-review.md` and `docs/coach-quality.md` are no longer compared with the code, so update them by hand.
 - **Required action:** the switch that makes the command-line tools skip `.env` is now `SPOTTER_NO_DOTENV=1`. The old name `CEBOLA_NO_DOTENV` is no longer honoured: a command-line tool that finds it set stops with an error naming the new one. Rename it in your own scripts and shell profile.
 - Renamed the last internal names that carried the original deployment's codename. The app's device storage keys move from `cebola_*` to `spotter_*`: the app copies each key once at startup, so a saved plan, draft or workout in progress is kept. The backup artifact is `db-backup-<date>` (was `cebola-backup-<date>`); the weekly freshness check counts only the new name, so run **Backup Database** once after the update. The root package is named `spotteros`.
 - Renamed the workflow to **Generate Training Blocks** (the file is still `generate-workout.yml`) and its issue to "Training block run needs attention". The issue is found by its `coach-run` label, so an open one keeps working.

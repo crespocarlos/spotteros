@@ -23,7 +23,7 @@ The header avatar opens Settings as identical rows (`ui/ListRow`): Preferences, 
 
 ## Tasks and their taps
 
-Counted from launch, signed in; a task that needs an earlier state is counted from that state. Each is at most two taps. `App.navigation.test.tsx` walks every path and checks the first column and the tap count of this table.
+Counted from launch, signed in; a task that needs an earlier state is counted from that state. Each is at most two taps. `App.navigation.test.tsx` walks every path and counts the taps; keep this table equal to its `TAPS` list by hand.
 
 | Task | Taps | Path |
 |---|---|---|

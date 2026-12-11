@@ -73,6 +73,7 @@ jobs:
             printf '%s\n' "$fence"
             grep -E '^(FAIL|[0-9]+ of [0-9]+)|^smoke:|needs VITE' "$RUNNER_TEMP/smoke.txt" || echo "the script did not run (see the log)"
             printf '%s\n\n' "$fence"
+            # shellcheck disable=SC2016 # literal backticks: Markdown code in the issue body
             printf 'A table or function answered `anon` with 200 means a grant or policy leaked: docs/runbooks/smoke.md says what to do first.\n'
           } > "$RUNNER_TEMP/smoke-issue.md"
           existing="$(gh issue list --label smoke --state open --json number --jq '.[0].number // empty')"

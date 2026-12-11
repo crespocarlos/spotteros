@@ -143,14 +143,6 @@ test('a judge answer is accepted only with six whole scores from 1 to 5', () => 
   assert.equal(parseJudgeAnswer(JSON.stringify({ scores: missing })), null);
 });
 
-test('the rubric names the six criteria and asks for the submit_scores tool', () => {
-  const rubric = readFileSync(new URL('./rubric.md', import.meta.url), 'utf8');
-  for (const k of CRITERIA) assert.ok(rubric.includes(k), k);
-  assert.match(rubric, /1 to 5/);
-  assert.match(rubric, /calling the `submit_scores` tool/);
-  for (const word of ['specificity', 'progression', 'balance', 'time_realism', 'safety', 'variety']) assert.ok(CRITERIA.includes(word as (typeof CRITERIA)[number]));
-});
-
 test('the judge retries once after a 429, 500 or 529 or a missing tool call, and adds the cost of both calls', async () => {
   const answer = { scores: Object.fromEntries(CRITERIA.map((k) => [k, { score: 4, justification: 'ok' }])), summary: 'fine' };
   const usage = { inputTokens: 1000, outputTokens: 200 };

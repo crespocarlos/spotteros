@@ -16,8 +16,7 @@
       "!db/migrations",
       "!**/fixtures",
       "!**/*.sql",
-      "!**/*.md",
-      "!**/*.py"
+      "!**/*.md"
     ]
   },
   "formatter": {

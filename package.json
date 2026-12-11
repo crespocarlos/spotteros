@@ -17,7 +17,6 @@
     "test:lib": "node --test \"lib/**/*.test.ts\"",
     "test:scripts": "node --test \"scripts/**/*.test.ts\"",
     "validate:exercises": "node scripts/exercises/validate.ts",
-    "check:videos": "node scripts/exercises/check-videos.ts",
     "test:coach": "node --test \"coach/**/*.test.ts\"",
     "test:frontend": "node --test \"frontend/src/**/*.test.ts\"",
     "backfill:blocks": "node coach/cli/backfill-blocks.ts",

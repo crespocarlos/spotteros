@@ -12,7 +12,7 @@ Use this when the `coach-run` issue opens or the model looks down.
 - A run that failed before writing its report (a failed step, the 30-minute timeout) also opens the issue.
 - Enriched live schedules are listed in the job summary under "Live schedules enriched".
 
-People appear by short id only (`list_users.py --all` maps them).
+People appear by short id only (`node scripts/admin/people.ts list --all` maps them).
 
 | Line in the issue | Meaning | What to do |
 |---|---|---|

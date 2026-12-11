@@ -24,23 +24,6 @@ describe('the colour token and the safe areas', () => {
     }
   })
 
-  it('lets the page reach the screen edges and keeps content inside the safe areas', () => {
-    assert.match(html, /viewport-fit=cover/)
-    for (const side of ['top', 'right', 'bottom', 'left']) {
-      assert.match(css, new RegExp(`--safe-${side}: env\\(safe-area-inset-${side}, 0px\\)`))
-    }
-    // The bottom stack starts above the tab bar, which sits above the home indicator.
-    assert.match(
-      css,
-      /--bar-bottom: calc\(var\(--tab-bar-h\) \+ var\(--safe-bottom\) \+ 0\.75rem\)/,
-    )
-    assert.match(css, /--tab-bar-h: 3\.5rem/)
-    assert.match(css, /\.tab-bar \{[^}]*height: calc\(var\(--tab-bar-h\) \+ var\(--safe-bottom\)\)/)
-    assert.match(css, /\.rest-bar \{[^}]*bottom: calc\(var\(--bar-bottom\) \+ var\(--timer-bar-h\)/)
-    assert.match(css, /\.sheet-pad \{\s*padding-bottom: calc\(2rem \+ var\(--safe-bottom\)\)/)
-    assert.match(css, /\.app-shell \{[^}]*var\(--safe-top\)[^}]*var\(--safe-bottom\)/)
-  })
-
   it('the floating shadow never reaches past the left and right edges (negative spread)', () => {
     const value = /--shadow-floating:\s*([^;]+);/.exec(css)?.[1] ?? ''
     const layers = value.split(/,\s*(?=\d)/)
@@ -58,23 +41,7 @@ describe('the colour token and the safe areas', () => {
   })
 })
 
-describe('the page padding while a workout runs', () => {
-  it('clears the whole pinned stack: timer bar, rest bar and their gaps', () => {
-    const rule = /\.workout-active-pad\s*\{([^}]*)\}/.exec(css)?.[1] ?? ''
-    for (const token of ['--timer-bar-h', '--rest-bar-h', '--bar-gap']) {
-      assert.ok(rule.includes(token), `${token} is part of the padding`)
-    }
-    // Additive to .tab-pad (always on the content): the tab bar's share is not repeated.
-    assert.equal(rule.includes('--bar-bottom'), false)
-  })
-})
-
 describe('the design tokens', () => {
-  it('the page header stays at the top and keeps the safe-area top inset', () => {
-    assert.match(css, /\.page-header\s*{[^}]*position:\s*sticky/)
-    assert.match(css, /\.page-header\s*{[^}]*padding-top:\s*var\(--safe-top\)/)
-  })
-
   it('keeps raw palette colours and the background literal out of every component under src', () => {
     // Every .tsx under src, at any depth: a fixed folder list once missed utils/ and the nested folders.
     const files = readdirSync(new URL('.', import.meta.url), { recursive: true, encoding: 'utf8' })

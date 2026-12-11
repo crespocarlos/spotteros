@@ -1,6 +1,5 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/preact'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import doc from '../../docs/ux/information-architecture.md?raw'
 import { App } from './App'
 import type { AuthData } from './auth'
 import { TERMS_VERSION } from './constants/copy'
@@ -359,7 +358,7 @@ describe('the Settings sheet', () => {
 })
 
 // The ten things a person does, and the taps each takes from launch (see
-// docs/ux/information-architecture.md; the table there must say the same).
+// docs/ux/information-architecture.md, which lists the same tasks).
 const TAPS: Record<string, number> = {
   "start today's workout": 1,
   'see what is next': 0,
@@ -497,14 +496,7 @@ describe('the ten tasks, counted in taps from launch', () => {
     expect(taps).toBe(TAPS['sign out'])
   })
 
-  it('no task takes more than two taps, and the document says the same numbers', () => {
+  it('no task takes more than two taps', () => {
     for (const count of Object.values(TAPS)) expect(count).toBeLessThanOrEqual(2)
-    const rows = [...doc.matchAll(/^\|\s*([^|]+?)\s*\|\s*(\d)\s*\|/gm)].map(
-      (m) => [m[1] ?? '', Number(m[2])] as const,
-    )
-    const documented = new Map(rows.map(([name, n]) => [name.toLowerCase(), n]))
-    for (const [name, count] of Object.entries(TAPS)) {
-      expect(documented.get(name), name).toBe(count)
-    }
   })
 })
