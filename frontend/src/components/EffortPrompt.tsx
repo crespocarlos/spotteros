@@ -1,5 +1,7 @@
 import type { JSX } from 'preact'
-import { NEW_PR } from '../constants/copy'
+import * as app from '../i18n/en/app'
+import * as session from '../i18n/en/session'
+import { formatList } from '../i18n/format'
 import { SHEET_TITLE_ID } from '../sheets'
 import { Button } from '../ui/Button'
 
@@ -13,20 +15,20 @@ interface EffortSummary {
   records?: string[]
 }
 
-interface EffortPromptProps {
+export interface EffortPromptProps {
   sessionId: number
   summary: EffortSummary
   onRate: (id: number, effort: number | null) => void
   onClose: () => void
 }
 
-const EMOJI: { value: number; label: string; icon: string }[] = [
-  { value: 1, label: 'Easy', icon: '😴' },
-  { value: 2, label: 'Light', icon: '😐' },
-  { value: 3, label: 'Moderate', icon: '💪' },
-  { value: 4, label: 'Hard', icon: '🔥' },
-  { value: 5, label: 'Max', icon: '💀' },
-]
+const ICONS = ['😴', '😐', '💪', '🔥', '💀']
+
+const EMOJI: { value: number; label: string; icon: string }[] = ICONS.map((icon, i) => ({
+  value: i + 1,
+  label: session.effortLabels[i] ?? String(i + 1),
+  icon,
+}))
 
 /** The content of the `effort` sheet slot: what was just logged, then how hard it felt. */
 export const EffortPrompt = ({
@@ -43,22 +45,20 @@ export const EffortPrompt = ({
   return (
     <>
       <p class="motion-summary-in mb-1 text-center text-sm text-success-soft">
-        {summary.label ?? 'Workout logged'}
-        {summary.minutes > 0 ? ` · ${summary.minutes} min` : ''} · {summary.done}/{summary.total}{' '}
-        {summary.total === 1 ? 'exercise' : 'exercises'}
+        {summary.label ?? session.effortLogged}
+        {summary.minutes > 0 ? session.effortMinutes(summary.minutes) : ''}
+        {session.effortCount(summary.done, summary.total)}
       </p>
       {summary.records && summary.records.length > 0 && (
         <p class="mb-1 text-center text-sm text-text-secondary" data-records>
           <span aria-hidden="true">★ </span>
-          {NEW_PR}: {summary.records.join(', ')}
+          {session.effortRecords(session.newPr, formatList(summary.records))}
         </p>
       )}
       <h2 id={SHEET_TITLE_ID} class="mb-1 text-center text-base font-semibold text-text-primary">
-        How was that workout?
+        {session.effortTitle}
       </h2>
-      <p class="mb-6 text-center text-caption text-text-muted">
-        Effort is how hard the workout felt: 1 is easy, 5 is as hard as you can go.
-      </p>
+      <p class="mb-6 text-center text-caption text-text-muted">{session.effortHelp}</p>
 
       <div class="mb-6 flex justify-around">
         {EMOJI.map((e) => (
@@ -75,7 +75,7 @@ export const EffortPrompt = ({
       </div>
 
       <Button full variant="secondary" onClick={() => rate(null)}>
-        Skip
+        {app.skip}
       </Button>
     </>
   )

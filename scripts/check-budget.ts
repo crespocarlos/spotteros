@@ -5,6 +5,10 @@
  *   node scripts/check-budget.ts [dist-dir]      (default: frontend/dist, after `npm run build -w frontend`)
  *
  * - Initial JavaScript: the entry HTML's module script plus its modulepreloads, gzipped, at most 90 kB.
+ * - Supabase client: the initial `supabase` vendor chunk must hold the client, at least 10 kB gzip (about 30 kB in
+ *   full). A build with no `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` drops it (`src/auth.ts` then never creates
+ *   one; about 1 kB of auth helpers stays in the chunk), so it would measure less than the app ships; it fails here.
+ *   Placeholder values are enough (`.github/workflows/ci.yml`).
  * - Precache: the real total on disk (uncompressed) of every file the generated `sw.js` precaches
  *   (the code, the workout's lazy chunks, the manifest and the `includeAssets` icons; the other lazy chunks
  *   such as `StatsBody-*.js` and the large manifest icons are not in it), at most 400 KiB. A listed file that
@@ -17,15 +21,20 @@
  *   directly or not, must be precached too; a renamed or dropped one, or a new shared chunk under it, fails here.
  * - Classified chunks: every `assets/*.js` is either in the precache or named in `lazy-chunks.json`; a new shared
  *   chunk that is neither would be cached by accident or never, so it fails here.
+ * - Listed names: every name of `lazy-chunks.json` and `offline-chunks.json` matches a built chunk, except those of
+ *   `CONDITIONAL_CHUNKS`; a name left behind after its chunk was merged away or renamed fails here.
  */
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
 import lazyChunkNames from '../frontend/lazy-chunks.json' with { type: 'json' };
 import offlineChunkNames from '../frontend/offline-chunks.json' with { type: 'json' };
+import { SUPABASE_CHUNK } from '../frontend/vendor-chunks.ts';
 
-export const MAX_INITIAL_GZIP_BYTES = 90 * 1000;
-export const MAX_PRECACHE_BYTES = 400 * 1024;
+const MAX_INITIAL_GZIP_BYTES = 90 * 1000;
+const MAX_PRECACHE_BYTES = 400 * 1024;
+/** Below this the chunk is the helpers a build without Supabase settings keeps (about 1 kB), not the client (about 30 kB). */
+export const MIN_SUPABASE_CLIENT_GZIP_BYTES = 10 * 1000;
 
 /** Paths (relative to the site root, no leading slash) of the entry script and its modulepreloads. */
 export function initialScriptPaths(html: string): string[] {
@@ -68,6 +77,8 @@ export function gzipBytes(content: Uint8Array): number {
 export interface Measurement {
   initialGzipBytes: number;
   initialFiles: string[];
+  /** Gzipped size of the initial `supabase` chunk, 0 without one; small for a build made without Supabase settings. */
+  supabaseGzipBytes: number;
   precacheBytes: number;
   precacheFiles: number;
   /** Shell files the service worker does not precache; empty when the app can open offline. */
@@ -76,6 +87,20 @@ export interface Measurement {
   unclassifiedChunks: string[];
   /** Names of `offline-chunks.json` with no built file in the precache, or one importing a file outside it; empty when a workout works offline. */
   offlineNotPrecached: string[];
+  /** Names of `lazy-chunks.json` that match no built script, outside `CONDITIONAL_CHUNKS`. */
+  unbuiltNames: string[];
+}
+
+/**
+ * Listed chunks that only some builds emit, so their absence is no stale name: `googleSignIn` exists only when the build
+ * has `VITE_GOOGLE_CLIENT_ID` (src/googleSignInOn.ts), which CI's placeholder build does not set. Every other name is
+ * built in every build: the `i18n-*` dictionary chunks are named the same in every language (vite.config.ts).
+ */
+const CONDITIONAL_CHUNKS: readonly string[] = ['googleSignIn'];
+
+/** The listed names no built script carries: a chunk merged away or renamed whose name stayed in the list. */
+function unbuilt(scripts: readonly string[], names: readonly string[]): string[] {
+  return names.filter((name) => !CONDITIONAL_CHUNKS.includes(name) && !scripts.some((rel) => isLazyChunk(rel, [name])));
 }
 
 /** Whether `assets/Name-hash.js` is one of the lazy chunks. */
@@ -87,7 +112,7 @@ export function unclassified(scripts: readonly string[], precached: readonly str
 }
 
 /** The `assets/*.js` files a built chunk imports statically (`import ... from "./X.js"`, `import "./X.js"`); dynamic `import()` is lazy and left out. */
-export function staticImports(code: string): string[] {
+function staticImports(code: string): string[] {
   const out = new Set<string>();
   for (const m of code.matchAll(/(?:\bfrom|\bimport)\s*["']\.\/([^"'/]+\.js)["']/g)) out.add(`assets/${m[1] ?? ''}`);
   return [...out];
@@ -128,7 +153,7 @@ export function largestPrecached(dist: string, count = 5): { file: string; bytes
     .slice(0, count);
 }
 
-export function measure(dist: string, offlineNames: readonly string[] = offlineChunkNames): Measurement {
+export function measure(dist: string, offlineNames: readonly string[] = offlineChunkNames, lazyNames: readonly string[] = lazyChunkNames): Measurement {
   const read = (rel: string): Buffer => {
     const file = join(dist, rel);
     if (!existsSync(file)) throw new Error(`${rel} is listed but missing from ${dist}`);
@@ -137,6 +162,7 @@ export function measure(dist: string, offlineNames: readonly string[] = offlineC
   const initialFiles = initialScriptPaths(read('index.html').toString('utf8'));
   if (initialFiles.length === 0) throw new Error('index.html has no module script');
   const initialGzipBytes = initialFiles.reduce((sum, rel) => sum + gzipBytes(read(rel)), 0);
+  const supabaseFile = initialFiles.find((rel) => isLazyChunk(rel, [SUPABASE_CHUNK]));
   const urls = precacheUrls(read('sw.js').toString('utf8'));
   const precacheBytes = urls.reduce((sum, rel) => sum + read(rel).length, 0);
   const missingFromPrecache = shellPaths(read('index.html').toString('utf8')).filter((rel) => !urls.includes(rel));
@@ -149,23 +175,31 @@ export function measure(dist: string, offlineNames: readonly string[] = offlineC
   return {
     initialGzipBytes,
     initialFiles,
+    supabaseGzipBytes: supabaseFile ? gzipBytes(read(supabaseFile)) : 0,
     precacheBytes,
     precacheFiles: urls.length,
     missingFromPrecache,
-    unclassifiedChunks: unclassified(scripts, urls),
+    unclassifiedChunks: unclassified(scripts, urls, lazyNames),
     offlineNotPrecached: offlineNotPrecached(scripts, urls, (rel) => read(rel).toString('utf8'), offlineNames),
+    // A stale name of offline-chunks.json is reported by offlineNotPrecached; every one of them is also in lazy-chunks.json.
+    unbuiltNames: unbuilt(scripts, lazyNames),
   };
 }
 
 /** The budget failures for a measurement, empty when it is within budget. */
 export function violations(m: Measurement): string[] {
   const out: string[] = [];
+  if (m.supabaseGzipBytes < MIN_SUPABASE_CLIENT_GZIP_BYTES)
+    out.push(
+      `no Supabase client in the initial JS (${SUPABASE_CHUNK} chunk ${(m.supabaseGzipBytes / 1000).toFixed(2)} kB gzip, under ${MIN_SUPABASE_CLIENT_GZIP_BYTES / 1000} kB), so this build measures less than the app ships: rebuild with VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY set (placeholders are enough, e.g. https://x.supabase.co and x)`,
+    );
   if (m.initialGzipBytes > MAX_INITIAL_GZIP_BYTES) out.push(`initial JS ${(m.initialGzipBytes / 1000).toFixed(2)} kB gzip is over ${MAX_INITIAL_GZIP_BYTES / 1000} kB`);
   if (m.precacheBytes > MAX_PRECACHE_BYTES) out.push(`precache ${(m.precacheBytes / 1024).toFixed(2)} KiB is over ${MAX_PRECACHE_BYTES / 1024} KiB`);
   if (m.missingFromPrecache.length > 0) out.push(`not precached, so the app cannot open offline: ${m.missingFromPrecache.join(', ')}`);
   if (m.unclassifiedChunks.length > 0) out.push(`chunks neither precached nor listed in frontend/lazy-chunks.json: ${m.unclassifiedChunks.join(', ')}`);
   if (m.offlineNotPrecached.length > 0)
     out.push(`workout chunks of frontend/offline-chunks.json not loadable from the precache, so a workout cannot use them offline: ${m.offlineNotPrecached.join(', ')}`);
+  if (m.unbuiltNames.length > 0) out.push(`names in frontend/lazy-chunks.json that match no built chunk (remove them, and from offline-chunks.json): ${m.unbuiltNames.join(', ')}`);
   return out;
 }
 

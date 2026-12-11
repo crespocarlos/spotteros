@@ -1,4 +1,5 @@
 import type { JSX } from 'preact'
+import * as progress from '../i18n/en/progress'
 import { localDay } from '../stats/localDay'
 import { shiftDay, weeklyTarget, weekStart } from '../stats/weeks'
 import type { Schedule, SessionRow } from '../types'
@@ -47,27 +48,27 @@ export const SummaryHeader = ({
   )
   const last = sessions[sessions.length - 1]
   return (
-    <section aria-label="Summary" data-testid="progress-summary">
+    <section aria-label={progress.summaryLabel} data-testid="progress-summary">
       <Card class="grid grid-cols-2 gap-x-4 gap-y-5 p-4">
         <Tile
-          value={`${days.size} of ${target}`}
-          label="workouts this week"
-          note="the plan's days"
+          value={progress.weekValue(days.size, target)}
+          label={progress.weekLabel}
+          note={progress.weekNote}
         />
         <Tile
           value={String(streak)}
-          label={streak === 1 ? 'week streak' : 'weeks streak'}
-          note="weeks that met the plan"
+          label={progress.streakLabel(streak)}
+          note={progress.streakNote}
         />
         <Tile
-          value={last ? relativeDay(localDay(last.logged_at) || null, today) : 'None yet'}
-          label="last workout"
+          value={last ? relativeDay(localDay(last.logged_at) || null, today) : progress.noneYet}
+          label={progress.lastLabel}
           {...(last ? { note: last.day } : {})}
         />
         <Tile
           value={records === null ? '–' : String(records)}
-          label={records === 1 ? 'personal record' : 'personal records'}
-          note="in the last 30 days"
+          label={progress.recordsLabel(records ?? 0)}
+          note={progress.recordsNote}
         />
       </Card>
     </section>

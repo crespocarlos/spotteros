@@ -1,5 +1,6 @@
 import type { JSX } from 'preact'
 import { useState } from 'preact/hooks'
+import * as progress from '../i18n/en/progress'
 import { niceMax } from './layout'
 import { INK, type Tone, toneInk } from './palette'
 
@@ -94,7 +95,7 @@ export const BandBars = ({
         {/* biome-ignore lint/a11y/useSemanticElements: a fieldset lays out unreliably as an absolute flex overlay; the group names the buttons */}
         <div
           role="group"
-          aria-label={`${title}: pick a row`}
+          aria-label={progress.pickRow(title)}
           class="absolute inset-0 flex flex-col"
         >
           {rows.map((r, i) => (
@@ -110,18 +111,16 @@ export const BandBars = ({
         </div>
       </div>
       <p class="min-h-6 text-sm text-text-primary" aria-live="polite" data-testid={`readout-${id}`}>
-        {selected !== null
-          ? (rows[selected]?.detail ?? '')
-          : 'Tap a row to read it. The dashed box is the weekly range.'}
+        {selected !== null ? (rows[selected]?.detail ?? '') : progress.tapRow}
       </p>
       <table class="sr-only">
         <caption>{title}</caption>
         <thead>
           <tr>
-            <th scope="col">Muscle group</th>
-            <th scope="col">Hard sets</th>
-            <th scope="col">Range</th>
-            <th scope="col">Status</th>
+            <th scope="col">{progress.hardSetsTableGroup}</th>
+            <th scope="col">{progress.hardSetsTableSets}</th>
+            <th scope="col">{progress.hardSetsTableRange}</th>
+            <th scope="col">{progress.hardSetsTableStatus}</th>
           </tr>
         </thead>
         <tbody>
@@ -129,9 +128,7 @@ export const BandBars = ({
             <tr key={r.key}>
               <th scope="row">{r.label}</th>
               <td>{r.value}</td>
-              <td>
-                {r.min} to {r.max}
-              </td>
+              <td>{progress.hardSetsTableRangeValue(r.min, r.max)}</td>
               <td>{statusWord[r.status]}</td>
             </tr>
           ))}

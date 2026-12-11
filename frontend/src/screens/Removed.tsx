@@ -1,4 +1,5 @@
 import type { JSX } from 'preact'
+import * as app from '../i18n/en/app'
 import { Blocked } from './Blocked'
 
 interface Props {
@@ -8,9 +9,9 @@ interface Props {
 
 export const Removed = ({ email, onLogout }: Props): JSX.Element => (
   <Blocked
-    message={'This account has been deactivated.'}
-    next={'If you would like to come back, email us and we will take a look.'}
-    subject="Account deactivated"
+    message={app.removedMessage}
+    next={app.removedNext}
+    subject={app.removedSubject}
     email={email}
     onLogout={onLogout}
   />

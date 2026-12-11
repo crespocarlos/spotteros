@@ -28,15 +28,3 @@ export const DEFAULT_OPERATOR: Operator = {
   mailProvider: '',
   backups: { enabled: true, retentionDays: 30 },
 }
-
-/**
- * What happens to a deleted person's data in backups: ONE sentence, used by the privacy notice and the delete
- * sheet. It names the operator's own backup only when `backups.enabled` says there is one.
- */
-export function deletionRetention(op: Operator): string {
-  const { database, backups } = op
-  const remain = `copies of deleted data may remain there for a limited time set by ${database}'s plan`
-  return backups.enabled
-    ? `${database} keeps its own backups of the database, and the owner keeps an encrypted weekly backup for ${backups.retentionDays} days; ${remain} and, in the owner's backup, for up to ${backups.retentionDays} days.`
-    : `${database} keeps its own backups of the database; ${remain}.`
-}

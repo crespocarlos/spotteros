@@ -1,4 +1,5 @@
 import type { JSX } from 'preact'
+import * as app from '../i18n/en/app'
 import { SHEET_TITLE_ID } from '../sheets'
 import { Button } from '../ui/Button'
 
@@ -12,20 +13,18 @@ interface EndWorkoutProps {
 export const EndWorkout = ({ onResume, onSave, onDiscard }: EndWorkoutProps): JSX.Element => (
   <>
     <h2 id={SHEET_TITLE_ID} class="mb-1 text-center text-base font-semibold text-text-primary">
-      End workout?
+      {app.endTitle}
     </h2>
-    <p class="mb-5 text-center text-caption text-text-muted">
-      Save logs what you have finished. Discard throws this workout away.
-    </p>
+    <p class="mb-5 text-center text-caption text-text-muted">{app.endBody}</p>
     <div class="flex flex-col gap-2">
       <Button full onClick={onResume}>
-        Resume
+        {app.endResume}
       </Button>
       <Button full variant="secondary" onClick={onSave}>
-        Save what I did
+        {app.endSave}
       </Button>
       <Button full variant="danger" onClick={onDiscard}>
-        Discard
+        {app.endDiscard}
       </Button>
     </div>
   </>
@@ -49,10 +48,10 @@ export const describeStart = (startedAt: number, now: number = Date.now()): stri
   const day = new Date(start)
   day.setHours(0, 0, 0, 0)
   const days = Math.round((today.getTime() - day.getTime()) / 86400000)
-  if (days === 0) return `today ${clock(start)}`
-  if (days === 1) return `yesterday ${clock(start)}`
+  if (days === 0) return app.staleToday(clock(start))
+  if (days === 1) return app.staleYesterday(clock(start))
   const date = start.toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' })
-  return `${date} ${clock(start)}`
+  return app.staleOther(date, clock(start))
 }
 
 /** A stored workout whose timer started more than 8 hours ago. */
@@ -64,18 +63,17 @@ export const StaleWorkout = ({
 }: StaleWorkoutProps): JSX.Element => (
   <>
     <h2 id={SHEET_TITLE_ID} class="mb-1 text-center text-base font-semibold text-text-primary">
-      Resume or discard this workout?
+      {app.staleTitle}
     </h2>
     <p class="mb-5 text-center text-caption text-text-muted">
-      {dayTitle}, started {describeStart(startedAt)}. Resume restarts the timer from now, so the
-      logged time will be short.
+      {app.staleBody(dayTitle, describeStart(startedAt))}
     </p>
     <div class="flex flex-col gap-2">
       <Button full onClick={onResume}>
-        Resume
+        {app.endResume}
       </Button>
       <Button full variant="danger" onClick={onDiscard}>
-        Discard
+        {app.endDiscard}
       </Button>
     </div>
   </>

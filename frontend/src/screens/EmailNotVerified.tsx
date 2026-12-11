@@ -1,4 +1,5 @@
 import type { JSX } from 'preact'
+import * as app from '../i18n/en/app'
 import { Blocked } from './Blocked'
 
 interface Props {
@@ -8,11 +9,9 @@ interface Props {
 
 export const EmailNotVerified = ({ email, onLogout }: Props): JSX.Element => (
   <Blocked
-    message={'Your email address has not been confirmed yet.'}
-    next={
-      'Open the confirmation email we sent and follow its link, or sign out and sign in with an email code.'
-    }
-    subject="Email not confirmed"
+    message={app.notVerifiedMessage}
+    next={app.notVerifiedNext}
+    subject={app.notVerifiedSubject}
     email={email}
     onLogout={onLogout}
   />

@@ -2,6 +2,7 @@ import type { JSX } from 'preact'
 import { useState } from 'preact/hooks'
 import { useControl, useSetsRow } from '../hooks/useSetsRow'
 import { useWeightUnit } from '../hooks/useWeightUnit'
+import * as session from '../i18n/en/session'
 import type { Exercise, LoggingKind, SetRow } from '../types'
 import { isBarbell } from '../utils/plates'
 import type { LoadSuggestion } from '../utils/progression'
@@ -39,9 +40,12 @@ const parseNumber = (text: string): number | null => {
   return /^(\d+\.?\d*|\.\d+)$/.test(t) ? Number(t) : null
 }
 
+/** The minus sign on a stepper's button (a symbol, not a word). */
+const MINUS = '−'
+
 interface StepperProps {
-  /** "weight" or "reps"; names the buttons. */
-  what: string
+  /** What the stepper changes; names the buttons. */
+  what: keyof typeof session.stepperWhat
   /** Names the input: "Weight in kg", "Reps", "Seconds". */
   label: string
   /** The weight's unit, shown while the input is empty. */
@@ -76,23 +80,24 @@ const Stepper = ({
 }: StepperProps): JSX.Element => {
   // The text while the input has focus, so "6." can be typed; the stored number otherwise.
   const [text, setText] = useState<string | null>(null)
+  const whatWord = session.stepperWhat[what]
   return (
     <div class="flex w-full items-stretch overflow-hidden rounded-control border border-border bg-surface">
       <button
         type="button"
         class={`${STEP_CLASS} ${large ? LARGE_STEP : ''}`}
-        aria-label={`Decrease ${what} for ${who}`}
+        aria-label={session.stepperDecrease(whatWord, who)}
         disabled={value <= min}
         onClick={() => onChange(step(value, -1))}
       >
-        <span aria-hidden="true">−</span>
+        <span aria-hidden="true">{MINUS}</span>
       </button>
       <input
         type="text"
         inputMode={mode}
         enterKeyHint="done"
         autoComplete="off"
-        aria-label={`${label} for ${who}`}
+        aria-label={session.stepperInput(label, who)}
         placeholder={placeholder}
         class={`min-h-11 min-w-0 flex-1 bg-transparent text-center text-input font-semibold text-text-primary focus-visible:ring-2 focus-visible:ring-accent-hover ${large ? LARGE_INPUT : ''}`}
         value={text ?? (what === 'weight' && value === 0 ? '' : String(value))}
@@ -111,7 +116,7 @@ const Stepper = ({
       <button
         type="button"
         class={`${STEP_CLASS} ${large ? LARGE_STEP : ''}`}
-        aria-label={`Increase ${what} for ${who}`}
+        aria-label={session.stepperIncrease(whatWord, who)}
         disabled={value >= max}
         onClick={() => onChange(step(value, 1))}
       >
@@ -161,10 +166,10 @@ const Steppers = ({
     >
       {showWeight && (
         <div class="flex flex-col gap-1 text-caption text-text-secondary">
-          <span>Weight ({unit})</span>
+          <span>{session.stepperWeight(unit)}</span>
           <Stepper
             what="weight"
-            label={`Weight in ${unit}`}
+            label={session.stepperWeightIn(unit)}
             placeholder={unit}
             who={who}
             value={displayWeight(value.weight, unit)}
@@ -180,10 +185,10 @@ const Steppers = ({
       )}
       {kind === 'time' ? (
         <div class="flex flex-col gap-1 text-caption text-text-secondary">
-          <span>Seconds</span>
+          <span>{session.stepperSeconds}</span>
           <Stepper
             what="seconds"
-            label="Seconds"
+            label={session.stepperSeconds}
             who={who}
             value={value.seconds}
             min={SECONDS_MIN}
@@ -197,10 +202,10 @@ const Steppers = ({
         </div>
       ) : (
         <div class="flex flex-col gap-1 text-caption text-text-secondary">
-          <span>Reps</span>
+          <span>{session.stepperReps}</span>
           <Stepper
             what="reps"
-            label="Reps"
+            label={session.stepperReps}
             who={who}
             value={value.reps}
             min={REPS_MIN}
@@ -261,7 +266,7 @@ export const SetsPanel = ({
     )
 
   return (
-    <section class="flex flex-col gap-2" aria-label={`Weight and reps for ${exercise.name}`}>
+    <section class="flex flex-col gap-2" aria-label={session.panel(exercise.name)}>
       <Steppers
         who={exercise.name}
         kind={kind}
@@ -281,17 +286,17 @@ export const SetsPanel = ({
           onClick={() => setControl({ weighted: !ctl.weighted })}
           class="min-h-11 self-start rounded-control px-1 text-sm font-semibold text-accent-hover focus-visible:ring-2 focus-visible:ring-accent-hover active:bg-border/60"
         >
-          {ctl.weighted ? 'Remove weight' : 'Add weight'}
+          {ctl.weighted ? session.removeWeight : session.addWeight}
         </button>
       )}
       {suggestion && (
         <p class="text-caption text-text-secondary">
-          Suggested weight {formatWeight(suggestion.weightKg, unit)} · {suggestion.reason}
+          {session.suggested(formatWeight(suggestion.weightKg, unit), suggestion.reason)}
         </p>
       )}
       <p class="text-caption text-text-secondary">
-        {target && `Target ${target} · `}
-        {previous ? `Last time: ${previous}` : 'First time: no history yet'}
+        {target && session.target(target)}
+        {previous ? session.lastTime(previous) : session.firstTime}
       </p>
       {confirmed.length > 0 && (
         <button
@@ -300,15 +305,15 @@ export const SetsPanel = ({
           onClick={() => setEditing((v) => !v)}
           class="min-h-11 self-start rounded-control px-1 text-sm font-semibold text-accent-hover focus-visible:ring-2 focus-visible:ring-accent-hover active:bg-border/60"
         >
-          {editing ? 'Done editing' : 'Edit a set'}
+          {editing ? session.doneEditing : session.editSet}
         </button>
       )}
       {editing &&
         confirmed.map(({ entry, i }) => (
           <div key={i} class="flex flex-col gap-1">
-            <p class="text-caption font-semibold text-text-primary">Set {i + 1}</p>
+            <p class="text-caption font-semibold text-text-primary">{session.setNumber(i + 1)}</p>
             <Steppers
-              who={`${exercise.name}, set ${i + 1}`}
+              who={session.setOf(exercise.name, i + 1)}
               kind={kind}
               value={{
                 weight: entry.weight,

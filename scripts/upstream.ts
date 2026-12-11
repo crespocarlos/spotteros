@@ -10,7 +10,7 @@
 import { execFileSync } from 'node:child_process';
 
 export const UPSTREAM_REMOTE = 'upstream';
-export const DEFAULT_TEMPLATE_URL = 'https://github.com/crespocarlos/spotteros.git';
+const DEFAULT_TEMPLATE_URL = 'https://github.com/crespocarlos/spotteros.git';
 
 const HTTPS_GITHUB = /^https:\/\/github\.com\/([\w.-]+)\/([\w.-]+?)(\.git)?$/;
 const SSH_GITHUB = /^git@github\.com:([\w.-]+)\/([\w.-]+?)(\.git)?$/;
