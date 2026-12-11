@@ -41,6 +41,14 @@ test('saving keeps the operator section the page does not edit', () => {
   assert.deepEqual(config.operator, operator);
 });
 
+test('saving the default colours over a saved theme drops the theme: the form replaces it, an empty one is left out', () => {
+  const dirs = scratch();
+  writeFileSync(new URL('spotter.config.json', dirs.instance), JSON.stringify({ brand: { name: 'Old', shortName: 'Old' }, theme: { accent: '#ff5500' } }));
+  save({ ...GOOD, accent: '#6366f1', appBg: '#111318' }, dirs);
+  const config = JSON.parse(readFileSync(new URL('spotter.config.json', dirs.instance), 'utf8'));
+  assert.equal(config.theme, undefined);
+});
+
 test('a saved config that cannot be parsed is not written over: the save is refused until it is fixed or deleted', () => {
   const dirs = scratch();
   const broken = '{ "brand": { "name": "Old" }, "operator": { "hosting": "Cloudflare" ';

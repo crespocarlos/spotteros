@@ -2,6 +2,7 @@ import type { Session } from '@supabase/auth-js'
 import { setClientProvider } from './data'
 import { logger } from './logger'
 import { type AppClient, createClient } from './supabase'
+import { recordsStore } from './utils/recordsStore'
 import { clearUserData } from './utils/userData'
 
 export interface AuthData {
@@ -103,6 +104,8 @@ export const signOut = async ({
     logger.warn('signout', error)
     /* not configured or offline: still clear what is stored */
   }
+  // The earlier bests of a workout are the person's data too, held in memory only.
+  recordsStore.clear()
   if (!clearData) return
   await clearUserData({
     storage: localStorage,

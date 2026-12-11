@@ -1,6 +1,7 @@
 import { loadEquipment } from '../../lib/catalog/load.ts';
 import type { LoggingKind } from '../../lib/logging/kind.ts';
 import { loggingKind } from '../../lib/logging/kind.ts';
+import { MACHINE_SEPARATOR } from '../../lib/schedule/machine.ts';
 import { SCHEDULE_VERSION } from '../../lib/schedule/version.ts';
 import { HOLD_SECONDS } from '../config.ts';
 import { addDays } from '../dates.ts';
@@ -109,7 +110,7 @@ export function formatPrescription(sets: number, repMin: number, repMax: number,
 
 /** One bank entry as a schedule exercise of a slot: the slot's prescription (a hold's in seconds), its indexes and the bank's details. */
 function scheduleExercise(entry: BankEntry, slot: Slot, dayIndex: number, phase: Skeleton['phase'], equipmentLabels: Readonly<Record<string, string>>): ScheduleExercise {
-  const machine = entry.equipment.map((k) => equipmentLabels[k] ?? k).join(' + ');
+  const machine = entry.equipment.map((k) => equipmentLabels[k] ?? k).join(MACHINE_SEPARATOR);
   const logging = loggingKind({ equipment: entry.equipment, id: entry.id });
   // A hold is counted in seconds, so the role's rep range is replaced by the hold range.
   const [low, high] = logging === 'time' ? HOLD_SECONDS[phase === 'intensity' ? 'intensity' : 'default'] : [slot.repMin, slot.repMax];

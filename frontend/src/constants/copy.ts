@@ -1,4 +1,5 @@
 import { brand } from '../brand.ts'
+import type { WeekAdjustment } from '../utils/weekAdjust.ts'
 
 /** Words used on more than one screen, kept in one place so they cannot drift apart. */
 
@@ -64,6 +65,20 @@ export const SCREENING_ADVICE =
 /** The tick a "yes" needs before Continue. */
 export const SCREENING_ACK = 'I understand, and I will check with a doctor first.'
 
+/** The marker on an exercise row whose confirmed sets beat every earlier workout (glossary: personal record). */
+export const PR_MARK = 'PR'
+
+/** Its accessible name, and the lead of the line in the summary after Done. */
+export const NEW_PR = 'New personal record'
+
+/** The set editor's plate line for a barbell exercise. */
+export const PLATES_COPY = {
+  perSide: 'Per side',
+  barOnly: 'Bar only',
+  belowBar: 'Lighter than the bar',
+  closest: 'Closest',
+} as const
+
 /** Beside every note the coach wrote. */
 export const COACH_DISCLAIMER = 'General training guidance, not medical advice.'
 
@@ -89,3 +104,11 @@ export const blockRequestRefused = (code: string, limit: number): string | undef
   code === 'limit_reached'
     ? `You have asked for ${limit === 1 ? 'a new block' : `${limit} new blocks`} in the last 30 days. You can ask again once ${limit === 1 ? 'it is' : 'one of them is'} more than 30 days old.`
     : BLOCK_REQUEST_REFUSED[code]
+
+/** Under the week line on Today and Plan, when this week's sets were adjusted from last week (`utils/weekAdjust.ts`). */
+export const WEEK_ADJUST_LINE: Record<Exclude<WeekAdjustment, 'none'>, string> = {
+  fewer: 'This week: one set fewer on exercises with 3 or more sets. Last week felt hard.',
+  unfinished:
+    'This week: one set fewer on exercises with 3 or more sets. Last week, some exercises were left undone.',
+  more: "This week: one more set on each workout's first exercise. Last week felt easy.",
+}

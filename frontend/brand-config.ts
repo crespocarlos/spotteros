@@ -82,11 +82,69 @@ export function loadBrand(dir: URL): Brand {
  * passes exactly the configs the build accepts.
  */
 export function loadInstance(dir: URL): Instance {
-  const raw = readConfig(dir)
+  return checkInstance(readConfig(dir))
+}
+
+function checkInstance(raw: unknown): Instance {
   const brand = parseBrand(raw)
   const root = raw as Record<string, unknown>
   return { brand, theme: parseTheme(root.theme), operator: parseOperator(root.operator) }
 }
+
+/** The sections of a saved config that a new brand is written beside. */
+export interface SavedSections {
+  theme?: unknown
+  operator?: unknown
+}
+
+/**
+ * The `theme` and `operator` of a saved config's text (`file` names it in the message). Text that is not a JSON
+ * object throws: writing a new config over it would silently drop whatever those sections held.
+ */
+export function savedSections(text: string, file: string): SavedSections {
+  let raw: unknown
+  try {
+    raw = JSON.parse(text)
+  } catch (error) {
+    throw new Error(
+      `${file} is not valid JSON (${(error as Error).message}), so its operator and theme cannot be kept: fix or delete the file, then try again`,
+    )
+  }
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
+    throw new Error(
+      `${file} does not hold a JSON object, so its operator and theme cannot be kept: fix or delete the file, then try again`,
+    )
+  }
+  const { theme, operator } = raw as Record<string, unknown>
+  return {
+    ...(theme !== undefined ? { theme } : {}),
+    ...(operator !== undefined ? { operator } : {}),
+  }
+}
+
+/**
+ * The config to write for a new brand, for `npm run setup` and `npm run customize`: the saved `operator` kept as it
+ * is, and `theme` when given (an empty one is left out), else the saved theme. Checked as `loadInstance` checks a
+ * file, so what is written is what the build accepts; throws the first failure's message.
+ */
+export function buildInstanceConfig(
+  brand: Brand,
+  saved: SavedSections,
+  theme?: Record<string, unknown>,
+): Record<string, unknown> {
+  const nextTheme = theme ?? saved.theme
+  const config: Record<string, unknown> = {
+    $schema: './spotter.config.schema.json',
+    brand: { name: brand.name, shortName: brand.shortName },
+    ...(nextTheme !== undefined && !isEmptyObject(nextTheme) ? { theme: nextTheme } : {}),
+    ...(saved.operator !== undefined ? { operator: saved.operator } : {}),
+  }
+  checkInstance(config)
+  return config
+}
+
+const isEmptyObject = (value: unknown): boolean =>
+  typeof value === 'object' && value !== null && Object.keys(value).length === 0
 
 /** The theme of the same file; an empty theme keeps the template's colours. */
 export function loadTheme(dir: URL): Theme {
