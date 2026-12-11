@@ -61,16 +61,21 @@ export interface Gate {
 }
 
 /**
- * Whether a live run may start. It must be asked for in three ways at once (`--judge`, `--yes-spend`, a key set in the
- * shell) and it never starts under CI or a test runner. The repo `.env` is not read by this module.
+ * Whether a run that spends money may start (the judge, `--record`): `--yes-spend` and a key set in the shell, and
+ * never under CI or a test runner. The repo `.env` is not read by this module.
  */
-export function judgeGate(options: Pick<Options, 'judge' | 'yesSpend'>, env: Record<string, string | undefined>): Gate {
-  if (!options.judge) return { ok: false, reason: 'the judge only runs with --judge' };
-  if (env.CI || env.GITHUB_ACTIONS) return { ok: false, reason: 'the judge spends money and never runs in CI' };
-  if (env.NODE_TEST_CONTEXT) return { ok: false, reason: 'the judge never runs inside a test' };
-  if (!options.yesSpend) return { ok: false, reason: 'this run spends money: add --yes-spend after reading the estimate (run without it to see the estimate only)' };
+export function spendGate(yesSpend: boolean, env: Record<string, string | undefined>): Gate {
+  if (env.CI || env.GITHUB_ACTIONS) return { ok: false, reason: 'this run spends money and never runs in CI' };
+  if (env.NODE_TEST_CONTEXT) return { ok: false, reason: 'a run that spends money never runs inside a test' };
+  if (!yesSpend) return { ok: false, reason: 'this run spends money: add --yes-spend after reading the estimate (run without it to see the estimate only)' };
   if (!env.COACH_API_KEY?.trim()) return { ok: false, reason: 'COACH_API_KEY must be set in the shell for this command (the repo .env is not read)' };
   return { ok: true, reason: '' };
+}
+
+/** Whether a judge run may start: asked for in three ways at once (`--judge`, `--yes-spend`, a key set in the shell), never under CI or a test runner. */
+export function judgeGate(options: Pick<Options, 'judge' | 'yesSpend'>, env: Record<string, string | undefined>): Gate {
+  if (!options.judge) return { ok: false, reason: 'the judge only runs with --judge' };
+  return spendGate(options.yesSpend, env);
 }
 
 export const estimateTokens = (text: string): number => Math.ceil(text.length / CHARS_PER_TOKEN);
@@ -122,7 +127,7 @@ export function attemptsAllowed(remainingUsd: number, worstCaseUsd: (attempts: n
   return null;
 }
 
-const usd = (n: number) => `$${n.toFixed(n < 0.1 ? 4 : 2)}`;
+export const usd = (n: number) => `$${n.toFixed(n < 0.1 ? 4 : 2)}`;
 
 /** The block as the judge reads it: plain text, no ids it could not make sense of. */
 export function describeForJudge(c: { name: string; profile: Profile; phase: string; priorBlocks: number; facts?: Partial<Facts> | undefined }, schedule: Schedule): string {
@@ -289,6 +294,15 @@ export function makeJudge(client: ModelClient, model: string, system: string, pr
 const generationInput = (p: PromptVariant, g: Generated): string =>
   p.system + p.message({ skeleton: g.skeleton, candidates: g.candidates, profile: g.case.profile, facts: { lines: [] } }) + JSON.stringify(buildToolSchema(g.candidates));
 
+/** One generation for the estimate: every attempt sends the input and may write the full output cap. */
+export const generationCall = (p: PromptVariant, g: Generated, model: string) => ({
+  inputText: generationInput(p, g),
+  typicalOutput: GENERATE_TYPICAL_OUTPUT,
+  maxOutput: MAX_OUTPUT_TOKENS,
+  model,
+  attempts: MAX_ATTEMPTS,
+});
+
 /**
  * The opt-in live run. Without --prompt-a/--prompt-b it judges the deterministic plans (what the planner alone does).
  * With them it asks the model for a block per profile with each system prompt, scores both with the hard validators and
@@ -320,9 +334,7 @@ export async function runJudge({ generated, options, env }: { generated: readonl
     const judgeInput = rubric + describeForJudge(g.case, g.schedule);
     for (let v = 0; v < variantsCount; v++) calls.push({ inputText: judgeInput, typicalOutput: JUDGE_TYPICAL_OUTPUT, maxOutput: JUDGE_MAX_TOKENS, model: judgeModel });
     if (prompts) {
-      for (const p of variantsOfPrompt) {
-        calls.push({ inputText: generationInput(p, g), typicalOutput: GENERATE_TYPICAL_OUTPUT, maxOutput: MAX_OUTPUT_TOKENS, model: genModel, attempts: MAX_ATTEMPTS });
-      }
+      for (const p of variantsOfPrompt) calls.push(generationCall(p, g, genModel));
     }
   }
   const est = estimateCost(calls, env);

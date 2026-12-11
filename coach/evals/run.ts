@@ -5,15 +5,18 @@ import type { EvalCase } from './cases.ts';
 import { loadCases } from './cases.ts';
 import type { Generated } from './generate.ts';
 import { generateCase } from './generate.ts';
+import { replayRecordings } from './recordings.ts';
 import { replayRecorded } from './replay.ts';
 import type { EvalRow } from './report.ts';
 import { evaluate, passRates, renderReport } from './report.ts';
 
 const USAGE = `usage: coach:eval [--case <name>] [--out <file>] [--print] [--record-simulated]
        coach:eval --judge --yes-spend [--max-usd <n>] [--model <id>] [--judge-model <id>] [--prompt-a <file> --prompt-b <file>]
+       coach:eval --record --yes-spend [--max-usd <n>] [--case <name>]
 
 Without --judge the run is offline: no key, no database, no model call, and it writes coach/evals/report.md.
---judge sends the generated plans to a model and spends money: it needs COACH_API_KEY set in the shell, --yes-spend, and prints an estimate first (hard cap --max-usd, default 2).`;
+--judge sends the generated plans to a model and spends money: it needs COACH_API_KEY set in the shell, --yes-spend, and prints an estimate first (hard cap --max-usd, default 2).
+--record asks the configured provider and model (COACH_PROVIDER, COACH_MODEL) for a block per profile and saves the answers in coach/evals/recorded/<provider>/<model>/: it spends money, behind the same guard as --judge.`;
 
 export interface Options {
   caseName: string | null;
@@ -21,6 +24,7 @@ export interface Options {
   print: boolean;
   recordSimulated: boolean;
   judge: boolean;
+  record: boolean;
   yesSpend: boolean;
   maxUsd: number;
   model: string | null;
@@ -30,7 +34,20 @@ export interface Options {
 }
 
 export function parseArgs(argv: readonly string[], defaultOut: string): Options {
-  const o: Options = { caseName: null, out: defaultOut, print: false, recordSimulated: false, judge: false, yesSpend: false, maxUsd: 2, model: null, judgeModel: null, promptA: null, promptB: null };
+  const o: Options = {
+    caseName: null,
+    out: defaultOut,
+    print: false,
+    recordSimulated: false,
+    judge: false,
+    record: false,
+    yesSpend: false,
+    maxUsd: 2,
+    model: null,
+    judgeModel: null,
+    promptA: null,
+    promptB: null,
+  };
   const need = (i: number, flag: string): string => {
     const v = argv[i + 1];
     if (v === undefined || v.startsWith('--')) throw new Error(`${flag} needs a value`);
@@ -39,6 +56,7 @@ export function parseArgs(argv: readonly string[], defaultOut: string): Options 
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i] as string;
     if (arg === '--judge') o.judge = true;
+    else if (arg === '--record') o.record = true;
     else if (arg === '--yes-spend') o.yesSpend = true;
     else if (arg === '--print') o.print = true;
     else if (arg === '--record-simulated') o.recordSimulated = true;
@@ -55,8 +73,9 @@ export function parseArgs(argv: readonly string[], defaultOut: string): Options 
     } else throw new Error(`unknown argument: ${arg}`);
   }
   if ((o.promptA === null) !== (o.promptB === null)) throw new Error('--prompt-a and --prompt-b go together');
-  if ((o.yesSpend || o.promptA !== null || o.model !== null || o.judgeModel !== null) && !o.judge)
-    throw new Error('--yes-spend, --prompt-a/--prompt-b, --model and --judge-model only make sense with --judge');
+  if (o.judge && o.record) throw new Error('--judge and --record are separate runs');
+  if (o.yesSpend && !o.judge && !o.record) throw new Error('--yes-spend only makes sense with --judge or --record');
+  if ((o.promptA !== null || o.model !== null || o.judgeModel !== null) && !o.judge) throw new Error('--prompt-a/--prompt-b, --model and --judge-model only make sense with --judge');
   return o;
 }
 
@@ -95,6 +114,12 @@ async function main(): Promise<void> {
   const generated = cases.map((c) => generateCase(c));
   const rows = generated.map(evaluate);
 
+  if (opts.record) {
+    const { runRecord } = await import('./record.ts');
+    await runRecord({ generated, options: opts, env: process.env });
+    return;
+  }
+
   if (opts.recordSimulated && !opts.judge) {
     mkdirSync(RECORDED, { recursive: true });
     for (const g of generated) {
@@ -111,7 +136,8 @@ async function main(): Promise<void> {
   }
 
   const { rows: mRows, notes } = await modelRows(generated);
-  const report = renderReport({ rows, modelRows: mRows, modelNotes: notes });
+  const recorded = await replayRecordings(generated);
+  const report = renderReport({ rows, modelRows: mRows, modelNotes: notes, recorded });
   const { independent, shared } = passRates(rows);
   if (!opts.caseName) {
     writeFileSync(opts.out, report);
