@@ -18,7 +18,7 @@ Other headers:
 - `Referrer-Policy: strict-origin-when-cross-origin`. The video embed needs a referrer; no path or query leaves the site.
 - `Permissions-Policy` allows `screen-wake-lock=(self)` (the workout keeps the screen on). Autoplay and fullscreen are not restricted: the video embed uses them.
 - `Strict-Transport-Security` has **no `includeSubDomains`** and no `preload`: a `netlify.app` site's parent domain is not yours, and both are one-way doors. Add `includeSubDomains` only if you own the parent domain and every subdomain serves HTTPS.
-- `/`, `/index.html`, `/sw.js`, `/registerSW.js` and `/manifest.webmanifest` are `no-cache` (they decide which version runs). `/assets/*` is immutable (content-hashed names).
+- `/`, `/index.html`, `/sw.js` and `/manifest.webmanifest` are `no-cache` (they decide which version runs). `/assets/*` is immutable (content-hashed names).
 
 ## Edit the policy
 

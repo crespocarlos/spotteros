@@ -113,14 +113,31 @@ test('measure reports a built script that is neither precached nor lazy, and vio
   }
 });
 
-test('a workout chunk counts only when a built file of that name is precached', () => {
-  const cases: { name: string; scripts: string[]; precached: string[]; missing: string[] }[] = [
-    { name: 'built and precached', scripts: ['assets/SetEditorSheet-a1.js'], precached: ['assets/SetEditorSheet-a1.js'], missing: [] },
-    { name: 'built but left to the runtime cache', scripts: ['assets/SetEditorSheet-a1.js'], precached: [], missing: ['SetEditorSheet'] },
-    { name: 'not built (renamed or merged away)', scripts: [], precached: [], missing: ['SetEditorSheet'] },
-    { name: 'only a longer name is precached', scripts: ['assets/SetEditorSheetX-a1.js'], precached: ['assets/SetEditorSheetX-a1.js'], missing: ['SetEditorSheet'] },
+test('a workout chunk counts only when it and everything it statically imports are precached', () => {
+  const SHEET = 'assets/SetEditorSheet-a1.js';
+  const cases: { name: string; files: Record<string, string>; precached: string[]; missing: string[] }[] = [
+    { name: 'built and precached', files: { [SHEET]: 'import{a}from"./index-A.js";' }, precached: [SHEET, 'assets/index-A.js'], missing: [] },
+    { name: 'built but left to the runtime cache', files: { [SHEET]: '' }, precached: [], missing: ['SetEditorSheet'] },
+    { name: 'not built (renamed or merged away)', files: {}, precached: [], missing: ['SetEditorSheet'] },
+    { name: 'only a longer name is precached', files: { 'assets/SetEditorSheetX-a1.js': '' }, precached: ['assets/SetEditorSheetX-a1.js'], missing: ['SetEditorSheet'] },
+    {
+      name: 'imports a chunk left to the runtime cache',
+      files: { [SHEET]: 'import{c}from"./Chip-q.js";import"./index-A.js";', 'assets/Chip-q.js': '' },
+      precached: [SHEET, 'assets/index-A.js'],
+      missing: ['SetEditorSheet (imports assets/Chip-q.js)'],
+    },
+    {
+      name: 'reaches one through a precached import',
+      files: { [SHEET]: 'import"./index-A.js";', 'assets/index-A.js': 'import"./shared-z.js";const x=()=>import("./StatsBody-s.js");' },
+      precached: [SHEET, 'assets/index-A.js'],
+      missing: ['SetEditorSheet (imports assets/shared-z.js)'],
+    },
+    { name: 'a dynamic import is lazy, not a gap', files: { [SHEET]: 'const g=()=>import("./GuidanceSheet-g.js");' }, precached: [SHEET], missing: [] },
   ];
-  for (const c of cases) assert.deepEqual(offlineNotPrecached(c.scripts, c.precached, ['SetEditorSheet']), c.missing, c.name);
+  for (const c of cases) {
+    const read = (rel: string): string => c.files[rel] ?? '';
+    assert.deepEqual(offlineNotPrecached(Object.keys(c.files), c.precached, read, ['SetEditorSheet']), c.missing, c.name);
+  }
 });
 
 test('measure fails the build when a workout chunk falls out of the precache', () => {
@@ -134,7 +151,7 @@ test('measure fails the build when a workout chunk falls out of the precache', (
     writeFileSync(join(dist, 'sw.js'), SW);
     const m = measure(dist, ['Crash']);
     assert.deepEqual(m.offlineNotPrecached, ['Crash']);
-    assert.match(violations(m).join('\n'), /offline-chunks\.json not precached.*Crash/);
+    assert.match(violations(m).join('\n'), /offline-chunks\.json not loadable from the precache.*Crash/);
   } finally {
     rmSync(dist, { recursive: true, force: true });
   }

@@ -146,11 +146,14 @@ export const useActiveWorkout = ({
   }
   useEffect(() => () => unsubscribeRef.current?.(), [])
 
-  // Signed out, no workout can be on screen: a waiting new version may take over (updateGate.ts).
-  // Signed in, the restore below says whether one is running.
+  // Whether a workout is running, for the update gate (updateGate.ts). The restore below reports it the
+  // first time; this keeps it true when the plan comes back (after a form, or a sign-out and sign-in with
+  // the workout still on screen). Off the plan App.tsx reports instead. Declared before the restore, so on
+  // the first showing the restore's own report is the last one.
   useEffect(() => {
-    if (authState === 'login') updateGate.setWorkout('idle')
-  }, [authState])
+    if (!planVisible || restoredKeyRef.current === null) return
+    updateGate.setWorkout(activeDay !== null ? 'active' : 'idle')
+  }, [planVisible, activeDay])
 
   // Back on the workout screen with a workout still running and no entry (Back fell through while
   // another screen was showing): the workout owns one entry again, never two.

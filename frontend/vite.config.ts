@@ -154,8 +154,8 @@ export default defineConfig({
     VitePWA({
       // A new deploy's worker installs and waits instead of taking over at once: src/main.tsx registers it
       // (`virtual:pwa-register`, so no registerSW.js is injected) and src/updateGate.ts lets it take over, with a
-      // reload, only when no workout is running and the page is off screen. Until then the running page keeps
-      // its own version's precache, so a workout never loses its files to a deploy.
+      // reload, only when no workout is running, no sheet or form is open and the page is off screen. Until then
+      // the running page keeps its own version's precache (docs/toolchain.md, "Updates").
       registerType: 'prompt',
       injectRegister: false,
       // Precached besides the code: the favicon only. The home-screen icons (the 192 px icon, the 180 px

@@ -830,7 +830,9 @@ describe('what Done sends and says', () => {
 })
 
 describe('what the update gate is told (no new version takes over mid-workout)', () => {
-  const reported = (): WorkoutState[] => setWorkout.mock.calls.map(([s]) => s)
+  // What the gate heard, a repeat of the same state counted once.
+  const reported = (): WorkoutState[] =>
+    setWorkout.mock.calls.map(([s]) => s).filter((s, i, all) => i === 0 || all[i - 1] !== s)
   let setWorkout: MockInstance<(state: WorkoutState) => void>
   beforeEach(() => {
     setWorkout = vi.spyOn(updateGate, 'setWorkout').mockImplementation(() => {})
@@ -866,13 +868,33 @@ describe('what the update gate is told (no new version takes over mid-workout)',
       act: ['start', 'reset'],
       expected: ['idle', 'active', 'idle'],
     },
+    {
+      // Signed out the plan leaves the screen and App.tsx reports `unknown`; signed in again, the
+      // workout is still on screen.
+      name: 'Start, sign out, sign in again: active again',
+      stored: false,
+      planVisible: true,
+      act: ['start', 'leave plan', 'back to plan'],
+      expected: ['idle', 'active', 'unknown', 'active'],
+    },
+    {
+      name: 'idle, a form, back to the plan: idle again',
+      stored: false,
+      planVisible: true,
+      act: ['leave plan', 'back to plan'],
+      expected: ['idle', 'unknown', 'idle'],
+    },
   ])('$name', async ({ stored, planVisible, act, expected }) => {
     if (stored) {
       localStorage.setItem(`${KEY}::active`, JSON.stringify({ day: 1, startedAt: Date.now() }))
     }
-    render(<Harness planVisible={planVisible} />)
-    for (const label of act) {
-      fireEvent.click(screen.getByText(label))
+    const { rerender } = render(<Harness planVisible={planVisible} />)
+    for (const step of act) {
+      if (step === 'leave plan' || step === 'back to plan') {
+        rerender(<Harness planVisible={step === 'back to plan'} />)
+        // What App.tsx tells the gate off the plan.
+        if (step === 'leave plan') updateGate.setWorkout('unknown')
+      } else fireEvent.click(screen.getByText(step))
       await flush()
     }
     expect(reported()).toEqual(expected)
