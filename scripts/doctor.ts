@@ -8,7 +8,9 @@
  *
  * It runs the build's own checks on the instance config (`loadInstance`: brand, theme contrast, operator facts).
  * With the GitHub CLI signed in and a GitHub `origin`, it also reads the repository's settings and the NAMES of its
- * Actions secrets and variables (`gh api`, GET only) and compares them with what each workflow needs.
+ * Actions secrets and variables (`gh api`, GET only) and compares them with what each workflow needs. The template's
+ * upgrade notes (scripts/upgrade-notes.json) name each renamed variable: one still set under its old name, here or on
+ * GitHub, and missing under its new one is a warning that names both and the release that renamed it.
  *
  * Like the other command-line tools it reads the repository's `.env.local`, or `.env.production` with `--prod`
  * (`SPOTTER_NO_DOTENV=1` skips both), and stops when a plain `.env` is still there.
@@ -20,6 +22,7 @@ import { loadInstance } from '../frontend/brand-config.ts';
 import { DEFAULT_OPERATOR, type Operator } from '../frontend/src/operatorFacts.ts';
 import { loadLocalEnv } from '../lib/env/load-env.ts';
 import { type IconSource, iconSource } from './icons.ts';
+import { loadUpgradeNotes, NOTES_FILE, type UpgradeNote, type Where } from './upgrade-notes.ts';
 import { githubRepo, UPSTREAM_REMOTE } from './upstream.ts';
 
 export type Level = 'ok' | 'info' | 'warn' | 'fail';
@@ -52,6 +55,8 @@ export interface DoctorInput {
   remotes: string[] | null;
   /** The repository on GitHub, or why it was not read. */
   github: GitHubFacts | { skipped: string };
+  /** The template's upgrade notes (scripts/upgrade-notes.json), or why they could not be read. */
+  notes: UpgradeNote[] | { error: string };
 }
 
 export type GhResult = { ok: true; json: unknown } | { ok: false; status?: number; message: string };
@@ -110,6 +115,19 @@ export const WORKFLOW_NEEDS: Record<string, WorkflowNeeds> = {
 
 /** The site's build variables: no Netlify CLI is a dependency, so they are listed for a check by hand. */
 const NETLIFY_ENV = ['DATABASE_URL_DIRECT', 'VITE_SUPABASE_URL', 'VITE_SUPABASE_ANON_KEY', 'VITE_GOOGLE_CLIENT_ID', 'VITE_SUPPORT_EMAIL', 'VITE_OTP_LENGTH'];
+/** The coach variables doctor checks locally besides BUILD_ENV and OPERATOR_ENV. */
+const COACH_ENV = ['COACH_API_KEY', 'COACH_PROVIDER', 'COACH_BASE_URL', 'COACH_MODEL', 'COACH_BLOCK_WEEKS'];
+
+/**
+ * Every name doctor checks, by place. A name the upgrade notes call newly required, or the new name of a rename, must be
+ * one of these (update-path.test.ts), so a note never asks for something no check looks at.
+ */
+export const DOCTOR_NAMES: Record<Where, ReadonlySet<string>> = {
+  env: new Set([...BUILD_ENV, ...OPERATOR_ENV].map(([name]) => name).concat(COACH_ENV)),
+  'github-secret': new Set(Object.values(WORKFLOW_NEEDS).flatMap((needs) => [...needs.secrets, ...needs.optionalSecrets])),
+  'github-variable': new Set(Object.values(WORKFLOW_NEEDS).flatMap((needs) => needs.optionalVariables)),
+  netlify: new Set(NETLIFY_ENV),
+};
 const PER_PAGE = 100;
 const GH_TIMEOUT_MS = 15_000;
 /** A remote address with any `user:token@` removed, so a skip reason never prints a credential. */
@@ -203,6 +221,65 @@ function diagnoseGitHub(github: DoctorInput['github'], backupsEnabled: boolean):
     });
   }
   return checks;
+}
+
+/**
+ * The names a place holds, as far as doctor could read them, or null when it could not: the env as given, GitHub's
+ * repository secrets plus those of the environments it could read, GitHub's variables. Netlify is never read.
+ */
+function namesAt(where: Where, input: DoctorInput): ((name: string) => boolean) | null {
+  if (where === 'env') return (name) => (input.env[name] ?? '').trim() !== '';
+  if (where === 'netlify' || 'skipped' in input.github) return null;
+  const { secrets, variables, environments } = input.github;
+  if (where === 'github-variable') return 'names' in variables ? (name) => variables.names.includes(name) : null;
+  if (!('names' in secrets)) return null;
+  const all = [secrets, ...Object.values(environments)].flatMap((list) => ('names' in list ? list.names : []));
+  return (name) => all.includes(name);
+}
+
+const PLACE: Record<Exclude<Where, 'netlify'>, { check: string; noun: string; fix: (from: string, to: string) => string }> = {
+  env: { check: 'renamed', noun: 'variable', fix: (from, to) => `rename ${from} to ${to} in your env file (.env.local, .env.production) and your shell profile` },
+  'github-secret': { check: 'github secret', noun: 'secret', fix: (from, to) => `GitHub cannot rename a secret: add ${to} where ${from} is, with the same value, then delete ${from}` },
+  'github-variable': { check: 'github variable', noun: 'variable', fix: (from, to) => `add the repository variable ${to} with the value of ${from}, then delete ${from}` },
+};
+
+/**
+ * The upgrade notes against what is set: a renamed name still set under its old name and missing under the new one is
+ * a warning (a failure with --strict); a removed name still set is advice. Newly required names need nothing here:
+ * every one is a name doctor's other checks already ask for (DOCTOR_NAMES). Never prints a value.
+ */
+function diagnoseNotes(input: DoctorInput): Check[] {
+  if ('error' in input.notes) return [{ level: 'warn', name: 'upgrade notes', detail: `${input.notes.error}: renamed variables not checked (read the CHANGELOG)` }];
+  const checks: Check[] = [];
+  for (const note of input.notes) {
+    for (const { from, to, where } of note.renamed) {
+      for (const place of where) {
+        const has = namesAt(place, input);
+        if (place === 'netlify' || has === null || !has(from) || has(to)) continue;
+        const { check, noun, fix } = PLACE[place];
+        checks.push({
+          level: 'warn',
+          name: `${check} ${to}`,
+          detail: `missing; you still have the ${noun} ${from} (renamed to ${to} in ${note.version}, ${from} is no longer read): ${fix(from, to)}`,
+        });
+      }
+    }
+    for (const { name, where } of note.removed) {
+      for (const place of where) {
+        const has = namesAt(place, input);
+        if (place === 'netlify' || has === null || !has(name)) continue;
+        checks.push({ level: 'info', name: `${PLACE[place].check} ${name}`, detail: `still set, but no longer read since ${note.version}: you can delete it` });
+      }
+    }
+  }
+  return checks;
+}
+
+/** The Netlify advice: the variables to check by hand, and any name the upgrade notes renamed there. */
+function netlifyAdvice(notes: DoctorInput['notes']): Check {
+  const renamed = 'error' in notes ? [] : notes.flatMap((note) => note.renamed.filter((r) => r.where.includes('netlify')).map((r) => `${r.from} is now ${r.to} (${note.version})`));
+  const also = renamed.length > 0 ? `; and that no old name is left: ${renamed.join(', ')}` : '';
+  return { level: 'info', name: 'netlify', detail: `not checked (no Netlify CLI): in Site configuration, Environment variables, check ${NETLIFY_ENV.join(', ')}${also}` };
 }
 
 /** The checks for one checkout. Pure, so a test can run it. */
@@ -300,7 +377,8 @@ export function diagnose(input: DoctorInput): Check[] {
   // Without a loaded config the backup is checked: the template's default promises one.
   const backupsEnabled = 'error' in input.instance || input.instance.operator.backups.enabled;
   checks.push(...diagnoseGitHub(input.github, backupsEnabled));
-  checks.push({ level: 'info', name: 'netlify', detail: `not checked (no Netlify CLI): in Site configuration, Environment variables, check ${NETLIFY_ENV.join(', ')}` });
+  checks.push(...diagnoseNotes(input));
+  checks.push(netlifyAdvice(input.notes));
   return checks;
 }
 
@@ -353,6 +431,15 @@ export function gatherInstance(dir: URL): DoctorInput['instance'] {
   }
 }
 
+function gatherNotes(): DoctorInput['notes'] {
+  try {
+    return loadUpgradeNotes();
+  } catch (error) {
+    const message = (error as Error).message;
+    return { error: message.startsWith(NOTES_FILE) ? message : `${NOTES_FILE}: ${message}` };
+  }
+}
+
 function gatherRemotes(): string[] | null {
   try {
     return execFileSync('git', ['remote'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })
@@ -386,6 +473,9 @@ const ghApi: GhApi = (path) => {
   }
 };
 
+/** Whether doctor exits 1: on a failure, or with `--strict` on a warning too. */
+export const fails = (checks: Check[], strict: boolean): boolean => checks.some((c) => c.level === 'fail' || (strict && c.level === 'warn'));
+
 function main(): void {
   loadLocalEnv();
   const strict = process.argv.includes('--strict');
@@ -395,13 +485,14 @@ function main(): void {
     instance: gatherInstance(new URL('../instance/', import.meta.url)),
     remotes: gatherRemotes(),
     github: readGitHub(gatherOrigin(), ghApi),
+    notes: gatherNotes(),
   });
   const mark: Record<Level, string> = { ok: 'ok  ', info: 'info', warn: 'warn', fail: 'FAIL' };
   for (const check of checks) console.log(`${mark[check.level]}  ${check.name}: ${check.detail}`);
   const failed = checks.filter((c) => c.level === 'fail').length;
   const warned = checks.filter((c) => c.level === 'warn').length;
   console.log(`${failed} failure${failed === 1 ? '' : 's'}, ${warned} warning${warned === 1 ? '' : 's'}`);
-  if (failed > 0 || (strict && warned > 0)) process.exit(1);
+  if (fails(checks, strict)) process.exit(1);
 }
 
 if (import.meta.main) main();

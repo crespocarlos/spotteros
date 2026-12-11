@@ -6,7 +6,8 @@ import test from 'node:test';
 import { pathToFileURL } from 'node:url';
 import { loadInstance } from '../frontend/brand-config.ts';
 import { DEFAULT_OPERATOR } from '../frontend/src/operatorFacts.ts';
-import { type Check, type DoctorInput, diagnose, type GhApi, type GhResult, gatherInstance, readGitHub } from './doctor.ts';
+import { type Check, type DoctorInput, diagnose, fails, type GhApi, type GhResult, gatherInstance, readGitHub } from './doctor.ts';
+import { loadUpgradeNotes, type UpgradeNote } from './upgrade-notes.ts';
 
 const base: DoctorInput = {
   nodeVersion: '22.18.0',
@@ -14,6 +15,7 @@ const base: DoctorInput = {
   instance: { brand: 'Spotter', operator: DEFAULT_OPERATOR, source: 'own file', icons: 'logo' },
   remotes: ['origin', 'upstream'],
   github: { skipped: 'not under test' },
+  notes: [],
 };
 const ORIGIN = 'https://github.com/someone/their-fit.git';
 const list = (key: string, names: string[], total = names.length): GhResult => ({ ok: true, json: { total_count: total, [key]: names.map((name) => ({ name, value: 'value-never-printed' })) } });
@@ -101,6 +103,70 @@ test('without gh, or signed out, doctor warns that GitHub was not checked and go
   assert.equal(github[0]?.level, 'warn');
   assert.match(github[0]?.detail ?? '', /^GitHub not checked: gh \(the GitHub CLI\) is not installed\. Sign in with `gh auth login`.*"origin"/);
   assert.ok(byName(checks, 'netlify'), 'the checks after it still run');
+});
+
+test('a variable renamed by the upgrade notes and still set under its old name only is a warning (a failure with --strict), here and on GitHub', () => {
+  // The template's real notes: ANTHROPIC_API_KEY became COACH_API_KEY in v0.2.0, in the env and as a GitHub secret.
+  const notes = loadUpgradeNotes();
+  const gh = (secrets: string[], production: string[] = []) =>
+    readGitHub(
+      ORIGIN,
+      fakeGh({
+        'repos/someone/their-fit': { ok: true, json: { private: true, has_issues: true } },
+        'repos/someone/their-fit/actions/secrets': list('secrets', secrets),
+        'repos/someone/their-fit/actions/variables': list('variables', ['ENABLE_SCHEDULED']),
+        'repos/someone/their-fit/environments/production/secrets': list('secrets', production),
+      }),
+    );
+  const renameChecks = (input: Partial<DoctorInput>) => diagnose({ ...base, notes, ...input }).filter((c) => /^(renamed|github secret|github variable) /.test(c.name));
+  // [case, input, the rename checks: name and level]
+  const rows: [string, Partial<DoctorInput>, [string, string][]][] = [
+    ['old name only, locally', { env: { ANTHROPIC_API_KEY: 'sk-old-value' } }, [['renamed COACH_API_KEY', 'warn']]],
+    ['old secret only, on GitHub', { github: gh(['ANTHROPIC_API_KEY', 'DATABASE_URL']) }, [['github secret COACH_API_KEY', 'warn']]],
+    ['old secret only, in a GitHub environment', { github: gh(['DATABASE_URL'], ['ANTHROPIC_API_KEY']) }, [['github secret COACH_API_KEY', 'warn']]],
+    ['both names, locally and on GitHub', { env: { ANTHROPIC_API_KEY: 'a', COACH_API_KEY: 'b' }, github: gh(['ANTHROPIC_API_KEY', 'COACH_API_KEY']) }, []],
+    ['the new name only', { env: { COACH_API_KEY: 'b' }, github: gh(['COACH_API_KEY']) }, []],
+    ['neither name: the missing key is the plain checks', { env: {}, github: gh(['DATABASE_URL']) }, []],
+    ['an empty old name is not set', { env: { ANTHROPIC_API_KEY: ' ' } }, []],
+  ];
+  for (const [name, input, expected] of rows) {
+    assert.deepEqual(
+      renameChecks(input).map((c) => [c.name, c.level]),
+      expected,
+      name,
+    );
+  }
+
+  const local = renameChecks({ env: { ANTHROPIC_API_KEY: 'sk-old-value' } })[0];
+  assert.match(local?.detail ?? '', /^missing; you still have the variable ANTHROPIC_API_KEY \(renamed to COACH_API_KEY in v0\.2\.0.*\): rename ANTHROPIC_API_KEY to COACH_API_KEY in your env file/);
+  const remote = renameChecks({ github: gh(['ANTHROPIC_API_KEY']) })[0];
+  assert.match(
+    remote?.detail ?? '',
+    /you still have the secret ANTHROPIC_API_KEY \(renamed to COACH_API_KEY in v0\.2\.0.*GitHub cannot rename a secret: add COACH_API_KEY .*then delete ANTHROPIC_API_KEY/,
+  );
+  assert.doesNotMatch(JSON.stringify(diagnose({ ...base, notes, env: { ANTHROPIC_API_KEY: 'sk-old-value' } })), /sk-old-value|value-never-printed/);
+
+  // A warning: advice without --strict, a failure with it.
+  const only = [local].filter((c): c is Check => c !== undefined);
+  assert.equal(fails(only, false), false);
+  assert.equal(fails(only, true), true);
+
+  // GitHub unread: no rename is claimed there, only the one "not checked" warning.
+  assert.deepEqual(renameChecks({ github: { skipped: 'gh is not installed' } }), []);
+});
+
+test('doctor reads the upgrade notes for removed names and Netlify renames, and warns once when the notes cannot be read', () => {
+  const notes: UpgradeNote[] = [{ version: 'v2.0.0', renamed: [{ from: 'OLD_SITE', to: 'VITE_SUPPORT_EMAIL', where: ['netlify'] }], required: [], removed: [{ name: 'GONE_VAR', where: ['env'] }] }];
+  const checks = diagnose({ ...base, notes, env: { GONE_VAR: 'x' } });
+  assert.equal(byName(checks, 'renamed GONE_VAR')?.level, 'info');
+  assert.match(byName(checks, 'renamed GONE_VAR')?.detail ?? '', /no longer read since v2\.0\.0: you can delete it/);
+  // Netlify is never read: the rename joins the line of what to check there by hand.
+  assert.match(byName(checks, 'netlify')?.detail ?? '', /check .*VITE_OTP_LENGTH; and that no old name is left: OLD_SITE is now VITE_SUPPORT_EMAIL \(v2\.0\.0\)$/);
+  assert.doesNotMatch(byName(diagnose(base), 'netlify')?.detail ?? '', /old name/);
+
+  const broken = diagnose({ ...base, notes: { error: 'scripts/upgrade-notes.json: not valid JSON' } });
+  assert.equal(byName(broken, 'upgrade notes')?.level, 'warn');
+  assert.match(byName(broken, 'upgrade notes')?.detail ?? '', /renamed variables not checked/);
 });
 
 test('doctor finds the repository behind each form of a GitHub origin, and names an unknown one without its credentials', () => {

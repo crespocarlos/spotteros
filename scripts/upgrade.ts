@@ -10,7 +10,9 @@
  *
  * The target is the newest `vX.Y.Z` tag on the template's `main`, else `main` itself when the template has no tag.
  * It prints the CHANGELOG.md sections between the version you are on and the target, and `--apply` stops before
- * merging when one of them has a "Required action" line, until you pass `--ack-required`. After a merge it records
+ * merging when one of them has a "Required action" line, until you pass `--ack-required`. It also lists the variables
+ * those releases renamed, newly require or no longer read, from the target's `scripts/upgrade-notes.json`: advice
+ * only, never a second stop. After a merge it records
  * the merged version in `instance/template-version` (VERSION_FILE), which the template ignores and you track, so it
  * never conflicts. It refuses a tag older than that version, an unknown tag, a dirty working tree and a missing
  * `upstream` remote (`npm run upstream:link`).
@@ -26,6 +28,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { BASELINE, REPLACED_BY_BASELINE } from '../db/baseline.ts';
 import { nameProblems, SQL_FILE } from '../db/migration-files.ts';
+import { describeNote, NOTES_FILE, parseUpgradeNotesText, type UpgradeNote } from './upgrade-notes.ts';
 import { UPSTREAM_REMOTE } from './upstream.ts';
 
 /** The template version this deployment last merged: one line, a tag (`v1.2.0`) or `git describe` of a merged commit (`v1.2.0-4-gabc1234`). */
@@ -52,6 +55,8 @@ export interface UpgradeState {
   from: string | null;
   /** The CHANGELOG.md sections of the target that are newer than `from`; null when the target has no CHANGELOG.md. */
   sections: ChangelogSection[] | null;
+  /** The target's upgrade notes (NOTES_FILE) newer than `from`, or why they could not be read; none when the target has no such file. */
+  notes: UpgradeNote[] | { error: string };
   /** The "Required action" lines of the CHANGELOG.md at the merge base: an "Unreleased" one already there was merged before and does not stop the merge again. */
   seenRequired: string[];
   /** False when this branch and the target have no common ancestor. */
@@ -191,7 +196,7 @@ export interface ChangelogSection {
 }
 
 /** The `## ` sections of CHANGELOG.md that are a release (`## vX.Y.Z ...`) or `## Unreleased`; others are skipped. */
-function changelogSections(text: string): ChangelogSection[] {
+export function changelogSections(text: string): ChangelogSection[] {
   const sections: ChangelogSection[] = [];
   for (const chunk of text.split(/^## /m).slice(1)) {
     const newline = chunk.indexOf('\n');
@@ -206,14 +211,28 @@ function changelogSections(text: string): ChangelogSection[] {
   return sections;
 }
 
-/** The sections after `from` up to `to`; `to` null means the template's `main`, which adds "Unreleased". `from` null keeps every earlier release. */
-function sectionsBetween(sections: ChangelogSection[], from: string | null, to: string | null): ChangelogSection[] {
+/** True for a release after `from` up to `to`; `to` null means the template's `main`, which adds "Unreleased" (a null version). `from` null keeps every earlier release. */
+function inRange(from: string | null, to: string | null): (version: Version | null) => boolean {
   const after = from === null ? null : parseVersion(from);
   const upTo = to === null ? null : parseVersion(to);
-  return sections.filter(({ version }) => {
+  return (version) => {
     if (version === null) return upTo === null;
     return (after === null || compare(version, after) > 0) && (upTo === null || compare(version, upTo) <= 0);
-  });
+  };
+}
+
+/** The sections after `from` up to `to` (`inRange`). */
+const sectionsBetween = (sections: ChangelogSection[], from: string | null, to: string | null): ChangelogSection[] => sections.filter(({ version }) => inRange(from, to)(version));
+
+/** The upgrade notes after `from` up to `to` (`inRange`), from the text of the target's notes file; none when it has no such file. */
+function notesBetween(text: string | null, from: string | null, to: string | null): UpgradeState['notes'] {
+  if (text === null) return [];
+  try {
+    const wanted = inRange(from, to);
+    return parseUpgradeNotesText(text).filter((note) => wanted(note.version === 'Unreleased' ? null : parseVersion(note.version)));
+  } catch (error) {
+    return { error: (error as Error).message };
+  }
 }
 
 /**
@@ -369,6 +388,13 @@ export function planUpgrade(state: UpgradeState): UpgradePlan {
     lines.push('');
     required.push(...requiredActions(state.sections, state.seenRequired));
   }
+  // Advice beside the changelog, never a second gate: the "Required action" lines stay the only stop.
+  if ('error' in state.notes) {
+    lines.push(`warning: the template's ${NOTES_FILE} at ${state.target} could not be read (${state.notes.error}): read the changelog for renamed variables`);
+  } else if (state.notes.length > 0) {
+    lines.push(`variables, ${state.from ?? 'every release'} to ${state.target} (after the merge, npm run doctor warns about a renamed name still set under its old one):`);
+    for (const note of state.notes) for (const line of describeNote(note)) lines.push(` - ${note.version}: ${line}`);
+  }
   if (state.newMigrations.length > 0) {
     lines.push(
       `${state.newMigrations.length} new migration${state.newMigrations.length === 1 ? '' : 's'} (applied by your next production build, before the frontend deploys): ${state.newMigrations.join(', ')}`,
@@ -483,6 +509,7 @@ function gather(to: string | null, bridge: boolean): { state: UpgradeState; rele
     targetError: null,
     from: null,
     sections: [],
+    notes: [],
     seenRequired: [],
     related: true,
     behind: 0,
@@ -528,7 +555,9 @@ function gather(to: string | null, bridge: boolean): { state: UpgradeState; rele
   if (state.targetError) return { state, releaseTags };
   const target = refOf(state.target);
   const changelog = gitOrNull(['show', `${target}:CHANGELOG.md`]);
-  state.sections = changelog === null ? null : sectionsBetween(changelogSections(changelog), state.from, state.target === MAIN ? null : state.target);
+  const upTo = state.target === MAIN ? null : state.target;
+  state.sections = changelog === null ? null : sectionsBetween(changelogSections(changelog), state.from, upTo);
+  state.notes = notesBetween(gitOrNull(['show', `${target}:${NOTES_FILE}`]), state.from, upTo);
   // Taking a template that ships the baseline (by merge or by bridge) deletes the files it replaced: this branch must have them all first.
   const mine = migrationsAt('HEAD');
   if (migrationsAt(target).has(BASELINE) && !mine.has(BASELINE)) {
