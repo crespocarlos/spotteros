@@ -191,7 +191,7 @@ export function renderSummary(summary: Summary | null, ctx: AlertContext = {}): 
     if (enriched.length > 0 || enrichSkipped.length > 0) {
       out.push(`### Live schedules enriched${summary.dryRun ? ' (dry run: nothing written)' : ''}`, '');
       for (const e of enriched) {
-        const missing = e.unresolved.length;
+        const missing = e.unresolved;
         out.push(
           `- ${cleanPerson(e.person)}: ${clean(e.title, 40)}${e.insertedBlock ? ', a legacy block row added' : ''}${missing > 0 ? `; ${missing} name${missing === 1 ? '' : 's'} without an id` : ''}`,
         );

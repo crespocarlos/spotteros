@@ -4,11 +4,13 @@ import assert from 'node:assert/strict';
 import { after, test } from 'node:test';
 import type { ScratchDb } from '../../db/testing/scratch.ts';
 import { DEFAULT_MAX_USERS_PER_RUN, maxUsersPerRun, PROMPT_VERSION } from '../config.ts';
-import type { ModelClient } from '../model/llm.ts';
+import type { MessagesApi, ModelClient } from '../model/llm.ts';
+import { anthropicClient } from '../model/llm.ts';
 import { makeDb } from '../test-db.ts';
 import { firstChoice, LEGACY_PROFILE, legacySchedule, personIdOf, personOf, seedPerson } from '../test-seed.ts';
 import type { Db } from '../types.ts';
 import { NoValidPlanError } from '../types.ts';
+import { buildAlert, renderSummary } from './alerts.ts';
 import type { BatchOptions } from './batch.ts';
 import { RunLimitError, runBatch } from './batch.ts';
 import { buildForUser } from './run.ts';
@@ -389,6 +391,35 @@ test('a fallback is reported at warn level with its cause and reason, and the mo
     logs.some((m) => /^model run: 3 attempts, last stop reason none, 0 output tokens, 0 input tokens$/.test(m)),
     logs.join('\n'),
   );
+});
+
+test('the JSON summary, the job summary, the alert and the log of a run with a failing person and a provider error carry the id prefix and the reason code, never an email, a profile note or the provider body', async () => {
+  const db = await world();
+  await db.query("UPDATE preferences SET remarks = 'GOAL_SENTINEL deadlift 200 kg', injury_note = 'NOTE_SENTINEL bad knee' WHERE user_id IN ($1, $2, $3)", [id(1), id(2), id(3)]);
+  // The SDK's APIError: the message embeds the body, `error` is the parsed body.
+  const body = { type: 'error', error: { type: 'api_error', message: 'BODY_SENTINEL internal details' } };
+  const sdk: MessagesApi = {
+    messages: {
+      async create() {
+        throw Object.assign(new Error(`500 ${JSON.stringify(body)}`), { status: 500, error: body });
+      },
+    },
+  };
+  // A real 22P02 from the database, whose message quotes the input.
+  const build: BatchOptions['build'] = async (d, o) => {
+    if (o.personId === personIdOf('expired')) await d.query('SELECT $1::uuid', ['expired@example.com']);
+    return buildForUser(d, o);
+  };
+  const logs: string[] = [];
+  const summary = await runBatch(db, { ...base, fallbackOnly: false, client: anthropicClient({ sdk, effort: null }), build, log: (m) => logs.push(m), warn: (m) => logs.push(m) });
+  assert.deepEqual(summary.failed, [{ person: personOf('expired'), reason: 'database error 22P02 (data exception)' }]);
+  assert.match(summary.skipped[0]?.reason ?? '', /HTTP 500: model API returned 500 \(api_error\)/);
+  assert.match(String(summary.saved[0]?.fallbackReason), /model API returned 500 \(api_error\)/);
+
+  const out = [JSON.stringify(summary), renderSummary(summary), JSON.stringify(buildAlert(summary)), ...logs].join('\n');
+  for (const name of ['expired', 'ends_tomorrow', 'fresh']) assert.ok(out.includes(personOf(name)), name);
+  assert.ok(out.includes('22P02') && out.includes('api_error'));
+  for (const secret of ['@example.com', 'GOAL_SENTINEL', 'NOTE_SENTINEL', 'BODY_SENTINEL']) assert.ok(!out.includes(secret), `leaked ${secret}`);
 });
 
 test('--all-expired refuses to start above the limit and builds nothing; at the limit it runs', async () => {

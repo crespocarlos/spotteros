@@ -82,9 +82,13 @@ test('no tool call gives a null input, and a truncated answer reports max_tokens
   assert.equal(cut.stopReason, 'max_tokens');
 });
 
-test('errors from the API are thrown as they are, with their status', async () => {
-  const error = Object.assign(new Error('overloaded'), { status: 529 });
-  await assert.rejects(anthropicClient({ sdk: fake(error).sdk }).createMessage(request), (e: unknown) => e === error);
+test('an HTTP error from the API keeps its status and error type, not the body text the SDK puts in its message', async () => {
+  // As the SDK's APIError: the message embeds the body, `error` is the parsed body.
+  const body = { type: 'error', error: { type: 'overloaded_error', message: 'SENTINEL' } };
+  const error = Object.assign(new Error(`529 ${JSON.stringify(body)}`), { status: 529, error: body });
+  await assert.rejects(anthropicClient({ sdk: fake(error).sdk }).createMessage(request), { status: 529, message: 'model API returned 529 (overloaded_error)' });
+  const offline = new Error('Connection error.');
+  await assert.rejects(anthropicClient({ sdk: fake(offline).sdk }).createMessage(request), (e: unknown) => e === offline, 'no status, no body: thrown as it is');
 });
 
 test('COACH_EFFORT: low, medium and high are sent, off sends no output_config, anything else is an error', async () => {

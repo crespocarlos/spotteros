@@ -6,7 +6,7 @@ import { blockWeeks, maxUsersPerRun } from '../config.ts';
 import { defaultModelOf, modelSetupProblem, providerOf } from '../model/provider.ts';
 import { buildAlert, onboardedWithoutSchedule, renderSummary, unknownZones } from '../run/alerts.ts';
 import type { Summary } from '../run/batch.ts';
-import { messageOf, runBatch } from '../run/batch.ts';
+import { messageOf, reasonOf, runBatch } from '../run/batch.ts';
 
 const USAGE =
   'usage: run (--all-expired | --user <id|id-prefix|email> | --enrich-only [--user <id|id-prefix|email>]) [--fallback-only] [--model <id>] [--dry-run] [--summary-file <path>] [--alert-file <path>]';
@@ -17,6 +17,10 @@ function fail(message: string): never {
 }
 const say = (message: string) => console.error(message);
 const warn = (message: string) => console.warn(`warning: ${message}`);
+/** Under Actions the log is public on a public repository: the full text of an error is printed only on a local terminal. */
+const LOCAL = process.env.GITHUB_ACTIONS !== 'true';
+/** `reasonOf`, plus the full message on a local terminal. */
+const describeError = (error: unknown): string => (LOCAL && messageOf(error) !== reasonOf(error) ? `${reasonOf(error)}; in full: ${messageOf(error)}` : reasonOf(error));
 
 interface Args {
   allExpired: boolean;
@@ -81,7 +85,7 @@ function writeOutputs(summary: Summary | null, ctx: { noSchedule?: string[]; bad
     if (outputs.summaryFile) writeFileSync(outputs.summaryFile, renderSummary(summary, full));
     if (outputs.alertFile) writeFileSync(outputs.alertFile, `${JSON.stringify(buildAlert(summary, full), null, 2)}\n`);
   } catch (error) {
-    warn(`could not write the summary or the alert: ${messageOf(error)}`);
+    warn(`could not write the summary or the alert: ${describeError(error)}`);
   }
 }
 
@@ -108,7 +112,7 @@ async function main(): Promise<void> {
     const personId = args.user ? (await resolveUser(db, args.user)).id : '';
     // Read once, before anyone is planned: a bad COACH_BLOCK_WEEKS stops the run instead of failing every person. An enrich-only run builds no block.
     const weeks = args.enrichOnly ? undefined : blockWeeks(process.env.COACH_BLOCK_WEEKS);
-    summary = await runBatch(db, { ...args, personId, weeks, maxUsers: args.allExpired ? maxUsersPerRun(process.env.COACH_MAX_USERS_PER_RUN) : undefined, log: say, warn });
+    summary = await runBatch(db, { ...args, personId, weeks, maxUsers: args.allExpired ? maxUsersPerRun(process.env.COACH_MAX_USERS_PER_RUN) : undefined, log: say, warn, detail: LOCAL });
     // After the run, each in its own try: a failed side query must not lose the summary of blocks already saved.
     // Someone who finished onboarding and still has no block (a dry run saved nothing, so those it would have saved are not counted as missing).
     // An enrich-only run builds no block, so it looks for neither: only a refused or failed enrichment alerts.
@@ -119,12 +123,12 @@ async function main(): Promise<void> {
           summary.saved.map((b) => b.person),
         );
       } catch (error) {
-        warn(`could not look for people onboarded without a schedule: ${messageOf(error)}`);
+        warn(`could not look for people onboarded without a schedule: ${describeError(error)}`);
       }
       try {
         badZones = await unknownZones(db);
       } catch (error) {
-        warn(`could not check the stored time zones: ${messageOf(error)}`);
+        warn(`could not check the stored time zones: ${describeError(error)}`);
       }
     }
   } finally {
@@ -149,8 +153,8 @@ async function main(): Promise<void> {
 try {
   await main();
 } catch (error) {
-  console.error(`error: ${messageOf(error)}`);
+  console.error(`error: ${describeError(error)}`);
   // A run that died before it had a summary (a refused limit, no database) still alerts.
-  writeOutputs(null, { runError: messageOf(error) });
+  writeOutputs(null, { runError: reasonOf(error) });
   process.exit(1);
 }

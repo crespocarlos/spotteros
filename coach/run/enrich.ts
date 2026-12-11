@@ -183,7 +183,8 @@ export async function enrichForUser(
   if (!isRec(content) || !needsEnrichment(content)) return { status: 'unchanged' };
   const title = typeof content.title === 'string' ? content.title : '';
   const number = titleNumber(title);
-  if (number === null) return { status: 'refused', reason: `the title "${title}" names no block number` };
+  // The title is not quoted: it is not a `Workout N`, so it is free text in a reason that reaches the public alert.
+  if (number === null) return { status: 'refused', reason: 'the title names no block number (not "Workout N")' };
   const { from_date: fromDate, to_date: toDate } = content;
   if (typeof fromDate !== 'string' || typeof toDate !== 'string') return { status: 'refused', reason: 'the saved schedule has no dates' };
 

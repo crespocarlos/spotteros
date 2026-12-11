@@ -168,11 +168,12 @@ export async function buildForUser(
   const phase = nextPhase(phaseHistory(history)[0]);
   const facts = await loadFacts(db, userId, { daysMin: profile.days_min, daysMax: profile.days_max, sessionMinutes: profile.session_minutes });
   const adjustments = adapt(facts);
-  log(`block ${blockNumber}, phase ${phase}, ${history.length} past blocks, ${facts.lines[0] ?? ''}`);
+  // Counts only: the log is public on a public repository, so no training history or exercise of the person goes in it.
+  log(`block ${blockNumber}, phase ${phase}, ${history.length} past blocks`);
 
   // What the person excluded never reaches a pool: the model, the fallback and the swap options all choose from the filtered pools.
   const excluded = [...new Set((await loadExclusions(db, userId)).map((x) => x.exerciseId))].sort();
-  if (excluded.length > 0) log(`${excluded.length} excluded exercise${excluded.length === 1 ? '' : 's'}: ${excluded.join(', ')}`);
+  if (excluded.length > 0) log(`${excluded.length} excluded exercise${excluded.length === 1 ? '' : 's'}`);
 
   // The newest rating of each exercise steers the order of every list: candidates, fallback, swap options.
   const preferences = await loadPreferences(db, userId, bank);

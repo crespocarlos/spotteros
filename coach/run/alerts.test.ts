@@ -28,7 +28,7 @@ const saved = (over: Partial<Saved> = {}): Saved => ({
   fallbackReason: null,
   fallbackCause: null,
   warnings: [],
-  unreachable: [],
+  unreachable: 0,
   inputTokens: 1000,
   outputTokens: 500,
   estimatedUsd: 0.0123,
@@ -46,7 +46,7 @@ const summary = (over: Partial<Summary> = {}): Summary => ({
 });
 
 test('enrichment is listed in the summary; an enriched schedule never alerts', () => {
-  const s = summary({ enriched: [{ person: ANA, title: 'Workout 27', blockId: 9, insertedBlock: true, unresolved: ['Mystery'] }] });
+  const s = summary({ enriched: [{ person: ANA, title: 'Workout 27', blockId: 9, insertedBlock: true, unresolved: 1 }] });
   const alert = buildAlert(s, { noSchedule: [] });
   assert.equal(alert.alert, false);
   assert.deepEqual(alert.reasons, []);
