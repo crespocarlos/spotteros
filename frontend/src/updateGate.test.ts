@@ -78,7 +78,8 @@ test('the take-over and its reload, as main.tsx wires them', async () => {
     | 'another page took over'
     | 'the waiting worker is gone'
     | 'Reload pressed'
-  const run = async (steps: Step[]): Promise<string[]> => {
+  /** `wasControlled`: a worker served the page when it started (default), else this is the first install. */
+  const run = async (steps: Step[], wasControlled = true): Promise<string[]> => {
     const log: string[] = []
     const gate = createUpdateGate()
     let waiting = false
@@ -90,8 +91,10 @@ test('the take-over and its reload, as main.tsx wires them', async () => {
       onControllerChange: (handler) => {
         controllerChanged = handler
       },
+      wasControlled: Promise.resolve(wasControlled),
       reload: () => log.push('reload'),
     })
+    await Promise.resolve()
     for (const step of steps) {
       if (step === 'a new version is waiting') {
         // vite-plugin-pwa's onNeedRefresh
@@ -107,7 +110,25 @@ test('the take-over and its reload, as main.tsx wires them', async () => {
     }
     return log
   }
-  const cases: { name: string; steps: Step[]; log: string[] }[] = [
+  const cases: { name: string; steps: Step[]; wasControlled?: boolean; log: string[] }[] = [
+    {
+      name: 'the first install claims the page: same version, no reload',
+      wasControlled: false,
+      steps: [...IDLE_HIDDEN, 'the new worker controls the page'],
+      log: [],
+    },
+    {
+      // No controller after a hard reload, but an active worker: wasControlled is true.
+      name: 'a hard-reloaded page hears another page take over: reload through the gate',
+      wasControlled: true,
+      steps: [
+        { workout: 'active' },
+        { hidden: true },
+        'another page took over',
+        { workout: 'idle' },
+      ],
+      log: ['reload'],
+    },
     {
       name: 'the take-over, then the new worker in control: one reload',
       steps: [
@@ -117,16 +138,6 @@ test('the take-over and its reload, as main.tsx wires them', async () => {
         'the new worker controls the page',
       ],
       log: ['skip waiting', 'reload'],
-    },
-    {
-      name: "another page's take-over reloads this one through the gate, once the workout ends",
-      steps: [
-        { workout: 'active' },
-        { hidden: true },
-        'another page took over',
-        { workout: 'idle' },
-      ],
-      log: ['reload'],
     },
     {
       name: "another page's take-over during a workout does not reload",
@@ -164,7 +175,7 @@ test('the take-over and its reload, as main.tsx wires them', async () => {
       log: ['skip waiting'],
     },
   ]
-  for (const c of cases) assert.deepEqual(await run(c.steps), c.log, c.name)
+  for (const c of cases) assert.deepEqual(await run(c.steps, c.wasControlled), c.log, c.name)
 })
 
 test('ending a workout and opening a sheet in the same turn is one change', async () => {

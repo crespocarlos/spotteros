@@ -147,8 +147,8 @@ export const useActiveWorkout = ({
   useEffect(() => () => unsubscribeRef.current?.(), [])
 
   // Whether a workout is running, for the update gate (updateGate.ts). The restore below reports it the
-  // first time; this keeps it true when the plan comes back (after a form, or a sign-out and sign-in with
-  // the workout still on screen). Off the plan App.tsx reports instead. Declared before the restore, so on
+  // first time; this follows Start and the end of a workout, and the plan coming back (after a form, or a
+  // sign-out and sign-in with the workout still on screen). Off the plan App.tsx reports instead. Declared before the restore, so on
   // the first showing the restore's own report is the last one.
   useEffect(() => {
     if (!planVisible || restoredKeyRef.current === null) return
@@ -256,7 +256,6 @@ export const useActiveWorkout = ({
 
   const handleStart = (idx: number): void => {
     dismissToast()
-    updateGate.setWorkout('active')
     const now = Date.now()
     setActiveDay(idx)
     setStartedAt(now)
@@ -425,7 +424,6 @@ export const useActiveWorkout = ({
   // Everything that ends this block's workout (see `endWorkoutFor`), plus the rest bar.
   const endWorkout = (): void => {
     endWorkoutFor(storageKey)
-    updateGate.setWorkout('idle')
     onEnd?.()
   }
 

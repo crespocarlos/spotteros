@@ -14,23 +14,22 @@ import { migrateStorageKeys, rememberedZone } from './utils/userData'
 // page off screen, unless the person pressed Reload (updateGate.ts). `workbox-window` is its own lazy chunk,
 // loaded after the page has loaded.
 let registration: ServiceWorkerRegistration | undefined
+const sw = navigator.serviceWorker as ServiceWorkerContainer | undefined
+const hadController = Boolean(sw?.controller)
 const takeOver = createUpdater({
   gate: updateGate,
   updateSW: () => void updateSW(true),
   hasWaiting: () => Boolean(registration?.waiting),
-  onControllerChange: (handler) => {
-    const sw = navigator.serviceWorker
-    if (!sw) return
-    // The first install claims the page (`clientsClaim`): same version, nothing to reload.
-    let hadWorker = Boolean(sw.controller)
-    void sw.getRegistration().then((r) => {
-      hadWorker ||= Boolean(r?.active)
-    })
-    sw.addEventListener('controllerchange', () => {
-      if (hadWorker) handler()
-      hadWorker = true
-    })
-  },
+  onControllerChange: (handler) => sw?.addEventListener('controllerchange', handler),
+  wasControlled: sw
+    ? sw
+        .getRegistration()
+        .then((r) => hadController || Boolean(r?.active))
+        .catch((error) => {
+          logger.warn('sw', error)
+          return hadController
+        })
+    : Promise.resolve(false),
   reload: () => location.reload(),
 })
 const updateSW = registerSW({

@@ -91,6 +91,8 @@ interface UpdaterDeps {
   hasWaiting: () => boolean
   /** Subscribe, once and for good, to a new worker taking control of this page (whoever made it take over). */
   onControllerChange: (handler: () => void) => void
+  /** Whether a worker already served this site when the page started (a controller, or an active one after a hard reload). */
+  wasControlled: Promise<boolean>
   reload: () => void
 }
 
@@ -99,23 +101,33 @@ interface UpdaterDeps {
  * handler queues the reload through the gate, so a take-over by this page or by another open one reloads
  * once (vite-plugin-pwa's own `onNeedReload` fires only on a page that was controlled when it registered).
  * A forced take-over (the person pressed Reload) forces that one reload, then nothing stays forced. With no
- * worker waiting any more (another page took over), the take-over goes straight to the reload.
+ * worker waiting any more (another page took over), the take-over goes straight to the reload. The first
+ * install's claim of the page (`clientsClaim`) is the same version: it reloads nothing.
  */
 export const createUpdater = ({
   gate,
   updateSW,
   hasWaiting,
   onControllerChange,
+  wasControlled,
   reload,
 }: UpdaterDeps): Step => {
   let reloading = false
   let forcedTakeOver = false
+  let hadWorker = false
+  void wasControlled.then((was) => {
+    hadWorker ||= was
+  })
   const reloadOnce = (): void => {
     if (reloading) return
     reloading = true
     reload()
   }
   onControllerChange(() => {
+    if (!hadWorker) {
+      hadWorker = true
+      return
+    }
     const forced = forcedTakeOver
     forcedTakeOver = false
     gate.waiting(reloadOnce, forced)
