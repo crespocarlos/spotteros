@@ -14,7 +14,7 @@ const STARTED_AT = Date.now();
 const MS_PER_MINUTE = 60000;
 
 const USAGE =
-  'usage: run (--all-expired | --user <id|id-prefix|email> | --enrich-only [--user <id|id-prefix|email>]) [--fallback-only] [--model <id>] [--dry-run] [--summary-file <path>] [--alert-file <path>]';
+  'usage: run (--all-expired | --new-only | --user <id|id-prefix|email> | --enrich-only [--user <id|id-prefix|email>]) [--fallback-only] [--model <id>] [--dry-run] [--summary-file <path>] [--alert-file <path>]';
 
 function fail(message: string): never {
   console.error(`${message}\n${USAGE}`);
@@ -29,6 +29,8 @@ const describeError = (error: unknown): string => (LOCAL && messageOf(error) !==
 
 interface Args {
   allExpired: boolean;
+  /** Only people waiting for their first block (`newUsers`): the frequent scheduled run. */
+  newOnly: boolean;
   /** What `--user` was given: an id, an id prefix or an email (`resolveUser`); empty when not given. */
   user: string;
   fallbackOnly: boolean;
@@ -48,10 +50,11 @@ function value(flag: string, next: string | undefined): string {
 }
 
 function parseArgs(argv: string[]): Args {
-  const args: Args = { allExpired: false, user: '', fallbackOnly: false, model: defaultModelOf(process.env), dryRun: false, enrichOnly: false, summaryFile: '', alertFile: '' };
+  const args: Args = { allExpired: false, newOnly: false, user: '', fallbackOnly: false, model: defaultModelOf(process.env), dryRun: false, enrichOnly: false, summaryFile: '', alertFile: '' };
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
     if (arg === '--all-expired') args.allExpired = true;
+    else if (arg === '--new-only') args.newOnly = true;
     else if (arg === '--enrich-only') args.enrichOnly = true;
     else if (arg === '--fallback-only') args.fallbackOnly = true;
     else if (arg === '--dry-run') args.dryRun = true;
@@ -62,8 +65,8 @@ function parseArgs(argv: string[]): Args {
     else fail(`unknown argument: ${arg}`);
   }
   if (args.enrichOnly) {
-    if (args.allExpired) fail('--enrich-only enriches every live schedule already; leave out --all-expired');
-  } else if (args.allExpired === Boolean(args.user)) fail('pass exactly one of --all-expired and --user <id|id-prefix|email>');
+    if (args.allExpired || args.newOnly) fail('--enrich-only enriches every live schedule already; leave out --all-expired and --new-only');
+  } else if ([args.allExpired, args.newOnly, Boolean(args.user)].filter(Boolean).length !== 1) fail('pass exactly one of --all-expired, --new-only and --user <id|id-prefix|email>');
   if (!args.model) fail('--model needs an id');
   return args;
 }
@@ -130,15 +133,16 @@ async function main(): Promise<void> {
       personId,
       weeks,
       deadline,
-      maxUsers: args.allExpired ? maxUsersPerRun(process.env.COACH_MAX_USERS_PER_RUN) : undefined,
+      maxUsers: args.allExpired || args.newOnly ? maxUsersPerRun(process.env.COACH_MAX_USERS_PER_RUN) : undefined,
       log: say,
       warn,
       detail: LOCAL,
     });
     // After the run, each in its own try: a failed side query must not lose the summary of blocks already saved.
     // Someone who finished onboarding and still has no block (a dry run saved nothing, so those it would have saved are not counted as missing).
-    // An enrich-only run builds no block, so it looks for neither: only a refused or failed enrichment alerts.
-    if (!args.enrichOnly) {
+    // An enrich-only run builds no block, so it looks for neither: only a refused or failed enrichment alerts. A new-only
+    // run leaves both to the daily run, so a person it does not select is not reported every half hour.
+    if (!args.enrichOnly && !args.newOnly) {
       try {
         // A deferred person is reported as deferred, not again as missing a schedule.
         noSchedule = await onboardedWithoutSchedule(

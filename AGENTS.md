@@ -33,6 +33,7 @@ node db/gen-guidance-migration.ts --next    # after editing a `guidance` in data
 # Coach (COACH_API_KEY + DATABASE_URL, or --fallback-only for no key; COACH_FALLBACK_ONLY=true for coach:run)
 npm run coach:run -- --user <id|prefix|email> [--fallback-only] [--model <id>] [--dry-run]   # one person, due or not
 npm run coach:run -- --all-expired [--dry-run]       # what the Action runs; --summary-file/--alert-file <path>
+npm run coach:run -- --new-only [--dry-run]          # first blocks only: onboarded in the last 3 hours, no block yet (the optional half-hourly Action)
 npm run coach:generate -- --user <id|prefix|email> [--fallback-only] [--model <id>]   # prints a plan, writes nothing
 npm run coach:generate -- --fallback-only --profile <eval profile>   # the plan coach:eval scores for that profile: no database, no key
 npm run coach:generate -- --profile list                             # the eval profile names
@@ -77,7 +78,8 @@ COACH_MODEL             # optional: model for coach:generate (default claude-son
 COACH_PROVIDER          # optional: `anthropic` (default) or `openai-compatible` (then COACH_BASE_URL and COACH_MODEL; docs/coach.md "Other providers")
 COACH_BASE_URL          # required with openai-compatible: the server root before /chat/completions (repository variable)
 COACH_PRICE_INPUT_PER_MTOK / COACH_PRICE_OUTPUT_PER_MTOK   # optional, both together, shell only: USD per million tokens for a model missing from `coach/model/prices.ts` (coach:eval --judge/--record)
-COACH_MAX_USERS_PER_RUN   # optional: `coach:run --all-expired` refuses to start above this many people (default 25; repository variable)
+COACH_MAX_USERS_PER_RUN   # optional: `coach:run --all-expired` and `--new-only` refuse to start above this many people (default 25; repository variable)
+COACH_FIRST_BLOCK_RUN     # optional repository variable: 'true' adds the half-hourly `coach:run --new-only` schedule (about 1,320 Actions minutes a month; off by default)
 COACH_BLOCK_WEEKS         # optional: weeks per block, 2 to 8 (default 4; the last week is the deload; repository variable)
 COACH_TIME_BUDGET_MINUTES # optional: `coach:run` starts no one past this wall clock, the rest are deferred (10 to 28, default 25: capped below the step's 30-minute timeout; repository variable)
 COACH_EFFORT            # optional: model thinking effort: low, medium (default), high, or off (env file only: the workflow does not pass it)
@@ -109,7 +111,7 @@ Locally these live in `.env.local` (development) or `.env.production` (read with
 - **Exercise guidance.** [docs/guidance.md](docs/guidance.md), [docs/guidance-review.md](docs/guidance-review.md)
 - **Security, privacy, headers.** A new origin the app talks to goes into the `netlify.toml` CSP AND `lib/headers.test.ts`. Everyone accepts `TERMS_VERSION`. [docs/runbooks/csp.md](docs/runbooks/csp.md), [docs/runbooks/security.md](docs/runbooks/security.md), [docs/privacy-review.md](docs/privacy-review.md), [SECURITY.md](SECURITY.md)
 - **Phone browser tests.** [docs/e2e.md](docs/e2e.md)
-- **Automation and operations.** `generate-workout.yml` runs `coach:run --all-expired` daily. [docs/runbooks/README.md](docs/runbooks/README.md), [launch](docs/runbooks/launch.md), [model-down](docs/runbooks/model-down.md), [migrations](docs/runbooks/migrations.md), [restore](docs/runbooks/restore.md), [releases](docs/runbooks/releases.md)
+- **Automation and operations.** `generate-workout.yml` runs `coach:run --all-expired` daily, and `coach:run --new-only` every 30 minutes when `COACH_FIRST_BLOCK_RUN=true`. [docs/runbooks/README.md](docs/runbooks/README.md), [launch](docs/runbooks/launch.md), [model-down](docs/runbooks/model-down.md), [migrations](docs/runbooks/migrations.md), [restore](docs/runbooks/restore.md), [releases](docs/runbooks/releases.md)
 
 ## Invariants
 

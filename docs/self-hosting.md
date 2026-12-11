@@ -86,13 +86,13 @@ Then `node scripts/admin/invite.ts create --name "Your Name" --prod`. On the sig
 
 ### 11. Turn on the automatic jobs
 
-Run each once by hand from Actions: **Backup Database** (an artifact `db-backup-...` appears and the log names `public.sessions` and `public.allowed_users`) and **Smoke Check**. Open the app on iOS and Android and run the [runbooks/csp.md](runbooks/csp.md) checklist. Throw an error on a test account and find it in `node scripts/admin/errors.ts list --prod`. Run the first real delete on a throwaway account ([runbooks/security.md](runbooks/security.md)). Turn on branch protection and push protection ([runbooks/github-settings.md](runbooks/github-settings.md)). Last, set the repository variable `ENABLE_SCHEDULED` to `true`: without it nothing runs on a schedule (the daily block run, the smoke check, the weekly backup and its freshness check).
+Run each once by hand from Actions: **Backup Database** (an artifact `db-backup-...` appears and the log names `public.sessions` and `public.allowed_users`) and **Smoke Check**. Open the app on iOS and Android and run the [runbooks/csp.md](runbooks/csp.md) checklist. Throw an error on a test account and find it in `node scripts/admin/errors.ts list --prod`. Run the first real delete on a throwaway account ([runbooks/security.md](runbooks/security.md)). Turn on branch protection and push protection ([runbooks/github-settings.md](runbooks/github-settings.md)). Last, set the repository variable `ENABLE_SCHEDULED` to `true`: without it nothing runs on a schedule (the daily block run, the smoke check, the weekly backup and its freshness check). Optionally, also set `COACH_FIRST_BLOCK_RUN` to `true` so a new person's first block comes within about an hour instead of with the next daily run. It runs every 30 minutes and bills about 1,320 Actions minutes a month even with nobody new: turn it on for a public repository, or when your Actions allowance is paid for or mostly unused, not on a private repository on GitHub Free ([coach.md](coach.md#block-automation), "First block").
 
-**Check:** `npm run doctor -- --prod` prints `ok    github ENABLE_SCHEDULED`, and the next morning Actions lists a green scheduled run of Generate Training Blocks.
+**Check:** `npm run doctor -- --prod` prints `ok    github ENABLE_SCHEDULED`, and the next morning Actions lists a green scheduled run of Generate Training Blocks (with `COACH_FIRST_BLOCK_RUN`, one within the hour too).
 
 ### 12. Invite the first friend
 
-`node scripts/admin/invite.ts create --name "Mia Costa" --prod` prints a one-use code once: send it privately. They sign in the way you did in step 10 and finish onboarding; the next daily run writes their first block, or run `npm run coach:run -- --user <their id> --prod` now.
+`node scripts/admin/invite.ts create --name "Mia Costa" --prod` prints a one-use code once: send it privately. They sign in the way you did in step 10 and finish onboarding; the next daily run writes their first block (with `COACH_FIRST_BLOCK_RUN`, usually within an hour), or run `npm run coach:run -- --user <their id> --prod` now.
 
 **Check:** `node scripts/admin/people.ts list --prod` lists them, and their Today shows a block.
 
@@ -132,11 +132,12 @@ Every environment variable, secret and repository variable the template reads. W
 | `COACH_MODEL` | env file, GitHub variable | Optional; required with `openai-compatible` | The model id (default `claude-sonnet-5-5`). |
 | `COACH_EFFORT` | env file | Optional | Model thinking effort: `low`, `medium` (default), `high` or `off`. `generate-workout.yml` does not pass it, so the block run uses the default. |
 | `COACH_BLOCK_WEEKS` | env file, GitHub variable | Optional | Weeks per block, 2 to 8 (default 4; the last week is the deload). |
-| `COACH_MAX_USERS_PER_RUN` | env file, GitHub variable | Optional | `coach:run --all-expired` refuses to start above this many due people (default 25). |
+| `COACH_MAX_USERS_PER_RUN` | env file, GitHub variable | Optional | `coach:run --all-expired` and `--new-only` refuse to start above this many due people (default 25). |
+| `COACH_FIRST_BLOCK_RUN` | GitHub variable | Optional (step 11) | `true` adds the first-block run (`coach:run --new-only`) every 30 minutes, with `ENABLE_SCHEDULED`: a new person's first block within about an hour instead of the next daily run. About 1,320 Actions minutes a month even when idle: for a public repository or a paid or unused allowance ([coach.md](coach.md#block-automation), "First block"). Unset: off. |
 | `COACH_TIME_BUDGET_MINUTES` | env file, GitHub variable | Optional | Wall-clock minutes of one run, 10 to 28 (default 25); people it does not reach are deferred to the next run. |
 | `COACH_PRICE_INPUT_PER_MTOK` | shell | Optional | With `COACH_PRICE_OUTPUT_PER_MTOK`: USD per million input tokens for a model missing from `coach/model/prices.ts`, for `coach:eval -- --judge` and `--record`. |
 | `COACH_PRICE_OUTPUT_PER_MTOK` | shell | Optional | The same, for output tokens. |
-| `ENABLE_SCHEDULED` | GitHub variable | Required, set last (step 11) | `true` turns on the scheduled runs: the daily block run, the smoke check, the weekly backup and its freshness check. Unset in a fresh copy. |
+| `ENABLE_SCHEDULED` | GitHub variable | Required, set last (step 11) | `true` turns on the scheduled runs: the daily block run (and the first-block run, with `COACH_FIRST_BLOCK_RUN`), the smoke check, the weekly backup and its freshness check. Unset in a fresh copy. |
 | `SPOTTER_NO_DOTENV` | shell | Optional | `1`: the command-line tools read no env file (CI sets it). |
 | `MIGRATIONS_DIR` | shell | Optional | `node db/migrate.ts` applies this folder alone, with no instance migrations ([runbooks/migrations.md](runbooks/migrations.md)). |
 
@@ -174,7 +175,7 @@ The person signs in with an email code (or Google, when offered) using that emai
 
 ### Block cycle
 
-A GitHub Action runs daily and generates a block only for people whose schedule has expired or ends tomorrow. `npm run coach:run -- --all-expired` saves each plan in one transaction: the new block is live at once and the old one is archived.
+A GitHub Action runs daily and generates a block only for people whose schedule has expired or ends tomorrow. `npm run coach:run -- --all-expired` saves each plan in one transaction: the new block is live at once and the old one is archived. With the repository variable `COACH_FIRST_BLOCK_RUN=true`, the same workflow also runs `npm run coach:run -- --new-only` every 30 minutes for people who just finished onboarding, so their first block does not wait for the next morning ([coach.md](coach.md#block-automation)).
 
 Run it by hand under **Actions, Generate Training Blocks, Run workflow** (`dry_run` saves nothing; `user` limits it to one person), or locally with `npm run coach:run -- --user <person> --dry-run`.
 

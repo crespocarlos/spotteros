@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { after, test } from 'node:test';
 import { makeDb } from '../test-db.ts';
 import { personIdOf } from '../test-seed.ts';
-import { dueUsers as dueOf } from './due.ts';
+import { dueUsers as dueOf, newUsers } from './due.ts';
 
 const TODAY = '2026-12-01';
 /** People with the same end date come in id order, so the expected list is their ids, sorted. */
@@ -24,7 +24,11 @@ interface Person {
   toDate?: string | null;
   /** The IANA zone stored for the person (unset: null). */
   timezone?: string;
+  /** When the profile was last saved, as `save_profile` writes it (UTC `YYYY-MM-DD HH:MI:SS`); default `SAVED`. */
+  updatedAt?: string;
 }
+
+const SAVED = '2026-12-01 09:00:00';
 
 async function seed(people: Person[]) {
   const { db, close } = await makeDb();
@@ -39,7 +43,14 @@ async function seed(people: Person[]) {
       uid,
       p.removed ? '2026-11-01' : null,
     ]);
-    if (uid && !p.noPrefs) await db.query('INSERT INTO preferences (user_id, onboarding_complete, timezone) VALUES ($1, $2, $3)', [uid, p.onboarded === false ? 0 : 1, p.timezone ?? null]);
+    if (uid && !p.noPrefs) {
+      await db.query('INSERT INTO preferences (user_id, onboarding_complete, timezone, updated_at) VALUES ($1, $2, $3, $4)', [
+        uid,
+        p.onboarded === false ? 0 : 1,
+        p.timezone ?? null,
+        p.updatedAt ?? SAVED,
+      ]);
+    }
     if (uid && p.toDate !== undefined) await db.query("INSERT INTO schedules (user_id, content, to_date) VALUES ($1, '{}', $2)", [uid, p.toDate]);
   }
   return db;
@@ -89,6 +100,28 @@ test('due-ness is decided on the calendar day of each person: the same instant, 
   assert.deepEqual(await dueUsers(db, new Date('2026-11-30T03:00:00Z')), idsOf('auckland', 'badzone', 'lisbon', 'utc'));
   // 2026-11-30 05:00 UTC: New York is on 30 November (00:00)
   assert.deepEqual(await dueUsers(db, new Date('2026-11-30T05:00:00Z')), idsOf('auckland', 'badzone', 'lisbon', 'newyork', 'utc'));
+});
+
+test('the new-only run selects people waiting for a first block whose profile was saved within the window, oldest first', async () => {
+  const db = await seed([
+    { name: 'new' },
+    { name: 'new_earlier', updatedAt: '2026-12-01 08:00:00' },
+    { name: 'at_window_start', updatedAt: '2026-12-01 07:00:00' },
+    { name: 'saved_too_long_ago', updatedAt: '2026-12-01 06:59:59' },
+    { name: 'has_block', toDate: '2026-12-20' },
+    { name: 'has_block_no_end', toDate: null },
+    { name: 'removed', removed: true },
+    { name: 'unbound', bound: false },
+    { name: 'not_onboarded', onboarded: false },
+    { name: 'no_prefs', noPrefs: true },
+  ]);
+  // NEW_PROFILE_WINDOW_HOURS (3) before 10:00 UTC is 07:00.
+  const people = await newUsers(db, new Date('2026-12-01T10:00:00Z'));
+  assert.deepEqual(
+    people.map((p) => p.id),
+    ['at_window_start', 'new_earlier', 'new'].map(personIdOf),
+  );
+  assert.ok(people.every((p) => p.toDate === null && p.today === '2026-12-01'));
 });
 
 test('a date text is one day for everyone, whatever the zone', async () => {
