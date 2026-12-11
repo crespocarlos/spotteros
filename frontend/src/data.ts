@@ -49,6 +49,7 @@ import { GUIDANCE_CACHE_KEY, scheduleCacheKey } from './utils/userData.ts'
  *   offline            the request never reached Supabase
  *   not_found          nothing matched (no schedule yet, a session outside the 24-hour window)
  *   invalid_schedule   the saved schedule does not have the shape the app reads
+ *   schedule_too_new   the saved schedule's `schema_version` is newer than this app knows (the app is out of date)
  *   invalid_profile    the profile was rejected; `fields` has one message per field
  *   sets_conflict      the sets of a workout cannot be saved as they are (SQLSTATE CS409); the workout itself can
  *   invite_required    the sign-up was refused by the Before User Created hook: the address is not on the list
@@ -65,6 +66,7 @@ export type FailureKind =
   | 'offline'
   | 'not_found'
   | 'invalid_schedule'
+  | 'schedule_too_new'
   | 'invalid_profile'
   | 'sets_conflict'
   | 'invite_required'
@@ -83,6 +85,7 @@ export type ProfileMode = 'submit' | 'update' | 'resubmit'
 export interface StorageLike {
   getItem(key: string): string | null
   setItem(key: string, value: string): void
+  removeItem(key: string): void
 }
 
 const ok = <T>(data: T): Result<T> => ({ ok: true, data })
@@ -366,6 +369,13 @@ export function createData(getClient: () => DataClient, storage: StorageLike | n
       /* private mode or a full disk: the cache is only a convenience */
     }
   }
+  const removeStorage = (key: string): void => {
+    try {
+      storage?.removeItem(key)
+    } catch (error) {
+      logger.warn('cache-d', error)
+    }
+  }
 
   /**
    * Run one request. A thrown error (a failed fetch) and a returned error both become a failure.
@@ -512,6 +522,11 @@ export function createData(getClient: () => DataClient, storage: StorageLike | n
       return fail('invalid_schedule', { message: 'the saved schedule is not valid JSON' })
     }
     const checked = parseSchedule(parsed)
+    if (checked.ok === false && checked.tooNew) {
+      // The device copy is an older block: drop it, so an offline start cannot serve it for training.
+      removeStorage(scheduleCacheKey(userId))
+      return fail('schedule_too_new', { message: checked.message })
+    }
     if (!checked.ok) return fail('invalid_schedule', { message: checked.message })
     const saved = checked.schedule
     const blockId = saved.block_id

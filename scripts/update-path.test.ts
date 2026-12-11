@@ -19,6 +19,7 @@ const state = (over: Partial<UpgradeState> = {}): UpgradeState => ({
   targetError: null,
   from: 'v1.0.0',
   sections: [],
+  notes: [],
   seenRequired: [],
   related: true,
   behind: 3,
@@ -93,6 +94,28 @@ test('upgrade runs the migration runner checks on db/migrations/ as the merge wo
   assert.deepEqual(plan.lines, []);
 });
 
+test('the preview lists the variables the releases in between renamed, require or stopped reading, without a second stop', () => {
+  const notes = [
+    {
+      version: 'v1.1.0',
+      renamed: [{ from: 'OLD_KEY', to: 'NEW_KEY', where: ['env' as const, 'github-secret' as const] }],
+      required: [{ name: 'NEW_FLAG', where: ['github-variable' as const] }],
+      removed: [],
+    },
+    { version: 'v1.0.5', renamed: [], required: [], removed: [{ name: 'GONE', where: ['env' as const] }] },
+  ];
+  const plan = planUpgrade(state({ notes }));
+  assert.match(
+    plan.lines.join('\n'),
+    /^variables, v1\.0\.0 to v1\.1\.0 .*npm run doctor.*\n - v1\.1\.0: OLD_KEY renamed to NEW_KEY \(env, github-secret\)\n - v1\.1\.0: NEW_FLAG newly required \(github-variable\)\n - v1\.0\.5: GONE no longer read, delete it \(env\)$/m,
+  );
+  assert.deepEqual(plan.required, [], 'only a "Required action" line stops --apply');
+  assert.doesNotMatch(planUpgrade(state()).lines.join('\n'), /^variables/m);
+  const broken = planUpgrade(state({ notes: { error: 'notes[0].version: must be vX.Y.Z or Unreleased' } }));
+  assert.match(broken.lines.join('\n'), /warning: the template's scripts\/upgrade-notes\.json at v1\.1\.0 could not be read \(notes\[0\]\.version: .*\): read the changelog/);
+  assert.deepEqual(broken.blockers, []);
+});
+
 test('a repository with no shared history is pointed at the one-time bridge instead of a merge', () => {
   const plan = planUpgrade(state({ related: false, behind: 40 }));
   assert.deepEqual(plan.blockers, []);
@@ -107,6 +130,7 @@ test('doctor fails only on an old Node or a bad instance config, and advises on 
     instance: { brand: 'Spotter', operator: DEFAULT_OPERATOR, source: 'template example' as const, icons: 'example' as const },
     remotes: ['origin', 'upstream'],
     github: { skipped: 'gh is not installed' },
+    notes: [],
   };
   const clean = diagnose(ok);
   // GitHub not read here is its own warning (doctor.test.ts); everything else is clean.
@@ -450,6 +474,16 @@ function withTaggedTemplate(fn: (mine: string, template: string) => void, record
       const unreleased = tag === 'v1.1.0' ? '## Unreleased\n\n- Required action: never shown for a tag.\n\n' : '';
       writeFileSync(join(template, 'CHANGELOG.md'), `# Changelog\n\n${unreleased}${changelog}`);
       writeFileSync(join(template, `${tag}.txt`), `${tag}\n`);
+      if (tag === 'v1.2.0') {
+        // The notes start at v1.2.0; its "Unreleased" entry, like a CHANGELOG section, shows only for main.
+        mkdirSync(join(template, 'scripts'));
+        const notes = [
+          { version: 'Unreleased', required: [{ name: 'NEW_FLAG', where: ['github-variable'] }] },
+          { version: 'v1.2.0', renamed: [{ from: 'OLD_KEY', to: 'NEW_KEY', where: ['github-secret'] }] },
+          { version: 'v1.0.0', removed: [{ name: 'ANCIENT', where: ['env'] }] },
+        ];
+        writeFileSync(join(template, 'scripts', 'upgrade-notes.json'), JSON.stringify({ notes }));
+      }
       commit(template, tag);
       git(template, 'tag', '-a', tag, '-m', tag);
     }
@@ -511,6 +545,14 @@ test('the preview prints the CHANGELOG sections after the recorded version up to
       for (const heading of shown) assert.match(out, new RegExp(`^## ${heading}\\b`, 'm'), `${args.join(' ')} shows ${heading}`);
       for (const heading of hidden) assert.doesNotMatch(out, new RegExp(`^## ${heading}\\b`, 'm'), `${args.join(' ')} hides ${heading}`);
     }
+    // The target's upgrade notes, over the same range: v1.1.0 has no notes file, a release never shows "Unreleased".
+    const variables = (...args: string[]) =>
+      upgrade(mine, ...args)
+        .out.split('\n')
+        .filter((line) => / - (v\d|Unreleased).*(renamed|required|no longer read)/.test(line));
+    assert.deepEqual(variables('--to', 'v1.1.0'), []);
+    assert.deepEqual(variables(), [' - v1.2.0: OLD_KEY renamed to NEW_KEY (github-secret)']);
+    assert.deepEqual(variables('--to', 'main'), [' - Unreleased: NEW_FLAG newly required (github-variable)', ' - v1.2.0: OLD_KEY renamed to NEW_KEY (github-secret)']);
   });
 });
 

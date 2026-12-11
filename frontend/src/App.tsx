@@ -27,6 +27,7 @@ import { closeSheet } from './sheets'
 import { updateGate } from './updateGate'
 import { readActiveWorkout } from './utils/activeWorkout'
 import { lazyComponent } from './utils/lazyComponent'
+import { reloadApp } from './utils/reloadApp'
 
 // Loaded on first use: the onboarding form is shown once (the stats sheet is a lazy slot, see sheetSlots).
 const OnboardingForm = lazyComponent(
@@ -197,6 +198,11 @@ export const App = (): JSX.Element => {
       )
     }
 
+    // Even over the device's older copy: a newer block exists, so the older one is not the one to train.
+    // Reload takes a waiting version at once, like the crash screen's (reloadApp).
+    if (d.scheduleTooNew) {
+      return settled(<ScheduleError kind="too_new" onRetry={reloadApp} />)
+    }
     if (d.scheduleFetchError && !schedule) {
       return settled(<ScheduleError kind="load_failed" onRetry={d.retrySchedule} />)
     }

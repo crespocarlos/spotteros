@@ -69,6 +69,8 @@ export interface AppData {
   scheduleServerDay: string | null
   scheduleFetchError: boolean
   scheduleNotFound: boolean
+  /** The saved block is a newer schedule version than this app reads: the app must update. */
+  scheduleTooNew: boolean
   storageKey: string
   sessions: SessionRow[]
   /** Show an effort rated on this device; a later history answer cannot take it back. */
@@ -140,6 +142,7 @@ export const useAppData = (
   const planConfirmed = scheduleAnswered || schedule === null
   const [scheduleFetchError, setScheduleFetchError] = useState(false)
   const [scheduleNotFound, setScheduleNotFound] = useState(false)
+  const [scheduleTooNew, setScheduleTooNew] = useState(false)
   const [scheduleRetry, setScheduleRetry] = useState(0)
   const [swapsFailed, setSwapsFailed] = useState(0)
   const storageKey = useMemo(
@@ -326,6 +329,7 @@ export const useAppData = (
     setScheduleServerDay(null)
     setScheduleFetchError(false)
     setScheduleNotFound(false)
+    setScheduleTooNew(false)
     let active = true
     scheduleInflight.current = true
     void data.loadSchedule(userId).then((res) => {
@@ -336,6 +340,7 @@ export const useAppData = (
         scheduleFresh.current = false
         setScheduleServerDay(null)
         if (res.error.kind === 'not_found') setScheduleNotFound(true)
+        else if (res.error.kind === 'schedule_too_new') setScheduleTooNew(true)
         else if (!handleFailure(res.error)) setScheduleFetchError(true)
         return
       }
@@ -426,6 +431,7 @@ export const useAppData = (
     scheduleServerDay,
     scheduleFetchError,
     scheduleNotFound,
+    scheduleTooNew,
     storageKey,
     sessions,
     setEffort,

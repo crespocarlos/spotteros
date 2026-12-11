@@ -1,6 +1,6 @@
 # The customization surface
 
-What a deployment may change without conflicting with a template update.
+What a deployment may change without conflicting with a template update. What a template release may change under you, and what it must announce: [compatibility.md](compatibility.md).
 
 ## Yours (never conflicts)
 
