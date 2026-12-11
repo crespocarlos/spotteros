@@ -1,7 +1,17 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/preact'
-import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest'
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  type MockInstance,
+  vi,
+} from 'vitest'
 import type { AuthData } from '../auth'
 import { SheetHost } from '../components/SheetHost'
+import { preloadSheets } from '../components/sheetSlots'
 import { Toast } from '../components/Toast'
 import { resetEntries } from '../nav'
 import { resetSheets } from '../sheets'
@@ -125,6 +135,9 @@ const back = async (): Promise<void> => {
   fake.back()
   await flush()
 }
+
+// The effort rating is a chunk of its own (warmSets loads it on a phone): loaded once, so it draws when opened.
+beforeAll(() => preloadSheets())
 
 beforeEach(() => {
   localStorage.clear()

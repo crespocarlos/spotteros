@@ -1,4 +1,5 @@
 import type { JSX } from 'preact'
+import * as app from '../i18n/en/app'
 import type { Schedule } from '../types'
 import { Button } from '../ui/Button'
 import { Card } from '../ui/Card'
@@ -46,25 +47,16 @@ const CoachNote = lazyComponent(
 const weekStrip = (
   weeks: number,
   lighter: readonly number[],
-): { week: number; label: 'Build' | 'Deload' }[] =>
+): { week: number; deload: boolean }[] =>
   Array.from({ length: weeks }, (_, i) => ({
     week: i + 1,
-    label: lighter.includes(i + 1) ? 'Deload' : 'Build',
+    deload: lighter.includes(i + 1),
   }))
-
-const WORDS = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight']
 
 /** Which weeks build up and which are lighter, for any week count (the deloads end the block). */
 const weeksCopy = (weeks: number, lighter: readonly number[]): string => {
-  const first = Math.min(weeks + 1, ...lighter)
-  const build =
-    first <= 1 ? '' : first === 2 ? 'Week 1 builds up.' : `Weeks 1 to ${first - 1} build up.`
-  if (lighter.length === 0) return build
-  const which =
-    lighter.length === 1
-      ? `Week ${lighter[0]} is`
-      : `Weeks ${lighter.slice(0, -1).join(', ')} and ${lighter[lighter.length - 1]} are`
-  return `${build} ${which} lighter so you recover before the next block.`.trim()
+  const build = app.weeksBuild(Math.min(weeks + 1, ...lighter))
+  return lighter.length === 0 ? build : app.weeksLighter(build, lighter)
 }
 
 // Whole class names, so Tailwind finds them: up to four weeks share a row, more wrap onto two.
@@ -75,15 +67,13 @@ const headline = (
   p: ReturnType<typeof blockProgress>,
   late: boolean,
 ): { main: string; sub: string } => {
-  if (p.state === 'upcoming') return { main: 'Starts soon', sub: `${p.totalDays} days` }
+  if (p.state === 'upcoming')
+    return { main: app.headlineUpcoming, sub: app.headlineDays(p.totalDays) }
   if (p.state === 'ended')
-    return {
-      main: 'This block has ended',
-      sub: late ? 'The next one is late: see Today' : 'A new one is on its way',
-    }
+    return { main: app.headlineEnded, sub: late ? app.headlineLate : app.headlineOnItsWay }
   return {
-    main: `Day ${p.dayNumber} of ${p.totalDays}`,
-    sub: p.daysLeft === 1 ? '1 day left' : `${p.daysLeft} days left`,
+    main: app.headlineDay(p.dayNumber, p.totalDays),
+    sub: app.headlineDaysLeft(p.daysLeft),
   }
 }
 
@@ -113,17 +103,18 @@ export const PlanTab = ({
         <p class="text-sm text-text-secondary">{sub}</p>
         {thisWeek && <BlockWeekLine week={thisWeek} adjustment={weekAdjustment} />}
         <p class="text-caption text-text-muted">
-          {formatDate(schedule.from_date)} → {formatDate(schedule.to_date)} · {schedule.days.length}{' '}
-          workouts
+          {app.dates(
+            formatDate(schedule.from_date),
+            formatDate(schedule.to_date),
+            schedule.days.length,
+          )}
         </p>
       </Card>
 
       {hasNote && <CoachNote schedule={schedule} />}
 
       <Card class="p-4">
-        <h2 class="mb-2 text-base font-semibold text-text-primary">
-          {weeks === 1 ? 'The week' : `The ${WORDS[weeks] ?? weeks} weeks`}
-        </h2>
+        <h2 class="mb-2 text-base font-semibold text-text-primary">{app.weeksTitle(weeks)}</h2>
         <ol class={`grid ${columnsFor(weeks)} gap-2`}>
           {weekStrip(weeks, lighter).map((w) => {
             const current = progress.state === 'active' && progress.week === w.week
@@ -133,13 +124,13 @@ export const PlanTab = ({
                 aria-current={current ? 'step' : undefined}
                 class={`flex flex-col items-center rounded-control border px-1 py-2 text-center ${
                   current ? 'border-accent bg-accent/15' : 'border-border'
-                } ${w.label === 'Deload' ? 'border-dashed' : ''}`}
+                } ${w.deload ? 'border-dashed' : ''}`}
               >
-                <span class="text-caption text-text-muted">Week {w.week}</span>
+                <span class="text-caption text-text-muted">{app.week(w.week)}</span>
                 <span
-                  class={`text-sm font-semibold ${w.label === 'Deload' ? 'text-warning-soft' : 'text-text-primary'}`}
+                  class={`text-sm font-semibold ${w.deload ? 'text-warning-soft' : 'text-text-primary'}`}
                 >
-                  {w.label}
+                  {w.deload ? app.deload : app.build}
                 </span>
               </li>
             )
@@ -148,12 +139,12 @@ export const PlanTab = ({
         <p class="mt-2 text-caption text-text-muted">{weeksCopy(weeks, lighter)}</p>
       </Card>
 
-      <h2 class="mt-2 text-base font-semibold text-text-primary">Workouts in this block</h2>
+      <h2 class="mt-2 text-base font-semibold text-text-primary">{app.workoutsTitle}</h2>
       {schedule.days.map((day, idx) => (
         <Card key={idx} class={activeDay !== null && activeDay !== idx ? 'opacity-60' : ''}>
           <DaySummary
             day={day}
-            startLabel={activeDay === null ? 'Start this day instead' : undefined}
+            startLabel={activeDay === null ? app.startInstead : undefined}
             startDisabled={startDisabled}
             onStart={() => onStartDay(idx)}
           />
@@ -163,12 +154,12 @@ export const PlanTab = ({
       <div class="mt-2 flex flex-col gap-2">
         {schedule.inputs && onCoachInputs && (
           <Button full variant="ghost" onClick={onCoachInputs}>
-            What the coach used for this block
+            {app.coachInputs}
           </Button>
         )}
         {onNewBlock && (
           <Button full variant="secondary" onClick={onNewBlock}>
-            Ask for a new block
+            {app.newBlock}
           </Button>
         )}
       </div>

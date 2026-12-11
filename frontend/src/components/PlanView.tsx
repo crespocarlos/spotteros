@@ -5,6 +5,7 @@ import type { useActiveWorkout } from '../hooks/useActiveWorkout'
 import type { useAppData } from '../hooks/useAppData'
 import type { useRest } from '../hooks/useRest'
 import type { Route } from '../hooks/useRoute'
+import * as app from '../i18n/en/app'
 import { openSheet } from '../sheets'
 import { planOverdue } from '../stats/planOverdue'
 import { planStreak } from '../stats/weeks'
@@ -42,7 +43,7 @@ interface PlanViewProps {
 // The admin page is a chunk of its own: only the people who run a deployment ever open it.
 const AdminPage = lazyComponent(
   () => import('./AdminPage').then((m) => m.AdminPage),
-  () => <p class="text-sm text-text-muted">Loading…</p>,
+  () => <p class="text-sm text-text-muted">{app.loading}</p>,
 )
 
 // The late-block card is a chunk of its own: the entry is at its budget and most people never see
@@ -54,7 +55,7 @@ const PlanOverdueCard = lazyComponent(
 )
 
 type TabRoute = Exclude<Route, 'privacy' | 'admin'>
-const ROUTE_NAMES: Record<TabRoute, string> = { today: 'Today', plan: 'Plan', progress: 'Progress' }
+const ROUTE_NAMES: Record<TabRoute, string> = app.tabNames
 
 /** The signed-in app: header, the tab on show, the pinned bars and the tab bar. */
 export const PlanView = ({
@@ -154,7 +155,7 @@ export const PlanView = ({
             >
               {refreshError && (
                 <div class="flex items-center justify-between gap-3 rounded-control bg-surface-2 px-4 py-3 text-sm text-text-secondary">
-                  <span>Could not refresh your data. What you see may be out of date.</span>
+                  <span>{app.refreshFailed}</span>
                   <Button
                     onClick={() => {
                       if (d.enrollmentFetchError) d.retryEnrollment()
@@ -162,21 +163,21 @@ export const PlanView = ({
                       if (d.sessionsFetchError) d.retrySessions()
                     }}
                   >
-                    Retry
+                    {app.retry}
                   </Button>
                 </div>
               )}
               {enrollmentState?.incompletePreferences && (
                 <div class="rounded-control bg-warning/20 px-4 py-3 text-sm text-warning-soft">
                   {enrollmentState.profileIncomplete && enrollmentState.equipmentOutdated
-                    ? 'Your profile needs a few more answers, and we added new equipment options.'
+                    ? app.preferencesBoth
                     : enrollmentState.equipmentOutdated
-                      ? 'We added new equipment options. Review yours.'
-                      : "Your preferences aren't complete, so your block may not be personalised."}{' '}
+                      ? app.preferencesEquipment
+                      : app.preferencesIncomplete}{' '}
                   <button type="button" onClick={onPreferences} class="min-h-11 underline">
                     {enrollmentState.profileIncomplete || !enrollmentState.equipmentOutdated
-                      ? 'Complete now'
-                      : 'Review now'}
+                      ? app.preferencesComplete
+                      : app.preferencesReview}
                   </button>
                 </div>
               )}
@@ -252,8 +253,7 @@ export const PlanView = ({
               (d.sessionsReady ? (
                 sessionCount > 0 && (
                   <p class="px-4 pb-6 pt-2 text-center text-xs text-text-muted">
-                    {sessionCount} workout{sessionCount !== 1 ? 's' : ''} · {streak} week
-                    {streak !== 1 ? 's' : ''} streak
+                    {app.footer(sessionCount, streak)}
                   </p>
                 )
               ) : (

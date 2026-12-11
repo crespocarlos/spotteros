@@ -22,11 +22,16 @@
     },
     "frontend": {
       // The smoke test of `npm run demo` imports demo/server.ts, the command's entry.
-      "entry": ["src/**/*.test.{ts,tsx}", "demo/*.test.ts"],
-      "project": ["src/**/*.{ts,tsx}", "demo/**/*.ts"],
-      // Used by `@import "tailwindcss"` in src/index.css, which knip does not follow, and a peer of
-      // `@tailwindcss/vite`.
-      "ignoreDependencies": ["tailwindcss"]
+      // A translation (`src/i18n/<language>/`, not `en/`) is reached only through the build's `i18n-language`
+      // redirect, and its `Parity` type is read by tsc alone (docs/i18n.md): entries, so neither is reported.
+      // `parity.test.ts` (an entry anyway) keeps the pattern matching in the template, which ships `en/` alone.
+      "entry": [
+        "src/**/*.test.{ts,tsx}",
+        "demo/*.test.ts",
+        "src/i18n/{parity.test.ts,*/*.ts}",
+        "!src/i18n/en/*.ts"
+      ],
+      "project": ["src/**/*.{ts,tsx,css}", "demo/**/*.ts"]
     }
   }
 }

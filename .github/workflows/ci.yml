@@ -63,7 +63,12 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
+      # Placeholder Supabase settings, not secrets: without them the build leaves the Supabase client out (about
+      # 30 kB gzip) and the budget would measure less than the app ships. check:budget fails on such a build.
       - name: Frontend build
+        env:
+          VITE_SUPABASE_URL: https://x.supabase.co
+          VITE_SUPABASE_ANON_KEY: x
         run: npm run build -w frontend
       - name: Bundle budget
         run: npm run check:budget

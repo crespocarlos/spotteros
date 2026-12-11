@@ -2,7 +2,7 @@
 
 `netlify.toml` sends the headers on every path (`[[headers]]`, `for = "/*"`). The policy is enforcing. Read the policy itself there.
 
-`lib/headers.test.ts` (`npm run test:lib`) parses the file. It fails when a header, directive or origin is missing or too wide, when `connect-src` does not cover the Supabase host in `.env.example`, and, when `frontend/dist/index.html` exists, when the built page has an inline script or handler or lacks the build stamp. `scripts/exercises/csp-embed.test.ts` fails when `frame-src` loses the video embed.
+`lib/headers.test.ts` (`npm run test:lib`) parses the file. It fails when a header, directive or origin is missing or too wide, when `connect-src` does not cover the Supabase host in `.env.example`, and, when `frontend/dist/index.html` exists, when the built page has an inline script or handler or lacks the build stamp. It also fails when `frame-src` loses the video embed, or when the embed origin in the code differs from it.
 
 ## Why it is shaped this way
 

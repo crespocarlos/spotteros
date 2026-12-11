@@ -143,11 +143,14 @@ const endGroup = (): void => {
   if (process.env.GITHUB_ACTIONS === 'true') console.log('::endgroup::');
 };
 
+/** Not secrets: the values the build needs to keep the Supabase client in (scripts/check-budget.ts). */
+const SUPABASE_PLACEHOLDERS: NodeJS.ProcessEnv = { VITE_SUPABASE_URL: 'https://x.supabase.co', VITE_SUPABASE_ANON_KEY: 'x' };
+
 /** Runs a command in the merged tree with its output shown; false when it failed. */
-function step(dir: string, label: string, command: string, args: string[]): boolean {
+function step(dir: string, label: string, command: string, args: string[], extraEnv: NodeJS.ProcessEnv = {}): boolean {
   const started = performance.now();
   group(label);
-  const result = spawnSync(command, args, { cwd: dir, stdio: 'inherit', env: { ...process.env, SPOTTER_NO_DOTENV: '1', HUSKY: '0' } });
+  const result = spawnSync(command, args, { cwd: dir, stdio: 'inherit', env: { ...process.env, SPOTTER_NO_DOTENV: '1', HUSKY: '0', ...extraEnv } });
   endGroup();
   const ok = result.status === 0;
   console.log(`${ok ? 'ok   ' : 'FAIL '} ${label} (${seconds(started)})`);
@@ -231,18 +234,20 @@ function main(): void {
       errors = merged.errors;
     } else {
       console.log(`ok    merge: no conflicts, ${merged.templateFiles} files changed by the template since ${tag} (${merged.tagCommit.slice(0, 12)})`);
-      const steps: [string, string, string[]][] = [
+      const steps: [string, string, string[], NodeJS.ProcessEnv?][] = [
         ['npm ci', 'npm', ['ci', '--no-audit', '--no-fund']],
         // What a deployment with overlays runs after each upgrade, then the check `npm run migrate` refuses on.
         ['equipment sync', 'node', ['db/gen-equipment-migration.ts', '--next']],
         ['guidance sync', 'node', ['db/gen-guidance-migration.ts', '--next']],
         ['deploy guard', 'node', ['db/catalog-sync.ts']],
-        ['frontend build', 'npm', ['run', 'build', '-w', 'frontend']],
+        // Placeholder Supabase settings, as ci.yml's build job: without them the build leaves the client out and the
+        // bundle budget refuses to measure it.
+        ['frontend build', 'npm', ['run', 'build', '-w', 'frontend'], SUPABASE_PLACEHOLDERS],
         ['bundle budget', 'npm', ['run', 'check:budget']],
         ['exercise bank', 'npm', ['run', 'validate:exercises']],
       ];
-      for (const [label, command, args] of steps) {
-        if (!step(dir, label, command, args)) {
+      for (const [label, command, args, extraEnv] of steps) {
+        if (!step(dir, label, command, args, extraEnv)) {
           errors.push(`error: ${label} failed on the merged tree`);
           break;
         }
