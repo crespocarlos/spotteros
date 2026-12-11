@@ -14,15 +14,17 @@ export const DEFAULT_TEMPLATE_URL = 'https://github.com/crespocarlos/spotteros.g
 
 const HTTPS_GITHUB = /^https:\/\/github\.com\/([\w.-]+)\/([\w.-]+?)(\.git)?$/;
 const SSH_GITHUB = /^git@github\.com:([\w.-]+)\/([\w.-]+?)(\.git)?$/;
+// Read only by githubRepo: upstream:link keeps accepting the two forms above.
+const SSH_URL_GITHUB = /^ssh:\/\/(?:git@)?github\.com\/([\w.-]+)\/([\w.-]+?)(\.git)?$/;
 
 /** True for a GitHub https or ssh repository address; anything else (a flag, a local path, another host) is refused. */
 export function isTemplateUrl(url: string): boolean {
   return HTTPS_GITHUB.test(url) || SSH_GITHUB.test(url);
 }
 
-/** `owner/name` of a GitHub https or ssh repository address, or null for anything else. */
+/** `owner/name` of a GitHub https, scp-style ssh or `ssh://` repository address, or null for anything else (an ssh host alias included). */
 export function githubRepo(url: string): string | null {
-  const m = HTTPS_GITHUB.exec(url) ?? SSH_GITHUB.exec(url);
+  const m = HTTPS_GITHUB.exec(url) ?? SSH_GITHUB.exec(url) ?? SSH_URL_GITHUB.exec(url);
   return m ? `${m[1]}/${m[2]}` : null;
 }
 

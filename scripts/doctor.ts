@@ -30,8 +30,8 @@ export interface Check {
 }
 
 type Environment = 'production' | 'backup';
-/** Names read from GitHub, or why they could not be read. */
-type Names = string[] | { error: string };
+/** Names read from GitHub (`truncated` when more exist than the one page read), or why they could not be read. */
+type Names = { names: string[]; truncated: boolean } | { error: string; status?: number };
 
 /** What doctor read from GitHub: settings and names only, never a value. */
 export interface GitHubFacts {
@@ -52,8 +52,6 @@ export interface DoctorInput {
   remotes: string[] | null;
   /** The repository on GitHub, or why it was not read. */
   github: GitHubFacts | { skipped: string };
-  /** `--strict`: a public repository is a failure, not a warning. */
-  strict?: boolean;
 }
 
 export type GhResult = { ok: true; json: unknown } | { ok: false; status?: number; message: string };
@@ -112,16 +110,34 @@ export const WORKFLOW_NEEDS: Record<string, WorkflowNeeds> = {
 /** The site's build variables: no Netlify CLI is a dependency, so they are listed for a check by hand. */
 const NETLIFY_ENV = ['DATABASE_URL_DIRECT', 'VITE_SUPABASE_URL', 'VITE_SUPABASE_ANON_KEY', 'VITE_GOOGLE_CLIENT_ID', 'VITE_SUPPORT_EMAIL', 'VITE_OTP_LENGTH'];
 const PER_PAGE = 100;
+const GH_TIMEOUT_MS = 15_000;
+/** A remote address with any `user:token@` removed, so a skip reason never prints a credential. */
+const withoutUserinfo = (url: string): string => url.replace(/^([a-z+]+:\/\/)[^/@]*@/i, '$1');
 const plural = (n: number, word: string): string => `${word}${n === 1 ? '' : 's'}`;
 
-function diagnoseGitHub(github: DoctorInput['github'], backupsEnabled: boolean, strict: boolean): Check[] {
-  if ('skipped' in github) return [{ level: 'info', name: 'github', detail: `GitHub not checked: ${github.skipped}` }];
+/** An info line when a list had more names than the one page read, so a name reported missing may exist. */
+function truncation(list: Names, what: string): Check[] {
+  if (!('names' in list) || !list.truncated) return [];
+  return [{ level: 'info', name: `github ${what}`, detail: `more than ${PER_PAGE} ${what} listed: only the first page was read` }];
+}
+
+function diagnoseGitHub(github: DoctorInput['github'], backupsEnabled: boolean): Check[] {
+  // A warning, so the strict launch gate cannot pass without GitHub having been checked.
+  if ('skipped' in github) {
+    return [
+      {
+        level: 'warn',
+        name: 'github',
+        detail: `GitHub not checked: ${github.skipped}. Sign in with \`gh auth login\`, and check that the git remote "origin" is your repository's GitHub copy`,
+      },
+    ];
+  }
   const checks: Check[] = [];
   checks.push(
     github.private
       ? { level: 'ok', name: 'github repository', detail: `${github.repo} is private` }
       : {
-          level: strict ? 'fail' : 'warn',
+          level: 'warn',
           name: 'github repository',
           detail: `${github.repo} is public: anyone can read its Actions logs and job summaries and the alert issues, and download the backup artifacts (encrypted, but a copy of your database all the same). Make it private: Settings, General, Danger Zone (docs/self-hosting.md)`,
         },
@@ -137,9 +153,10 @@ function diagnoseGitHub(github: DoctorInput['github'], backupsEnabled: boolean, 
   );
 
   const repoSecrets = github.secrets;
-  if (!Array.isArray(repoSecrets)) {
+  if (!('names' in repoSecrets)) {
     checks.push({ level: 'info', name: 'github secrets', detail: `could not read the repository secrets (${repoSecrets.error}): check the secrets of docs/runbooks/launch.md by hand` });
   } else {
+    checks.push(...truncation(repoSecrets, 'secrets'));
     for (const [file, needs] of Object.entries(WORKFLOW_NEEDS)) {
       if (needs.secrets.length === 0) continue;
       const name = `github ${file}`;
@@ -147,26 +164,35 @@ function diagnoseGitHub(github: DoctorInput['github'], backupsEnabled: boolean, 
         checks.push({ level: 'info', name, detail: 'not checked: operator.backups.enabled is false, so no backup of yours is promised' });
         continue;
       }
-      const envSecrets = needs.environment ? github.environments[needs.environment] : [];
-      const absent = needs.secrets.filter((s) => !repoSecrets.includes(s) && !(Array.isArray(envSecrets) && envSecrets.includes(s)));
+      const envSecrets: Names = needs.environment ? github.environments[needs.environment] : { names: [], truncated: false };
+      const absent = needs.secrets.filter((s) => !repoSecrets.names.includes(s) && !('names' in envSecrets && envSecrets.names.includes(s)));
       if (absent.length === 0) {
         checks.push({ level: 'ok', name, detail: `${needs.title}: ${plural(needs.secrets.length, 'secret')} ${needs.secrets.join(', ')} found` });
-      } else if (!Array.isArray(envSecrets)) {
+      } else if (!('names' in envSecrets) && envSecrets.status === 404) {
+        // The repository secrets were readable, so a 404 here means the environment does not exist.
+        checks.push({
+          level: 'warn',
+          name,
+          detail: `${needs.title} needs the GitHub environment "${needs.environment}" with ${plural(absent.length, 'secret')} ${absent.join(', ')}: create it (docs/runbooks/github-settings.md)`,
+        });
+      } else if (!('names' in envSecrets)) {
         checks.push({
           level: 'info',
           name,
           detail: `${needs.title}: ${absent.join(', ')} not among the repository secrets, and the secrets of the environment "${needs.environment}" could not be read (${envSecrets.error}): check by hand`,
         });
       } else {
+        checks.push(...truncation(envSecrets, `secrets of the environment "${needs.environment}"`));
         const where = needs.environment ? `a secret of the environment "${needs.environment}" (or of the repository)` : 'a repository secret';
         checks.push({ level: 'warn', name, detail: `${needs.title} fails without ${plural(absent.length, 'secret')} ${absent.join(', ')}: add each as ${where}` });
       }
     }
   }
 
-  if (!Array.isArray(github.variables)) {
+  checks.push(...truncation(github.variables, 'variables'));
+  if (!('names' in github.variables)) {
     checks.push({ level: 'info', name: 'github variables', detail: `could not read the repository variables (${github.variables.error})` });
-  } else if (github.variables.includes('ENABLE_SCHEDULED')) {
+  } else if (github.variables.names.includes('ENABLE_SCHEDULED')) {
     checks.push({ level: 'ok', name: 'github ENABLE_SCHEDULED', detail: 'set (its value is not read): the scheduled workflows run while it is true' });
   } else {
     checks.push({
@@ -272,26 +298,35 @@ export function diagnose(input: DoctorInput): Check[] {
 
   // Without a loaded config the backup is checked: the template's default promises one.
   const backupsEnabled = 'error' in input.instance || input.instance.operator.backups.enabled;
-  checks.push(...diagnoseGitHub(input.github, backupsEnabled, input.strict === true));
+  checks.push(...diagnoseGitHub(input.github, backupsEnabled));
   checks.push({ level: 'info', name: 'netlify', detail: `not checked (no Netlify CLI): in Site configuration, Environment variables, check ${NETLIFY_ENV.join(', ')}` });
   return checks;
 }
 
 /** The names under `key` of a GitHub list answer (`{ secrets: [{ name }] }`), or why there are none. */
 function namesFrom(result: GhResult, key: string): Names {
-  if (!result.ok) return { error: result.status ? `HTTP ${result.status}` : result.message };
-  const list = (result.json as Record<string, unknown> | null)?.[key];
+  if (!result.ok) return result.status ? { error: `HTTP ${result.status}`, status: result.status } : { error: result.message };
+  const answer = result.json as Record<string, unknown> | null;
+  const list = answer?.[key];
   if (!Array.isArray(list)) return { error: 'unexpected answer' };
-  return list.flatMap((item: unknown) => {
+  const names = list.flatMap((item: unknown) => {
     const name = (item as { name?: unknown } | null)?.name;
     return typeof name === 'string' ? [name] : [];
   });
+  const total = answer?.total_count;
+  return { names, truncated: typeof total === 'number' && total > list.length };
 }
 
 /** The repository's settings and the names of its secrets and variables, read through `gh`; or why it was not read. */
 export function readGitHub(originUrl: string | null, gh: GhApi): DoctorInput['github'] {
-  const repo = originUrl === null ? null : githubRepo(originUrl);
-  if (repo === null) return { skipped: 'the git remote "origin" is not a GitHub repository' };
+  if (originUrl === null) return { skipped: 'this checkout has no git remote "origin"' };
+  // A token in an https remote (`https://user:token@github.com/...`) is dropped before matching, and never printed.
+  const repo = githubRepo(withoutUserinfo(originUrl));
+  if (repo === null) {
+    return {
+      skipped: `the git remote "origin" (${withoutUserinfo(originUrl)}) is not a GitHub repository address; an ssh host alias (git@<alias>:<owner>/<repo>) is not recognised`,
+    };
+  }
   const meta = gh(`repos/${repo}`);
   if (!meta.ok) return { skipped: meta.status ? `could not read ${repo} (HTTP ${meta.status})` : meta.message };
   const { private: isPrivate, has_issues: hasIssues } = (meta.json ?? {}) as { private?: unknown; has_issues?: unknown };
@@ -338,11 +373,12 @@ function gatherOrigin(): string | null {
 /** The real `gh api` call. A non-2xx answer exits non-zero with `gh: <message> (HTTP <status>)` on stderr. */
 const ghApi: GhApi = (path) => {
   try {
-    const out = execFileSync('gh', ['api', path], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, GH_PROMPT_DISABLED: '1' } });
+    const out = execFileSync('gh', ['api', path], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: GH_TIMEOUT_MS, env: { ...process.env, GH_PROMPT_DISABLED: '1' } });
     return { ok: true, json: JSON.parse(out) };
   } catch (error) {
     const { code, stderr } = error as { code?: string; stderr?: string };
     if (code === 'ENOENT') return { ok: false, message: 'gh (the GitHub CLI) is not installed' };
+    if (code === 'ETIMEDOUT') return { ok: false, message: `gh api ${path} took longer than ${GH_TIMEOUT_MS / 1000} s` };
     const text = (stderr ?? '').trim();
     const status = /\(HTTP (\d{3})\)/.exec(text)?.[1];
     return { ok: false, ...(status ? { status: Number(status) } : {}), message: `gh api failed: ${text.split('\n')[0] || (error as Error).message}` };
@@ -358,7 +394,6 @@ function main(): void {
     instance: gatherInstance(new URL('../instance/', import.meta.url)),
     remotes: gatherRemotes(),
     github: readGitHub(gatherOrigin(), ghApi),
-    strict,
   });
   const mark: Record<Level, string> = { ok: 'ok  ', info: 'info', warn: 'warn', fail: 'FAIL' };
   for (const check of checks) console.log(`${mark[check.level]}  ${check.name}: ${check.detail}`);
