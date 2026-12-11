@@ -11,7 +11,6 @@ import {
   e1rmTakeaway,
   effortPoints,
   effortTakeaway,
-  epley,
   exerciseProgress,
   hardSetsForWeek,
   heatmapSummary,
@@ -24,6 +23,7 @@ import {
   weeklyVolume,
   weeklyWorkouts,
 } from './progress.ts'
+import { epley } from './records.ts'
 import { shiftDay, weekStart } from './weeks.ts'
 
 const session = (id: number, day: string, extra: Partial<SessionRow> = {}): SessionRow => ({

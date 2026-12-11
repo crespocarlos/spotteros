@@ -225,6 +225,22 @@ test('a person deferred by the time budget alerts only when they were already du
   assert.equal(again.alert, true);
   assert.match(again.body, new RegExp(`${DANI} was deferred to the next run: the time budget ran out before them: .*already due on the previous run`));
   assert.match(again.body, /Deferred: 2\./);
+  const asked = buildAlert(
+    summary({
+      deferred: [
+        { person: CRIS, urgent: false, requested: true },
+        { person: DANI, urgent: true, requested: true },
+      ],
+    }),
+  );
+  assert.deepEqual(
+    asked.reasons.map((r) => [r.person, r.info]),
+    [
+      [CRIS, true],
+      [DANI, undefined],
+    ],
+  );
+  assert.match(asked.body, new RegExp(`${DANI} was deferred to the next run: .*asked for a new block more than 2 days ago`));
 });
 
 test('the body links the model-down runbook with the full repository URL, and a URL that is not a plain path is dropped', () => {

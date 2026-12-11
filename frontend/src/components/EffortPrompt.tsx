@@ -1,4 +1,5 @@
 import type { JSX } from 'preact'
+import { NEW_PR } from '../constants/copy'
 import { SHEET_TITLE_ID } from '../sheets'
 import { Button } from '../ui/Button'
 
@@ -8,6 +9,8 @@ interface EffortSummary {
   total: number
   /** Replaces "Workout logged" when a past workout is rated from the history. */
   label?: string
+  /** The exercises that set a personal record in this workout. */
+  records?: string[]
 }
 
 interface EffortPromptProps {
@@ -44,6 +47,12 @@ export const EffortPrompt = ({
         {summary.minutes > 0 ? ` · ${summary.minutes} min` : ''} · {summary.done}/{summary.total}{' '}
         {summary.total === 1 ? 'exercise' : 'exercises'}
       </p>
+      {summary.records && summary.records.length > 0 && (
+        <p class="mb-1 text-center text-sm text-text-secondary" data-records>
+          <span aria-hidden="true">★ </span>
+          {NEW_PR}: {summary.records.join(', ')}
+        </p>
+      )}
       <h2 id={SHEET_TITLE_ID} class="mb-1 text-center text-base font-semibold text-text-primary">
         How was that workout?
       </h2>
