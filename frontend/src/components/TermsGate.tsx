@@ -10,6 +10,7 @@ import {
 } from '../constants/copy'
 import type { DataFailure } from '../data'
 import { StatusScreen } from '../ui/StatusScreen'
+import { HealthScreening, type ScreeningAnswer } from './HealthScreening'
 
 export interface TermsGateProps {
   onAccepted: () => void
@@ -21,7 +22,22 @@ export interface TermsGateProps {
   updated?: boolean
 }
 
-/** Before onboarding (and again when the notice changes): read the privacy notice and tick the one line. */
+/** What stops Continue, first unmet first; null when nothing does. */
+const missing = (
+  answer: ScreeningAnswer | null,
+  acknowledged: boolean,
+  checked: boolean,
+): string | null => {
+  if (!answer) return 'Answer the health question to continue.'
+  if (answer === 'yes' && !acknowledged) return 'Tick "I understand" to continue.'
+  if (!checked) return 'Tick the box to continue.'
+  return null
+}
+
+/**
+ * Before onboarding (and again when the notice changes): answer the health question, read the privacy notice
+ * and tick the one line. Only the accepted version is sent; the health answer is not.
+ */
 export const TermsGate = ({
   onAccepted,
   onFailure,
@@ -29,13 +45,16 @@ export const TermsGate = ({
   returning = false,
   updated = false,
 }: TermsGateProps): JSX.Element => {
+  const [answer, setAnswer] = useState<ScreeningAnswer | null>(null)
+  const [acknowledged, setAcknowledged] = useState(false)
   const [checked, setChecked] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const accept = async (): Promise<void> => {
     if (busy) return
-    if (!checked) {
-      setError('Tick the box to continue.')
+    const blocked = missing(answer, acknowledged, checked)
+    if (blocked) {
+      setError(blocked)
       return
     }
     setError('')
@@ -61,6 +80,16 @@ export const TermsGate = ({
         </p>
       )}
       <p class="text-sm">{DISCLAIMER}</p>
+      <HealthScreening
+        answer={answer}
+        acknowledged={acknowledged}
+        onAnswerChange={(next) => {
+          setAnswer(next)
+          setAcknowledged(false)
+          setError('')
+        }}
+        onAcknowledgedChange={setAcknowledged}
+      />
       <label class="flex min-h-11 items-start gap-3 text-left text-sm text-text-primary">
         <input
           type="checkbox"

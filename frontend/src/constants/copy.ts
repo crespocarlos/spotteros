@@ -10,7 +10,7 @@ export const DISCLAIMER = `${brand.name} gives general training guidance, not me
  * people must see again, or when a default operator fact changes: everyone is asked once more (the server
  * keeps the version each person accepted, `accept_terms`). A month, `YYYY-MM`.
  */
-const TEMPLATE_TERMS_VERSION = '2026-12'
+const TEMPLATE_TERMS_VERSION = '2027-01'
 
 /**
  * The version a build asks people to accept: the template's month, plus `.<digest>` when the deployment's
@@ -49,6 +49,20 @@ export const TERMS_RETURNING_INTRO = 'We updated the privacy notice. Please read
 /** The one line the person ticks before onboarding. */
 export const TERMS_LABEL =
   'I have read the privacy notice and understand this is not medical advice.'
+
+/**
+ * The health question on the same screen. The answer is never stored or sent: a "yes" only asks for
+ * SCREENING_ACK before Continue, and the server keeps the accepted terms version, as for every line here.
+ */
+export const SCREENING_QUESTION =
+  'Has a doctor told you to avoid exercise, or do you have a heart condition, chest pain or fainting when you are active, or an injury that limits how you move?'
+
+/** Shown after a "yes". */
+export const SCREENING_ADVICE =
+  'Check with a doctor before you start, and show them the kind of training you plan to do. You can still continue.'
+
+/** The tick a "yes" needs before Continue. */
+export const SCREENING_ACK = 'I understand, and I will check with a doctor first.'
 
 /** Beside every note the coach wrote. */
 export const COACH_DISCLAIMER = 'General training guidance, not medical advice.'
