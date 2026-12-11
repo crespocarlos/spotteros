@@ -16,6 +16,7 @@ git clone <this repository> && cd spotteros
 nvm use                        # Node 22.18 or newer (.nvmrc)
 npm ci
 npm test                       # needs no database, key or .env
+npm run coach:generate -- --fallback-only --profile beginner-strength-3d-gym   # a sample plan, no account needed (`--profile list` for others)
 cp .env.example .env           # fill the three VITE_* lines to run against your own Supabase project
 npm run dev                    # http://localhost:5173
 ```
