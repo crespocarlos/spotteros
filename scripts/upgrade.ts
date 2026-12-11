@@ -32,6 +32,8 @@ export interface UpgradeState {
   newMigrations: string[];
   /** Files in `db/migrations/` that the merge would change or remove but this repository already has (an applied migration must never change). */
   changedMigrations: string[];
+  /** A new template migration and a file of this branch with the same number, as `<theirs> and <yours>`: the runner refuses the pair. */
+  numberClashes: string[];
   /** When the template ships the schema baseline and this branch does not: the files it replaced that this branch lacks (taking the template would leave no way to apply them). */
   missingReplacedMigrations: string[];
   /** Of those, the ones the common ancestor had: deleted on this branch, so merging v0.3.0 does not bring them back. */
@@ -47,12 +49,17 @@ export interface UpgradeState {
  * owner; the "Yours" table of docs/customization-surface.md names the same paths (update-path.test.ts fails when
  * they differ). The other files of `instance/` (README, example, schema) are the template's.
  */
-export const SURFACE = [/^instance\/spotter\.config\.json$/, /^instance\/logo\.svg$/, /^instance\/icons\//, /^docs\/drafts\//, /^\.env\.local$/, /^\.env\.production$/];
+export const SURFACE = [/^instance\/spotter\.config\.json$/, /^instance\/logo\.svg$/, /^instance\/icons\//, /^instance\/migrations\//, /^docs\/drafts\//, /^\.env\.local$/, /^\.env\.production$/];
 
 /** The files both sides changed, minus the surface: what a merge will have to reconcile. */
 export function divergedOutsideSurface(ours: string[], theirs: string[]): string[] {
   const theirSet = new Set(theirs);
   return ours.filter((file) => theirSet.has(file) && !SURFACE.some((pattern) => pattern.test(file)));
+}
+
+/** Each new template migration that shares its three-digit number with a different file this branch already has. */
+export function migrationNumberClashes(mine: readonly string[], incoming: readonly string[]): string[] {
+  return incoming.flatMap((theirs) => mine.filter((yours) => yours !== theirs && /^\d{3}_/.test(yours) && yours.slice(0, 3) === theirs.slice(0, 3)).map((yours) => `${theirs} and ${yours}`));
 }
 
 /** Paths whose content runs on your machine (`npm ci`), in your CI with your secrets, or in your production build. */
@@ -86,6 +93,12 @@ export function planUpgrade(state: UpgradeState): UpgradePlan {
         : 'merge the template tag v0.3.0 first (git merge v0.3.0) and deploy it, so its build applies them';
     blockers.push(
       `the template replaced migrations 001 to 018 with one baseline file, and this branch lacks ${missing.join(', ')}: ${how}, then run this again (docs/runbooks/migrations.md, "The schema baseline")`,
+    );
+    return { blockers, lines };
+  }
+  if (state.numberClashes.length > 0) {
+    blockers.push(
+      `your db/migrations/ has a file with the number of a new template migration (${state.numberClashes.join('; ')}): the build would refuse both. Move yours to instance/migrations/ first (docs/runbooks/migrations.md, "Your own migrations")`,
     );
     return { blockers, lines };
   }
@@ -167,6 +180,7 @@ function gather(): UpgradeState {
     behind: 0,
     newMigrations: [],
     changedMigrations: [],
+    numberClashes: [],
     missingReplacedMigrations: [],
     missingDeletedHere: [],
     sensitiveFiles: [],
@@ -209,6 +223,7 @@ function gather(): UpgradeState {
     if (status === 'A') state.newMigrations.push(file.replace('db/migrations/', ''));
     else state.changedMigrations.push(file.replace('db/migrations/', ''));
   }
+  state.numberClashes = migrationNumberClashes([...mine], state.newMigrations);
   return state;
 }
 

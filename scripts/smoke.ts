@@ -20,11 +20,11 @@
  * key. `runSmoke` takes an injectable `fetch`, which is how the tests run it without a network.
  * Docs: docs/runbooks/smoke.md.
  */
-import { readdirSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { DEFAULT_DIR, INSTANCE_DIR, migrationFiles } from '../db/migration-files.ts';
 import { EXPECTED } from '../db/tests/inventory-lib.ts';
 
-const ROOT = join(import.meta.dirname, '..');
 /** Answers that mean "refused": not allowed. PostgREST also words it as code 42501 in the body. */
 const REFUSED = new Set([401, 403]);
 const refusedAnswer = (a: { status: number; body: string }): boolean => REFUSED.has(a.status) || /"code"\s*:\s*"42501"/.test(a.body);
@@ -38,11 +38,11 @@ export interface Check {
   detail: string;
 }
 
-/** The tables created by the migrations in `dir` (`create table [public.]name`) plus the runner's own `_migrations`, sorted. */
-export function tablesFromMigrations(dir: string = join(ROOT, 'db', 'migrations')): string[] {
+/** The tables created by the migrations (`create table [public.]name`), the template's and the deployment's own, plus the runner's own `_migrations`, sorted. */
+export function tablesFromMigrations(dirs: readonly string[] = [DEFAULT_DIR, INSTANCE_DIR]): string[] {
   const names = new Set<string>(['_migrations']);
-  for (const file of readdirSync(dir).filter((f) => f.endsWith('.sql'))) {
-    const sql = readFileSync(join(dir, file), 'utf8').replace(/--[^\n]*/g, '');
+  for (const path of dirs.flatMap((dir) => migrationFiles(dir).map((file) => join(dir, file)))) {
+    const sql = readFileSync(path, 'utf8').replace(/--[^\n]*/g, '');
     for (const m of sql.matchAll(/create\s+table\s+(?:if\s+not\s+exists\s+)?(?:public\.)?"?([a-z_][a-z0-9_]*)"?/gi)) names.add(String(m[1]));
   }
   return [...names].sort();

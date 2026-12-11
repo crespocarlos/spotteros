@@ -1,6 +1,6 @@
 # Migrations
 
-Files in `db/migrations/NNN_description.sql` are applied in filename order by `db/migrate.ts`, one transaction each, and recorded in `_migrations`. Never edit an applied file: add a new one. A first deploy: [launch.md](launch.md).
+Files in `db/migrations/NNN_description.sql` are applied in filename order by `db/migrate.ts`, one transaction each, and recorded in `_migrations`; a deployment's own follow, from `instance/migrations/` ([Your own migrations](#your-own-migrations)). Never edit an applied file: add a new one. A first deploy: [launch.md](launch.md).
 
 `npm run migrate` reads `.env.local`, or `.env.production` with `--prod` (a variable set in the shell wins). It first prints the database host and the pending files. When the host is not this machine (`localhost`, `127.0.0.1`, `::1`) it applies them only with `--yes`, and otherwise exits 1 having written nothing; with nothing pending it exits 0 either way. Against production: `npm run migrate -- --prod` to read the plan, then `npm run migrate -- --prod --yes`.
 
@@ -33,6 +33,27 @@ A migration of your own numbered `001` to `018` is not in `REPLACED_BY_BASELINE`
 `npm run upgrade` warns that the template "changed migrations you already have" for the 18 deleted files: that is this change, and it is safe once your database has all 18.
 
 New migrations start at `019`: `node db/gen-equipment-migration.ts --next` and `node db/gen-guidance-migration.ts --next` never reuse `001` to `018`.
+
+## Your own migrations
+
+A deployment's own schema change goes in `instance/migrations/NNN_description.sql`, numbered in its own sequence from `001`, never in `db/migrations/`: the template's next file would take the same number. `npm run migrate` (and so the Netlify build) applies every pending template migration first, then every pending one of yours, each in filename order. `_migrations` records yours as `instance/NNN_description.sql`, so `instance/001_x.sql` and the template's `001_...` never meet. The plan prints them last, marked `(this deployment's own)`.
+
+The template never creates that folder and does not ignore it: commit your files as usual (`git add instance/migrations`). `npm run upgrade` never touches them.
+
+Rules for your files:
+
+- **Depend only on what your branch already has.** A template migration you merge later runs at the next deploy, after your files that are already applied. Yours may use any template table or function of the release you are on, never one a later release might add.
+- **Survive the template's later changes.** Prefer `create table if not exists`, `add column if not exists`, and names the template is unlikely to take (a prefix of your own). A template release that creates the same name fails your next deploy, with nothing applied from that file.
+- **Expand-only, like the template's.** `db/tests/expand-only.test.ts` checks yours too.
+- **A new table needs row-level security** and, if the app reads it, a grant, a policy and a line in `EXPECTED` of `db/tests/inventory-lib.ts`. The test databases (`makeScratchDb`) apply your migrations, so `npm run test:db` checks them; the `EXPECTED` line is an edit to a tracked file and can conflict on upgrade.
+
+**The build refuses** two files with the same number in one folder (`2 files numbered 020: 020_mine.sql, 020_theirs.sql`), and any `.sql` file not named `NNN_description.sql`, before it applies anything; the previous deploy stays live. `npm run upgrade` blocks a merge that would bring a template migration with the number of a file of yours in `db/migrations/`.
+
+**Moving a migration of yours out of `db/migrations/`:** `git mv db/migrations/020_mine.sql instance/migrations/001_mine.sql`. Every database that applied it records the old name, so it would run again under the new one. Either make it safe to repeat (`if not exists`), or rename its row first in each of those databases: `update _migrations set name = 'instance/001_mine.sql' where name = '020_mine.sql';`.
+
+**The generated syncs** (`node db/gen-equipment-migration.ts --next`, `node db/gen-guidance-migration.ts --next`) write into `db/migrations/`: they are the template's. A deployment that edits `data/equipment.json` or the guidance and runs one gets a template-numbered file. When `npm run upgrade` reports the clash, delete your generated file, merge, then run `--next` again: the new file is computed against the template's latest.
+
+`MIGRATIONS_DIR=<dir>` applies that directory alone, without `instance/migrations/` (the v0.3.0 catch-up above).
 
 ## Expand, deploy, contract
 

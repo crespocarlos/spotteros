@@ -7,7 +7,7 @@ import test from 'node:test';
 import { BASELINE, REPLACED_BY_BASELINE } from '../db/baseline.ts';
 import { DEFAULT_OPERATOR } from '../frontend/src/operatorFacts.ts';
 import { diagnose } from './doctor.ts';
-import { divergedOutsideSurface, planUpgrade, SURFACE, sensitiveChanges, type UpgradeState } from './upgrade.ts';
+import { divergedOutsideSurface, migrationNumberClashes, planUpgrade, SURFACE, sensitiveChanges, type UpgradeState } from './upgrade.ts';
 import { isTemplateUrl } from './upstream.ts';
 
 const state = (over: Partial<UpgradeState> = {}): UpgradeState => ({
@@ -18,6 +18,7 @@ const state = (over: Partial<UpgradeState> = {}): UpgradeState => ({
   behind: 3,
   newMigrations: [],
   changedMigrations: [],
+  numberClashes: [],
   missingReplacedMigrations: [],
   missingDeletedHere: [],
   sensitiveFiles: [],
@@ -44,6 +45,19 @@ test('upgrade tells new migrations apart from changed ones, and says when there 
   assert.match(plan.lines.join('\n'), /1 new migration .*016_x\.sql/);
   assert.match(plan.lines.join('\n'), /warning: .* changed migrations you already have: 014_allowed_users_id\.sql/);
   assert.deepEqual(planUpgrade(state({ behind: 0 })).lines, ['already up to date with the template']);
+});
+
+test('a new template migration that takes the number of one of yours is found before the merge', () => {
+  const cases: { mine: string[]; incoming: string[]; clashes: string[] }[] = [
+    { mine: ['000_schema_v1.sql', '019_invite_first.sql', '020_my_table.sql'], incoming: ['020_guidance_sync.sql'], clashes: ['020_guidance_sync.sql and 020_my_table.sql'] },
+    { mine: ['000_schema_v1.sql', '019_invite_first.sql'], incoming: ['020_guidance_sync.sql'], clashes: [] },
+    // The same file on both sides (already merged once) is not a clash.
+    { mine: ['020_guidance_sync.sql'], incoming: ['020_guidance_sync.sql'], clashes: [] },
+  ];
+  for (const { mine, incoming, clashes } of cases) assert.deepEqual(migrationNumberClashes(mine, incoming), clashes, mine.join(', '));
+  const plan = planUpgrade(state({ numberClashes: ['020_guidance_sync.sql and 020_my_table.sql'] }));
+  assert.match(plan.blockers.join('\n'), /020_guidance_sync\.sql and 020_my_table\.sql.*instance\/migrations\//);
+  assert.deepEqual(plan.lines, []);
 });
 
 test('a repository with no shared history is pointed at the one-time bridge instead of a merge', () => {

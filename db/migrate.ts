@@ -13,23 +13,35 @@
  *     which this runner applies like any directory without the baseline.
  * Later migrations apply as usual on top of either.
  *
+ * A deployment's own migrations (instance/migrations/, db/migration-files.ts) apply after every template one, in
+ * filename order, recorded as `instance/NNN_name.sql`. Two files with the same number in one directory, or a `.sql`
+ * file not named `NNN_description.sql`, stop the run before anything is written.
+ *
  * Usage:
  *   node db/migrate.ts [--prod] [--yes]
- *   MIGRATIONS_DIR=<dir> node db/migrate.ts   # apply a different directory (tests, the v0.3.0 catch-up)
+ *   MIGRATIONS_DIR=<dir> node db/migrate.ts   # apply only that directory, no instance migrations (tests, the v0.3.0 catch-up)
  *
  * Reads DATABASE_URL_DIRECT (the direct connection, port 5432), else DATABASE_URL: from the shell, else from
  * .env.local, or .env.production with --prod (lib/env/load-env.ts). It prints the host and the pending files
  * before it writes anything. A host other than this machine needs --yes to apply them (the Netlify build and
  * migrate.yml pass it); nothing pending needs no --yes.
  */
-import { readdirSync, readFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import type { Db } from '../lib/db/client.ts';
 import { createDb, dbHost, isLocalUrl } from '../lib/db/client.ts';
 import { loadLocalEnv } from '../lib/env/load-env.ts';
 import { BASELINE, REPLACED_BY_BASELINE } from './baseline.ts';
+import type { MigrationFile } from './migration-files.ts';
+import { DEFAULT_DIR, INSTANCE_DIR, plannedMigrations } from './migration-files.ts';
 
-const DEFAULT_DIR = join(import.meta.dirname, 'migrations');
+/** Where the migrations come from: `dir`, then `instanceDir` (null: none; left out: instance/migrations/ with the default directory only). */
+interface Sources {
+  dir?: string;
+  instanceDir?: string | null | undefined;
+}
+
+const instanceFor = ({ dir = DEFAULT_DIR, instanceDir }: Sources): string | null => (instanceDir !== undefined ? instanceDir : dir === DEFAULT_DIR ? INSTANCE_DIR : null);
 
 // Held for the length of each migration transaction, so two builds that overlap apply a file once.
 const LOCK_KEY = 727274;
@@ -75,7 +87,9 @@ async function recordBaselineIfReplaced(db: Db, done: ReadonlySet<string>, log: 
  * Apply the pending migrations through a db from lib/db/client.ts (or the PGlite look-alike).
  * Returns the names of the files applied.
  */
-async function migrate(db: Db, { dir = DEFAULT_DIR, log = () => {} }: { dir?: string; log?: (message: string) => void } = {}): Promise<string[]> {
+async function migrate(db: Db, { dir = DEFAULT_DIR, instanceDir, log = () => {} }: Sources & { log?: (message: string) => void } = {}): Promise<string[]> {
+  // Read and check the files before writing anything, even the _migrations table.
+  const files = plannedMigrations(dir, instanceFor({ dir, instanceDir }));
   // _migrations is public too, so it gets the same lock-down as the app's tables.
   await db.tx(async (c) => {
     await c.query('SELECT pg_advisory_xact_lock($1)', [LOCK_KEY]);
@@ -95,18 +109,15 @@ async function migrate(db: Db, { dir = DEFAULT_DIR, log = () => {} }: { dir?: st
 
   const { rows } = await db.query('SELECT name FROM _migrations');
   const done = new Set(rows.map((r) => String(r.name)));
-  const files = readdirSync(dir)
-    .filter((f) => f.endsWith('.sql'))
-    .sort();
-  if (files.includes(BASELINE) && !done.has(BASELINE) && (await recordBaselineIfReplaced(db, done, log))) done.add(BASELINE);
+  if (files.some((f) => f.name === BASELINE && !f.instance) && !done.has(BASELINE) && (await recordBaselineIfReplaced(db, done, log))) done.add(BASELINE);
 
   const applied: string[] = [];
-  for (const file of files) {
+  for (const { name: file, path } of files) {
     if (done.has(file)) {
       log(`  skip  ${file}`);
       continue;
     }
-    const sql = readFileSync(join(dir, file), 'utf8');
+    const sql = readFileSync(path, 'utf8');
     try {
       const ran = await db.tx(async (c) => {
         await c.query('SELECT pg_advisory_xact_lock($1)', [LOCK_KEY]);
@@ -133,15 +144,13 @@ async function migrate(db: Db, { dir = DEFAULT_DIR, log = () => {} }: { dir?: st
   return applied;
 }
 
-/** The files of `dir` that `_migrations` does not record, and what it does record. Only reads: a database never migrated has no table yet. */
-async function pendingMigrations(db: Db, dir: string): Promise<{ pending: string[]; done: Set<string> }> {
+/** The migrations that `_migrations` does not record, in order, and what it does record. Only reads: a database never migrated has no table yet. */
+async function pendingMigrations(db: Db, sources: Sources): Promise<{ pending: MigrationFile[]; done: Set<string> }> {
+  const files = plannedMigrations(sources.dir ?? DEFAULT_DIR, instanceFor(sources));
   const table = await db.query("SELECT to_regclass('public._migrations') IS NOT NULL AS present");
   const done = new Set<string>();
   if (table.rows[0]?.present === true) for (const r of (await db.query('SELECT name FROM _migrations')).rows) done.add(String(r.name));
-  const pending = readdirSync(dir)
-    .filter((f) => f.endsWith('.sql') && !done.has(f))
-    .sort();
-  return { pending, done };
+  return { pending: files.filter((f) => !done.has(f.name)), done };
 }
 
 /**
@@ -149,17 +158,21 @@ async function pendingMigrations(db: Db, dir: string): Promise<{ pending: string
  * Nothing is written before that check. A database with only part of the history the baseline replaced is refused
  * even with `yes`. Returns the exit code.
  */
-async function runMigrations(db: Db, { url, yes, dir = DEFAULT_DIR, log = () => {} }: { url: string; yes: boolean; dir?: string; log?: (message: string) => void }): Promise<number> {
+async function runMigrations(db: Db, { url, yes, dir = DEFAULT_DIR, instanceDir, log = () => {} }: Sources & { url: string; yes: boolean; log?: (message: string) => void }): Promise<number> {
   log(`database: ${dbHost(url)}`);
-  const { pending, done } = await pendingMigrations(db, dir);
+  const { pending, done } = await pendingMigrations(db, { dir, instanceDir });
   if (pending.length === 0) {
     log('Nothing to migrate.');
     return 0;
   }
-  const history = pending.includes(BASELINE) ? replacedHistory(done) : 'none';
+  const isBaseline = (f: MigrationFile): boolean => f.name === BASELINE && !f.instance;
+  const history = pending.some(isBaseline) ? replacedHistory(done) : 'none';
   const span = `${REPLACED_BY_BASELINE[0]?.slice(0, 3)}-${REPLACED_BY_BASELINE.at(-1)?.slice(0, 3)}`;
   log(`pending: ${pending.length}`);
-  for (const file of pending) log(file === BASELINE && history === 'all' ? `  record ${BASELINE} (already applied as ${span}; its SQL is not run)` : `  ${file}`);
+  for (const f of pending) {
+    if (isBaseline(f) && history === 'all') log(`  record ${BASELINE} (already applied as ${span}; its SQL is not run)`);
+    else log(f.instance ? `  ${f.name} (this deployment's own)` : `  ${f.name}`);
+  }
   if (history === 'some') {
     log(`Refused: ${partialHistoryRefusal(done)}`);
     return 1;
@@ -168,7 +181,7 @@ async function runMigrations(db: Db, { url, yes, dir = DEFAULT_DIR, log = () => 
     log('Nothing was applied: this database is not on this machine. Read the host above, then run again with --yes.');
     return 1;
   }
-  const applied = await migrate(db, { dir, log });
+  const applied = await migrate(db, { dir, instanceDir, log });
   log(applied.length === 0 ? 'Nothing to migrate.' : `Done. ${applied.length} migration(s) applied.`);
   return 0;
 }
@@ -182,11 +195,11 @@ async function main() {
     process.exit(1);
   }
   const dir = process.env.MIGRATIONS_DIR ? resolve(process.env.MIGRATIONS_DIR) : DEFAULT_DIR;
-  if (process.env.MIGRATIONS_DIR) console.log(`  using migrations from ${dir}`);
+  if (process.env.MIGRATIONS_DIR) console.log(`  using migrations from ${dir} (and none from instance/migrations/)`);
 
   const db = createDb(url);
   try {
-    process.exitCode = await runMigrations(db, { url, yes, dir, log: console.log });
+    process.exitCode = await runMigrations(db, { url, yes, dir, instanceDir: process.env.MIGRATIONS_DIR ? null : undefined, log: console.log });
   } finally {
     await db.close();
   }
