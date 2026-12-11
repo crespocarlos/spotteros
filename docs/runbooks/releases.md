@@ -27,6 +27,8 @@ Every change to `instance/spotter.config.schema.json`, to [the customization sur
 
 Netlify, Deploys, publish an older deploy. The database only moves forward. Migrations are expand-only, so the older frontend keeps working; do not run a contract migration in a release you may roll back ([migrations.md](migrations.md)).
 
+Going back to a build before migration 019 (invite first) while the Before User Created hook is on: turn the hook off first (Supabase, Authentication, Hooks). That build has no invite field on the sign-in screen, so with the hook on no new invitee could create an account. Turn it on again when you deploy 019 or later ([launch.md](launch.md), item 7).
+
 ## Yearly review
 
 Things that expire without anyone touching the code. Put the date you did each on its line.

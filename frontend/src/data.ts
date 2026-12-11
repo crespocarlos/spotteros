@@ -11,6 +11,7 @@
 // `createData(getClient, storage)` builds the API around any client with the shape of `DataClient` (supabase.ts), so
 // the tests drive it with a stub. The app uses the instance at the bottom, whose client the sign-in
 // module registers (auth.ts), so this file never imports the code that needs a browser.
+import { INVITE_REQUIRED_PATTERN } from '../../lib/auth/inviteOnly.ts'
 import { EQUIPMENT_LIST } from './constants/equipment.ts'
 import { logger } from './logger.ts'
 import type { DataClient, DataError } from './supabase.ts'
@@ -94,7 +95,6 @@ const fail = (kind: FailureKind, extra: Partial<DataFailure> = {}): Result<never
 const AUTH_KINDS: ReadonlySet<FailureKind> = new Set(['signed_out', 'removed', 'not_enrolled'])
 
 const NETWORK_MESSAGE = /failed to fetch|fetch failed|network|load failed|networkerror|timed? ?out/i
-const INVITE_REQUIRED_MESSAGE = /invite-only/i
 
 interface ErrorLike {
   code?: unknown
@@ -121,7 +121,7 @@ export function mapError(err: unknown, status?: number): DataFailure {
     return { kind: 'offline', message }
   }
   // The sign-up hook's refusal (db/migrations/019_invite_first.sql), as Supabase Auth passes it on.
-  if (INVITE_REQUIRED_MESSAGE.test(message)) return { kind: 'invite_required', message }
+  if (INVITE_REQUIRED_PATTERN.test(message)) return { kind: 'invite_required', message }
   // A bad, expired or missing token: PostgREST says PGRST301 (JWT expired or invalid) or PGRST302
   // (no token for a role that needs one), the database says 'not signed in' (42501 from the
   // functions), and anon asking for a table is a 401.
@@ -369,7 +369,7 @@ export function createData(getClient: () => DataClient, storage: StorageLike | n
 
   /**
    * Run one request. A thrown error (a failed fetch) and a returned error both become a failure.
-   * `signedIn: false` sends it without a session (as `anon`): no session check, no refresh.
+   * `signedIn: false` skips the session check and the refresh; runs as anon when no session is held.
    */
   const attempt = async <T>(
     run: (client: DataClient) => PromiseLike<{

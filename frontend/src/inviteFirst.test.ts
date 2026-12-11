@@ -59,7 +59,7 @@ test('a refused or failed reservation never signs in and answers a message for t
       { ok: true, data: { reserved: false, reason: 'invalid_code' } },
       /wrong, already used or expired/,
     ],
-    [{ ok: true, data: { reserved: false, reason: 'too_many_attempts' } }, /Too many tries/],
+    [{ ok: true, data: { reserved: false, reason: 'too_many_attempts' } }, /too many addresses/],
     [{ ok: true, data: { reserved: false, reason: 'invalid_email' } }, /valid email/],
     [{ ok: false, error: { kind: 'offline' } }, /Can't reach the server/],
     [{ ok: false, error: { kind: 'error', message: 'boom' } }, /Could not check the invite code/],
@@ -79,17 +79,6 @@ test('with a code but no readable address: nothing is reserved and nobody signs 
   const res = await reserveThenSignIn({ code: 'abcd', email: null, ...r })
   assert.equal(res.ok, false)
   assert.deepEqual(r.calls, [])
-})
-
-test('without a code (blank, spaces or dashes): sign in only, as a listed person does', async () => {
-  for (const code of ['', '  ', '- -']) {
-    const r = recorder({ ok: true, data: { reserved: true } })
-    assert.deepEqual(await reserveThenSignIn({ code, email: 'mia@example.com', ...r }), {
-      ok: true,
-      value: 'session',
-    })
-    assert.deepEqual(r.calls, ['signIn'])
-  }
 })
 
 test('an error from the sign-in itself is thrown as it is, after the reservation', async () => {

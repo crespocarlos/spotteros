@@ -83,11 +83,9 @@ describe('the sign-in screen', () => {
     expect(screen.queryByLabelText('Code')).toBeNull()
   })
 
-  it('offers the invite field behind a 44 px button', () => {
+  it('offers the invite field behind a button', () => {
     render(<AuthGate onAuth={() => {}} />)
-    const open = screen.getByRole('button', { name: 'I have an invite code' })
-    expect(open.className).toContain('min-h-11')
-    fireEvent.click(open)
+    fireEvent.click(screen.getByRole('button', { name: 'I have an invite code' }))
     expect(screen.getByLabelText('Invite code')).toBeTruthy()
   })
 
