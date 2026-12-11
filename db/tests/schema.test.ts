@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { BASELINE } from '../baseline.ts';
-import { DEFAULT_DIR, migrate } from '../migrate.ts';
+import { DEFAULT_DIR, migrate, runMigrations } from '../migrate.ts';
 import type { ScratchDb } from '../testing/scratch.ts';
 import { makeScratchDb } from '../testing/scratch.ts';
 
@@ -104,6 +104,42 @@ test('each migration runs in one transaction: a failing file leaves no trace and
   try {
     await assert.rejects(migrate(fresh, { dir }), /applying 999_bad\.sql/);
     assert.equal((await fresh.query("SELECT to_regclass('half_done') AS t")).rows[0]?.t, null);
+    assert.deepEqual((await fresh.query('SELECT name FROM _migrations')).rows.map((r) => r.name).sort(), MIGRATIONS);
+  } finally {
+    await fresh.close();
+  }
+});
+
+test('the command applies to a database off this machine only with --yes, and needs no --yes when nothing is pending', async () => {
+  const remote = 'postgres://dbuser-xyz:pw-xyz@db.example.com:5432/postgres';
+  const fresh = await makeScratchDb({ dir: mkdtempSync(join(tmpdir(), 'mig-empty-')) });
+  try {
+    const lines: string[] = [];
+    assert.equal(await runMigrations(fresh, { url: remote, yes: false, log: (m) => lines.push(m) }), 1);
+    assert.deepEqual((await fresh.query('SELECT name FROM _migrations')).rows, [], 'nothing applied');
+    assert.ok(
+      MIGRATIONS.every((f) => lines.some((l) => l.includes(f))),
+      'the plan names every pending file',
+    );
+    assert.ok(lines.some((l) => l.includes('db.example.com')) && !lines.some((l) => l.includes('-xyz')), 'the host, never the user or password');
+
+    assert.equal(await runMigrations(fresh, { url: 'postgres://postgres@127.0.0.1:5432/postgres', yes: false }), 0, 'a local host needs no --yes');
+    assert.deepEqual((await fresh.query('SELECT name FROM _migrations')).rows.map((r) => r.name).sort(), MIGRATIONS);
+
+    assert.equal(await runMigrations(fresh, { url: remote, yes: false }), 0, 'nothing pending');
+  } finally {
+    await fresh.close();
+  }
+});
+
+test('the plan only reads: a database never migrated gets no _migrations table from a refused run, and --yes applies', async () => {
+  const fresh = await makeScratchDb({ dir: mkdtempSync(join(tmpdir(), 'mig-empty-')) });
+  try {
+    await fresh.query('DROP TABLE _migrations');
+    const remote = 'postgres://owner:secret@db.example.com:5432/postgres';
+    assert.equal(await runMigrations(fresh, { url: remote, yes: false }), 1);
+    assert.equal((await fresh.query("SELECT to_regclass('public._migrations') AS t")).rows[0]?.t, null);
+    assert.equal(await runMigrations(fresh, { url: remote, yes: true }), 0);
     assert.deepEqual((await fresh.query('SELECT name FROM _migrations')).rows.map((r) => r.name).sort(), MIGRATIONS);
   } finally {
     await fresh.close();

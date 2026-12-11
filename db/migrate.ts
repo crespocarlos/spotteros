@@ -14,15 +14,18 @@
  * Later migrations apply as usual on top of either.
  *
  * Usage:
- *   node db/migrate.ts
+ *   node db/migrate.ts [--prod] [--yes]
  *   MIGRATIONS_DIR=<dir> node db/migrate.ts   # apply a different directory (tests, the v0.3.0 catch-up)
  *
- * Reads DATABASE_URL_DIRECT (the direct connection, port 5432), else DATABASE_URL.
+ * Reads DATABASE_URL_DIRECT (the direct connection, port 5432), else DATABASE_URL: from the shell, else from
+ * .env.local, or .env.production with --prod (lib/env/load-env.ts). It prints the host and the pending files
+ * before it writes anything. A host other than this machine needs --yes to apply them (the Netlify build and
+ * migrate.yml pass it); nothing pending needs no --yes.
  */
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import type { Db } from '../lib/db/client.ts';
-import { createDb } from '../lib/db/client.ts';
+import { createDb, dbHost, isLocalUrl } from '../lib/db/client.ts';
 import { loadLocalEnv } from '../lib/env/load-env.ts';
 import { BASELINE, REPLACED_BY_BASELINE } from './baseline.ts';
 
@@ -120,8 +123,41 @@ async function migrate(db: Db, { dir = DEFAULT_DIR, log = () => {} }: { dir?: st
   return applied;
 }
 
+/** The files of `dir` that `_migrations` does not record. Only reads: a database never migrated has no table yet. */
+async function pendingMigrations(db: Db, dir: string): Promise<string[]> {
+  const table = await db.query("SELECT to_regclass('public._migrations') IS NOT NULL AS present");
+  const done = new Set<string>();
+  if (table.rows[0]?.present === true) for (const r of (await db.query('SELECT name FROM _migrations')).rows) done.add(String(r.name));
+  return readdirSync(dir)
+    .filter((f) => f.endsWith('.sql') && !done.has(f))
+    .sort();
+}
+
+/**
+ * The command: print the host and the plan, then apply it, unless the host is not this machine and `yes` is false.
+ * Nothing is written before that check. Returns the exit code.
+ */
+async function runMigrations(db: Db, { url, yes, dir = DEFAULT_DIR, log = () => {} }: { url: string; yes: boolean; dir?: string; log?: (message: string) => void }): Promise<number> {
+  log(`database: ${dbHost(url)}`);
+  const pending = await pendingMigrations(db, dir);
+  if (pending.length === 0) {
+    log('Nothing to migrate.');
+    return 0;
+  }
+  log(`pending: ${pending.length}`);
+  for (const file of pending) log(`  ${file}`);
+  if (!isLocalUrl(url) && !yes) {
+    log('Nothing was applied: this database is not on this machine. Read the host above, then run again with --yes.');
+    return 1;
+  }
+  const applied = await migrate(db, { dir, log });
+  log(applied.length === 0 ? 'Nothing to migrate.' : `Done. ${applied.length} migration(s) applied.`);
+  return 0;
+}
+
 async function main() {
   loadLocalEnv();
+  const yes = process.argv.slice(2).includes('--yes');
   const url = process.env.DATABASE_URL_DIRECT || process.env.DATABASE_URL;
   if (!url) {
     console.error('Missing DATABASE_URL_DIRECT (or DATABASE_URL)');
@@ -132,14 +168,13 @@ async function main() {
 
   const db = createDb(url);
   try {
-    const applied = await migrate(db, { dir, log: console.log });
-    console.log(applied.length === 0 ? 'Nothing to migrate.' : `Done. ${applied.length} migration(s) applied.`);
+    process.exitCode = await runMigrations(db, { url, yes, dir, log: console.log });
   } finally {
     await db.close();
   }
 }
 
-export { DEFAULT_DIR, migrate };
+export { DEFAULT_DIR, migrate, runMigrations };
 
 if (import.meta.main) {
   main().catch((err) => {

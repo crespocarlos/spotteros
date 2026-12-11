@@ -2,7 +2,7 @@
 
 What the owner does, by situation. First launch: [launch.md](launch.md).
 
-Every command that writes (`migrate`, `coach:run`, the admin scripts, `pg_restore`) acts on the database named by `DATABASE_URL`. The `.env` you create holds your real, **production** values. Read the host the script prints before you confirm. Set `SPOTTER_NO_DOTENV=1` to only look.
+Every command that writes (`migrate`, `coach:run`, the admin scripts, `pg_restore`) acts on the database named by `DATABASE_URL`. The command-line tools read `.env.local` by default and your **production** values (`.env.production`) only with `--prod`; `migrate` also needs `--yes` for a database that is not on your machine. Read the host the script prints before you confirm. Set `SPOTTER_NO_DOTENV=1` to only look.
 
 | When | Runbook |
 |---|---|

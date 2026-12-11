@@ -1,7 +1,7 @@
 name: Migrate Database
 
 # Applies the pending migrations in db/migrations to the production database, early and on purpose:
-# the Netlify production build runs the same `npm run migrate` before it builds the frontend, so this
+# the Netlify production build runs the same `npm run migrate` after it builds the frontend and before it publishes, so this
 # workflow is for the cases where you want the schema ahead of the deploy (a risky migration you want to
 # watch, or a build that failed at the migrate step). It is idempotent: a migration already applied is
 # skipped, so running it and then letting Netlify build is safe. docs/runbooks/migrations.md has the order of
@@ -50,4 +50,4 @@ jobs:
         env:
           DATABASE_URL_DIRECT: ${{ secrets.DATABASE_URL_DIRECT }}
           DATABASE_CA: ${{ secrets.DATABASE_CA }} # optional; empty behaves like unset
-        run: node db/migrate.ts
+        run: node db/migrate.ts --yes

@@ -97,12 +97,12 @@ test('the manual migration starts only by hand, on main, in the protected enviro
   assert.match(w, /^concurrency:\s*\n(?: {2}.*\n)*? {2}cancel-in-progress: false/m, 'a running migration is never cancelled halfway');
 });
 
-test('the Netlify production build migrates before it builds the frontend', () => {
+test('the Netlify production build migrates only after the frontend built, with --yes', () => {
   const command = /^\s*command = "([^"]+)"/m.exec(readFileSync(join(DIR, '..', '..', 'netlify.toml'), 'utf8'))?.[1] ?? '';
   const steps = command.split('&&').map((s) => s.trim());
-  const migrate = steps.indexOf('npm run migrate');
+  const migrate = steps.indexOf('npm run migrate -- --yes');
   const build = steps.findIndex((s) => s.startsWith('npm run build'));
-  assert.ok(migrate >= 0 && build > migrate, `"${command}" must run the migrations, and stop on their failure, before the build`);
+  assert.ok(build >= 0 && migrate > build, `"${command}" must build the frontend, and stop on its failure, before it migrates (with --yes)`);
 });
 
 test('the backup never writes the dump in the clear: pg_dump is piped into age with the public key, in the backup environment, with the certificate verified', () => {

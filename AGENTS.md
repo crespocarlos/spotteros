@@ -11,7 +11,7 @@ Vite, Preact, TypeScript, Tailwind CSS v4, `vite-plugin-pwa`. Biome at the root 
 One `npm ci` at the root installs every package. `frontend` is the one npm workspace; `coach/`, `lib/`, `db/` and `scripts/` belong to the root package. Node 22.18+ runs the `.ts` files directly ([docs/toolchain.md](docs/toolchain.md)). Script names are in `package.json`.
 
 ```bash
-# What the CI runs (SPOTTER_NO_DOTENV=1 so a .env is never read)
+# What the CI runs (SPOTTER_NO_DOTENV=1 so no env file is ever read)
 npm test                            # test:node, test:ui, typecheck
 npx biome ci .                      # lint and format check
 npm run knip
@@ -24,8 +24,8 @@ npm run gen:types [-- --check]      # lib/db/types.ts from the migrated scratch 
 npm run gen:exercise-ids [-- --check]  # rerun after editing data/exercises.json
 npm run validate:exercises
 
-# Database (these write: only against the database you mean to change; your .env holds production values)
-npm run migrate                     # pending migrations (DATABASE_URL_DIRECT, else DATABASE_URL)
+# Database (these write: only against the database you mean to change; production needs --prod)
+npm run migrate [-- --prod --yes]   # pending migrations (DATABASE_URL_DIRECT, else DATABASE_URL); prints host and plan; a non-local host needs --yes
 node db/gen-equipment-migration.ts --next   # after editing data/equipment.json
 node db/gen-guidance-migration.ts --next    # after editing a `guidance` in data/exercises.json
 
@@ -46,10 +46,10 @@ npm run upgrade [-- --apply | --bridge]
 
 # Operations
 node scripts/admin/errors.ts list|summary [--days 7]  # read only, prints the host first
-VITE_SUPABASE_URL=... VITE_SUPABASE_ANON_KEY=... node scripts/smoke.ts   # live check, never reads .env
+VITE_SUPABASE_URL=... VITE_SUPABASE_ANON_KEY=... node scripts/smoke.ts   # live check, never reads an env file
 ```
 
-The Node CLIs (`db/migrate.ts`, the admin scripts, `coach:*`) load the repo's `.env` themselves, so they act on the database named there from any directory. A variable already set in the shell wins. `SPOTTER_NO_DOTENV=1` skips the file. Tests never need a database or a key.
+The Node CLIs (`db/migrate.ts`, the admin scripts, `coach:*`, `doctor`) load one env file of the repo root themselves (`loadLocalEnv`, `lib/env/load-env.ts`), from any directory: `.env.local` by default, `.env.production` only with `--prod` (removed from the arguments before the CLI parses them). Each prints the file it loaded on stderr. A plain `.env` stops them with a rename message. A variable already set in the shell wins. `SPOTTER_NO_DOTENV=1` skips every file. Tests never need a database or a key.
 
 ## Instance configuration
 
@@ -83,7 +83,7 @@ VITE_SUPPORT_EMAIL      # LAUNCH-BLOCKING, frontend build: the address on the pr
 VITE_OTP_LENGTH         # LAUNCH-BLOCKING, frontend build: digits of the emailed code, must equal Supabase's Email OTP length (6 to 10; default 6)
 ```
 
-The Netlify production command is `npm ci && npm run migrate && npm run build -w frontend`. Netlify needs `DATABASE_URL_DIRECT` (and optionally `DATABASE_CA`) for the migrate step, plus the three `VITE_*` variables.
+Locally these live in `.env.local` (development) or `.env.production` (read with `--prod`); see `.env.example`. The Netlify production command is `npm ci && npm run build -w frontend && npm run migrate -- --yes`: a failed build never migrates, and Netlify publishes only after the whole command succeeds, so migrations still land before the new frontend goes live. Netlify needs `DATABASE_URL_DIRECT` (and optionally `DATABASE_CA`) for the migrate step, plus the three `VITE_*` variables.
 
 ## Areas
 

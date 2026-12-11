@@ -1,6 +1,6 @@
 # People
 
-Add, fix and remove people. Scripts act on the database in the repository `.env`, which is production: read the host each prints. `--user` takes an id, its first 8 or more hex characters, or an email. Without a terminal, use the admin page ([admin.md](../admin.md)).
+Add, fix and remove people. Scripts act on the database in `.env.local`, or in `.env.production` with `--prod` (add it to every command below to act on production): read the host each prints. `--user` takes an id, its first 8 or more hex characters, or an email. Without a terminal, use the admin page ([admin.md](../admin.md)).
 
 ## Let someone in
 

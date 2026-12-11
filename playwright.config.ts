@@ -1,12 +1,12 @@
 // Mobile end-to-end tests (docs/e2e.md). The app is a production build served by `vite preview`; every network
 // request of a test is answered by a Playwright route handler (e2e/support/fakeSupabase.ts), so no test needs a
-// .env, a secret or a network. Not part of `npm test`, and not a required CI job.
+// env file, a secret or a network. Not part of `npm test`, and not a required CI job.
 import { defineConfig, devices } from '@playwright/test'
 
 const PORT = 4173
 const ORIGIN = `http://127.0.0.1:${PORT}`
 
-// The dummy settings the build bakes in. They override anything in the repository's .env (a VITE_ variable of the
+// The dummy settings the build bakes in. They override anything in the repository's env files (a VITE_ variable of the
 // process wins over the file), and nothing resolves: the Supabase host only exists inside the route handlers.
 const BUILD_ENV = [
   'SPOTTER_NO_DOTENV=1',

@@ -9,7 +9,7 @@ What a deployment may change without conflicting with a template update.
 | `instance/spotter.config.json` | Name, short name, theme, and the operator facts the privacy notice states (model company, host, backups). Keys: [instance/README.md](../instance/README.md). Schema: `instance/spotter.config.schema.json` |
 | `instance/logo.svg` | Your logo. The build and the dev server render the icon set and favicon from it into `frontend/.generated/`, which git ignores |
 | `instance/icons/` | Optional: a ready-made icon set, for a deployment with no SVG logo. Used as it is instead of rendering |
-| `.env`, `.env.local` | Local keys, database and Supabase project. In production the same names are repository and Netlify variables |
+| `.env.local`, `.env.production` | Keys, database and Supabase project for the command-line tools: `.env.local` by default, `.env.production` with `--prod`. In production the same names are repository and Netlify variables |
 | `docs/drafts/` | Ignored notes |
 
 The template ships `*.example.*` files and does not track these, so a merge never touches them. `SURFACE` in `scripts/upgrade.ts` is the list `npm run upgrade` uses; a test keeps this table equal to it.

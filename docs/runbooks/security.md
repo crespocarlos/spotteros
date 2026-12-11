@@ -1,6 +1,6 @@
 # Security runbook
 
-Owner tasks for invites, deletion and spend. Headers: [csp.md](csp.md). Design: [../auth.md](../auth.md), [../rls.md](../rls.md). The repo `.env` is production: never run these against a database you only meant to test with.
+Owner tasks for invites, deletion and spend. Headers: [csp.md](csp.md). Design: [../auth.md](../auth.md), [../rls.md](../rls.md). The scripts read `.env.local` by default and production (`.env.production`) only with `--prod`: add it when you mean production, and read the host each prints.
 
 ## Invites
 
@@ -72,4 +72,4 @@ For the workflow, set the repository variable of that name. The run prints each 
 | `DATABASE_URL_DIRECT`, `DATABASE_CA` | GitHub environment `production`, for `migrate.yml` |
 | `DATABASE_URL_DIRECT`, the three `VITE_*` values, `VITE_SUPPORT_EMAIL` | Netlify environment variables |
 
-The anon key is public by design. Never commit `.env`. Rotation: [secret-rotation.md](secret-rotation.md).
+The anon key is public by design. Never commit `.env.local` or `.env.production`. Rotation: [secret-rotation.md](secret-rotation.md).

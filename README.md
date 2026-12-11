@@ -19,15 +19,15 @@ You host your own copy: your Supabase project, your Netlify site, your model API
 git clone <this repository> && cd spotteros
 nvm use                        # Node 22.18 or newer (.nvmrc)
 npm ci
-npm test                       # needs no database, key or .env
+npm test                       # needs no database, key or env file
 npm run coach:generate -- --fallback-only --profile beginner-strength-3d-gym   # a sample plan, no account needed (`-- --profile list` names the others)
-cp .env.example .env           # fill the three VITE_* lines to run against your own Supabase project
+cp .env.example .env.local     # fill the three VITE_* lines to run against your own Supabase project
 npm run dev                    # http://localhost:5173
 ```
 
 The app needs a Supabase project ([docs/runbooks/supabase-cutover.md](docs/runbooks/supabase-cutover.md)) and, for plans, `COACH_API_KEY`.
 
-**The `.env` you create holds your real, production values.** The command-line tools read it from any directory, so do not run `npm run migrate`, `coach:run` or the admin scripts unless you mean to change production. `SPOTTER_NO_DOTENV=1` makes every command ignore the file.
+**The command-line tools read `.env.local` by default, and your production values only with `--prod`.** Keep a local or development database in `.env.local` and production in `.env.production`; `npm run migrate`, `coach:run` and the admin scripts reach production only when you type `--prod`, and `migrate` also asks for `--yes` before it writes to a database that is not on your machine. A plain `.env` stops every command until you rename it. `SPOTTER_NO_DOTENV=1` makes every command ignore the files.
 
 ## Documentation
 

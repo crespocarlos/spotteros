@@ -5,52 +5,77 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { loadLocalEnv } from './load-env.ts';
 
-const withFile = (text: string): string => {
-  const file = join(mkdtempSync(join(tmpdir(), 'env-')), '.env');
-  writeFileSync(file, text);
-  return file;
+/** A directory holding the given env files. */
+const withFiles = (files: Record<string, string>): string => {
+  const dir = mkdtempSync(join(tmpdir(), 'env-'));
+  for (const [name, text] of Object.entries(files)) writeFileSync(join(dir, name), text);
+  return dir;
 };
 
-test('loads a variable the file defines, never overrides one that is already set (even empty), and a missing file is fine', (t) => {
+const quiet = { log: () => {} };
+
+/** Run with a clean copy of process.env, restored after the test. */
+const isolateEnv = (t: test.TestContext): void => {
   const saved = { ...process.env };
   t.after(() => {
     for (const k of Object.keys(process.env)) if (!(k in saved)) delete process.env[k];
     Object.assign(process.env, saved);
   });
   delete process.env.SPOTTER_NO_DOTENV;
+  delete process.env.CEBOLA_NO_DOTENV;
+};
+
+test('reads .env.local by default, never overrides a variable already set (even empty), and a missing file is fine', (t) => {
+  isolateEnv(t);
   delete process.env.LOAD_ENV_NEW;
   process.env.LOAD_ENV_SET = 'from-shell';
   process.env.LOAD_ENV_EMPTY = '';
-  const file = withFile('LOAD_ENV_NEW=from-file\nLOAD_ENV_SET=from-file\nLOAD_ENV_EMPTY=from-file\n');
-  assert.equal(loadLocalEnv(file), true);
-  assert.equal(process.env.LOAD_ENV_NEW, 'from-file');
+  const dir = withFiles({ '.env.local': 'LOAD_ENV_NEW=local\nLOAD_ENV_SET=local\nLOAD_ENV_EMPTY=local\n', '.env.production': 'LOAD_ENV_NEW=production\n' });
+  const argv = ['node', 'cli.ts', '--user', 'x'];
+  assert.equal(loadLocalEnv({ argv, dir, ...quiet }), '.env.local');
+  assert.equal(process.env.LOAD_ENV_NEW, 'local');
   assert.equal(process.env.LOAD_ENV_SET, 'from-shell');
   assert.equal(process.env.LOAD_ENV_EMPTY, '');
-  assert.equal(loadLocalEnv(join(tmpdir(), 'no-such-dir', '.env')), false);
+  assert.deepEqual(argv, ['node', 'cli.ts', '--user', 'x']);
+  assert.equal(loadLocalEnv({ argv: [], dir: join(tmpdir(), 'no-such-dir'), ...quiet }), null);
+});
+
+test('--prod reads .env.production instead, and is removed from the arguments the command parses', (t) => {
+  isolateEnv(t);
+  delete process.env.LOAD_ENV_WHICH;
+  const dir = withFiles({ '.env.local': 'LOAD_ENV_WHICH=local\n', '.env.production': 'LOAD_ENV_WHICH=production\n' });
+  const argv = ['node', 'cli.ts', '--prod', '--user', 'x'];
+  const lines: string[] = [];
+  assert.equal(loadLocalEnv({ argv, dir, log: (l) => lines.push(l) }), '.env.production');
+  assert.equal(process.env.LOAD_ENV_WHICH, 'production');
+  assert.deepEqual(argv, ['node', 'cli.ts', '--user', 'x']);
+  assert.equal(lines.length, 1);
+  assert.ok(lines[0]?.includes('.env.production') && !lines[0].includes('LOAD_ENV_WHICH'), 'one line naming the file, never a variable');
+});
+
+test('a plain .env stops the command before any file is read', (t) => {
+  isolateEnv(t);
+  delete process.env.LOAD_ENV_OLD_FILE;
+  const dir = withFiles({ '.env': 'LOAD_ENV_OLD_FILE=x\n', '.env.local': 'LOAD_ENV_OLD_FILE=local\n' });
+  assert.throws(() => loadLocalEnv({ argv: [], dir, ...quiet }), /\.env\.production/);
+  assert.throws(() => loadLocalEnv({ argv: ['--prod'], dir, ...quiet }), /\.env\.production/);
+  assert.equal(process.env.LOAD_ENV_OLD_FILE, undefined);
 });
 
 test('the old switch name stops the command instead of reading the file', (t) => {
-  const saved = { old: process.env.CEBOLA_NO_DOTENV, now: process.env.SPOTTER_NO_DOTENV };
-  t.after(() => {
-    delete process.env.CEBOLA_NO_DOTENV;
-    delete process.env.LOAD_ENV_OLD_NAME;
-    if (saved.old !== undefined) process.env.CEBOLA_NO_DOTENV = saved.old;
-    if (saved.now !== undefined) process.env.SPOTTER_NO_DOTENV = saved.now;
-  });
-  delete process.env.SPOTTER_NO_DOTENV;
+  isolateEnv(t);
+  delete process.env.LOAD_ENV_OLD_NAME;
   process.env.CEBOLA_NO_DOTENV = '1';
-  assert.throws(() => loadLocalEnv(withFile('LOAD_ENV_OLD_NAME=x\n')), /SPOTTER_NO_DOTENV/);
+  assert.throws(() => loadLocalEnv({ argv: [], dir: withFiles({ '.env.local': 'LOAD_ENV_OLD_NAME=x\n' }), ...quiet }), /SPOTTER_NO_DOTENV/);
   assert.equal(process.env.LOAD_ENV_OLD_NAME, undefined);
 });
 
-test('SPOTTER_NO_DOTENV=1 skips the file', (t) => {
-  const saved = process.env.SPOTTER_NO_DOTENV;
-  t.after(() => {
-    delete process.env.LOAD_ENV_SKIPPED;
-    if (saved === undefined) delete process.env.SPOTTER_NO_DOTENV;
-    else process.env.SPOTTER_NO_DOTENV = saved;
-  });
+test('SPOTTER_NO_DOTENV=1 skips every file and still removes --prod', (t) => {
+  isolateEnv(t);
+  delete process.env.LOAD_ENV_SKIPPED;
   process.env.SPOTTER_NO_DOTENV = '1';
-  assert.equal(loadLocalEnv(withFile('LOAD_ENV_SKIPPED=x\n')), false);
+  const argv = ['--prod'];
+  assert.equal(loadLocalEnv({ argv, dir: withFiles({ '.env': 'LOAD_ENV_SKIPPED=x\n', '.env.production': 'LOAD_ENV_SKIPPED=x\n' }), ...quiet }), null);
   assert.equal(process.env.LOAD_ENV_SKIPPED, undefined);
+  assert.deepEqual(argv, []);
 });
