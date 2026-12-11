@@ -24,7 +24,7 @@ The job fails and opens an issue labelled `backup` when `pg_dump` fails, the dum
    ```
    The file holds the private key (`AGE-SECRET-KEY-...`); the `Public key: age1...` line is the public one.
 2. Store the **private key offline**: a password manager entry **and** a printed or USB copy elsewhere. If it is lost, every backup is unreadable. If it leaks, anyone who gets an artifact can read it. Never make it a GitHub secret.
-3. Add the secrets ([github-settings.md](github-settings.md)): `BACKUP_AGE_PUBLIC_KEY`, and `BACKUP_DATABASE_URL` in the `backup` environment. That URL is the **session pooler** URL, port 5432, the same value as `DATABASE_URL_DIRECT`, without `sslmode=` (TLS comes from `DATABASE_CA`).
+3. Add the secrets ([github-settings.md](github-settings.md)): `BACKUP_AGE_PUBLIC_KEY`, and `BACKUP_DATABASE_URL` in the `backup` environment. That URL is the **session pooler** URL, port 5432, the same value as `DATABASE_URL_DIRECT`, without `sslmode=` (the job sets `verify-full` against the bundled Supabase root, or `DATABASE_CA` when set).
 4. Check that `PG_MAJOR` in `backup.yml` is at least your Supabase Postgres major version.
 5. **Before merging**, verify the pinned `upload-artifact` action. A SHA that does not resolve fails at "Set up job" and opens no issue.
    ```bash

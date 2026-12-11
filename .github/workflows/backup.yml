@@ -21,7 +21,8 @@ name: Backup Database
 #                          pg_dump needs a session connection, not the transaction pooler on 6543. The same value as
 #                          DATABASE_URL_DIRECT; a read-only role works too if it can read the public and auth schemas.
 #                          It must NOT carry `sslmode=`: TLS is set by the environment below (the job refuses it)
-#   DATABASE_CA            optional: the Supabase CA (PEM, `\n` for a newline); set, the certificate is verified
+#   DATABASE_CA            optional: a different CA to verify against (PEM, `\n` for a newline). Unset, the job verifies
+#                          against the Supabase root bundled in lib/db/supabase-root-2021-ca.pem. The certificate is always verified.
 #   BACKUP_AGE_PUBLIC_KEY  the owner's age PUBLIC key ("age1..."), made with `age-keygen`; never the private one
 # A weekly check (smoke.yml, job backup-check) opens an issue when the newest db-backup-* artifact is older than 10 days.
 
@@ -45,12 +46,18 @@ jobs:
     if: github.event_name != 'schedule' || vars.ENABLE_SCHEDULED == 'true'
     environment: backup
 
-    # `issues: write` opens one issue when a backup fails; the job does not check out the repository.
+    # `issues: write` opens one issue when a backup fails. The checkout fetches only the bundled CA certificate.
     permissions:
       contents: read
       issues: write
 
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: lib/db/supabase-root-2021-ca.pem
+          sparse-checkout-cone-mode: false
+
       - name: Install pg_dump and age
         run: |
           sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
@@ -70,17 +77,19 @@ jobs:
           set -euo pipefail
           if [ -z "$BACKUP_DATABASE_URL" ]; then echo "BACKUP_DATABASE_URL is not set" >&2; exit 1; fi
           case "$BACKUP_DATABASE_URL" in
-            *sslmode=*) echo "BACKUP_DATABASE_URL must not contain sslmode=: a URL setting overrides the verification this job sets from DATABASE_CA. Remove it." >&2; exit 1 ;;
+            *sslmode=*) echo "BACKUP_DATABASE_URL must not contain sslmode=: a URL setting overrides the verification this job sets. Remove it." >&2; exit 1 ;;
           esac
           case "$BACKUP_AGE_PUBLIC_KEY" in
             age1*) ;;
             *) echo "BACKUP_AGE_PUBLIC_KEY must be an age PUBLIC key (it starts with age1)" >&2; exit 1 ;;
           esac
-          export PGSSLMODE=require
+          # The certificate is always verified: against DATABASE_CA when it is set, else the bundled Supabase root.
+          export PGSSLMODE=verify-full PGSSLROOTCERT="$GITHUB_WORKSPACE/lib/db/supabase-root-2021-ca.pem"
           if [ -n "$DATABASE_CA" ]; then
             printf '%b' "$DATABASE_CA" > "$RUNNER_TEMP/supabase-ca.pem" # a public certificate, not a secret
-            export PGSSLMODE=verify-full PGSSLROOTCERT="$RUNNER_TEMP/supabase-ca.pem"
+            export PGSSLROOTCERT="$RUNNER_TEMP/supabase-ca.pem"
           fi
+          if [ ! -s "$PGSSLROOTCERT" ]; then echo "the CA file $PGSSLROOTCERT is missing or empty" >&2; exit 1; fi
           stamp="$(date -u +%Y-%m-%dT%H%MZ)"
           out="$RUNNER_TEMP/db-backup-$stamp.dump.age"
           toc="$RUNNER_TEMP/dump-toc.txt"
