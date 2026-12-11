@@ -22,13 +22,12 @@ Every command that writes (`migrate`, `coach:run`, the admin scripts, `pg_restor
 
 ## Automatic jobs
 
-The scheduled runs of `generate-workout.yml`, `smoke.yml`, `backup.yml` and `videos.yml` stay off until the repository variable `ENABLE_SCHEDULED` is `true` (`gh variable set ENABLE_SCHEDULED --body true`). A fork has none of the secrets, so the jobs would fail daily and open issues. Manual runs need no variable.
+The scheduled runs of `generate-workout.yml`, `smoke.yml` and `backup.yml` stay off until the repository variable `ENABLE_SCHEDULED` is `true` (`gh variable set ENABLE_SCHEDULED --body true`). A fork has none of the secrets, so the jobs would fail daily and open issues. Manual runs need no variable.
 
 | Workflow | When | Secrets | Runbook |
 |---|---|---|---|
 | `ci.yml` | every pull request and push | none | |
 | `generate-workout.yml` | daily 08:00 UTC; manual (`dry_run`, `user`, `enrich_only`) | `COACH_API_KEY`, `DATABASE_URL`, `DATABASE_CA` | [model-down.md](model-down.md) |
-| `videos.yml` | Mondays 07:00 UTC; manual | none | issue label `video-check` |
 | `smoke.yml` | daily 06:15 UTC; manual. Mondays 06:20 UTC: `backup-check` | `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` | [smoke.md](smoke.md) |
 | `backup.yml` | Sundays 03:30 UTC; manual; environment `backup` | `BACKUP_DATABASE_URL`, `DATABASE_CA`, `BACKUP_AGE_PUBLIC_KEY` | [restore.md](restore.md) |
 | `e2e.yml` | manual | none | [e2e.md](../e2e.md) |

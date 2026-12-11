@@ -13,11 +13,14 @@ node scripts/admin/invite.ts reset-attempts --email <their address>  # locked ou
 node scripts/admin/invite.ts revoke <id>                             # expired or lost
 ```
 
-By hand. They sign in later with this address.
+By hand. They sign in later with this address. `enroll` writes at once (it only adds a row; there is no dry run) and exits 1 for an address that already has a row.
 
 ```bash
-python3 scripts/admin/enroll_user.py enroll --email <email> --name <name>
+node scripts/admin/people.ts enroll --email <email> --name <name>
+node scripts/admin/people.ts list --all       # short id, name, email, state; without --all only people who signed in and are not removed
 ```
+
+`list` prints names and emails: keep its output out of issues and CI logs.
 
 ## First block
 
@@ -30,10 +33,11 @@ npm run coach:run -- --user <person>
 
 ## Change an address
 
-Updates `allowed_users.email` only. Exits 1 for an unknown person or an address another row uses. Data stays attached only if the person keeps the same Supabase account; a different one gets `account_conflict` and the command prints the fix below.
+Updates `allowed_users.email` only. Exits 1 for an unknown person or an address another row uses. Data stays attached only if the person keeps the same Supabase account; a different one gets `account_conflict` and the command names the fix below. Dry run first; `--yes` applies.
 
 ```bash
-python3 scripts/admin/enroll_user.py set-email --user <person> --email <new>
+node scripts/admin/people.ts set-email --user <person> --email <new>
+node scripts/admin/people.ts set-email --user <person> --email <new> --yes
 ```
 
 ## Stuck account
@@ -49,10 +53,11 @@ The next sign-in remaps their data; the next `coach:run` writes a fresh schedule
 
 ## Remove or erase
 
-Remove sets `removed_at`: they see "This account has been deactivated" and the daily run skips them. Data stays.
+Remove sets `removed_at`: they see "This account has been deactivated" and the daily run skips them. Data stays. Dry run first; `--yes` applies. It deletes nothing: to delete a person's data, erase them (below).
 
 ```bash
-python3 scripts/admin/enroll_user.py remove --user <person>
+node scripts/admin/people.ts remove --user <person>
+node scripts/admin/people.ts remove --user <person> --yes
 ```
 
 Undo in the Supabase SQL editor (`enroll` refuses an address that has a row):

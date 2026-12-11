@@ -52,9 +52,10 @@ Migrations run in the Netlify build before the frontend is built, so the previou
 
 ## CI and dependencies
 
-- `ci.yml` runs four parallel jobs with timeouts: `test`, `typecheck-lint` (`typecheck`, `biome ci .`, `knip`, and a non-failing `npm audit --omit=dev` report), `build` (build and `check:budget`) and `ui`. No secrets.
-- Other workflows: [runbooks/README.md](runbooks/README.md). `scripts/workflows.test.ts` fails when an action is not pinned by SHA, a job has no timeout, or an input or secret is interpolated into a shell script.
+- `ci.yml` runs five parallel jobs with timeouts: `test`, `typecheck-lint` (`typecheck`, `biome ci .`, `knip`, and a non-failing `npm audit --omit=dev` report), `build` (build and `check:budget`), `ui` and `actionlint` (lints `.github/workflows/`). No secrets.
+- Other workflows: [runbooks/README.md](runbooks/README.md). `scripts/workflows.test.ts` fails when an action is not pinned by SHA, a job has no timeout, an input or secret is interpolated into a shell script, a workflow reads a secret that is not listed for it in the test, or a scheduled job loses its `ENABLE_SCHEDULED` gate. It also keeps the safety properties of the migration and the backup. It does not check step names or script wording.
 - Every action is pinned by full commit SHA with the tag in a trailing comment. Verify a SHA against its tag before changing it. `.github/dependabot.yml` updates npm and github-actions weekly.
+- `actionlint` is a release binary, not an action: `ci.yml` fixes its version and checks the archive's sha256 against the release's checksums file. Dependabot does not update it; change the version and the sha256 together. Its shellcheck and pyflakes passes are off.
 - `npm run knip` (`knip.jsonc`) fails on an unused dependency, file or export. Test files count as entries. Two commented ignores: generated `lib/db/types.ts` and `tailwindcss` (imported from CSS).
 
 ## Known dependency advisories

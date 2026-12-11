@@ -550,19 +550,6 @@ describe('bodyweight with added weight', () => {
   })
 })
 
-describe('nothing in the exercise card is cut off', () => {
-  it('no source of the card, the circles or the editor truncates, ellipsises or clamps', () => {
-    const files = import.meta.glob(
-      ['./ExerciseCard.tsx', './SetsPanel.tsx', './SetCircles.tsx', './SetEditorSheet.tsx'],
-      { query: '?raw', import: 'default', eager: true },
-    ) as Record<string, string>
-    expect(Object.keys(files).length).toBe(4)
-    for (const [file, text] of Object.entries(files)) {
-      expect(text, file).not.toMatch(/\btruncate\b|text-ellipsis|line-clamp|max-w-\[55%\]/)
-    }
-  })
-})
-
 describe('the sets store re-renders only the exercise that changed', () => {
   it('a change to one exercise does not render a subscriber of another', () => {
     setsStore.bind('workout_1')

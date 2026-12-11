@@ -4,7 +4,7 @@ Personal fitness PWA with an AI workout generator. The product name is configura
 
 ## Stack
 
-Vite, Preact, TypeScript, Tailwind CSS v4, `vite-plugin-pwa`. Biome at the root for every package (not ESLint or Prettier); `knip` for unused code. Supabase Auth (Google or an email code) and Postgres. The frontend talks to Supabase directly under row-level security, behind `frontend/src/supabase.ts`; the SQL functions `enrollment()` and `save_profile()` hold the rules. Node uses `pg`, the Python admin scripts `psycopg`, tests PGlite. The `coach/` planner runs in a GitHub Action (`npm run coach:run`). Netlify serves a static build, production branch only, no functions. Workflows: [docs/runbooks/README.md](docs/runbooks/README.md). Actions are pinned by SHA.
+Vite, Preact, TypeScript, Tailwind CSS v4, `vite-plugin-pwa`. Biome at the root for every package (not ESLint or Prettier); `knip` for unused code. Supabase Auth (Google or an email code) and Postgres. The frontend talks to Supabase directly under row-level security, behind `frontend/src/supabase.ts`; the SQL functions `enrollment()` and `save_profile()` hold the rules. Node uses `pg`, tests PGlite. The `coach/` planner runs in a GitHub Action (`npm run coach:run`). Netlify serves a static build, production branch only, no functions. Workflows: [docs/runbooks/README.md](docs/runbooks/README.md). Actions are pinned by SHA.
 
 Legacy history is not in the repo: `backfill:blocks --dir <folder>` imports it from any folder.
 
@@ -25,7 +25,6 @@ npm run test:db|test:lib|test:scripts|test:coach|test:frontend|test:ui     # one
 npm run gen:types [-- --check]      # lib/db/types.ts from the migrated scratch database
 npm run gen:exercise-ids [-- --check]  # rerun after editing data/exercises.json
 npm run validate:exercises
-npm run check:videos                # needs the network
 
 # Database (these write: only against the database you mean to change; your .env holds production values)
 npm run migrate                     # pending migrations (DATABASE_URL_DIRECT, else DATABASE_URL)
@@ -89,7 +88,7 @@ The Netlify production command is `npm ci && npm run migrate && npm run build -w
 ## Areas
 
 - **Admin.** `#/admin`; `allowed_users.is_admin` is set only by `scripts/admin/admin.ts grant|revoke <person> [--yes]`. [docs/admin.md](docs/admin.md)
-- **Enrollment.** A person must be in `allowed_users`: invite code or by hand. [docs/runbooks/people.md](docs/runbooks/people.md)
+- **Enrollment.** A person must be in `allowed_users`: invite code (`scripts/admin/invite.ts`) or by hand (`scripts/admin/people.ts list|enroll|set-email|remove`). [docs/runbooks/people.md](docs/runbooks/people.md)
 - **Authentication.** [docs/auth.md](docs/auth.md), [docs/runbooks/supabase-cutover.md](docs/runbooks/supabase-cutover.md)
 - **Row-level security.** `db/tests/inventory-lib.ts` (`EXPECTED`) is the contract, enforced by `npm run test:db`. [docs/rls.md](docs/rls.md)
 - **Coach and exercise bank.** [docs/coach.md](docs/coach.md), [docs/coach-quality.md](docs/coach-quality.md)
@@ -112,7 +111,7 @@ The Netlify production command is `npm ci && npm run migrate && npm run build -w
 - `constants/copy.ts`: `TERMS_VERSION` is `TEMPLATE_TERMS_VERSION` (`YYYY-MM`), plus `.<8 hex>` when the build's printed operator facts differ from the defaults. `accept_terms` stores either form and refuses only an earlier month; the gate asks through `termsOutdated`. A changed notice wording or `DEFAULT_OPERATOR` fact needs a `TEMPLATE_TERMS_VERSION` bump (`termsText.test.tsx` asks for it or a new hash); a new defaulted operator key needs nothing. `DELETION_RETENTION` (`frontend/src/operator.ts`) is the one backup sentence, in the notice and the delete sheet; it promises the owner's backup only when `operator.backups.enabled`.
 - The YouTube embed is `youtube-nocookie.com`, tap to play; `utils/youtube.ts` accepts only https YouTube hosts.
 - `exerciseApi.ts` reaches tables through `data.query`, `accountApi.ts` through `data.rpc`; both are lazy chunks. `utils/applySwaps.ts` runs in the entry.
-- `release.ts`, `purge.ts` and `admin.ts grant|revoke` are a dry run unless `--yes`; they print the database host first.
+- `release.ts`, `purge.ts`, `admin.ts grant|revoke` and `people.ts set-email|remove` are a dry run unless `--yes`; they print the database host first.
 
 ## Conventions
 
@@ -150,7 +149,7 @@ Tests:
 
 - `*.test.tsx` runs under Vitest (`test:ui`); `*.test.ts` runs under Node (`test:frontend`), so `data.ts` and `supabase.ts` stay free of browser-only imports.
 
-### Node, Python and tests
+### Node and tests
 
 - **Node code is ESM TypeScript**: `.ts` import specifiers, `import type`, no `enum` or parameter properties, JSON imports with `with { type: 'json' }`, no `any`, a `!` needs a comment. Nothing in `lib/` depends on `db/` or PGlite except tests.
 - **One door to the database:** `createDb(url)` from `lib/db/client.ts` (one per process) returns `{ query, tx }`.
@@ -163,7 +162,6 @@ Tests:
 - **Tests:** `makeScratchDb()` (`db/testing/scratch.ts`) builds an in-process Postgres with the real migration runner. `asUser(db, id, fn)` runs under the `authenticated` role with JWT claims. To test a CLI, expose the scratch database with `serveScratchDb(db)` and start the child with an asynchronous `spawn` (`spawnSync` deadlocks). Tests sit beside the code.
 - **Logging kinds:** `weight_reps`, `reps` (bodyweight) or `time` (a hold), derived by `lib/logging/kind.ts`, written as `logging` by `coach/run/schedule.ts`, derived for older blocks by `effectiveKind` in `frontend/src/utils/setEntries.ts`. A set row has `weight_kg` (0 for bodyweight and holds), nullable `reps` and `seconds`. Strength charts count only weight and reps sets above 0 kg.
 - **Data format:** dates and timestamps are `TEXT` (`YYYY-MM-DD`, UTC). JSON stays `TEXT` with a `::jsonb` check. Ids are `bigint generated always as identity`. Every `user_id` is `uuid`. Schedules are JSON in `schedules.content` (shape in `frontend/src/types.ts`).
-- **Python admin scripts** use `psycopg` through `scripts/admin/db.py` (autocommit, `%s`, `with conn.transaction():`, `prepare_threshold=None` for the pooler). No automated tests: run `python3 -m py_compile scripts/admin/*.py scripts/tools/*.py` and a manual run.
 - **Migrations:** `db/migrations/NNN_description.sql`, applied in filename order, each in one transaction, tracked in `_migrations`.
   - A schema change is a new file; never edit an applied one.
   - **Expand-only:** a migration above `004` may not `DROP`, `RENAME`, change a column type or add `NOT NULL` without a default unless it carries `-- approved-destructive: <reason>` (`db/tests/expand-only.test.ts`), because the build migrates before the frontend deploys.

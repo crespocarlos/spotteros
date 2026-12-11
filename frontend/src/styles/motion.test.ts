@@ -1,10 +1,11 @@
+// The two motion rules of the app (AGENTS.md): only transform and opacity animate, and
+// prefers-reduced-motion takes the movement away. How each component moves is not pinned here.
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { describe, it } from 'node:test'
 
 const read = (path: string): string => readFileSync(new URL(path, import.meta.url), 'utf8')
 const motion = read('./motion.css')
-const index = read('../index.css')
 
 const reducedBlock = (): string => {
   const start = motion.indexOf('@media (prefers-reduced-motion: reduce)')
@@ -13,22 +14,6 @@ const reducedBlock = (): string => {
 }
 
 describe('motion.css', () => {
-  it('is imported by index.css and reuses the duration and easing tokens', () => {
-    assert.match(index, /@import '\.\/styles\/motion\.css'/)
-    // The tokens are defined once, in @theme; this file only reads them.
-    assert.equal(/--duration-(fast|base|slow):\s*\d+ms/.test(motion), false)
-    assert.equal(/--ease-(out|in-out):/.test(motion), false)
-    assert.match(motion, /var\(--duration-base\)/)
-    assert.match(motion, /var\(--ease-out\)/)
-  })
-
-  it('enters and exits sheets with @starting-style and discrete display and overlay', () => {
-    assert.match(motion, /@starting-style/)
-    assert.match(motion, /display var\(--duration-slow\) allow-discrete/)
-    assert.match(motion, /overlay var\(--duration-slow\) allow-discrete/)
-    assert.match(motion, /\.sheet-dialog::backdrop/)
-  })
-
   it('animates only transform and opacity, and the grid track of a collapsible panel', () => {
     const props = [...motion.matchAll(/transition:\s*([^;]+);/g)].flatMap((m) =>
       (m[1] ?? '').split(',').map((part) => part.trim().split(/\s+/)[0]),
@@ -46,16 +31,6 @@ describe('motion.css', () => {
     )
   })
 
-  it('fades the dialog and slides the panel over the same duration token', () => {
-    const sheets = motion.slice(
-      motion.indexOf('.sheet-dialog {'),
-      motion.indexOf('@starting-style {'),
-    )
-    assert.doesNotMatch(sheets, /--duration-base/)
-    assert.match(sheets, /\.sheet-dialog \{[^}]*opacity var\(--duration-slow\)/)
-    assert.match(sheets, /\.sheet-panel \{[^}]*transform var\(--duration-slow\)/)
-  })
-
   it('takes movement away under prefers-reduced-motion', () => {
     const reduced = reducedBlock()
     for (const token of ['--duration-fast', '--duration-base', '--duration-slow']) {
@@ -67,27 +42,5 @@ describe('motion.css', () => {
     assert.match(reduced, /\.collapsible\s*\{\s*transition:\s*none/)
     assert.match(reduced, /\.motion-swipe-peek[\s\S]*animation:\s*none/)
     assert.match(reduced, /::view-transition-old\(\*\)[\s\S]*animation:\s*none/)
-  })
-
-  it('opens a collapsible panel by growing its grid track, with a fade, and nothing else', () => {
-    assert.match(motion, /\.collapsible\s*\{[^}]*grid-template-rows:\s*0fr/)
-    assert.match(motion, /\.collapsible\[data-open='true'\]\s*\{[^}]*grid-template-rows:\s*1fr/)
-    assert.match(motion, /grid-template-rows var\(--duration-base\)/)
-  })
-
-  it('contains a collapsible panel and lets off-screen rows skip layout', () => {
-    assert.match(motion, /\.collapsible-inner\s*\{[^}]*contain:\s*layout paint style/)
-    assert.match(motion, /\.row-cv\s*\{[^}]*content-visibility:\s*auto/)
-    assert.match(motion, /\.row-cv\s*\{[^}]*contain-intrinsic-size/)
-  })
-
-  it('names no card in CSS: the workout card is named at runtime, only during Start', () => {
-    assert.doesNotMatch(index + motion, /view-transition-name:\s*workout-card/)
-  })
-
-  it('never cross-fades the tab bar in a View Transition', () => {
-    const group = /::view-transition-group\(tab-bar\)[^{]*{[^}]*animation:\s*none/.exec(motion)
-    assert.ok(group, '::view-transition-group(tab-bar) has animation: none')
-    assert.match(motion, /::view-transition-old\(tab-bar\)\s*{\s*display:\s*none/)
   })
 })

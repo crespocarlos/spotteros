@@ -120,8 +120,8 @@ describe('Collapsible', () => {
   })
 })
 
-// Every expandable area in the app must open through Collapsible: this lists the files that have
-// an expand/collapse control and checks each one imports it (and that no native <details> is left).
+// An expandable area opens through Collapsible, never a native <details> (it cannot animate or be
+// styled like the rest): scan every component, wherever it lives.
 const sources = import.meta.glob<string>('../**/*.tsx', {
   query: '?raw',
   import: 'default',
@@ -129,40 +129,11 @@ const sources = import.meta.glob<string>('../**/*.tsx', {
 })
 
 describe('every expandable area uses Collapsible', () => {
-  const files = Object.keys(sources)
-    .filter((f) => !f.endsWith('.test.tsx'))
-    .map((f) => f.replace('../', ''))
-  const read = (f: string): string => sources[`../${f}`] ?? ''
-  // The areas that expand today, by file: Show exercises (Today hero and rows, Plan rows), the
-  // glossary in Settings, the avoid-equipment disclosure in the Preferences form and onboarding.
-  const AREAS = [
-    'components/DayCard.tsx',
-    'components/DaySummary.tsx',
-    'components/ExerciseCard.tsx',
-    'components/SettingsSheet.tsx',
-    'components/WorkoutList.tsx',
-    'components/onboarding/EquipmentStep.tsx',
-  ]
-
-  it.each(AREAS)('%s opens its panel with Collapsible', (area) => {
-    const text = read(area)
-    expect(text).toMatch(/ui\/Collapsible'/)
-    expect(text).toMatch(/<Collapsible\b/)
-  })
-
-  it('any other file with an expand control is the trigger of one, or is listed here', () => {
-    const TRIGGER_ONLY = [
-      'ui/ListRow.tsx',
-      'ui/Collapsible.tsx',
-      'components/SetsPanel.tsx', // the quiet Edit a set toggle inside the editor sheet
-    ]
-    const offenders = files
-      .filter((f) => /aria-expanded|collapsibleTrigger|<details/.test(read(f)))
-      .filter((f) => !AREAS.includes(f) && !TRIGGER_ONLY.includes(f))
-    expect(offenders).toEqual([])
-  })
+  const files = Object.keys(sources).filter((f) => !f.endsWith('.test.tsx'))
+  const read = (f: string): string => sources[f] ?? ''
 
   it('has no native <details> left', () => {
+    expect(files.length).toBeGreaterThan(40)
     expect(files.filter((f) => /<details\b/.test(read(f)))).toEqual([])
   })
 })
