@@ -79,7 +79,10 @@ export const MAX_FORCED_ROTATIONS = 3;
 /** Single-slot swaps the fallback may try when repairing soft violations. */
 export const MAX_FALLBACK_SWAPS = 50;
 
-/** Version of the system prompt and the tool contract; bump it on any change to either. */
+/**
+ * Version of the prompt: `prompts/system.md`, the language sections (`languageSection` and `PROMPT_LANGUAGES` in
+ * coach/model/generate.ts) and the tool contract. Bump it on any change to one of them.
+ */
 export const PROMPT_VERSION = 'coach-3.3.2';
 /**
  * The prompt version a block or a recording stores: `PROMPT_VERSION`, plus `+<language>` when the prompt carries a

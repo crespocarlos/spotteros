@@ -274,8 +274,25 @@ test('pt-BR: safety-stop and safety-area read Portuguese, for the translation an
   // An English line in a pt-BR bank says neither: an owner entry left in English is caught.
   assert.ok(run('Stop if you feel sharp pain in the shoulder.', ['shoulder-extension-loaded']).some((e) => e.includes('safety-stop') && e.includes('Pare se')));
   assert.ok(run('Pare se sentir dor no ombro.', ['deep-knee-flexion']).some((e) => e.includes('deep-knee-flexion')));
-  // "parar" and "comparecer" hold the letters of "pare" but are not the instruction.
-  for (const bad of ['Evite parar de respirar e mantenha o ombro leve.', 'Comparecer ao treino protege o ombro.', 'Mantenha o peso leve no ombro.'])
+  for (const good of [
+    'Mantenha o ombro estável e pare se sentir dor aguda.',
+    'Pare. Seu ombro vem primeiro.',
+    'Interrompa imediatamente se o ombro doer.',
+    'Mantenha a carga leve e interrompa quando o ombro reclamar.',
+    'Pare caso sinta dor no ombro.',
+  ])
+    assert.deepEqual(run(good, ['overhead']), [], good);
+  // "não pare" is the opposite of the instruction; "parar" and "comparecer" hold the letters of "pare" but are not it;
+  // a bare "pare" mid-sentence says neither when nor that the set ends.
+  for (const bad of [
+    'Mantenha o ombro estável e não pare de respirar.',
+    'Não pare se o ombro arder um pouco.',
+    'Não interrompa quando o ombro cansar.',
+    'Mantenha o ombro estável e pare de prender a respiração.',
+    'Evite parar de respirar e mantenha o ombro leve.',
+    'Comparecer ao treino protege o ombro.',
+    'Mantenha o peso leve no ombro.',
+  ])
     assert.ok(
       run(bad, ['overhead']).some((e) => e.includes('safety-stop')),
       bad,

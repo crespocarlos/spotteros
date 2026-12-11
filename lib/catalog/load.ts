@@ -196,14 +196,15 @@ function translate<T extends object>(template: readonly T[], translation: unknow
 }
 
 /**
- * A short hash of the English a translation entry translates: an exercise's name, cues and guidance words, an item's
- * label and category. Each entry of `data/i18n/<language>/` stores it as `source`; lib/catalog/i18n.test.ts fails when
+ * A short hash of the English a translation entry translates: every text field a translation may set (`BANK.overrides`:
+ * an exercise's name, aliases, cues and guidance words; an item's label and category). The aliases count because a
+ * translation keeps the English ones among its own, for imported history. Each entry of `data/i18n/<language>/` stores it as `source`; lib/catalog/i18n.test.ts fails when
  * the template's English changed since, naming the ids to translate again (`node scripts/i18n-sources.ts` then
  * refreshes the hashes).
  */
 export function translationSource(name: Overlay, entry: Readonly<Record<string, unknown>>): string {
   const guidance = isObject(entry.guidance) ? entry.guidance : {};
-  const english = name === 'exercises.json' ? [entry.name, entry.cues, ...GUIDANCE_TEXT_FIELDS.map((f) => guidance[f] ?? null)] : [entry.label, entry.category];
+  const english = name === 'exercises.json' ? [entry.name, entry.aliases, entry.cues, ...GUIDANCE_TEXT_FIELDS.map((f) => guidance[f] ?? null)] : [entry.label, entry.category];
   return createHash('sha256').update(JSON.stringify(english)).digest('hex').slice(0, 12);
 }
 

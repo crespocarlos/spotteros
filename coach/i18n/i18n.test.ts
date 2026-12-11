@@ -33,11 +33,10 @@ const schedule = (language: (typeof LANGUAGES)[number]) =>
 
 test('an English deployment sends the prompt file as it is; another language appends one section', () => {
   assert.equal(languageSection('en'), '');
-  assert.equal(systemPromptFor(4, SYSTEM, 'en'), SYSTEM);
-  assert.equal(systemPromptFor(4, SYSTEM), SYSTEM, 'English is the default');
+  assert.equal(systemPromptFor(4, SYSTEM, 'en'), SYSTEM, 'English adds nothing: the prompt file byte for byte');
   for (const language of LANGUAGES.filter((l) => l !== 'en')) {
     const prompt = systemPromptFor(6, SYSTEM, language);
-    assert.ok(prompt.startsWith(systemPromptFor(6, SYSTEM)), 'the English prompt comes first, unchanged but for the length');
+    assert.ok(prompt.startsWith(systemPromptFor(6, SYSTEM, 'en')), 'the English prompt comes first, unchanged but for the length');
     assert.ok(prompt.endsWith(`\n\n${languageSection(language)}`));
   }
 });
@@ -47,7 +46,7 @@ test('the pt-BR language section matches its snapshot', () => {
   const file = new URL('../fixtures/prompt/language-pt-BR.txt', import.meta.url);
   const actual = `${languageSection('pt-BR')}\n`;
   if (process.env.UPDATE_SNAPSHOTS === '1' || !existsSync(file)) writeFileSync(file, actual);
-  assert.equal(actual, readFileSync(file, 'utf8'), 'the language section changed: read the diff, then UPDATE_SNAPSHOTS=1 to accept it');
+  assert.equal(actual, readFileSync(file, 'utf8'), 'the language section changed: read the diff, then UPDATE_SNAPSHOTS=1 to accept it, then bump PROMPT_VERSION (coach/config.ts)');
   assert.match(actual, /Brazilian Portuguese/);
   assert.match(actual, /exercise ids/);
 });

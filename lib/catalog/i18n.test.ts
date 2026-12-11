@@ -71,7 +71,8 @@ test('every translation still translates the template English it was made from (
   const hash = translationSource('exercises.json', guided);
   assert.notEqual(translationSource('exercises.json', { ...guided, name: `${guided.name} 2` }), hash);
   assert.notEqual(translationSource('exercises.json', { ...guided, guidance: { ...guided.guidance, summary: 'Changed.' } }), hash);
-  assert.equal(translationSource('exercises.json', { ...guided, pattern: 'squat', aliases: ['x'] }), hash);
+  assert.notEqual(translationSource('exercises.json', { ...guided, aliases: [...guided.aliases, 'another name'] }), hash, 'the aliases a translation keeps');
+  assert.equal(translationSource('exercises.json', { ...guided, pattern: 'squat', contra: [], video_id: null }), hash, 'not a text a translation sets');
 });
 
 test('the translation applies between the template and the deployment overlay, which wins', () => {

@@ -1,6 +1,6 @@
 {
   "assisted-dip": {
-    "source": "261b4286c0bb",
+    "source": "d300ccc902d9",
     "name": "Paralelas Assistidas",
     "aliases": [
       "Mergulho Assistido",
@@ -29,7 +29,7 @@
     }
   },
   "close-grip-barbell-bench-press": {
-    "source": "0e648d5fda0a",
+    "source": "2063ca48c2d2",
     "name": "Supino Fechado com Barra",
     "aliases": [
       "Supino Pegada Fechada",
@@ -60,7 +60,7 @@
     }
   },
   "decline-barbell-bench-press": {
-    "source": "bc9fc9f9f63a",
+    "source": "fdb9ffdd86d2",
     "name": "Supino Declinado com Barra",
     "aliases": [
       "Decline Barbell Bench Press"
@@ -90,7 +90,7 @@
     }
   },
   "decline-dumbbell-press": {
-    "source": "2f9602ccd2ff",
+    "source": "96c251a2934c",
     "name": "Supino Declinado com Halteres",
     "aliases": [
       "Decline Dumbbell Press"
@@ -98,7 +98,7 @@
     "cues": "Desça os halteres até a parte baixa do peito, cotovelos a uns 45 graus do tronco. Empurre para cima e um pouco para dentro. Controle os halteres o tempo todo."
   },
   "dumbbell-floor-press": {
-    "source": "c7903a2e4acd",
+    "source": "31b2eb7f7164",
     "name": "Supino no Chão com Halteres",
     "aliases": [
       "Floor Press com Halteres",
@@ -107,7 +107,7 @@
     "cues": "Deite no colchonete com os joelhos dobrados. Desça até os braços tocarem o chão e pause. Empurre sem quicar."
   },
   "flat-barbell-bench-press": {
-    "source": "df41afc071c3",
+    "source": "ea3ca90c7680",
     "name": "Supino Reto com Barra",
     "aliases": [
       "Supino Reto",
@@ -138,7 +138,7 @@
     }
   },
   "flat-dumbbell-bench-press": {
-    "source": "1ecd17e4555b",
+    "source": "562d4b1a1366",
     "name": "Supino Reto com Halteres",
     "aliases": [
       "Flat Dumbbell Bench Press"
@@ -166,7 +166,7 @@
     }
   },
   "incline-barbell-bench-press": {
-    "source": "fef491548763",
+    "source": "2a177c912982",
     "name": "Supino Inclinado com Barra",
     "aliases": [
       "Incline Barbell Bench Press"
@@ -196,7 +196,7 @@
     }
   },
   "incline-dumbbell-bench-press": {
-    "source": "319b82848b28",
+    "source": "88ebfe357cb3",
     "name": "Supino Inclinado com Halteres",
     "aliases": [
       "Incline Dumbbell Bench Press"
@@ -224,7 +224,7 @@
     }
   },
   "incline-push-up": {
-    "source": "8377d77580f5",
+    "source": "d5bdf7bef4e7",
     "name": "Flexão de Braço Inclinada",
     "aliases": [
       "Flexão no Banco",
@@ -233,7 +233,7 @@
     "cues": "Mãos no banco, corpo reto. Desça o peito até a borda do banco. É mais fácil que no chão, então use para muitas repetições."
   },
   "machine-chest-press": {
-    "source": "44a1e94db423",
+    "source": "562288b88bc1",
     "name": "Supino na Máquina",
     "aliases": [
       "Chest Press",
@@ -262,7 +262,7 @@
     }
   },
   "machine-incline-chest-press": {
-    "source": "80e14e127288",
+    "source": "b8e8fec03f13",
     "name": "Supino Inclinado na Máquina",
     "aliases": [
       "Machine Incline Chest Press"
@@ -290,7 +290,7 @@
     }
   },
   "neutral-grip-dumbbell-press": {
-    "source": "b97d9b67b5f3",
+    "source": "67e28d4f5c95",
     "name": "Supino com Halteres Pegada Neutra",
     "aliases": [
       "Supino Martelo",
@@ -299,7 +299,7 @@
     "cues": "Palmas viradas uma para a outra o tempo todo. Mantenha os cotovelos junto ao corpo. Desça devagar e empurre sem deixar os halteres se afastarem."
   },
   "parallel-bar-dip": {
-    "source": "4dabeab475f4",
+    "source": "1c4fb374d435",
     "name": "Paralelas",
     "aliases": [
       "Mergulho nas Paralelas",
@@ -328,7 +328,7 @@
     }
   },
   "push-up": {
-    "source": "40f4021a23b0",
+    "source": "77c6a678d740",
     "name": "Flexão de Braço",
     "aliases": [
       "Flexão",
@@ -358,7 +358,7 @@
     }
   },
   "single-arm-dumbbell-press": {
-    "source": "7feef340cdc6",
+    "source": "e919cbbc2f7a",
     "name": "Supino Unilateral com Halter",
     "aliases": [
       "Single-Arm Dumbbell Press"
@@ -366,7 +366,7 @@
     "cues": "Firme o tronco para não girar para o lado que trabalha. Desça com controle até a altura do peito. Empurre e termine a série antes de trocar de braço."
   },
   "single-arm-machine-chest-press": {
-    "source": "cea8ac25769b",
+    "source": "8281c6303e62",
     "name": "Supino Unilateral na Máquina",
     "aliases": [
       "Single-Arm Machine Chest Press"
@@ -374,7 +374,7 @@
     "cues": "Empurre uma alça por vez sem girar o tronco. Contraia o peito com o braço estendido. Termine um lado antes de trocar."
   },
   "smith-machine-bench-press": {
-    "source": "656c2f7904b8",
+    "source": "530b9bed2bc1",
     "name": "Supino Reto no Smith",
     "aliases": [
       "Supino na Máquina Smith",
@@ -405,7 +405,7 @@
     }
   },
   "smith-machine-incline-press": {
-    "source": "e7c44b20da34",
+    "source": "660971cc1297",
     "name": "Supino Inclinado no Smith",
     "aliases": [
       "Smith Machine Incline Press"
@@ -435,7 +435,7 @@
     }
   },
   "standing-cable-chest-press": {
-    "source": "c54a76206494",
+    "source": "25142c95b7ef",
     "name": "Supino em Pé na Polia",
     "aliases": [
       "Chest Press na Polia",
@@ -444,7 +444,7 @@
     "cues": "Pés afastados, um à frente, com as alças na altura do peito. Empurre à frente e um pouco para dentro sem encolher os ombros. Volte devagar até um leve alongamento."
   },
   "suspension-push-up": {
-    "source": "5c428b26d69e",
+    "source": "2de5c5108f5f",
     "name": "Flexão de Braço Suspensa",
     "aliases": [
       "Flexão na Fita de Suspensão",
@@ -453,7 +453,7 @@
     "cues": "Mãos nas alças abaixo dos ombros e corpo reto. Desça o peito entre as alças. Empurre sem abrir os cotovelos."
   },
   "tempo-push-up": {
-    "source": "99fbf39d59b7",
+    "source": "815b5bb9b7a3",
     "name": "Flexão de Braço com Cadência",
     "aliases": [
       "Flexão Lenta",
@@ -463,7 +463,7 @@
     "cues": "Leve três segundos para descer e pause um segundo embaixo. Mantenha o corpo rígido da cabeça aos calcanhares. Empurre de forma suave."
   },
   "arnold-press": {
-    "source": "8e7bd4dcfe9d",
+    "source": "955e6709df03",
     "name": "Desenvolvimento Arnold",
     "aliases": [
       "Arnold Press"
@@ -471,7 +471,7 @@
     "cues": "Comece com as palmas viradas para você na altura do queixo. Gire as palmas para a frente ao empurrar. Inverta o giro na descida."
   },
   "front-raise-with-dumbbells": {
-    "source": "ec0f1598caba",
+    "source": "61d038a02d9d",
     "name": "Elevação Frontal com Halteres",
     "aliases": [
       "Front Raise with Dumbbells"
@@ -479,7 +479,7 @@
     "cues": "Eleve os halteres à frente até a altura dos olhos, cotovelos levemente dobrados. Não balance o tronco. Desça devagar."
   },
   "kettlebell-overhead-press": {
-    "source": "07e8b3002352",
+    "source": "c6c7d71884c4",
     "name": "Desenvolvimento com Kettlebell",
     "aliases": [
       "Kettlebell Overhead Press"
@@ -507,7 +507,7 @@
     }
   },
   "landmine-press": {
-    "source": "829c11849b2f",
+    "source": "9b0e9d6f87eb",
     "name": "Desenvolvimento Landmine",
     "aliases": [
       "Supino Landmine",
@@ -536,7 +536,7 @@
     }
   },
   "machine-shoulder-press-neutral": {
-    "source": "d9e3899664a9",
+    "source": "576ef06e8c10",
     "name": "Desenvolvimento na Máquina (Pegada Neutra)",
     "aliases": [
       "Machine Shoulder Press (Neutral Grip)"
@@ -564,7 +564,7 @@
     }
   },
   "machine-shoulder-press-pronated": {
-    "source": "57404ff60f81",
+    "source": "707097b95f32",
     "name": "Desenvolvimento na Máquina (Pegada Pronada)",
     "aliases": [
       "Machine Shoulder Press (Pronated Grip)"
@@ -592,7 +592,7 @@
     }
   },
   "seated-dumbbell-shoulder-press": {
-    "source": "88b89b3304ed",
+    "source": "01725fc16e7a",
     "name": "Desenvolvimento Sentado com Halteres",
     "aliases": [
       "Seated Dumbbell Shoulder Press"
@@ -620,7 +620,7 @@
     }
   },
   "seated-front-raise-with-dumbbells": {
-    "source": "e5758759a2c4",
+    "source": "b6dc0dd40301",
     "name": "Elevação Frontal Sentado com Halteres",
     "aliases": [
       "Seated Front Raise with Dumbbells"
@@ -628,7 +628,7 @@
     "cues": "Sente ereto com as costas apoiadas. Eleve os halteres até a altura dos olhos sem balançar. Desça com controle."
   },
   "smith-machine-shoulder-press": {
-    "source": "1687df674f46",
+    "source": "155e7164a944",
     "name": "Desenvolvimento no Smith",
     "aliases": [
       "Smith Machine Shoulder Press"
@@ -658,7 +658,7 @@
     }
   },
   "standing-barbell-overhead-press": {
-    "source": "6dc7a6561abb",
+    "source": "a8e5303b5c2a",
     "name": "Desenvolvimento Militar com Barra",
     "aliases": [
       "Desenvolvimento em Pé com Barra",
@@ -688,7 +688,7 @@
     }
   },
   "standing-dumbbell-shoulder-press": {
-    "source": "458075c7ad1d",
+    "source": "3daf58fcfe83",
     "name": "Desenvolvimento em Pé com Halteres",
     "aliases": [
       "Standing Dumbbell Shoulder Press"
@@ -716,7 +716,7 @@
     }
   },
   "cable-fly-high-to-low": {
-    "source": "5088f0889c81",
+    "source": "d7f7d4ef07e5",
     "name": "Crucifixo na Polia (Alto para Baixo)",
     "aliases": [
       "Crossover Alto",
@@ -725,7 +725,7 @@
     "cues": "Dê um passo à frente com as polias no alto. Leve as mãos para baixo e juntas, em arco. Contraia embaixo e volte devagar."
   },
   "cable-fly-low-to-high": {
-    "source": "b03a5daa8df3",
+    "source": "4576fc0a8356",
     "name": "Crucifixo na Polia (Baixo para Cima)",
     "aliases": [
       "Crossover Baixo",
@@ -734,7 +734,7 @@
     "cues": "Polias embaixo, tronco levemente à frente. Leve as mãos para cima e juntas até a altura do peito. Mantenha os cotovelos levemente flexionados."
   },
   "cable-fly-mid-height": {
-    "source": "e8180f782cfd",
+    "source": "19692cf0319e",
     "name": "Crucifixo na Polia (Altura Média)",
     "aliases": [
       "Crossover Médio",
@@ -744,7 +744,7 @@
     "cues": "Polias na altura do peito e um pé à frente. Junte as mãos na frente do peito. Pause um instante e abra de volta com controle."
   },
   "decline-dumbbell-fly": {
-    "source": "9c11df7be24f",
+    "source": "6593493ce41b",
     "name": "Crucifixo Declinado com Halteres",
     "aliases": [
       "Decline Dumbbell Fly"
@@ -752,7 +752,7 @@
     "cues": "Mantenha os cotovelos levemente flexionados e fixos. Abra os braços até sentir o peito alongar. Junte os halteres em arco."
   },
   "dumbbell-fly": {
-    "source": "33829f4fba39",
+    "source": "f20cdbe07a75",
     "name": "Crucifixo Reto com Halteres",
     "aliases": [
       "Crucifixo com Halteres",
@@ -761,7 +761,7 @@
     "cues": "Mantenha os cotovelos levemente flexionados e fixos. Abra os braços até sentir o peito alongar, sem descer mais. Junte os halteres em arco."
   },
   "incline-dumbbell-fly": {
-    "source": "b504617e8892",
+    "source": "ed48fe2543ac",
     "name": "Crucifixo Inclinado com Halteres",
     "aliases": [
       "Incline Dumbbell Fly"
@@ -769,7 +769,7 @@
     "cues": "Banco com inclinação baixa. Abra os braços em arco largo, cotovelos levemente flexionados. Contraia o peito para juntá-los de novo."
   },
   "pec-deck-fly": {
-    "source": "7a3a99118cef",
+    "source": "c4e82f9d36a0",
     "name": "Voador",
     "aliases": [
       "Peck Deck",
@@ -779,7 +779,7 @@
     "cues": "Ajuste o banco para as pegadas ficarem na altura do peito. Junte os braços usando o peito, não as mãos. Volte devagar sem encostar as placas."
   },
   "band-seated-row": {
-    "source": "4cb86692b367",
+    "source": "53aef9c77c70",
     "name": "Remada Sentada com Elástico",
     "aliases": [
       "Band Seated Row"
@@ -787,7 +787,7 @@
     "cues": "Sente com as pernas estendidas e o elástico nos pés. Puxe as pegadas até as costelas e junte as escápulas. Volte devagar."
   },
   "bent-over-barbell-row": {
-    "source": "b2bb29e0e105",
+    "source": "67d9796f7236",
     "name": "Remada Curvada com Barra",
     "aliases": [
       "Bent-Over Barbell Row"
@@ -816,7 +816,7 @@
     }
   },
   "chest-supported-dumbbell-row": {
-    "source": "499f837a9ed2",
+    "source": "93c72830c623",
     "name": "Remada com Halteres Apoiada no Banco",
     "aliases": [
       "Remada Apoiada com Halteres",
@@ -845,7 +845,7 @@
     }
   },
   "kettlebell-row": {
-    "source": "088ea011ea71",
+    "source": "2588c075c561",
     "name": "Remada com Kettlebell",
     "aliases": [
       "Kettlebell Row"
@@ -853,7 +853,7 @@
     "cues": "Incline o tronco com as costas retas e uma mão apoiada na coxa. Puxe o kettlebell até o quadril. Desça até alongar por completo."
   },
   "landmine-row": {
-    "source": "82445a0baee8",
+    "source": "abd996f8b8c6",
     "name": "Remada Landmine",
     "aliases": [
       "Landmine Row"
@@ -881,7 +881,7 @@
     }
   },
   "machine-row-neutral-grip": {
-    "source": "fa6382e82b19",
+    "source": "c79ad695715b",
     "name": "Remada na Máquina (Pegada Neutra)",
     "aliases": [
       "Machine Row (Neutral Grip)"
@@ -909,7 +909,7 @@
     }
   },
   "machine-row-pronated-grip": {
-    "source": "360367e0ebd5",
+    "source": "a18c51a50b9b",
     "name": "Remada na Máquina (Pegada Pronada)",
     "aliases": [
       "Machine Row (Pronated Grip)"
@@ -937,7 +937,7 @@
     }
   },
   "one-arm-dumbbell-row": {
-    "source": "1334ddf3dbb8",
+    "source": "a2f71a45c68a",
     "name": "Remada Unilateral com Halter",
     "aliases": [
       "Serrote",
@@ -966,7 +966,7 @@
     }
   },
   "seated-cable-row-neutral-grip": {
-    "source": "0b289d4f7594",
+    "source": "2200eeab104f",
     "name": "Remada Baixa (Pegada Neutra)",
     "aliases": [
       "Remada Baixa com Triângulo",
@@ -997,7 +997,7 @@
     }
   },
   "seated-cable-row-wide-grip": {
-    "source": "7c34b39b8f6f",
+    "source": "55f2cb54864e",
     "name": "Remada Baixa (Pegada Aberta)",
     "aliases": [
       "Seated Cable Row (Wide Grip)"
@@ -1005,7 +1005,7 @@
     "cues": "Use uma barra longa e puxe em direção ao alto do abdômen. Os cotovelos vão para fora e para trás. Pause um instante com as escápulas juntas."
   },
   "single-arm-cable-row": {
-    "source": "af8e2c829086",
+    "source": "27aeb141f273",
     "name": "Remada Unilateral na Polia",
     "aliases": [
       "Single-Arm Cable Row"
@@ -1013,7 +1013,7 @@
     "cues": "Em pé ou sentado, de frente para a polia, puxe a pegada até o quadril. Não gire o tronco. No fim, estenda o braço à frente para alongar."
   },
   "smith-machine-inverted-row": {
-    "source": "4111512f116f",
+    "source": "0f5fe456929e",
     "name": "Remada Invertida no Smith",
     "aliases": [
       "Smith Machine Inverted Row"
@@ -1021,7 +1021,7 @@
     "cues": "Coloque a barra perto da altura da cintura e fique pendurado embaixo com o corpo reto. Puxe o peito até a barra. Desça com controle."
   },
   "smith-machine-row": {
-    "source": "f2ef6a7bece9",
+    "source": "f5be5d903ced",
     "name": "Remada Curvada no Smith",
     "aliases": [
       "Smith Machine Row"
@@ -1051,7 +1051,7 @@
     }
   },
   "suspension-row": {
-    "source": "fb28c00f134d",
+    "source": "28311d704969",
     "name": "Remada na Fita Suspensa",
     "aliases": [
       "Remada Suspensa",
@@ -1080,7 +1080,7 @@
     }
   },
   "t-bar-row": {
-    "source": "94c9552b0c85",
+    "source": "4c03d31ec0d6",
     "name": "Remada Cavalinho",
     "aliases": [
       "Remada T",
@@ -1109,7 +1109,7 @@
     }
   },
   "assisted-pull-up": {
-    "source": "a962ec3a69de",
+    "source": "cae5affb9397",
     "name": "Barra Fixa Assistida",
     "aliases": [
       "Barra Fixa na Máquina",
@@ -1138,7 +1138,7 @@
     }
   },
   "band-assisted-pull-up": {
-    "source": "ee7620b6be4d",
+    "source": "b4e119084bc4",
     "name": "Barra Fixa com Elástico",
     "aliases": [
       "Barra Fixa Assistida com Elástico",
@@ -1167,7 +1167,7 @@
     }
   },
   "chin-up": {
-    "source": "91d5f10eabe9",
+    "source": "67dc5fac6cea",
     "name": "Barra Fixa Supinada",
     "aliases": [
       "Barra Supinada",
@@ -1196,7 +1196,7 @@
     }
   },
   "close-grip-straight-bar-pulldown": {
-    "source": "932968241c96",
+    "source": "e67a9db734cd",
     "name": "Puxada Supinada Fechada",
     "aliases": [
       "Puxada Supinada",
@@ -1225,7 +1225,7 @@
     }
   },
   "close-pronated-grip-straight-bar-pulldown": {
-    "source": "359c7979cf54",
+    "source": "aa1bcab93d1d",
     "name": "Puxada Pronada Fechada",
     "aliases": [
       "Close Pronated Grip Straight Bar Pulldown"
@@ -1253,7 +1253,7 @@
     }
   },
   "dumbbell-pullover": {
-    "source": "991945e87501",
+    "source": "19b08fbddb52",
     "name": "Pullover com Halter",
     "aliases": [
       "Dumbbell Pullover"
@@ -1261,7 +1261,7 @@
     "cues": "Deite no banco, atravessado ou ao comprido, com um halter sobre o peito. Leve-o atrás da cabeça, cotovelos levemente flexionados, até alongar. Volte usando as dorsais."
   },
   "neutral-grip-triangle-pulldown": {
-    "source": "f2315dbc96ee",
+    "source": "22923e50ff1b",
     "name": "Puxada com Triângulo",
     "aliases": [
       "Puxada Neutra",
@@ -1290,7 +1290,7 @@
     }
   },
   "pull-up": {
-    "source": "d3bcc0fee899",
+    "source": "6a1de700592d",
     "name": "Barra Fixa",
     "aliases": [
       "Barra Fixa Pronada",
@@ -1319,7 +1319,7 @@
     }
   },
   "single-arm-cable-pulldown": {
-    "source": "4e3e208beac0",
+    "source": "7447a7fc0a24",
     "name": "Puxada Unilateral na Polia",
     "aliases": [
       "Single-Arm Cable Pulldown"
@@ -1327,7 +1327,7 @@
     "cues": "Ajoelhe ou sente de frente para a polia alta. Leve o cotovelo para baixo até as costelas. Estenda o braço para alongar a dorsal entre as repetições."
   },
   "straight-arm-pulldown": {
-    "source": "396c6392fd92",
+    "source": "b40652736aff",
     "name": "Pulldown com Braços Estendidos",
     "aliases": [
       "Puxada com Braços Retos",
@@ -1336,7 +1336,7 @@
     "cues": "Incline levemente o tronco com os braços quase retos. Leve a barra até as coxas usando as dorsais. Volte devagar até alongar por completo."
   },
   "wide-grip-articulated-pulldown": {
-    "source": "0675b67d5478",
+    "source": "38808cc07b86",
     "name": "Puxada Articulada Aberta",
     "aliases": [
       "Puxada Articulada",
@@ -1365,7 +1365,7 @@
     }
   },
   "band-face-pull": {
-    "source": "ae5c0900d9c6",
+    "source": "81a9d2d73bf3",
     "name": "Face Pull com Elástico",
     "aliases": [
       "Band Face Pull"
@@ -1373,7 +1373,7 @@
     "cues": "Prenda o elástico na altura do rosto e puxe em direção à testa com os cotovelos altos. No fim, gire as mãos para fora. Volte devagar."
   },
   "band-pull-apart": {
-    "source": "ba0e5e108eb8",
+    "source": "d3d08f0d0762",
     "name": "Abertura com Elástico",
     "aliases": [
       "Pull-Apart com Elástico",
@@ -1382,7 +1382,7 @@
     "cues": "Segure o elástico na altura do peito com os braços estendidos. Abra até as mãos ficarem na linha dos ombros. Volte devagar."
   },
   "bent-over-dumbbell-rear-delt-fly": {
-    "source": "2f6331f537ea",
+    "source": "3aad9c454fa1",
     "name": "Crucifixo Invertido Curvado com Halteres",
     "aliases": [
       "Crucifixo Inverso com Halteres",
@@ -1391,7 +1391,7 @@
     "cues": "Incline o tronco com as costas retas e deixe os halteres pendurados. Erga-os para os lados com os cotovelos levemente flexionados. Contraia no alto e desça devagar."
   },
   "cable-face-pull": {
-    "source": "426248ee3573",
+    "source": "3836ef1fb8f0",
     "name": "Face Pull na Polia",
     "aliases": [
       "Cable Face Pull"
@@ -1399,7 +1399,7 @@
     "cues": "Coloque a corda na altura do rosto e puxe em direção à testa com os cotovelos altos. No fim, gire as mãos para fora. Mantenha as costelas baixas."
   },
   "cable-rear-delt-row": {
-    "source": "015e908a1d60",
+    "source": "1700f58b1f4d",
     "name": "Remada para Deltoide Posterior na Polia",
     "aliases": [
       "Cable Rear Delt Row"
@@ -1407,7 +1407,7 @@
     "cues": "Puxe a corda ou pegada até o alto do peito com os cotovelos bem abertos. Contraia o deltoide posterior no fim. Volte devagar."
   },
   "chest-supported-rear-delt-raise": {
-    "source": "8d31bea2a448",
+    "source": "d8b561cb9c3d",
     "name": "Crucifixo Invertido Apoiado no Banco",
     "aliases": [
       "Chest-Supported Rear Delt Raise"
@@ -1415,7 +1415,7 @@
     "cues": "Deite de bruços num banco inclinado com os braços pendurados. Erga os halteres para os lados até a altura dos ombros. Pause no alto e desça devagar."
   },
   "rear-delt-fly-cable": {
-    "source": "833df560de43",
+    "source": "c9d3e0ba86de",
     "name": "Crucifixo Invertido na Polia",
     "aliases": [
       "Rear Delt Fly (Cable)",
@@ -1424,7 +1424,7 @@
     "cues": "Cruze os cabos e abra os braços na altura dos ombros. Guie com os cotovelos, levemente flexionados. Volte devagar sem deixar o peso descansar."
   },
   "reverse-pec-deck": {
-    "source": "39d8df98d23a",
+    "source": "ff5a54965cbf",
     "name": "Voador Invertido",
     "aliases": [
       "Crucifixo Invertido na Máquina",
@@ -1433,7 +1433,7 @@
     "cues": "De frente para o apoio, peito apoiado e pegadas na altura dos ombros. Leve os braços para trás sem encolher os ombros. Volte com controle."
   },
   "suspension-face-pull": {
-    "source": "c80300a72c96",
+    "source": "d977f72417d7",
     "name": "Face Pull na Fita Suspensa",
     "aliases": [
       "Suspension Face Pull"
@@ -1441,7 +1441,7 @@
     "cues": "Incline para trás e puxe as pegadas em direção ao rosto com os cotovelos altos. No fim, gire as mãos para fora. Desça com controle."
   },
   "cable-lateral-raise": {
-    "source": "8315a9ea357c",
+    "source": "bc7b01e2aca1",
     "name": "Elevação Lateral na Polia",
     "aliases": [
       "Cable Lateral Raise"
@@ -1449,7 +1449,7 @@
     "cues": "Fique de lado para a polia baixa e erga o braço mais distante até a altura do ombro. Mantenha a tensão em toda a amplitude. Desça devagar."
   },
   "lateral-raise-with-dumbbells": {
-    "source": "35523c1d10e0",
+    "source": "1b29247eadab",
     "name": "Elevação Lateral com Halteres",
     "aliases": [
       "Lateral Raise with Dumbbells"
@@ -1457,7 +1457,7 @@
     "cues": "Erga os braços para os lados até a altura dos ombros, cotovelos levemente flexionados. Guie com os cotovelos, não com as mãos. Desça devagar sem balançar."
   },
   "leaning-single-arm-dumbbell-lateral-raise": {
-    "source": "e346b3fb0ec7",
+    "source": "da718a5c6427",
     "name": "Elevação Lateral Unilateral Inclinada com Halter",
     "aliases": [
       "Leaning Single-Arm Dumbbell Lateral Raise"
@@ -1465,7 +1465,7 @@
     "cues": "Segure um apoio fixo e incline o corpo para longe dele, com o braço já afastado do corpo. Erga o halter até a altura do ombro. Desça com controle."
   },
   "machine-lateral-raise": {
-    "source": "da4020e6e2b3",
+    "source": "c7c2aec011ae",
     "name": "Elevação Lateral na Máquina",
     "aliases": [
       "Machine Lateral Raise"
@@ -1473,7 +1473,7 @@
     "cues": "Ajuste o banco para os apoios ficarem logo acima dos cotovelos. Erga os braços até a altura dos ombros. Desça devagar sem deixar as placas descansarem."
   },
   "seated-lateral-raise-with-dumbbells": {
-    "source": "39cc43125113",
+    "source": "83af4a5d710c",
     "name": "Elevação Lateral Sentado com Halteres",
     "aliases": [
       "Seated Lateral Raise with Dumbbells"
@@ -1481,7 +1481,7 @@
     "cues": "Sente ereto para as pernas não ajudarem. Erga os halteres até a altura dos ombros, cotovelos levemente flexionados. Desça com controle."
   },
   "side-lying-dumbbell-lateral-raise": {
-    "source": "669c64f4b25b",
+    "source": "cc57ba46423a",
     "name": "Elevação Lateral Deitado de Lado com Halter",
     "aliases": [
       "Side-Lying Dumbbell Lateral Raise"
@@ -1489,7 +1489,7 @@
     "cues": "Deite de lado num banco reto com o braço que trabalha por cima. Erga o halter em arco até perto da altura do ombro. Desça devagar."
   },
   "45-degree-leg-press": {
-    "source": "73ef1ae7191c",
+    "source": "07944d813d11",
     "name": "Leg Press 45°",
     "aliases": [
       "Leg Press",
@@ -1517,7 +1517,7 @@
     }
   },
   "barbell-back-squat": {
-    "source": "7b2f6cc1a225",
+    "source": "6ae6f01513b8",
     "name": "Agachamento Livre com Barra",
     "aliases": [
       "Agachamento Livre",
@@ -1548,7 +1548,7 @@
     }
   },
   "barbell-front-squat": {
-    "source": "fdca0c89f86f",
+    "source": "1db5d098dcc8",
     "name": "Agachamento Frontal com Barra",
     "aliases": [
       "Agachamento Frontal",
@@ -1577,7 +1577,7 @@
     }
   },
   "bodyweight-squat": {
-    "source": "3357c00fc070",
+    "source": "e6b1d63a1ce0",
     "name": "Agachamento com Peso do Corpo",
     "aliases": [
       "Agachamento Livre sem Carga",
@@ -1586,7 +1586,7 @@
     "cues": "Pés na largura dos ombros, pontas levemente para fora. Desça para trás até as coxas ficarem ao menos paralelas. Suba empurrando com o pé inteiro."
   },
   "box-jump": {
-    "source": "582c02a31948",
+    "source": "1def3f441b2a",
     "name": "Salto na Caixa",
     "aliases": [
       "Salto no Caixote",
@@ -1595,7 +1595,7 @@
     "cues": "Balance os braços, salte e aterrisse suave com o pé inteiro na caixa e os joelhos flexionados. Fique totalmente em pé. Desça andando, sem pular."
   },
   "dumbbell-bench-squat": {
-    "source": "afe91d9fce05",
+    "source": "86288d0e4645",
     "name": "Agachamento no Banco com Halteres",
     "aliases": [
       "Dumbbell Bench Squat"
@@ -1603,7 +1603,7 @@
     "cues": "Segure os halteres ao lado do corpo e desça para trás até tocar o banco de leve. Não se jogue nele. Suba sem dar impulso."
   },
   "dumbbell-sumo-squat": {
-    "source": "8db8ed9ff6bd",
+    "source": "e4c5aad150ec",
     "name": "Agachamento Sumô com Halter",
     "aliases": [
       "Agachamento Sumô",
@@ -1612,7 +1612,7 @@
     "cues": "Base larga, pontas dos pés para fora e um halter entre as pernas. Mantenha o tronco ereto e desça reto entre os joelhos. Suba contraindo os glúteos."
   },
   "goblet-box-squat": {
-    "source": "18d4f8720ba6",
+    "source": "26242322e976",
     "name": "Agachamento Goblet na Caixa",
     "aliases": [
       "Goblet Box Squat"
@@ -1620,7 +1620,7 @@
     "cues": "Segure um halter no peito e desça para trás até tocar a caixa. Pause de leve sem relaxar. Suba empurrando com o pé inteiro."
   },
   "goblet-squat": {
-    "source": "9739ce200a96",
+    "source": "57c6e5d172d6",
     "name": "Agachamento Goblet",
     "aliases": [
       "Agachamento Taça",
@@ -1649,7 +1649,7 @@
     }
   },
   "hack-squat": {
-    "source": "7850aa9329b9",
+    "source": "1a26eb61c9d0",
     "name": "Agachamento Hack",
     "aliases": [
       "Hack Machine",
@@ -1679,7 +1679,7 @@
     }
   },
   "horizontal-leg-press": {
-    "source": "2dd2d5b8efed",
+    "source": "e23ecf9087e5",
     "name": "Leg Press Horizontal",
     "aliases": [
       "Leg Press Sentado",
@@ -1708,7 +1708,7 @@
     }
   },
   "kettlebell-goblet-squat": {
-    "source": "37457e1a767b",
+    "source": "8cb27a0c3aff",
     "name": "Agachamento Goblet com Kettlebell",
     "aliases": [
       "Kettlebell Goblet Squat"
@@ -1736,7 +1736,7 @@
     }
   },
   "landmine-goblet-squat": {
-    "source": "aa6934d43ee8",
+    "source": "96f477bc4c13",
     "name": "Agachamento Goblet no Landmine",
     "aliases": [
       "Landmine Goblet Squat"
@@ -1744,7 +1744,7 @@
     "cues": "Segure a ponta da barra junto ao peito. Agache fundo com o tronco ereto. Suba de forma contínua."
   },
   "smith-machine-squat": {
-    "source": "59318a52355e",
+    "source": "49dcc7c17439",
     "name": "Agachamento no Smith",
     "aliases": [
       "Agachamento no Smith Machine",
@@ -1773,7 +1773,7 @@
     }
   },
   "back-extension": {
-    "source": "77d31d829814",
+    "source": "2718406ae34e",
     "name": "Extensão Lombar",
     "aliases": [
       "Hiperextensão Lombar",
@@ -1782,7 +1782,7 @@
     "cues": "Quadril apoiado e corpo em linha reta. Desça com as costas retas e suba até a posição neutra, não além. Contraia os glúteos no alto."
   },
   "banded-glute-bridge": {
-    "source": "1135b5ea282e",
+    "source": "1c726355e35d",
     "name": "Ponte de Glúteos com Elástico",
     "aliases": [
       "Elevação Pélvica com Mini Band",
@@ -1791,7 +1791,7 @@
     "cues": "Elástico acima dos joelhos e pés apoiados. Eleve o quadril empurrando os joelhos para fora contra o elástico. Contraia no alto e desça devagar."
   },
   "barbell-good-morning": {
-    "source": "e747edd52366",
+    "source": "2994083f134e",
     "name": "Good Morning com Barra",
     "aliases": [
       "Bom Dia com Barra",
@@ -1800,7 +1800,7 @@
     "cues": "Barra baixa no alto das costas, joelhos levemente flexionados. Leve o quadril para trás até o tronco ficar quase paralelo, coluna neutra. Avance o quadril para subir."
   },
   "barbell-hip-thrust": {
-    "source": "998bf1a98bb4",
+    "source": "57e33790e132",
     "name": "Elevação Pélvica com Barra",
     "aliases": [
       "Hip Thrust com Barra",
@@ -1829,7 +1829,7 @@
     }
   },
   "barbell-rack-pull": {
-    "source": "d2ab7cbbba8c",
+    "source": "51811d5d3269",
     "name": "Rack Pull com Barra",
     "aliases": [
       "Levantamento Terra Parcial",
@@ -1859,7 +1859,7 @@
     }
   },
   "barbell-romanian-deadlift": {
-    "source": "a8d8767dcc93",
+    "source": "7be46f4f2172",
     "name": "Levantamento Terra Romeno com Barra",
     "aliases": [
       "Stiff Romeno",
@@ -1890,7 +1890,7 @@
     }
   },
   "cable-pull-through": {
-    "source": "dea6f4b52372",
+    "source": "0d4043097790",
     "name": "Pull-Through na Polia",
     "aliases": [
       "Extensão de Quadril na Polia",
@@ -1899,7 +1899,7 @@
     "cues": "De costas para a polia baixa, corda entre as pernas. Leve o quadril para trás com a coluna reta e avance-o para subir. Contraia os glúteos no alto."
   },
   "dumbbell-glute-bridge": {
-    "source": "56b431a96822",
+    "source": "2591d1d0883f",
     "name": "Ponte de Glúteos com Halter",
     "aliases": [
       "Dumbbell Glute Bridge"
@@ -1907,7 +1907,7 @@
     "cues": "Deite de costas com o halter sobre o quadril e os pés apoiados. Eleve o quadril até o corpo ficar em linha. Contraia e desça devagar."
   },
   "dumbbell-hip-thrust": {
-    "source": "5828292179fb",
+    "source": "3759833cf843",
     "name": "Elevação Pélvica com Halter",
     "aliases": [
       "Hip Thrust com Halter",
@@ -1936,7 +1936,7 @@
     }
   },
   "dumbbell-romanian-deadlift": {
-    "source": "13fe195bb28b",
+    "source": "d04ede393846",
     "name": "Levantamento Terra Romeno com Halteres",
     "aliases": [
       "Stiff com Halteres",
@@ -1965,7 +1965,7 @@
     }
   },
   "dumbbell-sumo-deadlift": {
-    "source": "abbb2d2e5492",
+    "source": "0e48fc62bc99",
     "name": "Levantamento Terra Sumô com Halter",
     "aliases": [
       "Terra Sumô com Halter",
@@ -1994,7 +1994,7 @@
     }
   },
   "ghd-back-extension": {
-    "source": "34c0a1301474",
+    "source": "270e084279d3",
     "name": "Extensão Lombar no GHD",
     "aliases": [
       "GHD Back Extension"
@@ -2002,7 +2002,7 @@
     "cues": "Apoio na altura do quadril e corpo em linha. Desça com as costas retas e suba até a posição neutra, não além. Contraia os glúteos no alto."
   },
   "glute-bridge": {
-    "source": "516a93d1781a",
+    "source": "fcc0e5a19630",
     "name": "Ponte de Glúteos",
     "aliases": [
       "Elevação Pélvica no Solo",
@@ -2011,7 +2011,7 @@
     "cues": "Deite de costas com joelhos flexionados e pés apoiados. Eleve o quadril até o corpo ficar em linha dos ombros aos joelhos. Contraia os glúteos no alto e desça devagar."
   },
   "kettlebell-swing": {
-    "source": "cdd30806360f",
+    "source": "59a33a8beed3",
     "name": "Swing com Kettlebell",
     "aliases": [
       "Balanço com Kettlebell",
@@ -2040,7 +2040,7 @@
     }
   },
   "machine-hip-thrust": {
-    "source": "a84bffa5d849",
+    "source": "b8de938240c7",
     "name": "Elevação Pélvica na Máquina",
     "aliases": [
       "Hip Thrust na Máquina",
@@ -2069,7 +2069,7 @@
     }
   },
   "single-leg-dumbbell-romanian-deadlift": {
-    "source": "e5381d33138b",
+    "source": "8ab3d6152aa4",
     "name": "Levantamento Terra Romeno Unilateral com Halter",
     "aliases": [
       "Stiff Unilateral",
@@ -2078,7 +2078,7 @@
     "cues": "Equilibre-se numa perna e incline o tronco estendendo a outra para trás. Mantenha o quadril nivelado. Volte e faça todas as repetições antes de trocar."
   },
   "smith-machine-hip-thrust": {
-    "source": "95bab9919502",
+    "source": "7c6bc50968f3",
     "name": "Elevação Pélvica no Smith",
     "aliases": [
       "Hip Thrust no Smith",
@@ -2107,7 +2107,7 @@
     }
   },
   "smith-machine-romanian-deadlift": {
-    "source": "f56730c6211b",
+    "source": "e823dcf65185",
     "name": "Levantamento Terra Romeno no Smith",
     "aliases": [
       "Stiff no Smith",
@@ -2138,7 +2138,7 @@
     }
   },
   "trap-bar-deadlift": {
-    "source": "972de55f5ab0",
+    "source": "f015b473a404",
     "name": "Levantamento Terra com Trap Bar",
     "aliases": [
       "Terra com Barra Hexagonal",
@@ -2167,7 +2167,7 @@
     }
   },
   "barbell-reverse-lunge": {
-    "source": "fa1a242a575f",
+    "source": "c076badba54e",
     "name": "Afundo Reverso com Barra",
     "aliases": [
       "Recuo com Barra",
@@ -2196,7 +2196,7 @@
     }
   },
   "bodyweight-reverse-lunge": {
-    "source": "12d419995ace",
+    "source": "0d58c3967a28",
     "name": "Afundo Reverso com Peso do Corpo",
     "aliases": [
       "Afundo Reverso",
@@ -2206,7 +2206,7 @@
     "cues": "Dê um passo para trás e desça o joelho de trás rumo ao chão. Mantenha a canela da frente quase vertical. Empurre com o pé da frente para voltar."
   },
   "box-step-up": {
-    "source": "d8b6c5f42577",
+    "source": "ef2652d9b1a9",
     "name": "Subida na Caixa",
     "aliases": [
       "Subida no Banco",
@@ -2215,7 +2215,7 @@
     "cues": "Pé inteiro na caixa; suba usando a perna da frente. Desça devagar sem dar impulso com o pé de trás. Faça todas as repetições de um lado antes de trocar."
   },
   "bulgarian-split-squat": {
-    "source": "d6c6651ea877",
+    "source": "17885e0d95d4",
     "name": "Agachamento Búlgaro",
     "aliases": [
       "Afundo Búlgaro",
@@ -2244,7 +2244,7 @@
     }
   },
   "dumbbell-reverse-lunge": {
-    "source": "133dc6379250",
+    "source": "dbb34e620fa6",
     "name": "Afundo Reverso com Halteres",
     "aliases": [
       "Avanço para Trás com Halteres",
@@ -2273,7 +2273,7 @@
     }
   },
   "dumbbell-step-up": {
-    "source": "7760916100e7",
+    "source": "58c434bfda05",
     "name": "Subida no Banco com Halteres",
     "aliases": [
       "Step-up com Halteres",
@@ -2282,7 +2282,7 @@
     "cues": "Apoie o pé inteiro no banco e suba usando só a perna da frente. Desça devagar, sem despencar. Faça todas as repetições de uma perna antes de trocar."
   },
   "dumbbell-walking-lunge": {
-    "source": "043d45b64a74",
+    "source": "bb3e04db2552",
     "name": "Afundo Caminhando com Halteres",
     "aliases": [
       "Passada com Halteres",
@@ -2311,7 +2311,7 @@
     }
   },
   "single-leg-45-degree-leg-press": {
-    "source": "a9755da7d0f8",
+    "source": "7d2e2881b2da",
     "name": "Leg Press 45° Unilateral",
     "aliases": [
       "Single-Leg 45-Degree Leg Press"
@@ -2319,7 +2319,7 @@
     "cues": "Um pé centralizado na plataforma. Desça com controle, mantendo o quadril apoiado. Empurre sem deixar o joelho cair para dentro."
   },
   "smith-machine-split-squat": {
-    "source": "3c4eb675f5ed",
+    "source": "4e1fd25a405f",
     "name": "Afundo Estático no Smith",
     "aliases": [
       "Agachamento Afundo no Smith",
@@ -2348,7 +2348,7 @@
     }
   },
   "suspension-split-squat": {
-    "source": "037c5798f203",
+    "source": "8cba209c66da",
     "name": "Afundo com Fita de Suspensão",
     "aliases": [
       "Suspension Split Squat"
@@ -2356,7 +2356,7 @@
     "cues": "Pé de trás na alça e o da frente longe o bastante para manter o calcanhar no chão. Desça reto. Suba empurrando com o pé da frente."
   },
   "unilateral-horizontal-leg-press": {
-    "source": "ecd77ffa7d2c",
+    "source": "ac405b5b1a91",
     "name": "Leg Press Horizontal Unilateral",
     "aliases": [
       "Unilateral Horizontal Leg Press"
@@ -2364,7 +2364,7 @@
     "cues": "Um pé centralizado na plataforma. Desça até o joelho chegar a uns 90 graus, com o quadril apoiado. Empurre sem deixar o joelho cair para dentro."
   },
   "leg-extension": {
-    "source": "d338e311b8f4",
+    "source": "0fc7c9e77594",
     "name": "Cadeira Extensora",
     "aliases": [
       "Extensora",
@@ -2373,7 +2373,7 @@
     "cues": "Alinhe o joelho com o eixo da máquina e apoie as costas no encosto. Estenda até as pernas ficarem retas e contraia. Desça devagar."
   },
   "reverse-nordic-curl": {
-    "source": "173e9c1b8ec3",
+    "source": "a2aacb84991b",
     "name": "Nórdico Reverso",
     "aliases": [
       "Flexão Nórdica Reversa",
@@ -2382,7 +2382,7 @@
     "cues": "Ajoelhe no colchonete com o corpo ereto. Incline para trás devagar até onde tiver controle, com o quadril estendido. Volte usando as coxas."
   },
   "sissy-squat": {
-    "source": "430f9f0ec27f",
+    "source": "98e9aa527469",
     "name": "Agachamento Sissy",
     "aliases": [
       "Sissy Squat"
@@ -2390,7 +2390,7 @@
     "cues": "Segure algo firme, como a estrutura de uma máquina ou rack, suba na ponta dos pés e leve os joelhos à frente enquanto o tronco inclina para trás. Desça só até onde controlar. Volte ereto."
   },
   "unilateral-leg-extension": {
-    "source": "7510ca204764",
+    "source": "3ec5b29d4bfb",
     "name": "Cadeira Extensora Unilateral",
     "aliases": [
       "Unilateral Leg Extension"
@@ -2398,7 +2398,7 @@
     "cues": "Trabalhe uma perna por vez com o quadril colado no banco. Estenda totalmente e pause. Desça com controle."
   },
   "dumbbell-leg-curl": {
-    "source": "82fd3e03fdeb",
+    "source": "a809bd94de10",
     "name": "Flexora com Halter",
     "aliases": [
       "Mesa Flexora com Halter",
@@ -2407,7 +2407,7 @@
     "cues": "Deite de bruços com os joelhos logo após a borda do banco e um halter preso entre os pés. Leve o peso em direção aos glúteos. Desça devagar."
   },
   "glute-ham-raise": {
-    "source": "76a209db8055",
+    "source": "432510258aef",
     "name": "Glute-Ham Raise no GHD",
     "aliases": [
       "Flexão de Joelhos no GHD",
@@ -2436,7 +2436,7 @@
     }
   },
   "leg-curl": {
-    "source": "ad7fe7b2eb3a",
+    "source": "030a54563e2c",
     "name": "Mesa Flexora",
     "aliases": [
       "Flexora",
@@ -2445,7 +2445,7 @@
     "cues": "Alinhe o joelho com o eixo e mantenha o quadril colado na almofada. Leve os calcanhares em direção aos glúteos. Desça devagar em toda a amplitude."
   },
   "stability-ball-hamstring-curl": {
-    "source": "2ee3d5f2b157",
+    "source": "17c0fe7d4693",
     "name": "Flexão de Joelhos na Bola Suíça",
     "aliases": [
       "Flexora na Bola",
@@ -2454,7 +2454,7 @@
     "cues": "Deite de costas com os calcanhares na bola e o quadril elevado. Role a bola para perto dobrando os joelhos. Mantenha o quadril alto e estenda devagar."
   },
   "suspension-hamstring-curl": {
-    "source": "64eab02c4fe0",
+    "source": "dc6478554e27",
     "name": "Flexão de Joelhos na Fita de Suspensão",
     "aliases": [
       "Suspension Hamstring Curl"
@@ -2462,7 +2462,7 @@
     "cues": "Calcanhares nas alças e quadril elevado. Leve os calcanhares em direção aos glúteos mantendo o quadril alto. Estenda devagar."
   },
   "unilateral-leg-curl": {
-    "source": "780d58d9b8ab",
+    "source": "021f4d62eae6",
     "name": "Mesa Flexora Unilateral",
     "aliases": [
       "Unilateral Leg Curl"
@@ -2470,7 +2470,7 @@
     "cues": "Trabalhe uma perna por vez e mantenha o quadril apoiado. Flexione de forma suave e segure por um instante. Desça com controle."
   },
   "45-degree-leg-press-calf-raise": {
-    "source": "0a25a1a0c996",
+    "source": "e24694e19cdd",
     "name": "Panturrilha no Leg Press 45°",
     "aliases": [
       "45-Degree Leg Press Calf Raise"
@@ -2478,7 +2478,7 @@
     "cues": "Ponta dos pés na borda inferior da plataforma, pernas quase retas. Empurre o mais alto possível e pause. Desça até alongar totalmente."
   },
   "dumbbell-calf-raise": {
-    "source": "370d9b558eeb",
+    "source": "0ae627464032",
     "name": "Panturrilha em Pé com Halter",
     "aliases": [
       "Elevação de Panturrilha com Halter",
@@ -2487,7 +2487,7 @@
     "cues": "Segure um halter ao lado do corpo e suba na ponta dos pés. Pause no alto. Desça até alongar totalmente."
   },
   "leg-press-calf-raise": {
-    "source": "bebb18e71308",
+    "source": "8f33a066a54b",
     "name": "Panturrilha no Leg Press",
     "aliases": [
       "Leg Press Calf Raise"
@@ -2495,7 +2495,7 @@
     "cues": "Apoie a ponta dos pés na borda inferior da plataforma, pernas quase retas. Empurre com a ponta dos pés o máximo que puder. Volte até alongar totalmente."
   },
   "seated-calf-raise": {
-    "source": "65b92f605302",
+    "source": "c8155c003a8b",
     "name": "Panturrilha Sentado",
     "aliases": [
       "Gêmeos Sentado",
@@ -2504,7 +2504,7 @@
     "cues": "Ponta dos pés na plataforma e joelhos sob a almofada. Desça os calcanhares até alongar totalmente. Suba o mais alto possível e pause."
   },
   "single-leg-bodyweight-calf-raise": {
-    "source": "97d051cac06c",
+    "source": "dd6bcb5f80ab",
     "name": "Panturrilha Unilateral com Peso do Corpo",
     "aliases": [
       "Single-Leg Bodyweight Calf Raise"
@@ -2512,7 +2512,7 @@
     "cues": "Fique em um pé só, com um apoio leve para equilíbrio. Suba na ponta do pé e pause. Desça devagar até alongar totalmente."
   },
   "smith-machine-calf-raise": {
-    "source": "bf37ff74e978",
+    "source": "f0684e1d0a5b",
     "name": "Panturrilha no Smith",
     "aliases": [
       "Smith Machine Calf Raise"
@@ -2520,7 +2520,7 @@
     "cues": "Barra sobre os ombros e a ponta dos pés no chão, ou num step baixo ou anilha, se tiver. Suba o mais alto possível e pause. Desça até alongar totalmente."
   },
   "standing-calf-raise": {
-    "source": "91685425d61b",
+    "source": "3e7d39ed9fee",
     "name": "Panturrilha em Pé na Máquina",
     "aliases": [
       "Gêmeos em Pé",
@@ -2529,7 +2529,7 @@
     "cues": "Ombros sob as almofadas e joelhos quase retos. Desça até alongar bem. Suba na ponta dos pés e pause no alto."
   },
   "banded-lateral-walk": {
-    "source": "d86c351f1353",
+    "source": "ad7e08be7627",
     "name": "Caminhada Lateral com Elástico",
     "aliases": [
       "Passada Lateral com Miniband",
@@ -2538,7 +2538,7 @@
     "cues": "Elástico nas coxas ou tornozelos, joelhos levemente dobrados. Dê passos laterais mantendo o elástico tenso. Mantenha as pontas dos pés para a frente."
   },
   "cable-hip-abduction": {
-    "source": "530e148d2c4e",
+    "source": "21b3b6a24e00",
     "name": "Abdução de Quadril na Polia",
     "aliases": [
       "Cable Hip Abduction"
@@ -2546,7 +2546,7 @@
     "cues": "Prenda a polia baixa ao tornozelo com a tornozeleira da estação e segure a estrutura de leve para equilíbrio. Leve a perna de trabalho para o lado, com o tronco parado. Desça devagar."
   },
   "glute-kickback-machine": {
-    "source": "198826124067",
+    "source": "03ba31c5ffdd",
     "name": "Coice de Glúteo na Máquina",
     "aliases": [
       "Glúteo na Máquina",
@@ -2555,7 +2555,7 @@
     "cues": "Apoie-se na almofada e empurre o pé para trás e um pouco para fora. Contraia o glúteo no final. Volte devagar sem arquear a lombar."
   },
   "hip-abduction-machine": {
-    "source": "376b2ca2593c",
+    "source": "2ebabcf60328",
     "name": "Cadeira Abdutora",
     "aliases": [
       "Abdutora",
@@ -2564,7 +2564,7 @@
     "cues": "Sente com as almofadas na parte de fora dos joelhos. Afaste as pernas e pause. Volte com controle."
   },
   "hip-adduction-machine": {
-    "source": "6564fef46acc",
+    "source": "87229fb36533",
     "name": "Cadeira Adutora",
     "aliases": [
       "Adutora",
@@ -2573,7 +2573,7 @@
     "cues": "Sente ereto com as almofadas na parte interna das coxas. Junte as pernas de forma suave. Abra devagar, sem deixar o peso bater."
   },
   "side-lying-hip-abduction": {
-    "source": "5273949014b0",
+    "source": "56c5a8a0723e",
     "name": "Abdução de Quadril Deitado de Lado",
     "aliases": [
       "Side-Lying Hip Abduction"
@@ -2581,7 +2581,7 @@
     "cues": "Deite de lado com as pernas retas e o quadril alinhado. Eleve a perna de cima sem rolar para trás. Desça devagar."
   },
   "band-biceps-curl": {
-    "source": "0cfe4f7f8c75",
+    "source": "e20cfbdc4357",
     "name": "Rosca Bíceps com Elástico",
     "aliases": [
       "Band Biceps Curl"
@@ -2589,7 +2589,7 @@
     "cues": "Pise no elástico com os cotovelos junto ao corpo. Suba e contraia no alto. Desça devagar contra a resistência."
   },
   "cable-curl": {
-    "source": "9156fd74066f",
+    "source": "efd35e8eb774",
     "name": "Rosca Bíceps na Polia",
     "aliases": [
       "Rosca na Polia Baixa",
@@ -2598,7 +2598,7 @@
     "cues": "Polia baixa com barra reta ou W. Mantenha os cotovelos fixos e suba até os ombros. Mantenha a tensão na descida."
   },
   "cable-rope-hammer-curl": {
-    "source": "8196f386cb8d",
+    "source": "db2a416a819d",
     "name": "Rosca Martelo na Polia com Corda",
     "aliases": [
       "Cable Rope Hammer Curl"
@@ -2606,7 +2606,7 @@
     "cues": "Polia baixa com corda e palmas voltadas uma para a outra. Mantenha os cotovelos fixos e suba em direção aos ombros. Desça devagar."
   },
   "concentration-curl": {
-    "source": "b43a6f1b5465",
+    "source": "e9a1914465a3",
     "name": "Rosca Concentrada",
     "aliases": [
       "Concentration Curl"
@@ -2614,7 +2614,7 @@
     "cues": "Sente no banco e apoie o cotovelo na parte interna da coxa. Suba em direção ao ombro e contraia. Desça devagar até estender totalmente."
   },
   "dumbbell-curl": {
-    "source": "8f9b76b4ab40",
+    "source": "07c2bf84366b",
     "name": "Rosca Direta com Halteres",
     "aliases": [
       "Dumbbell Curl"
@@ -2622,7 +2622,7 @@
     "cues": "Cotovelos colados ao corpo. Suba girando as palmas para os ombros. Desça devagar sem balançar."
   },
   "incline-dumbbell-curl": {
-    "source": "350fc6fee4cc",
+    "source": "8ae1e89ddd36",
     "name": "Rosca no Banco Inclinado com Halteres",
     "aliases": [
       "Rosca Inclinada",
@@ -2631,7 +2631,7 @@
     "cues": "Deite no banco inclinado com os braços pendurados atrás do tronco. Suba sem levar os cotovelos à frente. Desça até alongar totalmente."
   },
   "machine-biceps-curl": {
-    "source": "627e083db7c0",
+    "source": "ba0ecfcb7602",
     "name": "Rosca Bíceps na Máquina",
     "aliases": [
       "Machine Biceps Curl"
@@ -2639,7 +2639,7 @@
     "cues": "Alinhe os cotovelos com o eixo da máquina e mantenha os braços na almofada. Suba e contraia. Desça devagar."
   },
   "reverse-ez-bar-curl": {
-    "source": "71181b83990c",
+    "source": "c203d704f62e",
     "name": "Rosca Inversa com Barra W",
     "aliases": [
       "Reverse EZ-Bar Curl"
@@ -2647,7 +2647,7 @@
     "cues": "Pegada pronada nas partes anguladas. Suba com os punhos neutros e os cotovelos parados. Desça devagar."
   },
   "scott-curl-with-w-bar": {
-    "source": "8169dbd35195",
+    "source": "a947ef6189de",
     "name": "Rosca Scott com Barra W",
     "aliases": [
       "Scott Curl with W-Bar"
@@ -2655,7 +2655,7 @@
     "cues": "Braços apoiados na almofada e peito encostado nela. Suba e contraia. Desça devagar, parando pouco antes de travar os cotovelos."
   },
   "seated-alternating-hammer-curl-with-dumbbells": {
-    "source": "d6f12417a831",
+    "source": "cf39172a550c",
     "name": "Rosca Martelo Alternada Sentado",
     "aliases": [
       "Seated Alternating Hammer Curl with Dumbbells"
@@ -2663,7 +2663,7 @@
     "cues": "Sente ereto com as palmas voltadas uma para a outra. Suba um halter por vez sem girar o punho. Mantenha os cotovelos perto do tronco."
   },
   "spider-curl": {
-    "source": "35d2bb198c2f",
+    "source": "77c939043c95",
     "name": "Rosca Spider",
     "aliases": [
       "Rosca Aranha",
@@ -2672,7 +2672,7 @@
     "cues": "Deite de bruços no banco inclinado com os braços pendurados retos. Suba sem mover os braços. Desça até alongar totalmente."
   },
   "standing-ez-bar-curl": {
-    "source": "ebf68b745aca",
+    "source": "78d18210fcfb",
     "name": "Rosca Direta com Barra W",
     "aliases": [
       "Standing EZ-Bar Curl"
@@ -2680,7 +2680,7 @@
     "cues": "Segure nas partes anguladas com os cotovelos junto ao corpo. Suba sem jogar o corpo para trás. Desça com controle."
   },
   "standing-hammer-curl": {
-    "source": "bb745eb7ced7",
+    "source": "cc1f1c1ea111",
     "name": "Rosca Martelo em Pé",
     "aliases": [
       "Standing Hammer Curl"
@@ -2688,7 +2688,7 @@
     "cues": "Palmas voltadas uma para a outra, cotovelos junto ao corpo. Suba sem balançar. Desça devagar."
   },
   "suspension-biceps-curl": {
-    "source": "40114a41167d",
+    "source": "ccca6655d3ff",
     "name": "Rosca Bíceps na Fita de Suspensão",
     "aliases": [
       "Suspension Biceps Curl"
@@ -2696,7 +2696,7 @@
     "cues": "Incline o corpo para trás com os braços retos e as palmas para cima. Leve as mãos em direção à testa. Desça devagar."
   },
   "band-triceps-pushdown": {
-    "source": "a864059e2d8e",
+    "source": "9d63723de24f",
     "name": "Tríceps Pulley com Elástico",
     "aliases": [
       "Band Triceps Pushdown"
@@ -2704,7 +2704,7 @@
     "cues": "Prenda o elástico no alto e mantenha os cotovelos fixos. Empurre para baixo até estender totalmente. Volte devagar."
   },
   "bench-dip": {
-    "source": "5fae3b25bce0",
+    "source": "44a4a96ec563",
     "name": "Tríceps no Banco",
     "aliases": [
       "Mergulho no Banco",
@@ -2713,7 +2713,7 @@
     "cues": "Mãos no banco atrás de você e pernas estendidas à frente. Desça até os cotovelos chegarem a uns 90 graus. Suba mantendo os ombros longe das orelhas."
   },
   "cable-triceps-kickback": {
-    "source": "44986a9bfce1",
+    "source": "e2a954fcb0b6",
     "name": "Tríceps Coice na Polia",
     "aliases": [
       "Cable Triceps Kickback"
@@ -2721,7 +2721,7 @@
     "cues": "Incline o tronco à frente com o braço paralelo ao chão. Estenda o cotovelo totalmente e contraia. Volte devagar sem mover o ombro."
   },
   "dumbbell-lying-triceps-extension": {
-    "source": "545e3cb03f38",
+    "source": "783a666ab927",
     "name": "Tríceps Testa com Halteres",
     "aliases": [
       "Dumbbell Lying Triceps Extension"
@@ -2729,7 +2729,7 @@
     "cues": "Deite no banco com os halteres sobre o peito e os braços na vertical. Dobre só os cotovelos para descer os halteres ao lado da cabeça. Estenda de volta."
   },
   "dumbbell-overhead-triceps-extension": {
-    "source": "0511bfc9b913",
+    "source": "a268b5961681",
     "name": "Tríceps Francês com Halter",
     "aliases": [
       "Dumbbell Overhead Triceps Extension"
@@ -2737,7 +2737,7 @@
     "cues": "Segure um halter com as duas mãos acima da cabeça. Desça atrás da cabeça com os cotovelos apontando para cima. Estenda de volta ao alto."
   },
   "ez-bar-skull-crusher": {
-    "source": "3e9a3677aa5b",
+    "source": "ed439e41c664",
     "name": "Tríceps Testa com Barra W",
     "aliases": [
       "EZ-Bar Skull Crusher"
@@ -2745,7 +2745,7 @@
     "cues": "Deite no banco com a barra sobre a testa e os braços na vertical. Desça dobrando só os cotovelos. Estenda de volta sem deixar os cotovelos abrirem."
   },
   "french-tricep-pushdown-with-rope": {
-    "source": "72fabb27bd80",
+    "source": "e8d9dba8a6ef",
     "name": "Tríceps Corda",
     "aliases": [
       "Tríceps Pulley com Corda",
@@ -2754,7 +2754,7 @@
     "cues": "Incline um pouco à frente com os cotovelos junto ao corpo. Empurre a corda para baixo e afaste as pontas no final. Volte devagar."
   },
   "overhead-tricep-extension-with-rope": {
-    "source": "d5ee90cd0374",
+    "source": "3cd05854b8ed",
     "name": "Tríceps Francês na Polia com Corda",
     "aliases": [
       "Overhead Tricep Extension with Rope"
@@ -2762,7 +2762,7 @@
     "cues": "De costas para a polia, com a corda atrás da cabeça. Estenda os braços à frente e para cima sem abrir os cotovelos. Volte até alongar bem."
   },
   "seated-dip-machine": {
-    "source": "75fe6f1f0ea9",
+    "source": "f3d38a08d232",
     "name": "Mergulho Sentado na Máquina",
     "aliases": [
       "Paralela na Máquina",
@@ -2771,7 +2771,7 @@
     "cues": "Mantenha os ombros baixos e empurre as alças em direção ao quadril. Estenda totalmente e contraia o tríceps. Volte devagar."
   },
   "seated-triceps-extension-machine": {
-    "source": "109880a45faa",
+    "source": "08b1a119e3a4",
     "name": "Tríceps na Máquina Sentado",
     "aliases": [
       "Seated Triceps Extension Machine"
@@ -2779,7 +2779,7 @@
     "cues": "Braços na almofada e cotovelos alinhados com o eixo. Estenda totalmente e contraia. Volte devagar."
   },
   "suspension-triceps-extension": {
-    "source": "8727d4b28caa",
+    "source": "a1229dfce64c",
     "name": "Tríceps Testa na Fita de Suspensão",
     "aliases": [
       "Suspension Triceps Extension"
@@ -2787,7 +2787,7 @@
     "cues": "Incline à frente com os braços acima da cabeça, segurando as alças. Dobre só os cotovelos para levar a cabeça entre as mãos. Estenda de volta."
   },
   "tricep-pushdown-w-bar": {
-    "source": "677131141fc5",
+    "source": "e2627b97337a",
     "name": "Tríceps Pulley com Barra W",
     "aliases": [
       "Tricep Pushdown W-Bar"
@@ -2795,7 +2795,7 @@
     "cues": "Cotovelos colados ao corpo. Empurre até estender totalmente e contraia. Deixe a barra subir só até a altura do peito."
   },
   "tricep-pushdown-with-v-bar": {
-    "source": "1766756e8d1a",
+    "source": "72080492675d",
     "name": "Tríceps Pulley com Barra V",
     "aliases": [
       "Tricep Pushdown with V-Bar"
@@ -2803,7 +2803,7 @@
     "cues": "Fique perto da pilha de pesos com o peito aberto. Empurre até os braços ficarem retos. Controle a volta sem levantar os cotovelos."
   },
   "unilateral-tricep-pushdown-high-pulley-neutral-grip": {
-    "source": "68848429bcde",
+    "source": "ffdd087248f1",
     "name": "Tríceps Unilateral na Polia Alta (Pegada Neutra)",
     "aliases": [
       "Unilateral Tricep Pushdown High Pulley (Neutral Grip)"
@@ -2811,7 +2811,7 @@
     "cues": "Pegador único na polia alta com a palma para dentro. Mantenha o braço parado e empurre para baixo. Termine um lado antes de trocar."
   },
   "bicycle-crunch": {
-    "source": "101fd74e081f",
+    "source": "d9bdf82ea5c8",
     "name": "Abdominal Bicicleta",
     "aliases": [
       "Bicycle Crunch"
@@ -2819,7 +2819,7 @@
     "cues": "Leve o cotovelo em direção ao joelho oposto enquanto a outra perna estende. Gire pelas costelas, sem puxar o pescoço. Mantenha um ritmo lento e constante."
   },
   "cable-crunch": {
-    "source": "57e67252617d",
+    "source": "a43e4e161288",
     "name": "Abdominal na Polia",
     "aliases": [
       "Abdominal Ajoelhado na Polia",
@@ -2828,7 +2828,7 @@
     "cues": "Ajoelhe de frente para a pilha com a corda junto às orelhas. Leve as costelas em direção ao quadril sem sentar para trás. Volte devagar."
   },
   "captains-chair-knee-raise": {
-    "source": "86d8bea65e98",
+    "source": "1e88b518ff54",
     "name": "Elevação de Joelhos na Cadeira Romana",
     "aliases": [
       "Elevação de Joelhos na Cadeira do Capitão",
@@ -2837,7 +2837,7 @@
     "cues": "Antebraços nos apoios e costas no encosto. Leve os joelhos ao peito inclinando a pelve. Desça devagar sem balançar."
   },
   "captains-chair-leg-raise": {
-    "source": "93706461295d",
+    "source": "dabdfa0c1cb7",
     "name": "Elevação de Pernas na Cadeira Romana",
     "aliases": [
       "Elevação de Pernas na Cadeira do Capitão",
@@ -2846,7 +2846,7 @@
     "cues": "Mantenha as costas no encosto e eleve as pernas retas até a altura do quadril ou mais. Desça com controle. Dobre os joelhos se a lombar descolar."
   },
   "crunch": {
-    "source": "42fc804bde91",
+    "source": "21ae3ea6f55f",
     "name": "Abdominal Supra",
     "aliases": [
       "Abdominal Crunch",
@@ -2855,7 +2855,7 @@
     "cues": "Deite de costas com os joelhos dobrados e as mãos junto à cabeça. Leve as costelas em direção ao quadril e pause. Desça devagar sem puxar o pescoço."
   },
   "decline-sit-up": {
-    "source": "71f5dc9c4713",
+    "source": "a8dc15f8bec2",
     "name": "Abdominal no Banco Declinado",
     "aliases": [
       "Decline Sit-up"
@@ -2863,7 +2863,7 @@
     "cues": "Prenda os pés sob os apoios com os braços cruzados. Suba uma vértebra por vez. Desça devagar sem despencar."
   },
   "ghd-sit-up": {
-    "source": "06705883485d",
+    "source": "7fdfe223b0a8",
     "name": "Abdominal no GHD",
     "aliases": [
       "GHD Sit-up"
@@ -2871,7 +2871,7 @@
     "cues": "Desça só até onde tiver controle. Suba usando o abdômen, sem embalo. Comece com repetições parciais se for novo no exercício."
   },
   "hanging-knee-raise": {
-    "source": "0d8305c7f5be",
+    "source": "178c6f7be2ce",
     "name": "Elevação de Joelhos na Barra",
     "aliases": [
       "Hanging Knee Raise"
@@ -2879,7 +2879,7 @@
     "cues": "Pendure-se com os ombros ativos. Suba os joelhos inclinando a pelve, não só erguendo as coxas. Desça sem balançar."
   },
   "hanging-leg-raise": {
-    "source": "ee6ba5ad2ef5",
+    "source": "6a807546d19e",
     "name": "Elevação de Pernas na Barra",
     "aliases": [
       "Hanging Leg Raise"
@@ -2887,7 +2887,7 @@
     "cues": "Pendure-se com os ombros ativos e eleve as pernas retas até a altura do quadril ou mais. Enrole a pelve no alto. Desça sem balançar."
   },
   "jackknife-sit-up": {
-    "source": "3c498b8f0d00",
+    "source": "bb06dfb24dc1",
     "name": "Abdominal Canivete",
     "aliases": [
       "Abdominal V",
@@ -2896,7 +2896,7 @@
     "cues": "Deite com os braços estendidos acima da cabeça. Eleve braços e pernas juntos até as mãos alcançarem as canelas. Desça com controle."
   },
   "lower-abs-with-legs-extended": {
-    "source": "bd2d49eddc46",
+    "source": "f7e5fba93f40",
     "name": "Abdominal Infra com Pernas Estendidas",
     "aliases": [
       "Elevação de Pernas Deitado",
@@ -2905,7 +2905,7 @@
     "cues": "Deite de costas com as pernas retas e a lombar no chão. Eleve as pernas até a vertical e desça devagar. Pare antes de a lombar arquear."
   },
   "machine-crunch": {
-    "source": "5688383165ed",
+    "source": "f524403fda1b",
     "name": "Abdominal na Máquina",
     "aliases": [
       "Machine Crunch"
@@ -2913,7 +2913,7 @@
     "cues": "Segure os pegadores e leve as costelas em direção ao quadril. Expire no ponto mais baixo. Volte devagar sem deixar o peso bater."
   },
   "reverse-crunch": {
-    "source": "467e1148634f",
+    "source": "409342c63333",
     "name": "Abdominal Reverso",
     "aliases": [
       "Abdominal Infra",
@@ -2922,7 +2922,7 @@
     "cues": "Deite de costas com os joelhos sobre o quadril. Tire a pelve do chão levando-a em direção às costelas. Desça devagar sem balançar as pernas."
   },
   "rowing-sit-up": {
-    "source": "ee6a5cdb10b6",
+    "source": "fddebcc7cfe2",
     "name": "Abdominal Remador",
     "aliases": [
       "Rowing Sit-up"
@@ -2930,7 +2930,7 @@
     "cues": "Suba trazendo os joelhos e puxando os braços para trás, como um remo. Estenda de novo com controle. Mantenha o movimento suave."
   },
   "ab-wheel-rollout-with-support": {
-    "source": "4c36e763ccdc",
+    "source": "6b6c54f59c78",
     "name": "Roda Abdominal com Apoio dos Joelhos",
     "aliases": [
       "Ab Wheel Rollout with Support"
@@ -2938,7 +2938,7 @@
     "cues": "Joelhos no colchonete e costelas para baixo. Role à frente até onde mantiver as costas retas. Volte usando o abdômen."
   },
   "dead-bug": {
-    "source": "3bdc1b976a59",
+    "source": "974dc79dc405",
     "name": "Dead Bug",
     "aliases": [
       "Inseto Morto"
@@ -2946,7 +2946,7 @@
     "cues": "Deite de costas com os braços para cima e os joelhos a 90 graus. Desça braço e perna opostos com a lombar no chão. Alterne os lados devagar."
   },
   "hollow-body-hold": {
-    "source": "5da8aaea26d5",
+    "source": "f327ee8e2593",
     "name": "Canoinha",
     "aliases": [
       "Prancha Canoa",
@@ -2955,7 +2955,7 @@
     "cues": "Pressione a lombar no chão e eleve um pouco os ombros e as pernas retas. Segure a posição sem arquear. Para facilitar, dobre os joelhos."
   },
   "plank": {
-    "source": "decbdb7f7431",
+    "source": "22c43001699c",
     "name": "Prancha",
     "aliases": [
       "Prancha Abdominal",
@@ -2964,7 +2964,7 @@
     "cues": "Antebraços no chão, corpo em linha reta da cabeça aos calcanhares. Contraia os glúteos e mantenha as costelas para baixo. Segure sem deixar a lombar ceder."
   },
   "stability-ball-plank-rocking": {
-    "source": "b2d0eaba7358",
+    "source": "e6c4a2aa7dfc",
     "name": "Prancha na Bola Suíça com Balanço",
     "aliases": [
       "Prancha Isométrica na Bola",
@@ -2974,7 +2974,7 @@
     "cues": "Antebraços na bola e corpo alinhado. Balance alguns centímetros para a frente e para trás sem deixar o quadril cair. Respire de forma constante."
   },
   "suspension-body-saw": {
-    "source": "bec33fefb9c2",
+    "source": "75382dee15a4",
     "name": "Serrote na Fita de Suspensão",
     "aliases": [
       "Suspension Body Saw"
@@ -2982,7 +2982,7 @@
     "cues": "Pés nas alças, em prancha sobre os antebraços. Deslize o corpo para trás e para a frente alguns centímetros. Mantenha o quadril nivelado e as costelas para baixo."
   },
   "band-pallof-press": {
-    "source": "b9e0637e4bbe",
+    "source": "d38961835b22",
     "name": "Pallof Press com Elástico",
     "aliases": [
       "Band Pallof Press"
@@ -2990,7 +2990,7 @@
     "cues": "Fique de lado para a ancoragem, com o elástico na altura do peito. Empurre as mãos à frente e resista à rotação. Traga de volta e repita; depois troque de lado."
   },
   "bird-dog": {
-    "source": "98b35d841d15",
+    "source": "1d805bd208e8",
     "name": "Perdigueiro",
     "aliases": [
       "Quatro Apoios com Extensão",
@@ -2999,7 +2999,7 @@
     "cues": "Em quatro apoios, estenda braço e perna opostos juntos. Mantenha o quadril nivelado como se equilibrasse um copo nas costas. Volte e alterne."
   },
   "half-kneeling-pallof-press": {
-    "source": "3e69129df2e7",
+    "source": "5a025e73c2b2",
     "name": "Pallof Press Semiajoelhado",
     "aliases": [
       "Half-Kneeling Pallof Press"
@@ -3007,7 +3007,7 @@
     "cues": "Ajoelhe no colchonete com o joelho de dentro no chão. Empurre o pegador à frente e segure um segundo. Mantenha quadril e ombros de frente."
   },
   "pallof-press": {
-    "source": "c9072cb572f5",
+    "source": "b82ae783f074",
     "name": "Pallof Press na Polia",
     "aliases": [
       "Pallof Press"
@@ -3015,7 +3015,7 @@
     "cues": "Fique de lado para a polia com o pegador no peito. Estenda os braços à frente e resista à rotação. Traga as mãos de volta e repita; depois troque de lado."
   },
   "renegade-row": {
-    "source": "dced5a350787",
+    "source": "fffbba38d801",
     "name": "Remada Renegada",
     "aliases": [
       "Renegade Row"
@@ -3023,7 +3023,7 @@
     "cues": "Faça prancha sobre os halteres com os pés afastados. Reme um halter até as costelas sem girar o quadril. Desça e alterne."
   },
   "cable-side-bend": {
-    "source": "de413c214586",
+    "source": "ec9dbc33e6ca",
     "name": "Flexão Lateral na Polia",
     "aliases": [
       "Inclinação Lateral na Polia",
@@ -3032,7 +3032,7 @@
     "cues": "Polia baixa ao seu lado com pegador único. Incline para o lado oposto à pilha e volte com controle. Não gire o tronco."
   },
   "dumbbell-side-bend": {
-    "source": "5754a9a4c187",
+    "source": "831355e2d9e3",
     "name": "Flexão Lateral com Halter",
     "aliases": [
       "Dumbbell Side Bend"
@@ -3040,7 +3040,7 @@
     "cues": "Segure um halter ao lado do corpo e desça reto pela lateral. Volte à posição ereta usando os oblíquos. Mantenha o quadril de frente."
   },
   "low-side-plank": {
-    "source": "32dee5a3b9e7",
+    "source": "68cfaef6cf52",
     "name": "Prancha Lateral no Antebraço",
     "aliases": [
       "Prancha Lateral",
@@ -3049,7 +3049,7 @@
     "cues": "Antebraço sob o ombro e corpo em linha reta. Eleve o quadril e segure. Mantenha o quadril de cima alinhado sobre o de baixo."
   },
   "side-plank-hip-dip": {
-    "source": "f8ec8a5674ea",
+    "source": "4818f40b9d61",
     "name": "Prancha Lateral com Descida de Quadril",
     "aliases": [
       "Side Plank with Hip Dip"
@@ -3057,7 +3057,7 @@
     "cues": "Comece em prancha lateral no antebraço. Desça o quadril em direção ao chão e suba de novo. Mova devagar e termine um lado antes de trocar."
   },
   "dumbbell-farmers-carry": {
-    "source": "625efc853636",
+    "source": "fb2013f885da",
     "name": "Caminhada do Fazendeiro com Halteres",
     "aliases": [
       "Dumbbell Farmer's Carry"
@@ -3065,7 +3065,7 @@
     "cues": "Segure um halter pesado em cada mão com os ombros para trás. Caminhe com passos curtos e firmes e postura ereta. Coloque os pesos no chão com controle."
   },
   "kettlebell-farmers-carry": {
-    "source": "953987a15c23",
+    "source": "b6fd9f1962d2",
     "name": "Caminhada do Fazendeiro com Kettlebell",
     "aliases": [
       "Kettlebell Farmer's Carry"
@@ -3073,7 +3073,7 @@
     "cues": "Segure as alças dos kettlebells e fique ereto. Caminhe sem inclinar nem balançar. Mantenha os ombros nivelados."
   },
   "sled-backward-drag": {
-    "source": "f6af6d3f96ed",
+    "source": "9e973e9a41e5",
     "name": "Arrasto de Trenó para Trás",
     "aliases": [
       "Sled Backward Drag"
@@ -3081,7 +3081,7 @@
     "cues": "De frente para o trenó, caminhe para trás com as alças tensas. Mantenha o peito aberto e passos firmes. Controle o ritmo e a respiração."
   },
   "sled-push": {
-    "source": "848d83d7b476",
+    "source": "e9527fa81488",
     "name": "Empurrada de Trenó",
     "aliases": [
       "Empurrar Trenó",
@@ -3090,7 +3090,7 @@
     "cues": "Incline-se nas alças em linha reta da cabeça aos calcanhares. Avance com passos curtos e fortes. Mantenha o quadril baixo."
   },
   "suitcase-carry": {
-    "source": "0dc48207a913",
+    "source": "b0f74ef70821",
     "name": "Caminhada com Mala",
     "aliases": [
       "Carregamento Unilateral",
@@ -3099,7 +3099,7 @@
     "cues": "Carregue um halter pesado de um lado e não deixe o corpo inclinar para ele. Caminhe com as costelas alinhadas sobre o quadril. Troque de mão e repita."
   },
   "trap-bar-carry": {
-    "source": "b5a65e55633d",
+    "source": "70658725dc4e",
     "name": "Caminhada com Barra Hexagonal",
     "aliases": [
       "Carregamento com Trap Bar",

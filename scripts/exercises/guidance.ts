@@ -103,9 +103,10 @@ const pt = (alternatives: string): RegExp => new RegExp(`(?<!\\p{L})(?:${alterna
 export const SAFETY_RULES: Record<Language, { stop: RegExp; stopExample: string; areas: Record<string, RegExp> }> = {
   // "Stop if ...", "stop when ...", "Stop at ..." or a sentence starting with "Stop".
   en: { stop: /^\s*stop\b|\bstop (if|when|at)\b/i, stopExample: 'Stop if ...', areas: SAFETY_AREAS },
-  // "Pare se ...", "pare quando ...", "Interrompa ...".
+  // The English shape: a sentence that begins with "Pare" or "Interrompa", or "pare"/"interrompa" followed by se,
+  // quando, caso, ao or "imediatamente se". Never "não pare" or "não interrompa" ("não pare de respirar").
   'pt-BR': {
-    stop: pt('pare|interrompa'),
+    stop: /(?:^|[.!?;]\s+)\s*(?:pare|interrompa)(?!\p{L})|(?<!(?<!\p{L})não\s+)(?<!\p{L})(?:pare|interrompa)\s+(?:se|quando|caso|ao|imediatamente\s+se)(?!\p{L})/iu,
     stopExample: 'Pare se ...',
     areas: {
       'lumbar-load': pt('lombar|costas|coluna'),

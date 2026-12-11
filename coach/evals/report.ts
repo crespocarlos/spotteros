@@ -1,7 +1,6 @@
 import { promptVersionFor } from '../config.ts';
-import { deploymentLanguage } from '../i18n/index.ts';
 import type { Generated } from './generate.ts';
-import { scheduleFor } from './generate.ts';
+import { caseLanguage, scheduleFor } from './generate.ts';
 import type { RecordedModel } from './recordings.ts';
 import type { Verdict } from './validators.ts';
 import { VALIDATORS, validate } from './validators.ts';
@@ -194,7 +193,9 @@ function renderRecorded(models: readonly RecordedModel[]): string[] {
     const s = summarizeRecorded(m);
     const dates = s.dates.length > 1 ? `${s.dates[0]} to ${s.dates[s.dates.length - 1]}` : (s.dates[0] ?? 'n/a');
     out.push(`### ${m.provider} / ${m.model}`, '');
-    out.push(`Recorded ${dates} with prompt ${s.promptVersions.join(', ')}; the current prompt is ${promptVersionFor(deploymentLanguage())}.`, '');
+    // Each profile is asked in its own language (`caseLanguage`), so the current version is per profile.
+    const current = unique(m.entries.map((e) => promptVersionFor(caseLanguage(e.row.generated.case))));
+    out.push(`Recorded ${dates} with prompt ${s.promptVersions.join(', ')}; the current prompt is ${current.join(', ') || 'n/a'}.`, '');
     if (s.staleProfiles.length > 0)
       out.push(
         `**Stale, left out of the fallback rate and the validator counts** (the replay no longer asks what was recorded: another prompt version or message, or more calls than recorded): ${s.staleProfiles.join(', ')}. Record them again with ${RECORD_COMMAND}.`,

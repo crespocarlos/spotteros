@@ -48,7 +48,8 @@ const PROMPT_LANGUAGES: Record<Exclude<Language, 'en'>, { name: string; address:
 /**
  * The section appended to the system prompt of a deployment in another language: the briefs and the note are what the
  * athlete reads in the app, so they follow its language; everything the code reads stays as it is. English adds
- * nothing, so an English deployment sends `prompts/system.md` byte for byte.
+ * nothing, so an English deployment sends `prompts/system.md` byte for byte. It is part of the prompt: a change to
+ * it or to `PROMPT_LANGUAGES` needs a PROMPT_VERSION bump (coach/config.ts), as `prompts/system.md` does.
  */
 export function languageSection(language: Language): string {
   if (language === 'en') return '';
@@ -67,7 +68,7 @@ export function languageSection(language: Language): string {
  * four-week block sends it as it is; any other length gets its number in those two phrases. A language other than
  * English appends `languageSection`.
  */
-export function systemPromptFor(weeks: number, system: string = SYSTEM_PROMPT, language: Language = 'en'): string {
+export function systemPromptFor(weeks: number, system: string, language: Language): string {
   const section = languageSection(language);
   const sized =
     weeks === DEFAULT_BLOCK_WEEKS

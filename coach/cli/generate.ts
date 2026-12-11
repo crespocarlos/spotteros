@@ -1,8 +1,9 @@
 import { createDb } from '../../lib/db/client.ts';
 import { loadLocalEnv } from '../../lib/env/load-env.ts';
+import type { Language } from '../../lib/i18n/language.ts';
 import { resolveUser, shortId } from '../../lib/identity/resolve.ts';
 import { loadCases } from '../evals/cases.ts';
-import { planCase } from '../evals/generate.ts';
+import { caseLanguage, planCase } from '../evals/generate.ts';
 import { coachWords, dayTitle, deploymentLanguage } from '../i18n/index.ts';
 import { defaultModelOf, modelSetupProblem, providerOf } from '../model/provider.ts';
 import { buildForUser } from '../run/run.ts';
@@ -55,9 +56,9 @@ function parseArgs(argv: string[]): Args {
   return { user, profile, fallbackOnly, model };
 }
 
-/** The plan as a reader wants it: per day, each slot with the exercise chosen. The title is the one the person sees, in the deployment's language. */
-function describePlan(skeleton: Skeleton, plan: Plan, names: Map<string, string>) {
-  const words = coachWords(deploymentLanguage());
+/** The plan as a reader wants it: per day, each slot with the exercise chosen. The title is the one the person sees, in `language`. */
+function describePlan(skeleton: Skeleton, plan: Plan, names: Map<string, string>, language: Language) {
+  const words = coachWords(language);
   return skeleton.days.map((day) => ({
     index: day.index,
     title: dayTitle(day.title, words),
@@ -105,7 +106,7 @@ function runProfile(name: string): void {
         fallbackReason: 'requested with --fallback-only',
         warnings,
         unreachable,
-        days: describePlan(g.skeleton, g.plan, names),
+        days: describePlan(g.skeleton, g.plan, names, caseLanguage(g.case)),
         plan: g.plan,
       },
       null,
@@ -147,7 +148,7 @@ async function run(db: Db, { personId, fallbackOnly, model }: { personId: string
   const built = await buildForUser(db, { personId, fallbackOnly, model, log: say });
   const names = new Map(built.bank.map((e) => [e.id, e.name]));
   const common = { person: shortId(personId), blockNumber: built.blockNumber, phase: built.phase, adjustments: built.adjustments };
-  const days = describePlan(built.skeleton, built.plan, names);
+  const days = describePlan(built.skeleton, built.plan, names, deploymentLanguage());
   if (built.mode === 'fallback-only') {
     const { warnings, unreachable, fallbackUsed, fallbackReason } = built.result;
     console.log(JSON.stringify({ ...common, mode: 'fallback-only', fallbackUsed, fallbackReason, warnings, unreachable, days, plan: built.plan }, null, 2));

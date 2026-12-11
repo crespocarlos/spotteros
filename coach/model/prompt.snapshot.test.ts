@@ -58,6 +58,6 @@ for (const name of ['intermediate-hypertrophy-4d-gym-intensity']) {
     const file = new URL(`../fixtures/prompt/${name}.txt`, import.meta.url);
     const actual = request(name);
     if (process.env.UPDATE_SNAPSHOTS === '1' || !existsSync(file)) writeFileSync(file, actual);
-    assert.equal(actual, readFileSync(file, 'utf8'), 'the prompt changed: read the diff, then UPDATE_SNAPSHOTS=1 to accept it');
+    assert.equal(actual, readFileSync(file, 'utf8'), 'the prompt changed: read the diff, then UPDATE_SNAPSHOTS=1 to accept it, then bump PROMPT_VERSION (coach/config.ts)');
   });
 }

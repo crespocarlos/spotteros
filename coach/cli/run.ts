@@ -120,8 +120,12 @@ async function main(): Promise<void> {
   if (!url) fail('DATABASE_URL is required');
   const setupProblem = args.enrichOnly || args.fallbackOnly ? null : modelSetupProblem(process.env, args.model);
   if (setupProblem) fail(setupProblem);
-  // Before any database work: a run that writes blocks waits for the deploy, which waits for the catalog syncs.
-  if (!args.enrichOnly) requireCatalogSynced(catalogSyncProblems());
+  // Before any database work: a run that writes blocks waits for the deploy, which waits for the catalog syncs. A dry
+  // run writes nothing: it goes on and says what a real run would wait for.
+  if (!args.enrichOnly) {
+    const warning = requireCatalogSynced(catalogSyncProblems(), args);
+    if (warning) warn(warning);
+  }
 
   const db = createDb(url);
   let summary: Summary;

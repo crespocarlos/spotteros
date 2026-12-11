@@ -27,10 +27,13 @@ export async function requireSchema(db: Db): Promise<void> {
  * db/catalog-sync.ts): `npm run migrate` refuses then, so the deploy failed and the live app is the previous one. A
  * language change committed without its guidance sync would otherwise have the coach write blocks in the new language
  * under the old screens. The same check as the deploy's, so the coach and the app move together.
+ *
+ * A run that writes no block passes: `--enrich-only` builds none, and `--dry-run` saves nothing, so it returns the
+ * warning to print instead (null when nothing is missing).
  */
-export function requireCatalogSynced(problems: readonly string[]): void {
-  if (problems.length === 0) return;
-  throw new PublicError(
-    `the deploy refuses to migrate until the catalog syncs are written, so no block is written either (commit the sync with the language or overlay change): ${problems.join('; ')}`,
-  );
+export function requireCatalogSynced(problems: readonly string[], run: { dryRun: boolean; enrichOnly: boolean }): string | null {
+  if (problems.length === 0 || run.enrichOnly) return null;
+  const missing = problems.join('; ');
+  if (run.dryRun) return `a real run would refuse to start until the catalog syncs are written (commit the sync with the language or overlay change): ${missing}`;
+  throw new PublicError(`the deploy refuses to migrate until the catalog syncs are written, so no block is written either (commit the sync with the language or overlay change): ${missing}`);
 }
