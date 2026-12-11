@@ -105,6 +105,17 @@ test('the local-Supabase e2e starts only by hand, reads no secret or variable, a
   assert.ok(!/--yes|--prod/.test(w), 'without --yes, `npm run migrate` refuses a host that is not local');
 });
 
+test("the Dependabot closer runs only outside the template, by the template's numeric id, and only on a Dependabot pull request", () => {
+  const w = code('dependabot-scope.yml');
+  assert.deepEqual(triggers(w), ['pull_request']);
+  const jobs = jobsOf(w);
+  assert.ok(jobs.length > 0, 'no jobs found');
+  for (const job of jobs) {
+    // The id (crespocarlos/spotteros) survives a rename or a transfer; a name check would start closing the template's own bumps.
+    assert.match(job, /^ {4}if: github\.repository_id != 1491154942 && github\.event\.pull_request\.user\.login == 'dependabot\[bot\]'$/m);
+  }
+});
+
 test('the manual migration starts only by hand, on main, in the protected environment, with no ref to choose', () => {
   const w = code('migrate.yml');
   assert.deepEqual(triggers(w), ['workflow_dispatch']);

@@ -1,7 +1,7 @@
 import type { JSX } from 'preact'
 import { StatusScreen } from '../ui/StatusScreen'
 
-type ScheduleErrorKind = 'load_failed' | 'not_ready' | 'empty'
+type ScheduleErrorKind = 'load_failed' | 'not_ready' | 'empty' | 'too_new'
 
 const COPY: Record<ScheduleErrorKind, { message: string; next: string; action: string }> = {
   load_failed: {
@@ -17,6 +17,12 @@ const COPY: Record<ScheduleErrorKind, { message: string; next: string; action: s
   empty: {
     message: 'Your current block has no workouts.',
     next: 'Tap Reload. If it is still empty, email us.',
+    action: 'Reload',
+  },
+  // The saved block has a newer `schema_version` than this app reads.
+  too_new: {
+    message: "This version of the app can't show your block.",
+    next: 'Your block was made for a newer version. Tap Reload to update the app. If this screen comes back, email us.',
     action: 'Reload',
   },
 }

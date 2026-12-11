@@ -75,6 +75,7 @@ const SCREENS: [string, () => JSX.Element][] = [
   ['block could not load', () => <ScheduleError kind="load_failed" onRetry={noop} />],
   ['block not ready', () => <ScheduleError kind="not_ready" onRetry={noop} />],
   ['block empty', () => <ScheduleError kind="empty" onRetry={noop} />],
+  ['block too new', () => <ScheduleError kind="too_new" onRetry={noop} />],
   [
     'today',
     () => (
