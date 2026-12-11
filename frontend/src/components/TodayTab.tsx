@@ -9,7 +9,7 @@ import { blockLabel } from '../utils/blockLabel'
 import { isNewBlock, markBlockSeen, takeSwipeHint } from '../utils/blockSeen'
 import { localToday } from '../utils/dates'
 import { withTransition } from '../utils/motion'
-import { blockWeek } from '../utils/weekPlan'
+import { blockWeek, currentDeload } from '../utils/weekPlan'
 import { BlockWeekLine } from './BlockWeekLine'
 import { DayCard, WORKOUT_CARD_TRANSITION_NAME } from './DayCard'
 import { WhatChangedCard } from './WhatChangedCard'
@@ -118,7 +118,10 @@ export const TodayTab = (p: TodayTabProps): JSX.Element => {
   const order = first >= 0 ? [first, ...rest] : rest
   const waiting = p.activeDay === null && !known
   const startHint = !p.planConfirmed ? 'Updating your block…' : 'Loading your history…'
-  const week = blockWeek(p.schedule, localToday())
+  const today = localToday()
+  const week = blockWeek(p.schedule, today)
+  // One object per schedule and day, so the cards' memoized rows do not change on every render.
+  const deload = useMemo(() => currentDeload(p.schedule, today), [p.schedule, today])
 
   return (
     <>
@@ -150,6 +153,7 @@ export const TodayTab = (p: TodayTabProps): JSX.Element => {
             startHint={startHint}
             saving={p.saving}
             storageKey={p.storageKey}
+            deload={deload}
             onStart={() => withTransition(() => p.onStart(idx), WORKOUT_CARD_TRANSITION_NAME)}
             onReset={() => p.onReset(idx)}
             onDone={() => p.onDone(idx)}

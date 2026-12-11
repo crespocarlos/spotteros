@@ -6,6 +6,7 @@ import { useEffect, useState } from 'preact/hooks'
 import type { DataFailure } from './data'
 import type { Day, Exercise, SetRow } from './types'
 import { updateGate } from './updateGate'
+import type { LoadSuggestion } from './utils/progression'
 
 /** What each slot receives. A new id needs a slot in `components/sheetSlots.tsx`: its map is total, so a missing one is a type error. */
 export interface SheetProps {
@@ -22,6 +23,7 @@ export interface SheetProps {
     storageKey: string
     rowKey: string
     last: readonly SetRow[] | undefined
+    suggestion?: LoadSuggestion | undefined
   }
   /** "Feedback" on an exercise: swap it for the rest of the block, rate it, or never again. */
   exerciseOptions: {

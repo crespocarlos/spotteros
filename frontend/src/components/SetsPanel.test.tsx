@@ -136,11 +136,13 @@ describe('the set line of an exercise', () => {
     expect(document.body.textContent).not.toMatch(/Log sets|Hide sets/)
   })
 
-  it('shows one circle per set and a pill with last time, and never says Log sets', async () => {
+  it('shows one circle per set and a pill at the suggested weight, and never says Log sets', async () => {
     render(card())
+    // Last time 57.5 × 8, 60 × 7, 62.5 × 6: the heaviest is inside 6–8, so the weight stays at 62.5.
     await screen.findByRole('button', {
-      name: /^Weight and reps for Bench: 57.5 kilograms, 8 reps/,
+      name: /^Weight and reps for Bench: 62.5 kilograms, 8 reps/,
     })
+    expect(screen.getByText('Same weight: aim for 8 reps')).toBeTruthy()
     expect(
       screen.getAllByRole('button', { name: /^(Confirm set|Set) \d of 3 for Bench/ }).length,
     ).toBe(3)
@@ -155,7 +157,7 @@ describe('the set line of an exercise', () => {
     expect(
       screen.queryByRole('button', { name: /^(Confirm set|Set) \d of 3 for Bench/ }),
     ).toBeNull()
-    expect(document.body.textContent).toMatch(/57.5 kg × 8/)
+    expect(document.body.textContent).toMatch(/62.5 kg × 8/)
     expect(document.body.textContent).not.toMatch(/Log sets|Hide sets/)
     expect(loadLastSets).toHaveBeenCalledWith(['bench-press', 'ohp', 'ab-wheel', 'plank'])
   })
@@ -171,26 +173,26 @@ describe('the set line of an exercise', () => {
 
   it('one tap confirms the next set with the prefilled numbers and starts the rest', async () => {
     render(card())
-    await screen.findByRole('button', { name: /^Weight and reps for Bench: 57.5/ })
+    await screen.findByRole('button', { name: /^Weight and reps for Bench: 62.5/ })
     fireEvent.click(circle(1))
     expect(onRestStart).toHaveBeenCalledWith('120s', 'day-0-ex-0')
     expect(circle(1).getAttribute('aria-pressed')).toBe('true')
     expect(circle(1).getAttribute('aria-label')).toBe('Undo set 1 for Bench')
-    expect(setsStore.get('day-0-ex-0')[0]).toEqual({ weight: 57.5, reps: 8, done: true })
+    expect(setsStore.get('day-0-ex-0')[0]).toEqual({ weight: 62.5, reps: 8, done: true })
     expect(done('Bench')).toBe('false')
   })
 
   it('changing the reps then tapping a circle affects only the sets not confirmed yet', async () => {
     render(card())
-    await screen.findByRole('button', { name: /^Weight and reps for Bench: 57.5/ })
+    await screen.findByRole('button', { name: /^Weight and reps for Bench: 62.5/ })
     fireEvent.click(circle(1))
     const panel = await openControls('Bench')
     fireEvent.click(within(panel).getByRole('button', { name: 'Decrease reps for Bench' }))
     fireEvent.click(within(panel).getByRole('button', { name: 'Increase weight for Bench' }))
     fireEvent.click(circle(2))
     const row = setsStore.get('day-0-ex-0')
-    expect(row[0]).toEqual({ weight: 57.5, reps: 8, done: true })
-    expect(row[1]).toEqual({ weight: 60, reps: 7, done: true })
+    expect(row[0]).toEqual({ weight: 62.5, reps: 8, done: true })
+    expect(row[1]).toEqual({ weight: 65, reps: 7, done: true })
     expect(circle(2).getAttribute('aria-label')).toBe('Undo set 2 for Bench')
   })
 
@@ -203,6 +205,7 @@ describe('the set line of an exercise', () => {
     await within(panel).findByText(
       /Target 6–8 reps · Last time: 57.5 kg × 8; 60 kg × 7; 62.5 kg × 6/,
     )
+    within(panel).getByText('Suggested weight 62.5 kg · Same weight: aim for 8 reps')
   })
 
   it('first time: the panel says so and the weight field is empty with a kg placeholder', async () => {
@@ -235,7 +238,7 @@ describe('the set line of an exercise', () => {
     await screen.findByRole('button', { name: /^Weight and reps for Bench/ })
     expect(circle(1).getAttribute('aria-disabled')).toBeNull()
     expect(circle(1).getAttribute('aria-label')).toBe(
-      'Confirm set 1 of 3 for Bench: 57.5 kilograms, 8 reps',
+      'Confirm set 1 of 3 for Bench: 62.5 kilograms, 8 reps',
     )
     expect(circle(3).getAttribute('aria-disabled')).toBe('true')
     expect(circle(3).getAttribute('aria-label')).toBe('Set 3 of 3 for Bench, confirm set 1 first')
@@ -251,7 +254,7 @@ describe('the set line of an exercise', () => {
     expect(ring(3)).toBe(false)
     fireEvent.click(circle(1))
     expect(circle(2).getAttribute('aria-label')).toBe(
-      'Confirm set 2 of 3 for Bench: 57.5 kilograms, 8 reps',
+      'Confirm set 2 of 3 for Bench: 62.5 kilograms, 8 reps',
     )
     expect(circle(3).getAttribute('aria-label')).toBe('Set 3 of 3 for Bench, confirm set 2 first')
   })
@@ -303,7 +306,7 @@ describe('the set line of an exercise', () => {
     ).toBeNull()
     fireEvent.click(within(panel).getByRole('button', { name: 'Edit a set' }))
     fireEvent.click(within(panel).getByRole('button', { name: 'Increase reps for Bench, set 1' }))
-    expect(setsStore.get('day-0-ex-0')[0]).toEqual({ weight: 57.5, reps: 9, done: true })
+    expect(setsStore.get('day-0-ex-0')[0]).toEqual({ weight: 62.5, reps: 9, done: true })
   })
 
   it('steppers move the weight by 2.5 and the reps by 1, with accessible names', async () => {
@@ -580,8 +583,8 @@ describe('in pounds', () => {
   it('the pill, last time and the stepper show lb, and a weight typed in lb is kept in kg', async () => {
     const lb: WeightUnitState = { unit: 'lb', setUnit: () => Promise.resolve(true) }
     render(<WeightUnitContext.Provider value={lb}>{card()}</WeightUnitContext.Provider>)
-    const chip = await pill('Bench', ': 126.8 pounds, 8 reps')
-    expect(value(chip)).toBe('126.8 lb × 8')
+    const chip = await pill('Bench', ': 137.8 pounds, 8 reps')
+    expect(value(chip)).toBe('137.8 lb × 8')
     const panel = await openControls('Bench')
     expect(panel.textContent).toMatch(/Last time: 126.8 lb × 8; 132.3 lb × 7; 137.8 lb × 6/)
     const weight = within(panel).getByRole('textbox', {

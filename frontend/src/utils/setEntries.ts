@@ -4,13 +4,14 @@
 import { type LoggingKind, loggingKind } from '../../../lib/logging/kind.ts'
 import type { Exercise, SetInput, SetRow } from '../types.ts'
 import { parsePrescription } from './prescription.ts'
-import { displayWeight, formatWeight, unitName, type WeightUnit } from './units.ts'
+import type { LoadSuggestion } from './progression.ts'
+import { displayWeight, formatWeight, PLATE_STEP, unitName, type WeightUnit } from './units.ts'
 
 export const WEIGHT_MIN = 0
 export const WEIGHT_MAX = 1000
-const WEIGHT_STEP = 2.5
+const WEIGHT_STEP = PLATE_STEP.kg
 /** The pound stepper moves 5 lb (the smallest common pair of plates), on the 5 lb grid. */
-const WEIGHT_STEP_LB = 5
+const WEIGHT_STEP_LB = PLATE_STEP.lb
 const WEIGHT_MAX_LB = displayWeight(WEIGHT_MAX, 'lb')
 export const REPS_MIN = 0
 export const REPS_MAX = 100
@@ -158,12 +159,14 @@ const mostCommon = <T>(items: readonly T[], key: (item: T) => string): T | undef
 /**
  * What the controls of an exercise start at: the weight and reps (or seconds) seen most often in
  * last time's sets, the first of them on a tie. With no history the weight is empty (0) and the
- * reps start at the top of the target, a hold at the prescribed duration (30 s without one).
+ * reps start at the top of the target, a hold at the prescribed duration (30 s without one). A
+ * suggested weight (`utils/progression.ts`) replaces last time's weight for weight and reps.
  */
 export const controlDefault = (
   exercise: Exercise,
   last: readonly SetRow[] | undefined,
   kind: LoggingKind = effectiveKind(exercise, last),
+  suggestion?: LoadSuggestion,
 ): Control => {
   const fresh: Control = {
     weight: 0,
@@ -178,9 +181,10 @@ export const controlDefault = (
   }
   const best = mostCommon(last, (s) => `${s.weight_kg}|${s.reps}`)
   if (!best) return fresh
+  const weight = kind === 'weight_reps' && suggestion ? suggestion.weightKg : best.weight_kg
   return {
     ...fresh,
-    weight: clampWeight(best.weight_kg),
+    weight: clampWeight(weight),
     reps: best.reps === null ? fresh.reps : clampReps(best.reps),
     weighted: best.weight_kg > 0,
   }
