@@ -192,6 +192,7 @@ export const PlanView = ({
                   log={d.log}
                   logLastDone={d.logLastDone}
                   storageKey={d.storageKey}
+                  weekAdjustment={d.weekAdjustment}
                   planConfirmed={d.planConfirmed}
                   activeDay={activeDay}
                   saving={w.saving}
@@ -219,6 +220,7 @@ export const PlanView = ({
                   activeDay={activeDay}
                   startDisabled={!d.planConfirmed}
                   nextBlockLate={nextBlockLate}
+                  weekAdjustment={d.weekAdjustment}
                   onStartDay={(idx) => {
                     start(idx)
                     setRoute('today')

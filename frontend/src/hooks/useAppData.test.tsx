@@ -181,6 +181,30 @@ describe('the plan and its swaps', () => {
     }
   })
 
+  it('a hard last week takes one set off this week; the saved title, and so the storage key, stay the same', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 10, 12, 12))
+    // Week 1 of the block is Nov 1 to 7: two Push workouts rated Max.
+    const hard = (id: number, date: string): SessionRow => ({
+      ...row(id, 5),
+      workout: 'Workout 30',
+      day: 'Push',
+      logged_at: `${date}T12:00:00.000Z`,
+      exercises_done: ['bench'],
+    })
+    loadSessions.mockResolvedValue(ok([hard(1, '2026-11-03'), hard(2, '2026-11-05')]))
+    loadSchedule.mockResolvedValue({
+      ok: true,
+      data: { schedule: plan('bench'), fromCache: false },
+    })
+    render(<Harness />)
+    await settle()
+    vi.useRealTimers()
+    expect(api.schedule?.days[0]?.exercises[0]?.prescription).toBe('2 / 8')
+    expect(api.weekAdjustment).toBe('fewer')
+    expect(api.storageKey).toBe('workout_30')
+  })
+
   it('counts each load whose swaps could not be read, so the app can say so', async () => {
     loadSessions.mockResolvedValue(ok([]))
     loadSchedule.mockResolvedValue({

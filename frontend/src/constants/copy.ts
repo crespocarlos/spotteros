@@ -1,4 +1,5 @@
 import { brand } from '../brand.ts'
+import type { WeekAdjustment } from '../utils/weekAdjust.ts'
 
 /** Words used on more than one screen, kept in one place so they cannot drift apart. */
 
@@ -72,3 +73,11 @@ export const COACH_DISCLAIMER = 'General training guidance, not medical advice.'
  * first-block run (COACH_FIRST_BLOCK_RUN, docs/coach.md "First block"): the build cannot know which is on.
  */
 export const HOLDING_USUAL_WAIT = 'Your first block usually arrives within a day.'
+
+/** Under the week line on Today and Plan, when this week's sets were adjusted from last week (`utils/weekAdjust.ts`). */
+export const WEEK_ADJUST_LINE: Record<Exclude<WeekAdjustment, 'none'>, string> = {
+  fewer: 'This week: one set fewer on exercises with 3 or more sets. Last week felt hard.',
+  unfinished:
+    'This week: one set fewer on exercises with 3 or more sets. Last week, some exercises were left undone.',
+  more: "This week: one more set on each workout's first exercise. Last week felt easy.",
+}

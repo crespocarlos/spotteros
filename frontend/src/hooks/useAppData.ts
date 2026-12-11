@@ -7,6 +7,7 @@ import { readActiveWorkout } from '../utils/activeWorkout'
 import { localDate, localToday } from '../utils/dates'
 import { buildLog } from '../utils/statsUtils'
 import { hasStoredSession, USER_ID_KEY } from '../utils/userData'
+import { applyWeekAdjustment, type WeekAdjustment, weekAdjustment } from '../utils/weekAdjust'
 import { applySetsMultiplier, blockWeek } from '../utils/weekPlan'
 import { failureAction } from './failureAction'
 import type { AuthState } from './useAuthSession'
@@ -87,6 +88,8 @@ export interface AppData {
   /** The saved block is a newer schedule version than this app reads: the app must update. */
   scheduleTooNew: boolean
   storageKey: string
+  /** How this week's sets were adjusted from last week (`utils/weekAdjust.ts`), already in `schedule`. */
+  weekAdjustment: WeekAdjustment
   sessions: SessionRow[]
   /** Show an effort rated on this device; a later history answer cannot take it back. */
   setEffort: (sessionId: number, effort: number | null) => void
@@ -155,12 +158,16 @@ export const useAppData = (
   const unconfirmedNoSession = authState === 'checking' && !hadStoredSession
   const shown = foreign || unconfirmedNoSession ? null : rawSchedule
   // The week's sets, applied on read (`utils/weekPlan.ts`) for the running workout's start day, else
-  // today; keyed on the multiplier, not the day, so the schedule object changes only when the
+  // today, then adjusted from how last week went (`utils/weekAdjust.ts`); keyed on the multiplier and
+  // the adjustment, not the day or the history, so the schedule object changes only when the
   // prescription does. The key comes from the saved title, never from the scaled schedule.
-  const setsMultiplier = shown ? (blockWeek(shown, prescriptionDay(shown))?.setsMultiplier ?? 1) : 1
+  const week = shown ? blockWeek(shown, prescriptionDay(shown)) : null
+  const setsMultiplier = week?.setsMultiplier ?? 1
+  const adjustment = shown ? weekAdjustment({ schedule: shown, sessions, week }) : 'none'
   const schedule = useMemo(
-    () => (shown ? applySetsMultiplier(shown, setsMultiplier) : null),
-    [shown, setsMultiplier],
+    () =>
+      shown ? applyWeekAdjustment(applySetsMultiplier(shown, setsMultiplier), adjustment) : null,
+    [shown, setsMultiplier, adjustment],
   )
   const planConfirmed = scheduleAnswered || schedule === null
   const [scheduleFetchError, setScheduleFetchError] = useState(false)
@@ -453,6 +460,7 @@ export const useAppData = (
     scheduleNotFound,
     scheduleTooNew,
     storageKey,
+    weekAdjustment: adjustment,
     sessions,
     setEffort,
     sessionsReady,

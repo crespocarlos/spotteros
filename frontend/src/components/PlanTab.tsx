@@ -4,6 +4,7 @@ import { Card } from '../ui/Card'
 import { coachLines } from '../utils/coachLines'
 import { blockProgress, blockWeekCount, formatDate, localToday } from '../utils/dates'
 import { lazyComponent } from '../utils/lazyComponent'
+import type { WeekAdjustment } from '../utils/weekAdjust'
 import { blockWeek, deloadWeeks } from '../utils/weekPlan'
 import { BlockWeekLine } from './BlockWeekLine'
 import { DaySummary } from './DaySummary'
@@ -14,6 +15,8 @@ interface PlanTabProps {
   startDisabled: boolean
   /** The next block is late (`stats/planOverdue`): Today carries the card, so the ended headline points there. */
   nextBlockLate: boolean
+  /** How this week's sets were adjusted from last week; said under the week line. Default: none. */
+  weekAdjustment?: WeekAdjustment
   /** "Start this day instead": begin that day's workout now. */
   onStartDay: (idx: number) => void
 }
@@ -83,6 +86,7 @@ export const PlanTab = ({
   activeDay,
   startDisabled,
   nextBlockLate,
+  weekAdjustment = 'none',
   onStartDay,
 }: PlanTabProps): JSX.Element => {
   const today = localToday()
@@ -97,7 +101,7 @@ export const PlanTab = ({
       <Card class="flex flex-col gap-1 p-4">
         <h2 class="text-xl font-semibold text-text-primary">{main}</h2>
         <p class="text-sm text-text-secondary">{sub}</p>
-        {thisWeek && <BlockWeekLine week={thisWeek} />}
+        {thisWeek && <BlockWeekLine week={thisWeek} adjustment={weekAdjustment} />}
         <p class="text-caption text-text-muted">
           {formatDate(schedule.from_date)} → {formatDate(schedule.to_date)} · {schedule.days.length}{' '}
           workouts

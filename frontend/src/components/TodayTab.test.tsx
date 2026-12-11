@@ -1,6 +1,8 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/preact'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { WEEK_ADJUST_LINE } from '../constants/copy'
 import type { Schedule, SessionRow } from '../types'
+import { applyWeekAdjustment } from '../utils/weekAdjust'
 import { DELOAD_LINE } from './BlockWeekLine'
 import { TodayTab } from './TodayTab'
 
@@ -307,5 +309,13 @@ describe('the week of the block', () => {
     render(view())
     expect(screen.getByText('Week 4 of 4')).toBeTruthy()
     expect(screen.getByText(DELOAD_LINE)).toBeTruthy()
+  })
+
+  it('after a hard week: the card shows one set fewer and the line says why, once', () => {
+    render(view({ schedule: applyWeekAdjustment(schedule, 'fewer'), weekAdjustment: 'fewer' }))
+    expect(screen.getAllByText(WEEK_ADJUST_LINE.fewer)).toHaveLength(1)
+    fireEvent.click(screen.getByText('Show exercises'))
+    expect(screen.getAllByText('2 × 8').length).toBeGreaterThan(0)
+    expect(screen.queryByText('3 × 8')).toBeNull()
   })
 })

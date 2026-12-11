@@ -9,6 +9,7 @@ import { blockLabel } from '../utils/blockLabel'
 import { isNewBlock, markBlockSeen, takeSwipeHint } from '../utils/blockSeen'
 import { localToday } from '../utils/dates'
 import { withTransition } from '../utils/motion'
+import type { WeekAdjustment } from '../utils/weekAdjust'
 import { blockWeek } from '../utils/weekPlan'
 import { BlockWeekLine } from './BlockWeekLine'
 import { DayCard, WORKOUT_CARD_TRANSITION_NAME } from './DayCard'
@@ -22,6 +23,8 @@ interface TodayTabProps {
   log: Record<string, number>
   logLastDone: Record<string, string>
   storageKey: string
+  /** How this week's sets were adjusted from last week; said under the week line. Default: none. */
+  weekAdjustment?: WeekAdjustment
   planConfirmed: boolean
   activeDay: number | null
   saving: boolean
@@ -126,7 +129,7 @@ export const TodayTab = (p: TodayTabProps): JSX.Element => {
       <WhatChangedCard schedule={p.schedule} readOnly={p.readOnly} />
       {week && (
         <Card class="flex flex-col gap-0.5 px-4 py-3">
-          <BlockWeekLine week={week} />
+          <BlockWeekLine week={week} adjustment={p.weekAdjustment ?? 'none'} />
         </Card>
       )}
       {waiting && <HeroSkeleton />}
