@@ -126,6 +126,31 @@ export const MAX_RUN_INPUT_TOKENS = 60000;
 export const REQUEST_TIMEOUT_MS = 120000;
 /** Waits before the uncounted retries after a 429 or 529. */
 export const OVERLOAD_BACKOFF_MS: readonly number[] = [2000, 8000];
+/** Time for one person's database reads, fallback and save, on top of the model calls. */
+const PERSON_OVERHEAD_MS = 60000;
+/**
+ * The longest one person can take: every attempt runs to the request timeout after the full overload backoff, plus the
+ * database work. A person is started only while this much of the run's time budget is left, so a started person finishes.
+ */
+export const PERSON_RESERVE_MS = MAX_ATTEMPTS * (REQUEST_TIMEOUT_MS + OVERLOAD_BACKOFF_MS.reduce((sum, ms) => sum + ms, 0)) + PERSON_OVERHEAD_MS;
+
+/** Wall-clock minutes for a whole run unless `COACH_TIME_BUDGET_MINUTES` says otherwise: under the workflow step's 30-minute timeout. */
+const DEFAULT_TIME_BUDGET_MINUTES = 25;
+/** At least one worst-case person (`PERSON_RESERVE_MS`, 7.5 minutes) must fit, or the run could start nobody. */
+const MIN_TIME_BUDGET_MINUTES = 10;
+const MAX_TIME_BUDGET_MINUTES = 120;
+/**
+ * The run's time budget from `COACH_TIME_BUDGET_MINUTES` (a whole number of minutes, 10 to 120); unset or empty gives
+ * the default. Anything else is an error. It must stay below the workflow step's `timeout-minutes`.
+ */
+export function timeBudgetMinutes(value: string | undefined = undefined): number {
+  const v = value?.trim();
+  if (!v) return DEFAULT_TIME_BUDGET_MINUTES;
+  if (!/^\d+$/.test(v) || Number(v) < MIN_TIME_BUDGET_MINUTES || Number(v) > MAX_TIME_BUDGET_MINUTES) {
+    throw new RunError(`COACH_TIME_BUDGET_MINUTES must be a whole number from ${MIN_TIME_BUDGET_MINUTES} to ${MAX_TIME_BUDGET_MINUTES} (got "${value}")`);
+  }
+  return Number(v);
+}
 /** Pending session notes sent to the model: the newest ones, each cut to this length. */
 export const MAX_SESSION_NOTES = 10;
 export const MAX_SESSION_NOTE_CHARS = 500;

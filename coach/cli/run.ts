@@ -3,11 +3,15 @@ import { createDb } from '../../lib/db/client.ts';
 import { inCi } from '../../lib/env/ci.ts';
 import { loadLocalEnv } from '../../lib/env/load-env.ts';
 import { resolveUser } from '../../lib/identity/resolve.ts';
-import { blockWeeks, maxUsersPerRun } from '../config.ts';
+import { blockWeeks, maxUsersPerRun, timeBudgetMinutes } from '../config.ts';
 import { defaultModelOf, modelSetupProblem, providerOf } from '../model/provider.ts';
 import { buildAlert, onboardedWithoutSchedule, renderSummary, unknownZones } from '../run/alerts.ts';
 import type { Summary } from '../run/batch.ts';
 import { messageOf, reasonOf, runBatch } from '../run/batch.ts';
+
+/** The time budget counts from process start: the connection and the enrichment use the workflow step's time too. */
+const STARTED_AT = Date.now();
+const MS_PER_MINUTE = 60000;
 
 const USAGE =
   'usage: run (--all-expired | --user <id|id-prefix|email> | --enrich-only [--user <id|id-prefix|email>]) [--fallback-only] [--model <id>] [--dry-run] [--summary-file <path>] [--alert-file <path>]';
@@ -113,15 +117,26 @@ async function main(): Promise<void> {
     const personId = args.user ? (await resolveUser(db, args.user)).id : '';
     // Read once, before anyone is planned: a bad COACH_BLOCK_WEEKS stops the run instead of failing every person. An enrich-only run builds no block.
     const weeks = args.enrichOnly ? undefined : blockWeeks(process.env.COACH_BLOCK_WEEKS);
-    summary = await runBatch(db, { ...args, personId, weeks, maxUsers: args.allExpired ? maxUsersPerRun(process.env.COACH_MAX_USERS_PER_RUN) : undefined, log: say, warn, detail: LOCAL });
+    const deadline = args.enrichOnly ? undefined : STARTED_AT + timeBudgetMinutes(process.env.COACH_TIME_BUDGET_MINUTES) * MS_PER_MINUTE;
+    summary = await runBatch(db, {
+      ...args,
+      personId,
+      weeks,
+      deadline,
+      maxUsers: args.allExpired ? maxUsersPerRun(process.env.COACH_MAX_USERS_PER_RUN) : undefined,
+      log: say,
+      warn,
+      detail: LOCAL,
+    });
     // After the run, each in its own try: a failed side query must not lose the summary of blocks already saved.
     // Someone who finished onboarding and still has no block (a dry run saved nothing, so those it would have saved are not counted as missing).
     // An enrich-only run builds no block, so it looks for neither: only a refused or failed enrichment alerts.
     if (!args.enrichOnly) {
       try {
+        // A deferred person is reported as deferred, not again as missing a schedule.
         noSchedule = await onboardedWithoutSchedule(
           db,
-          summary.saved.map((b) => b.person),
+          [...summary.saved, ...summary.deferred].map((p) => p.person),
         );
       } catch (error) {
         warn(`could not look for people onboarded without a schedule: ${describeError(error)}`);
@@ -139,6 +154,7 @@ async function main(): Promise<void> {
   say(`${summary.dryRun ? 'dry run, nothing saved: ' : ''}${summary.saved.length} ${summary.dryRun ? 'would be saved' : 'saved'}, ${summary.skipped.length} skipped, ${summary.failed.length} failed`);
   say(`live schedules ${summary.dryRun ? 'that would be ' : ''}enriched: ${summary.enriched.length}, not enriched: ${summary.enrichSkipped.length}`);
   for (const f of summary.failed) say(`failed ${f.person}: ${f.reason}`);
+  if (summary.deferred.length > 0) say(`deferred to the next run (time budget): ${summary.deferred.map((d) => d.person).join(', ')}`);
   for (const e of summary.enrichSkipped) say(`not enriched (${e.status}) ${e.person || 'everyone'}: ${e.reason}`);
   const { inputTokens, outputTokens, estimatedUsd } = summary.usage;
   say(

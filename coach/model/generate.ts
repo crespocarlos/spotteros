@@ -12,6 +12,7 @@ import {
   MAX_RUN_INPUT_TOKENS,
   OVERLOAD_BACKOFF_MS,
   PROMPT_VERSION,
+  REQUEST_TIMEOUT_MS,
 } from '../config.ts';
 import type { Preferences } from '../history/choices.ts';
 import type { LoadedFacts } from '../history/facts.ts';
@@ -23,7 +24,7 @@ import { validatePlan } from '../select/validate-plan.ts';
 import type { BankEntry, BlockRecord, CandidateMap, Plan, Profile, Skeleton, Violation, Warning } from '../types.ts';
 import { NoValidPlanError } from '../types.ts';
 import { isModelApiError, modelErrorDetail } from './api-error.ts';
-import type { ModelClient, ModelMessage, ModelReply } from './llm.ts';
+import type { ModelClient, ModelMessage, ModelReply, ModelRequest } from './llm.ts';
 import type { UntrustedNotes } from './prompt.ts';
 import { buildUserMessage, inputHash, retryMessage } from './prompt.ts';
 import type { ToolInput } from './schema.ts';
@@ -101,16 +102,21 @@ const keyOrder = (a: string, b: string) => {
 
 type Call = { reply: ModelReply } | { error: unknown };
 
-/** One model call. A 429 or 529 is retried after a wait that does not count as an attempt. */
-async function callModel(client: ModelClient, request: Parameters<ModelClient['createMessage']>[0], sleep: (ms: number) => Promise<void>): Promise<Call> {
+/**
+ * One model call. A 429 or 529 is retried after a wait that does not count as an attempt. With `timeLeft` (milliseconds
+ * left in the run's time budget) no call outlives the budget: its timeout is cut to what is left, and no wait is started
+ * that the budget cannot cover.
+ */
+async function callModel(client: ModelClient, request: ModelRequest, sleep: (ms: number) => Promise<void>, timeLeft?: () => number): Promise<Call> {
   for (let retry = 0; ; retry++) {
+    const left = timeLeft?.();
     try {
-      return { reply: await client.createMessage(request) };
+      return { reply: await client.createMessage(left === undefined ? request : { ...request, timeoutMs: Math.min(REQUEST_TIMEOUT_MS, left) }) };
     } catch (error) {
       const status = statusOf(error);
       const overloaded = status === 429 || status === 529;
       const wait = OVERLOAD_BACKOFF_MS[retry];
-      if (!overloaded || wait === undefined) return { error };
+      if (!overloaded || wait === undefined || (timeLeft !== undefined && timeLeft() <= wait)) return { error };
       await sleep(wait);
     }
   }
@@ -216,6 +222,7 @@ export async function generateBlock({
   lastTime = {},
   userMessage,
   preferences = new Map(),
+  timeLeft,
 }: {
   skeleton: Skeleton;
   candidates: CandidateMap;
@@ -237,6 +244,8 @@ export async function generateBlock({
   userMessage?: string;
   /** The person's ratings (`loadPreferences`): shown per slot to the model and used by the fallback. */
   preferences?: Preferences;
+  /** Milliseconds left in the run's time budget (`runBatch`): each call's timeout is cut to it, and no attempt starts once it is spent. */
+  timeLeft?: (() => number) | undefined;
 }): Promise<GenerateResult> {
   const message = userMessage ?? buildUserMessage({ skeleton, candidates, profile, facts, notes, lastTime, preferences });
   const hash = inputHash(message);
@@ -307,9 +316,15 @@ export async function generateBlock({
       reason = `the input-token ceiling (${MAX_RUN_INPUT_TOKENS}) would be passed by another attempt`;
       break;
     }
+    // Counted as unavailable: like a model that could not be reached, the person keeps a live block that has days left.
+    if (timeLeft !== undefined && timeLeft() <= 0) {
+      reason = `the run's time budget ran out before attempt ${attempt}`;
+      unavailable = true;
+      break;
+    }
     attempts = attempt;
     unavailable = false;
-    const call = await callModel(client, { system: systemPrompt, messages: conversation, tool, model, maxTokens: MAX_OUTPUT_TOKENS }, sleep);
+    const call = await callModel(client, { system: systemPrompt, messages: conversation, tool, model, maxTokens: MAX_OUTPUT_TOKENS }, sleep, timeLeft);
 
     if ('error' in call) {
       reason = `the model call failed on attempt ${attempt} (${describe(call.error)})`;

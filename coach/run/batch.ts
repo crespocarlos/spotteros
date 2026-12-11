@@ -1,8 +1,9 @@
 import { PublicError } from '../../lib/errors.ts';
 import { shortId } from '../../lib/identity/resolve.ts';
 import { loadBank } from '../bank.ts';
-import { DEFAULT_MAX_USERS_PER_RUN } from '../config.ts';
+import { DEFAULT_MAX_USERS_PER_RUN, PERSON_RESERVE_MS } from '../config.ts';
 import { addDays, todayIn } from '../dates.ts';
+import type { DuePerson } from '../history/due.ts';
 import { dueUsers } from '../history/due.ts';
 import type { GenerateResult } from '../model/generate.ts';
 import type { ModelClient } from '../model/llm.ts';
@@ -106,6 +107,13 @@ export interface Summary {
    * setup, with person `''`). Each is an alert reason (`alerts.ts`).
    */
   enrichSkipped: { person: string; status: 'refused' | 'failed'; reason: string }[];
+  /**
+   * Due people never started because the run's time budget could not cover one more worst-case person
+   * (`PERSON_RESERVE_MS`). Their block stays expired, so the next run reaches them first (`dueUsers` order).
+   * `urgent`: the live block ends today or earlier, or there is none, so the person was already due on the
+   * previous daily run and is still waiting (an alert); otherwise only informational.
+   */
+  deferred: { person: string; urgent: boolean }[];
 }
 
 /** One schedule enriched, as printed in the run's JSON summary. */
@@ -140,6 +148,10 @@ export interface BatchOptions {
   today?: string;
   /** The instant the run reads as now, in each person's time zone; defaults to the real clock. */
   now?: Date;
+  /** Milliseconds since the epoch, read for the time budget; defaults to `Date.now` (tests pass a fake clock). */
+  clock?: () => number;
+  /** When the run's time budget ends, in `clock` milliseconds (`COACH_TIME_BUDGET_MINUTES` after the CLI started); unset: no budget. */
+  deadline?: number | undefined;
   log?: (message: string) => void;
   /** Where a fallback is reported at warn level; defaults to `log`. */
   warn?: (message: string) => void;
@@ -166,7 +178,12 @@ export async function runBatch(db: Db, args: BatchOptions): Promise<Summary> {
     if (args.detail) say(`${who}: in full: ${messageOf(error)}`);
   };
   const build = args.build ?? buildForUser;
-  const ids = args.enrichOnly ? [] : args.allExpired ? await dueUsers(db, args.today ?? now) : [args.personId];
+  const clock = args.clock ?? Date.now;
+  const { deadline } = args;
+  const timeLeft = deadline === undefined ? undefined : () => deadline - clock();
+  // One `--user` person has no due date to read: if the budget ever deferred them, it is worth a look.
+  const due: DuePerson[] = args.enrichOnly ? [] : args.allExpired ? await dueUsers(db, args.today ?? now) : [{ id: args.personId, toDate: null, today: '' }];
+  const ids = due.map((p) => p.id);
   const dueList = ids.map(shortId).join(', ');
   const limit = args.maxUsers ?? DEFAULT_MAX_USERS_PER_RUN;
   if (!args.enrichOnly && args.allExpired && ids.length > limit) {
@@ -176,7 +193,16 @@ export async function runBatch(db: Db, args: BatchOptions): Promise<Summary> {
   }
   if (args.allExpired && !args.enrichOnly) say(ids.length === 0 ? 'no schedule has expired or ends tomorrow: nothing to do' : `due: ${dueList}`);
   if (args.dryRun) say('dry run: everything runs except the save');
-  const summary: Summary = { dryRun: args.dryRun, saved: [], skipped: [], failed: [], usage: { inputTokens: 0, outputTokens: 0, estimatedUsd: 0 }, enriched: [], enrichSkipped: [] };
+  const summary: Summary = {
+    dryRun: args.dryRun,
+    saved: [],
+    skipped: [],
+    failed: [],
+    usage: { inputTokens: 0, outputTokens: 0, estimatedUsd: 0 },
+    enriched: [],
+    enrichSkipped: [],
+    deferred: [],
+  };
   const labels = loadEquipmentLabels();
 
   /** Add tokens the model already used to the run's total (a person who then failed or was skipped cost money too). */
@@ -199,7 +225,13 @@ export async function runBatch(db: Db, args: BatchOptions): Promise<Summary> {
     sayDetail('enrichment', error);
   }
 
-  for (const personId of ids) {
+  for (const [index, { id: personId }] of due.entries()) {
+    // A person is started only when the budget covers the worst case for them, so no one is cut off halfway.
+    if (timeLeft !== undefined && timeLeft() < PERSON_RESERVE_MS) {
+      summary.deferred = due.slice(index).map((p) => ({ person: shortId(p.id), urgent: p.toDate === null || p.toDate <= p.today }));
+      say(`time budget: ${summary.deferred.length} deferred to the next run: ${summary.deferred.map((d) => d.person).join(', ')}`);
+      break;
+    }
     const person = shortId(personId);
     say(`--- ${person} ---`);
     try {
@@ -212,6 +244,7 @@ export async function runBatch(db: Db, args: BatchOptions): Promise<Summary> {
         log: say,
         warn: args.warn ?? say,
         detail: args.detail,
+        timeLeft,
       });
       // Counted as soon as the model has answered: a save that then fails, or a person who is skipped, still cost these tokens.
       const used = built.result.usage ?? { inputTokens: 0, outputTokens: 0 };

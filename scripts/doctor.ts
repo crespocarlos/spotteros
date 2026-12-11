@@ -101,7 +101,7 @@ export const WORKFLOW_NEEDS: Record<string, WorkflowNeeds> = {
     title: 'Generate Training Blocks',
     secrets: ['COACH_API_KEY', 'DATABASE_URL'],
     optionalSecrets: ['DATABASE_CA'],
-    optionalVariables: ['COACH_BASE_URL', 'COACH_BLOCK_WEEKS', 'COACH_MAX_USERS_PER_RUN', 'COACH_MODEL', 'COACH_PROVIDER', 'ENABLE_SCHEDULED'],
+    optionalVariables: ['COACH_BASE_URL', 'COACH_BLOCK_WEEKS', 'COACH_MAX_USERS_PER_RUN', 'COACH_MODEL', 'COACH_PROVIDER', 'COACH_TIME_BUDGET_MINUTES', 'ENABLE_SCHEDULED'],
   },
   'migrate.yml': { title: 'Migrate Database', environment: 'production', secrets: ['DATABASE_URL_DIRECT'], optionalSecrets: ['DATABASE_CA'], optionalVariables: [] },
   'smoke.yml': { title: 'Smoke Check', secrets: ['VITE_SUPABASE_ANON_KEY', 'VITE_SUPABASE_URL'], optionalSecrets: [], optionalVariables: ['ENABLE_SCHEDULED'] },

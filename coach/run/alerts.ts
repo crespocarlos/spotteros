@@ -12,7 +12,7 @@ import type { Summary } from './batch.ts';
  * and a length cap.
  */
 
-type AlertKind = 'failed' | 'skipped' | 'fallback' | 'no_schedule' | 'bad_zone' | 'not_enriched' | 'run_failed';
+type AlertKind = 'failed' | 'skipped' | 'deferred' | 'fallback' | 'no_schedule' | 'bad_zone' | 'not_enriched' | 'run_failed';
 
 interface AlertReason {
   kind: AlertKind;
@@ -31,7 +31,7 @@ export interface AlertPayload {
   reasons: AlertReason[];
   /** The issue body, markdown, already cleaned. */
   body: string;
-  counts: { saved: number; skipped: number; failed: number; fallback: number; noSchedule: number };
+  counts: { saved: number; skipped: number; failed: number; deferred: number; fallback: number; noSchedule: number };
   dryRun: boolean;
 }
 
@@ -41,6 +41,7 @@ const MAX_REASONS = 50;
 const KIND_WORDS: Record<AlertKind, string> = {
   failed: 'failed: no block was saved',
   skipped: 'skipped: no block was saved this run',
+  deferred: 'was deferred to the next run: the time budget ran out before them',
   fallback: 'got a fallback plan (the model did not deliver)',
   no_schedule: 'is onboarded but has no schedule',
   bad_zone: 'has a stored time zone this server does not know (their days are counted in UTC)',
@@ -123,6 +124,15 @@ function alertReasons(summary: Summary | null, ctx: AlertContext = {}): AlertRea
   for (const f of summary?.failed ?? []) reasons.push({ kind: 'failed', person: cleanPerson(f.person), detail: clean(f.reason) });
   // A person kept on the live block because the model was down is "usually nothing": it alerts only when that block ends within 2 days (`urgent`).
   for (const s of summary?.skipped ?? []) reasons.push({ kind: 'skipped', person: cleanPerson(s.person), detail: clean(s.reason), ...(s.urgent === false ? { info: true } : {}) });
+  // A first deferral is informational: the block runs past today and the next run takes them first. A person whose
+  // block ends today or earlier (or who has none) was due on the previous daily run too and is still waiting: that alerts.
+  for (const d of summary?.deferred ?? []) {
+    reasons.push(
+      d.urgent
+        ? { kind: 'deferred', person: cleanPerson(d.person), detail: 'their block ends today or earlier, or they have none: they were already due on the previous run' }
+        : { kind: 'deferred', person: cleanPerson(d.person), detail: 'their block runs past today; the next run takes them first', info: true },
+    );
+  }
   // A run with --fallback-only asked for the fallback; only a model run that fell back is a problem.
   for (const b of summary?.saved ?? []) {
     if (b.mode === 'model' && b.fallbackUsed) reasons.push({ kind: 'fallback', person: cleanPerson(b.person), detail: clean(b.fallbackReason ?? 'no reason given') });
@@ -147,6 +157,7 @@ export function buildAlert(summary: Summary | null, ctx: AlertContext = {}): Ale
     saved: summary?.saved.length ?? 0,
     skipped: summary?.skipped.length ?? 0,
     failed: summary?.failed.length ?? 0,
+    deferred: summary?.deferred.length ?? 0,
     fallback: reasons.filter((r) => r.kind === 'fallback').length,
     noSchedule: reasons.filter((r) => r.kind === 'no_schedule').length,
   };
@@ -157,7 +168,7 @@ export function buildAlert(summary: Summary | null, ctx: AlertContext = {}): Ale
     ...shown.map(line),
     ...(reasons.length > shown.length ? [`- and ${reasons.length - shown.length} more (see the run)`] : []),
     '',
-    `Saved: ${counts.saved}. Skipped: ${counts.skipped}. Failed: ${counts.failed}.`,
+    `Saved: ${counts.saved}. Skipped: ${counts.skipped}. Failed: ${counts.failed}.${counts.deferred > 0 ? ` Deferred: ${counts.deferred}.` : ''}`,
     ...(ctx.runUrl && RUN_URL.test(ctx.runUrl) ? ['', `Run: ${ctx.runUrl}`] : []),
     '',
     `What to do: ${ctx.runbookUrl && RUN_URL.test(ctx.runbookUrl) ? ctx.runbookUrl : 'docs/runbooks/model-down.md'} has the steps for a failed or skipped person and for the model being down. This issue is updated by every full run that still has a problem; a clean full run closes it once it is 3 days old.`,
@@ -174,6 +185,9 @@ export function renderSummary(summary: Summary | null, ctx: AlertContext = {}): 
     out.push('The run stopped before it had a summary.', '');
   } else {
     out.push(`${summary.saved.length} ${summary.dryRun ? 'would be saved' : 'saved'}, ${summary.skipped.length} skipped, ${summary.failed.length} failed.`, '');
+    if (summary.deferred.length > 0) {
+      out.push(`Deferred to the next run (time budget): ${summary.deferred.length}: ${summary.deferred.map((d) => cleanPerson(d.person)).join(', ')}.`, '');
+    }
     if (summary.saved.length > 0) {
       out.push('| Person | Block | Phase | From | To | Plan | Tokens in/out | Cost |', '| --- | --- | --- | --- | --- | --- | --- | --- |');
       for (const b of summary.saved) {

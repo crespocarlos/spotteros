@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { loadBank } from '../bank.ts';
-import { MAX_RUN_INPUT_TOKENS, PROMPT_VERSION } from '../config.ts';
+import { MAX_RUN_INPUT_TOKENS, PROMPT_VERSION, REQUEST_TIMEOUT_MS } from '../config.ts';
 import { makeHistory, modelAnswer, PROFILES } from '../fixtures.ts';
 import type { Rating } from '../history/choices.ts';
 import { buildSkeleton } from '../plan/skeleton.ts';
@@ -287,6 +287,34 @@ test('a timeout or another API error is a failed attempt without a wait', async 
   assert.equal(result.attempts, 3);
   assert.deepEqual(sleeps, []);
   assert.equal(result.fallbackUsed, false);
+});
+
+test("no call outlives the run's time budget: the timeout is cut to what is left, and a spent budget starts no wait and no attempt", async () => {
+  let left = 200000;
+  const s = scripted([
+    () => {
+      left = 30000;
+      throw http(500);
+    },
+    () => {
+      left = 1000;
+      throw http(529);
+    },
+  ]);
+  const { result, sleeps } = await run(s.client, { timeLeft: () => left });
+  assert.deepEqual(
+    s.requests.map((r) => r.timeoutMs),
+    [REQUEST_TIMEOUT_MS, 30000, 1000],
+    'never longer than the request timeout, else what is left',
+  );
+  assert.deepEqual(sleeps, [], 'a 2 s overload wait does not fit in 1 s');
+  assert.equal(result.attempts, 3);
+  left = 0;
+  const spent = scripted([reply(valid())]);
+  const { result: none } = await run(spent.client, { timeLeft: () => left });
+  assert.equal(spent.calls(), 0);
+  assert.equal(none.fallbackCause, 'unavailable');
+  assert.match(none.fallbackReason ?? '', /time budget ran out before attempt 1/);
 });
 
 test('three hard failures, or an API that always throws, end in the fallback with the reason', async () => {

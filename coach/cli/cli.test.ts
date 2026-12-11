@@ -20,8 +20,10 @@ import type { Db } from '../types.ts';
 
 const CLI = fileURLToPath(new URL('./generate.ts', import.meta.url));
 const PERSON = personIdOf('cli_user');
-/** Short ids in the order `dueUsers` returns them: by full id. */
+/** Short ids sorted by full id. */
 const byId = (...names: string[]) => [...names].sort((a, b) => (personIdOf(a) < personIdOf(b) ? -1 : 1)).map(personOf);
+/** The due people of `world()` in the order the run visits them (`dueUsers`): no schedule first, then the oldest end date. */
+const DUE_ORDER = [personOf('due_b'), personOf('due_a')];
 const USER = '00000000-0000-4000-8000-000000000001';
 
 const PROFILE = {
@@ -292,7 +294,7 @@ test('coach:run --all-expired --fallback-only saves a block for every due person
   assert.equal(out.dryRun, false);
   assert.deepEqual(
     out.saved.map((s) => s.person),
-    byId('due_a', 'due_b'),
+    DUE_ORDER,
   );
   assert.deepEqual([out.skipped, out.failed], [[], []]);
   assert.ok(out.saved.every((s) => s.blockNumber === 23 && s.fallbackUsed && s.from_date === today()));
@@ -350,7 +352,7 @@ test('coach:run exits 1 only when someone failed, and the others are still saved
   const out = JSON.parse(run.stdout) as Summary;
   assert.deepEqual(
     out.saved.map((s) => s.person),
-    byId('due_a', 'due_b'),
+    DUE_ORDER,
   );
   assert.deepEqual(
     out.failed.map((f) => f.person),

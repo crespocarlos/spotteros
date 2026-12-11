@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 import { after, test } from 'node:test';
 import type { ScratchDb } from '../../db/testing/scratch.ts';
 import { stripTlsParams } from '../../lib/db/client.ts';
-import { DEFAULT_MAX_USERS_PER_RUN, maxUsersPerRun, PROMPT_VERSION } from '../config.ts';
+import { shortId } from '../../lib/identity/resolve.ts';
+import { DEFAULT_MAX_USERS_PER_RUN, maxUsersPerRun, PERSON_RESERVE_MS, PROMPT_VERSION } from '../config.ts';
 import { modelApiError } from '../model/api-error.ts';
 import type { MessagesApi, ModelClient } from '../model/llm.ts';
 import { anthropicClient } from '../model/llm.ts';
@@ -36,8 +37,10 @@ async function world() {
 }
 const base = { allExpired: true, personId: '', fallbackOnly: true, model: 'm', dryRun: false, today: TODAY } satisfies BatchOptions;
 const people = (list: { person: unknown }[]) => list.map((s) => s.person);
-/** The short ids of `names` in the order the batch visits them: by full id. */
-const byId = (...names: string[]) => [...names].sort((a, b) => (personIdOf(a) < personIdOf(b) ? -1 : 1)).map(personOf);
+/** The people of `world()` in the order the batch visits them: no schedule first, then the oldest end date (`dueUsers`). */
+const VISIT_ORDER = ['fresh', 'expired', 'ends_tomorrow'];
+/** The short ids of `names` in the order the batch visits them. */
+const visited = (...names: string[]) => [...names].sort((a, b) => VISIT_ORDER.indexOf(a) - VISIT_ORDER.indexOf(b)).map(personOf);
 const state = async (db: Db) =>
   JSON.stringify(
     await Promise.all(
@@ -56,7 +59,7 @@ test('every due person gets a saved block, the others are untouched, and a secon
   await db.query("INSERT INTO session_notes (user_id, text) VALUES ($1, 'tight shoulder')", [id(1)]);
   const laterBefore = JSON.stringify((await db.query('SELECT * FROM schedules WHERE user_id = $1', [id(4)])).rows);
   const summary = await runBatch(db, base);
-  assert.deepEqual(people(summary.saved), byId('ends_tomorrow', 'expired', 'fresh'));
+  assert.deepEqual(people(summary.saved), visited('ends_tomorrow', 'expired', 'fresh'));
   assert.deepEqual([summary.skipped, summary.failed], [[], []]);
   const sched = Object.fromEntries((await db.query('SELECT a.name, s.from_date, s.to_date, s.content FROM schedules s JOIN allowed_users a USING (user_id)')).rows.map((r) => [r.name, r]));
   assert.deepEqual([sched.expired.from_date, sched.expired.to_date], ['2026-12-01', '2026-12-28'], 'expired: starts today');
@@ -183,7 +186,7 @@ test('an all-expired run does not set a month-long fallback while the live block
   assert.match(summary.skipped[0]?.reason ?? '', /ECONNREFUSED.*runs until 2026-12-02.*next run tries again/);
   // A block that ends within 2 days is urgent (alerts); --all-expired only skips blocks due by tomorrow, so every such skip is.
   assert.equal(summary.skipped[0]?.urgent, true);
-  assert.deepEqual(people(summary.saved), byId('expired', 'fresh'), 'an ended block, or none, still gets the fallback');
+  assert.deepEqual(people(summary.saved), visited('expired', 'fresh'), 'an ended block, or none, still gets the fallback');
   assert.deepEqual(summary.failed, []);
   assert.equal(summary.saved[0]?.fallbackCause, 'unavailable');
   assert.equal(JSON.stringify((await db.query('SELECT * FROM schedules WHERE user_id = $1', [id(2)])).rows), before, 'the skipped person is untouched');
@@ -196,7 +199,7 @@ test('an all-expired run does not set a month-long fallback while the live block
     },
   };
   const rejected = await runBatch(await world(), { ...base, fallbackOnly: false, client: noTool });
-  assert.deepEqual(people(rejected.saved), byId('ends_tomorrow', 'expired', 'fresh'));
+  assert.deepEqual(people(rejected.saved), visited('ends_tomorrow', 'expired', 'fresh'));
   assert.equal(rejected.saved[0]?.fallbackCause, 'rejected');
 
   // A person asked for by name always gets a block.
@@ -211,7 +214,7 @@ test('a hard violation saves nothing for that person and the others are still sa
     return buildForUser(d, o);
   };
   const summary = await runBatch(db, { ...base, build });
-  assert.deepEqual(people(summary.saved), byId('ends_tomorrow', 'fresh'));
+  assert.deepEqual(people(summary.saved), visited('ends_tomorrow', 'fresh'));
   assert.deepEqual(people(summary.failed), [personOf('expired')]);
   assert.match(summary.failed[0]?.reason ?? '', /slot_filled/);
   assert.equal((await db.query('SELECT 1 FROM blocks WHERE user_id = $1 AND number = 23', [id(1)])).rows.length, 0);
@@ -257,9 +260,34 @@ test('a block number another run saved first is skipped, not failed, and changes
   const before = JSON.stringify((await db.query('SELECT content FROM schedules WHERE user_id = $1', [id(1)])).rows);
   const summary = await runBatch(db, { ...base, build });
   assert.deepEqual(people(summary.skipped), [personOf('expired')]);
-  assert.deepEqual(people(summary.saved), byId('ends_tomorrow', 'fresh'));
+  assert.deepEqual(people(summary.saved), visited('ends_tomorrow', 'fresh'));
   assert.deepEqual(summary.failed, []);
   assert.equal(JSON.stringify((await db.query('SELECT content FROM schedules WHERE user_id = $1', [id(1)])).rows), before);
+});
+
+test('when the time budget cannot cover another worst-case person, the rest are deferred: never started, kept on their block and reported', async () => {
+  const db = await world();
+  let now = 0;
+  const started: string[] = [];
+  // The first person takes 5 seconds, which leaves less than one worst-case person of the budget.
+  const build: BatchOptions['build'] = async (d, o) => {
+    started.push(shortId(o.personId));
+    const built = await buildForUser(d, o);
+    now += 5000;
+    return built;
+  };
+  const expiredBefore = JSON.stringify((await db.query('SELECT content, to_date FROM schedules WHERE user_id = $1', [id(1)])).rows);
+  const summary = await runBatch(db, { ...base, build, clock: () => now, deadline: PERSON_RESERVE_MS + 1000 });
+  assert.deepEqual(started, [personOf('fresh')], 'only the longest-waiting person was started');
+  assert.deepEqual(people(summary.saved), [personOf('fresh')]);
+  assert.deepEqual(summary.deferred, [
+    { person: personOf('expired'), urgent: true },
+    { person: personOf('ends_tomorrow'), urgent: false },
+  ]);
+  assert.deepEqual([summary.failed, summary.skipped], [[], []]);
+  assert.equal(JSON.stringify((await db.query('SELECT content, to_date FROM schedules WHERE user_id = $1', [id(1)])).rows), expiredBefore, 'a deferred person keeps the expired block');
+  assert.match(renderSummary(summary), new RegExp(`Deferred to the next run \\(time budget\\): 2: ${personOf('expired')}, ${personOf('ends_tomorrow')}\\.`));
+  assert.equal(buildAlert(summary).alert, true, 'the expired person was already due on the previous run');
 });
 
 test('--dry-run runs everything except the save and says so', async () => {
@@ -267,14 +295,23 @@ test('--dry-run runs everything except the save and says so', async () => {
   const before = await state(db);
   const summary = await runBatch(db, { ...base, dryRun: true });
   assert.equal(summary.dryRun, true);
-  assert.deepEqual(people(summary.saved), byId('ends_tomorrow', 'expired', 'fresh'));
+  assert.deepEqual(people(summary.saved), visited('ends_tomorrow', 'expired', 'fresh'));
   assert.equal(await state(db), before);
 });
 
 test('nobody due is an empty result', async () => {
   const { db, close } = await makeDb();
   closers.push(close);
-  assert.deepEqual(await runBatch(db, base), { dryRun: false, saved: [], skipped: [], failed: [], usage: { inputTokens: 0, outputTokens: 0, estimatedUsd: 0 }, enriched: [], enrichSkipped: [] });
+  assert.deepEqual(await runBatch(db, base), {
+    dryRun: false,
+    saved: [],
+    skipped: [],
+    failed: [],
+    usage: { inputTokens: 0, outputTokens: 0, estimatedUsd: 0 },
+    enriched: [],
+    enrichSkipped: [],
+    deferred: [],
+  });
 });
 
 /** A person whose live schedule is the legacy Workout 27 (no ids, slots or options), running until after TODAY. */
@@ -312,7 +349,7 @@ test('the daily run enriches a live legacy schedule before the block step, in it
   const db = await world();
   await withLegacy(db, 'legacy', 6);
   const summary = await runBatch(db, base);
-  assert.deepEqual(people(summary.saved), byId('ends_tomorrow', 'expired', 'fresh'), 'the block step is unchanged');
+  assert.deepEqual(people(summary.saved), visited('ends_tomorrow', 'expired', 'fresh'), 'the block step is unchanged');
   assert.deepEqual(
     summary.enriched.map((e) => [e.person, e.title, e.insertedBlock]),
     [[personOf('legacy'), 'Workout 27', true]],
@@ -375,7 +412,7 @@ test('a failure in the setup of enrichment (the people query) is reported and th
     tx: (fn) => db.tx(fn),
   };
   const summary = await runBatch(broken, base);
-  assert.deepEqual(people(summary.saved), byId('ends_tomorrow', 'expired', 'fresh'), 'the saved blocks are reported');
+  assert.deepEqual(people(summary.saved), visited('ends_tomorrow', 'expired', 'fresh'), 'the saved blocks are reported');
   assert.deepEqual(summary.enrichSkipped, [{ person: '', status: 'failed', reason: 'unexpected error (Error)' }]);
   assert.deepEqual(summary.enriched, []);
 });
@@ -482,7 +519,7 @@ test('--all-expired refuses to start above the limit and builds nothing; at the 
   );
   assert.equal(await state(db), before, 'nothing was saved');
   const summary = await runBatch(db, { ...base, maxUsers: 3 });
-  assert.deepEqual(people(summary.saved), byId('ends_tomorrow', 'expired', 'fresh'));
+  assert.deepEqual(people(summary.saved), visited('ends_tomorrow', 'expired', 'fresh'));
   // --user is one person: the limit is about a batch
   assert.deepEqual(people((await runBatch(db, { ...base, allExpired: false, personId: personIdOf('later'), maxUsers: 1 })).saved), [personOf('later')]);
 });

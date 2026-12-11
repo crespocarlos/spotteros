@@ -42,6 +42,7 @@ const summary = (over: Partial<Summary> = {}): Summary => ({
   usage: { inputTokens: 1000, outputTokens: 500, estimatedUsd: 0.0123 },
   enriched: [],
   enrichSkipped: [],
+  deferred: [],
   ...over,
 });
 
@@ -110,7 +111,7 @@ test('a failed person, a skipped person, a model run that fell back and an onboa
       ['no_schedule', DANI],
     ],
   );
-  assert.deepEqual(alert.counts, { saved: 1, skipped: 1, failed: 1, fallback: 1, noSchedule: 1 });
+  assert.deepEqual(alert.counts, { saved: 1, skipped: 1, failed: 1, deferred: 0, fallback: 1, noSchedule: 1 });
   assert.match(alert.body, new RegExp(`${ANA} failed: no block was saved: the profile is incomplete; missing: goal`));
   assert.match(alert.body, new RegExp(`${CRIS} skipped`));
   assert.match(alert.body, new RegExp(`${BIA} got a fallback plan .*: the answer was not valid JSON`));
@@ -199,6 +200,26 @@ test('a person skipped because the model is down alerts only when the live block
   const mixed = buildAlert(summary({ skipped: [{ person: CRIS, reason: 'x', urgent: false }], failed: [{ person: ANA, reason: 'boom' }] }));
   assert.equal(mixed.alert, true);
   assert.match(mixed.body, new RegExp(`${CRIS} skipped`));
+});
+
+test('a person deferred by the time budget alerts only when they were already due on the previous run', () => {
+  const first = buildAlert(summary({ deferred: [{ person: CRIS, urgent: false }] }));
+  assert.equal(first.alert, false, 'a first deferral: the block runs past today');
+  assert.deepEqual(
+    first.reasons.map((r) => [r.kind, r.person, r.info]),
+    [['deferred', CRIS, true]],
+  );
+  const again = buildAlert(
+    summary({
+      deferred: [
+        { person: CRIS, urgent: false },
+        { person: DANI, urgent: true },
+      ],
+    }),
+  );
+  assert.equal(again.alert, true);
+  assert.match(again.body, new RegExp(`${DANI} was deferred to the next run: the time budget ran out before them: .*already due on the previous run`));
+  assert.match(again.body, /Deferred: 2\./);
 });
 
 test('the body links the model-down runbook with the full repository URL, and a URL that is not a plain path is dropped', () => {

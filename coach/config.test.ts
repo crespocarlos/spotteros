@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { BASE_BANDS, bandsFor, blockWeeks } from './config.ts';
+import { BASE_BANDS, bandsFor, blockWeeks, timeBudgetMinutes } from './config.ts';
 
 test('COACH_BLOCK_WEEKS: unset or empty is 4, 2 to 8 are taken, anything else is an error that names the variable', () => {
   assert.equal(blockWeeks(undefined), 4);
@@ -12,6 +12,21 @@ test('COACH_BLOCK_WEEKS: unset or empty is 4, 2 to 8 are taken, anything else is
   assert.equal(blockWeeks('8'), 8);
   for (const bad of ['1', '9', '0', '-3', 'abc', '4.5', '4 weeks']) {
     assert.throws(() => blockWeeks(bad), /COACH_BLOCK_WEEKS must be a whole number from 2 to 8/, bad);
+  }
+});
+
+test('COACH_TIME_BUDGET_MINUTES: unset or empty is 25, 10 to 120 are taken, anything else is an error that names the variable', () => {
+  for (const [value, minutes] of [
+    [undefined, 25],
+    ['', 25],
+    [' 40 ', 40],
+    ['10', 10],
+    ['120', 120],
+  ] as const) {
+    assert.equal(timeBudgetMinutes(value), minutes, String(value));
+  }
+  for (const bad of ['9', '121', '0', '-20', 'abc', '25.5', '25m']) {
+    assert.throws(() => timeBudgetMinutes(bad), /COACH_TIME_BUDGET_MINUTES must be a whole number from 10 to 120/, bad);
   }
 });
 

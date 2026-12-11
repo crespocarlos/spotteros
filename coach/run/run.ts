@@ -137,6 +137,7 @@ export async function buildForUser(
     log = () => {},
     warn = log,
     detail = false,
+    timeLeft,
   }: {
     /** `allowed_users.id` in full. */
     personId: string;
@@ -153,6 +154,8 @@ export async function buildForUser(
     warn?: (message: string) => void;
     /** Also report the model API's own message of a fallback (`modelErrorDetail`): a local terminal only, never under CI. */
     detail?: boolean | undefined;
+    /** Milliseconds left in the run's time budget, for each model call's timeout (`generateBlock`); unset: no budget. */
+    timeLeft?: (() => number) | undefined;
   },
 ): Promise<BuiltBlock> {
   const blockLength = weeks ?? blockWeeks(env.COACH_BLOCK_WEEKS);
@@ -272,6 +275,7 @@ export async function buildForUser(
     model,
     seed,
     preferences,
+    timeLeft,
   });
   log(
     `model run: ${generated.attempts} attempt${generated.attempts === 1 ? '' : 's'}, last stop reason ${generated.stopReason ?? 'none'}, ${generated.usage.outputTokens} output tokens, ${generated.usage.inputTokens} input tokens`,

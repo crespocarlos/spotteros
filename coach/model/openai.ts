@@ -41,7 +41,7 @@ export function openaiCompatibleClient({
 }): ModelClient {
   const url = `${baseUrl.replace(/\/+$/, '')}/chat/completions`;
   return {
-    async createMessage({ system, messages, tool, model, maxTokens = MAX_OUTPUT_TOKENS }: ModelRequest): Promise<ModelReply> {
+    async createMessage({ system, messages, tool, model, maxTokens = MAX_OUTPUT_TOKENS, timeoutMs: callTimeoutMs = timeoutMs }: ModelRequest): Promise<ModelReply> {
       const response = await fetchImpl(url, {
         method: 'POST',
         headers: { 'content-type': 'application/json', authorization: `Bearer ${apiKey}` },
@@ -54,7 +54,7 @@ export function openaiCompatibleClient({
           // Forced: the one function is the only answer the loop reads.
           tool_choice: { type: 'function', function: { name: tool.name } },
         }),
-        signal: AbortSignal.timeout(timeoutMs),
+        signal: AbortSignal.timeout(Math.min(timeoutMs, callTimeoutMs)),
       });
       const text = await response.text();
       const parsed = parseJson(text);
