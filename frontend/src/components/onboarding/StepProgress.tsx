@@ -1,9 +1,10 @@
 import type { JSX } from 'preact'
+import * as onboarding from '../../i18n/en/onboarding'
 import { STEPS } from './model'
 
 /** "Step 2 of 4" with the step's name and a bar of four segments, the finished and current ones filled. */
 export const StepProgress = ({ step }: { step: number }): JSX.Element => {
-  const label = `Step ${step + 1} of ${STEPS.length}`
+  const label = onboarding.stepOf(step + 1, STEPS.length)
   return (
     <div class="pb-4">
       <p class="text-sm font-semibold text-text-primary">
@@ -12,7 +13,7 @@ export const StepProgress = ({ step }: { step: number }): JSX.Element => {
       </p>
       <div
         role="progressbar"
-        aria-label="Onboarding progress"
+        aria-label={onboarding.progressLabel}
         aria-valuemin={1}
         aria-valuemax={STEPS.length}
         aria-valuenow={step + 1}

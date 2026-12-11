@@ -3,8 +3,8 @@
 import type { JSX } from 'preact'
 import { useEffect, useState } from 'preact/hooks'
 import { type BlockRequestStatus, createBlockRequestApi } from '../blockRequestApi'
-import { BLOCK_REQUESTED, blockRequestRefused } from '../constants/copy'
 import { type DataFailure, data } from '../data'
+import * as account from '../i18n/en/account'
 import { SHEET_TITLE_ID } from '../sheets'
 import type { BlockRequestReason, CoachInputs } from '../types'
 import { Button } from '../ui/Button'
@@ -22,39 +22,20 @@ type View =
   | { kind: 'ready'; status: BlockRequestStatus }
   | { kind: 'requested' }
 
-const REASONS: readonly { value: BlockRequestReason; label: string }[] = [
-  { value: 'too_hard', label: 'Too hard' },
-  { value: 'too_easy', label: 'Too easy' },
-  { value: 'wrong_equipment', label: 'Wrong equipment' },
-  { value: 'other', label: 'Something else' },
+const REASON_VALUES: readonly BlockRequestReason[] = [
+  'too_hard',
+  'too_easy',
+  'wrong_equipment',
+  'other',
 ]
-const REASON_WORDS: Record<BlockRequestReason, string> = {
-  too_hard: 'it was too hard',
-  too_easy: 'it was too easy',
-  wrong_equipment: 'it used the wrong equipment',
-  other: 'something else',
-}
+const REASON_WORDS: Record<BlockRequestReason, string> = account.reasonWords
 // The form's labels (`GOALS`, `EXPERIENCE_OPTIONS` in onboarding/model.ts), copied: importing that module would split
 // it into a shared chunk of its own. BlockRequestSheet.test.tsx keeps the two equal.
-export const GOAL_LABELS: Readonly<Record<string, string>> = {
-  powerbuilding: 'Strength and size',
-  hypertrophy: 'Build muscle',
-  strength: 'Get stronger',
-  fat_loss: 'Lean out',
-  maintenance: 'Maintain',
-  general_fitness: 'General fitness',
-}
-export const EXPERIENCE_LABELS: Readonly<Record<string, string>> = {
-  beginner: 'Beginner',
-  intermediate: 'Intermediate',
-  advanced: 'Advanced',
-}
-const LOAD_FAILED = 'Could not check your requests. Try again in a moment.'
-const SEND_FAILED = 'Could not send your request. Try again in a moment.'
+export const GOAL_LABELS: Readonly<Record<string, string>> = account.goals
+export const EXPERIENCE_LABELS: Readonly<Record<string, string>> = account.experience
+const SEND_FAILED = account.sendFailed
 
 const api = createBlockRequestApi(data.rpc)
-
-const times = (n: number): string => (n === 1 ? 'once' : n === 2 ? 'twice' : `${n} times`)
 
 /** The sheet: the reason picker and the budget left, or the pending state once a request is open. */
 export const NewBlockSheet = ({ onFailure, onClose }: NewBlockSheetProps): JSX.Element => {
@@ -90,19 +71,19 @@ export const NewBlockSheet = ({ onFailure, onClose }: NewBlockSheetProps): JSX.E
       return
     }
     if (res.data.requested) setView({ kind: 'requested' })
-    else setError(blockRequestRefused(res.data.refusal, limitNow) ?? SEND_FAILED)
+    else setError(account.blockRequestRefused(res.data.refusal, limitNow) ?? SEND_FAILED)
   }
 
   const heading = (
     <h2 id={SHEET_TITLE_ID} class="mb-2 text-lg font-semibold text-text-primary">
-      Ask for a new block
+      {account.blockRequestTitle}
     </h2>
   )
   if (view.kind === 'loading') {
     return (
       <>
         {heading}
-        <p class="text-sm text-text-muted">Loading…</p>
+        <p class="text-sm text-text-muted">{account.loading}</p>
       </>
     )
   }
@@ -111,10 +92,10 @@ export const NewBlockSheet = ({ onFailure, onClose }: NewBlockSheetProps): JSX.E
       <div class="flex flex-col gap-3">
         {heading}
         <p role="alert" class="text-sm text-danger-soft">
-          {LOAD_FAILED}
+          {account.loadFailed}
         </p>
         <Button full onClick={() => void load()}>
-          Try again
+          {account.tryAgain}
         </Button>
       </div>
     )
@@ -124,13 +105,11 @@ export const NewBlockSheet = ({ onFailure, onClose }: NewBlockSheetProps): JSX.E
       <div class="flex flex-col gap-3">
         {heading}
         <p role="status" class="text-sm text-text-primary">
-          {BLOCK_REQUESTED}
+          {account.requested}
         </p>
-        <p class="text-sm text-text-secondary">
-          Keep training on this block until then. What you log stays in your history.
-        </p>
+        <p class="text-sm text-text-secondary">{account.keepTraining}</p>
         <Button full variant="secondary" onClick={onClose}>
-          Close
+          {account.close}
         </Button>
       </div>
     )
@@ -139,37 +118,34 @@ export const NewBlockSheet = ({ onFailure, onClose }: NewBlockSheetProps): JSX.E
   return (
     <div class="flex flex-col gap-3">
       {heading}
-      <p class="text-sm text-text-secondary">
-        The coach builds a new block for you, usually within a day. It replaces this one from the
-        day it arrives. What you log stays in your history.
-      </p>
+      <p class="text-sm text-text-secondary">{account.blockRequestIntro}</p>
       <fieldset class="flex flex-col gap-2">
-        <legend class="text-sm text-text-secondary">Why? (optional)</legend>
+        <legend class="text-sm text-text-secondary">{account.why}</legend>
         <div class="flex flex-wrap gap-2">
-          {REASONS.map((r) => (
+          {REASON_VALUES.map((value) => (
             <Chip
-              key={r.value}
-              selected={reason === r.value}
-              onClick={() => setReason(reason === r.value ? null : r.value)}
+              key={value}
+              selected={reason === value}
+              onClick={() => setReason(reason === value ? null : value)}
             >
-              {r.label}
+              {account.blockRequestReasons[value]}
             </Chip>
           ))}
         </div>
       </fieldset>
-      <p class="text-caption text-text-muted">
-        You can ask {times(limit)} in 30 days. {left === 0 ? 'None left now.' : `${left} left.`}
-      </p>
+      <p class="text-caption text-text-muted">{account.budget(limit, left)}</p>
       {error && (
         <p role="alert" class="text-sm text-danger-soft">
           {error}
         </p>
       )}
       {left === 0 && !error && (
-        <p class="text-sm text-text-secondary">{blockRequestRefused('limit_reached', limit)}</p>
+        <p class="text-sm text-text-secondary">
+          {account.blockRequestRefused('limit_reached', limit)}
+        </p>
       )}
       <Button full variant="primary" disabled={busy || left === 0} onClick={() => void send()}>
-        {busy ? 'Sending…' : 'Ask for a new block'}
+        {busy ? account.sending : account.send}
       </Button>
     </div>
   )
@@ -193,44 +169,36 @@ const inputLines = (inputs: CoachInputs): { term: string; value: string }[] => {
   const add = (term: string, value: string | null): void => {
     if (value !== null) lines.push({ term, value })
   }
-  add('Goal', labelOf(GOAL_LABELS, p.goal))
-  add('Experience', labelOf(EXPERIENCE_LABELS, p.experience))
+  add(account.goalTerm, labelOf(GOAL_LABELS, p.goal))
+  add(account.experienceTerm, labelOf(EXPERIENCE_LABELS, p.experience))
   const low = num(p.days_min)
   const high = num(p.days_max)
-  add(
-    'Days a week',
-    low === null || high === null ? null : low === high ? `${low}` : `${low} to ${high}`,
-  )
+  add(account.daysTerm, low === null || high === null ? null : account.daysRange(low, high))
   const minutes = num(p.session_minutes)
-  add('Workout length', minutes === null ? null : `Up to ${minutes} minutes`)
+  add(account.lengthTerm, minutes === null ? null : account.minutes(minutes))
   const equipment = num(p.equipment_count)
-  add('Equipment', equipment === null ? null : `${equipment} item${equipment === 1 ? '' : 's'}`)
+  add(account.equipmentTerm, equipment === null ? null : account.items(equipment))
   const adherence = num(inputs.adherence)
   add(
-    'Workouts done last block',
-    adherence === null ? null : `${Math.round(Math.min(adherence, 1) * 100)}% of planned`,
+    account.adherenceTerm,
+    adherence === null ? null : account.percentPlanned(Math.round(Math.min(adherence, 1) * 100)),
   )
   const effort = num(inputs.avg_effort)
-  add('Average effort', effort === null ? null : `${effort} of 5`)
+  add(account.effortTerm, effort === null ? null : account.effortOf5(effort))
   add(
-    'Exercises chosen by',
+    account.chosenByTerm,
     inputs.planner === 'model'
-      ? 'The coach'
+      ? account.chosenByModel
       : inputs.planner === 'fallback'
-        ? 'The standard planner'
+        ? account.chosenByPlanner
         : null,
   )
   if (inputs.request) {
     const r = inputs.request.reason
-    add('You asked for this block', isReason(r) ? `Because ${REASON_WORDS[r]}` : 'No reason given')
+    add(account.askedTerm, isReason(r) ? account.because(REASON_WORDS[r]) : account.noReason)
   }
   return lines
 }
-
-// The notes reach only the model (the prompt); injuries filter the exercises for both the model and the planner.
-const MODEL_CAPTION = 'Your notes and injuries were used too, as you wrote them in your profile.'
-const PLANNER_CAPTION =
-  'Your injuries were used too, to leave out exercises that conflict with them.'
 
 /** "What the coach used for this block": the stored summary, in words. Nothing here is sent anywhere. */
 export const CoachInputsSheet = ({ inputs, onClose }: CoachInputsSheetProps): JSX.Element => {
@@ -238,10 +206,10 @@ export const CoachInputsSheet = ({ inputs, onClose }: CoachInputsSheetProps): JS
   return (
     <div class="flex flex-col gap-3">
       <h2 id={SHEET_TITLE_ID} class="text-lg font-semibold text-text-primary">
-        What the coach used for this block
+        {account.inputsTitle}
       </h2>
       {lines.length === 0 ? (
-        <p class="text-sm text-text-secondary">Nothing was recorded for this block.</p>
+        <p class="text-sm text-text-secondary">{account.inputsNothing}</p>
       ) : (
         <dl class="flex flex-col gap-2">
           {lines.map((l) => (
@@ -253,10 +221,10 @@ export const CoachInputsSheet = ({ inputs, onClose }: CoachInputsSheetProps): JS
         </dl>
       )}
       <p class="text-caption text-text-muted">
-        {inputs.planner === 'model' ? MODEL_CAPTION : PLANNER_CAPTION}
+        {inputs.planner === 'model' ? account.modelCaption : account.plannerCaption}
       </p>
       <Button full variant="secondary" onClick={onClose}>
-        Close
+        {account.close}
       </Button>
     </div>
   )

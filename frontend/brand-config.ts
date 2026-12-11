@@ -10,13 +10,24 @@ export interface Brand {
   shortName: string
 }
 
+/**
+ * The languages the app has dictionaries for, one folder each under `src/i18n/` (docs/i18n.md). The one list:
+ * the build, doctor and the schema's enum accept exactly these.
+ */
+export const LANGUAGES = ['en'] as const
+
+export type Language = (typeof LANGUAGES)[number]
+
 /** Everything the build reads from the instance config. */
 export interface Instance {
   brand: Brand
   theme: Theme
   operator: OperatorConfig
+  language: Language
 }
 
+const DEFAULT_LANGUAGE: Language = 'en'
+const ROOT_KEYS = ['$schema', 'brand', 'theme', 'operator', 'language']
 const NAME_MAX = 30
 const SHORT_NAME_MAX = 12
 // No markup characters and no control characters: the name goes into HTML, the manifest and a mailto subject.
@@ -43,8 +54,7 @@ export function parseBrand(raw: unknown): Brand {
   }
   const root = raw as Record<string, unknown>
   for (const key of Object.keys(root)) {
-    if (key !== '$schema' && key !== 'brand' && key !== 'theme' && key !== 'operator')
-      throw new Error(`instance config: unknown key "${key}"`)
+    if (!ROOT_KEYS.includes(key)) throw new Error(`instance config: unknown key "${key}"`)
   }
   const brand = root.brand
   if (typeof brand !== 'object' || brand === null || Array.isArray(brand)) {
@@ -59,6 +69,18 @@ export function parseBrand(raw: unknown): Brand {
     name: field(fields, 'name', NAME_MAX),
     shortName: field(fields, 'shortName', SHORT_NAME_MAX),
   }
+}
+
+const isLanguage = (value: unknown): value is Language =>
+  LANGUAGES.some((language) => language === value)
+
+/** The `language` of a parsed config: one of `LANGUAGES`; absent is English. */
+export function parseLanguage(raw: unknown): Language {
+  if (raw === undefined) return DEFAULT_LANGUAGE
+  if (!isLanguage(raw)) {
+    throw new Error(`instance config: language must be one of ${LANGUAGES.join(', ')}`)
+  }
+  return raw
 }
 
 function readConfig(dir: URL): unknown {
@@ -77,7 +99,7 @@ export function loadBrand(dir: URL): Brand {
 }
 
 /**
- * Every check the build runs on `<dir>`'s config (brand, theme with its contrast rules, operator facts), in the
+ * Every check the build runs on `<dir>`'s config (brand, theme with its contrast rules, operator facts, language), in the
  * build's order; throws the first failure's message. vite.config.ts and `npm run doctor` both call it, so doctor
  * passes exactly the configs the build accepts.
  */
@@ -88,13 +110,19 @@ export function loadInstance(dir: URL): Instance {
 function checkInstance(raw: unknown): Instance {
   const brand = parseBrand(raw)
   const root = raw as Record<string, unknown>
-  return { brand, theme: parseTheme(root.theme), operator: parseOperator(root.operator) }
+  return {
+    brand,
+    theme: parseTheme(root.theme),
+    operator: parseOperator(root.operator),
+    language: parseLanguage(root.language),
+  }
 }
 
 /** The sections of a saved config that a new brand is written beside. */
 export interface SavedSections {
   theme?: unknown
   operator?: unknown
+  language?: unknown
 }
 
 /**
@@ -115,16 +143,17 @@ export function savedSections(text: string, file: string): SavedSections {
       `${file} does not hold a JSON object, so its operator and theme cannot be kept: fix or delete the file, then try again`,
     )
   }
-  const { theme, operator } = raw as Record<string, unknown>
+  const { theme, operator, language } = raw as Record<string, unknown>
   return {
     ...(theme !== undefined ? { theme } : {}),
     ...(operator !== undefined ? { operator } : {}),
+    ...(language !== undefined ? { language } : {}),
   }
 }
 
 /**
- * The config to write for a new brand, for `npm run setup` and `npm run customize`: the saved `operator` kept as it
- * is, and `theme` when given (an empty one is left out), else the saved theme. Checked as `loadInstance` checks a
+ * The config to write for a new brand, for `npm run setup` and `npm run customize`: the saved `operator` and
+ * `language` kept as they are, and `theme` when given (an empty one is left out), else the saved theme. Checked as `loadInstance` checks a
  * file, so what is written is what the build accepts; throws the first failure's message.
  */
 export function buildInstanceConfig(
@@ -138,6 +167,7 @@ export function buildInstanceConfig(
     brand: { name: brand.name, shortName: brand.shortName },
     ...(nextTheme !== undefined && !isEmptyObject(nextTheme) ? { theme: nextTheme } : {}),
     ...(saved.operator !== undefined ? { operator: saved.operator } : {}),
+    ...(saved.language !== undefined ? { language: saved.language } : {}),
   }
   checkInstance(config)
   return config

@@ -1,13 +1,14 @@
 import type { JSX } from 'preact'
 import type { Route } from '../hooks/useRoute'
+import * as app from '../i18n/en/app'
 import { Icon, type IconName } from '../ui/Icon'
 
 type TabRoute = Exclude<Route, 'privacy' | 'admin'>
 
 const TABS: { route: TabRoute; label: string; icon: IconName }[] = [
-  { route: 'today', label: 'Today', icon: 'today' },
-  { route: 'plan', label: 'Plan', icon: 'plan' },
-  { route: 'progress', label: 'Progress', icon: 'stats' },
+  { route: 'today', label: app.tabNames.today, icon: 'today' },
+  { route: 'plan', label: app.tabNames.plan, icon: 'plan' },
+  { route: 'progress', label: app.tabNames.progress, icon: 'stats' },
 ]
 
 interface TabBarProps {
@@ -21,7 +22,7 @@ interface TabBarProps {
  * View Transition never captures it in the page snapshot or cross-fades it (styles/motion.css).
  */
 export const TabBar = ({ route, onSelect }: TabBarProps): JSX.Element => (
-  <nav aria-label="Main" class="tab-bar border-t border-border bg-surface">
+  <nav aria-label={app.tabsLabel} class="tab-bar border-t border-border bg-surface">
     <ul class="mx-auto flex h-full max-w-lg">
       {TABS.map((tab) => {
         const current = route === tab.route

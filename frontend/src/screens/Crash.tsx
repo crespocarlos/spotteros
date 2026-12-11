@@ -1,6 +1,8 @@
 import type { JSX } from 'preact'
 import { useState } from 'preact/hooks'
 import { signOut } from '../auth'
+import * as app from '../i18n/en/app'
+import * as session from '../i18n/en/session'
 import { StatusScreen } from '../ui/StatusScreen'
 import { reloadApp } from '../utils/reloadApp'
 import { supportAddress } from '../utils/support'
@@ -29,29 +31,19 @@ export const Crash = (): JSX.Element => {
 
   return (
     <StatusScreen
-      title="Something went wrong."
-      action={{ label: 'Reload', onClick: reloadApp }}
+      title={session.crashTitle}
+      action={{ label: app.reload, onClick: reloadApp }}
       secondary={[
         confirming
-          ? {
-              label: 'Yes, sign out and clear this device',
-              onClick: () => void startFresh(),
-              loading: busy,
-            }
-          : { label: 'Sign out and start fresh', onClick: () => setConfirming(true) },
+          ? { label: session.confirmFresh, onClick: () => void startFresh(), loading: busy }
+          : { label: session.startFresh, onClick: () => setConfirming(true) },
       ]}
-      support="The app stopped working"
+      support={session.subject}
     >
-      <p class="text-sm">
-        Reload the app to carry on. Everything you already saved is safe.{' '}
-        {address
-          ? `If it keeps happening, write to ${address}.`
-          : 'If it keeps happening, ask the person who invited you.'}
-      </p>
+      <p class="text-sm">{session.crashBody(address)}</p>
       {confirming && (
         <p class="text-sm" role="status">
-          This signs you out and removes what this device stored for you: a workout you had not
-          saved yet is lost. Tap again to go ahead.
+          {session.freshWarning}
         </p>
       )}
     </StatusScreen>

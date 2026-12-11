@@ -3,6 +3,9 @@ import { type DataFailure, data } from '../data'
 import { draftKey, useDraft } from '../hooks/useDraft'
 import { usePageEntry } from '../hooks/usePageEntry'
 import { useStepEntries } from '../hooks/useStepEntries'
+import * as app from '../i18n/en/app'
+import * as onboarding from '../i18n/en/onboarding'
+import { formatList } from '../i18n/format'
 import type { Profile } from '../types'
 import { Button } from '../ui/Button'
 import { PageHeader } from '../ui/PageHeader'
@@ -56,7 +59,7 @@ export function OnboardingForm({
   onFailure,
   onComplete,
   onCancel,
-  backTo = 'workouts',
+  backTo = app.placeWorkouts,
   resubmit = false,
   updateOnly = false,
   initialProfile = null,
@@ -175,12 +178,12 @@ export function OnboardingForm({
             showErrors(fieldErrors, FIELD_ORDER)
           } else {
             // Nothing maps to a field on the page, so show what the server said.
-            setErrorMessage(Object.values(failure.fields)[0] ?? 'Some answers need another look.')
+            setErrorMessage(Object.values(failure.fields)[0] ?? onboarding.needsLook)
           }
         } else if (failure.kind === 'offline') {
-          setErrorMessage('Could not reach the server — check your connection and try again.')
+          setErrorMessage(onboarding.saveOffline)
         } else {
-          setErrorMessage('Something went wrong — please try again.')
+          setErrorMessage(onboarding.saveFailed)
         }
         return
       }
@@ -212,29 +215,27 @@ export function OnboardingForm({
   const invalidKeys = visible.filter((key) => errors[key])
   const summary =
     invalidKeys.length > 0
-      ? `Please fix: ${invalidKeys.map((key) => FIELD_LABELS[key]).join(', ')}.`
+      ? onboarding.pleaseFix(formatList(invalidKeys.map((key) => FIELD_LABELS[key])))
       : null
 
   const StepView = STEP_VIEWS[step] ?? AboutStep
   const stepProps: StepProps = { values, errors, set, update, setEquipment, blur }
   const title = updateOnly
-    ? 'Update preferences'
+    ? onboarding.titleUpdate
     : resubmit
-      ? 'Edit your answers'
-      : 'Set up your training'
+      ? onboarding.titleResubmit
+      : onboarding.titleFirst
   const description =
-    resubmit || updateOnly
-      ? "Review and update your preferences below. We'll use these to build your next block."
-      : 'Tell us about your training so we can build your first block.'
+    resubmit || updateOnly ? onboarding.descriptionUpdate : onboarding.descriptionFirst
   const submitLabel = isSubmitting
-    ? 'Saving…'
+    ? onboarding.saving
     : noChanges
-      ? 'No changes'
+      ? onboarding.noChanges
       : updateOnly
-        ? 'Update preferences'
+        ? onboarding.updatePreferences
         : resubmit
-          ? 'Save changes'
-          : 'Save and continue'
+          ? onboarding.saveChanges
+          : onboarding.saveAndContinue
 
   return (
     <div class="app-shell min-h-screen bg-app-bg text-text-primary">
@@ -251,7 +252,7 @@ export function OnboardingForm({
 
         {prefLoadError && (
           <div class="mb-field-gap rounded-control bg-warning/20 px-4 py-3 text-sm text-warning-soft">
-            Could not load your previous preferences — you can re-enter them below.
+            {onboarding.prefLoadError}
           </div>
         )}
 
@@ -272,7 +273,7 @@ export function OnboardingForm({
           <StickyActions message={summary ?? errorMessage}>
             {paged && (step > 0 || onCancel) && (
               <Button variant="secondary" onClick={() => (step > 0 ? goTo(step - 1) : goBack())}>
-                Back
+                {app.back}
               </Button>
             )}
             {/* Two keys, two elements: with one element reused, the tap on Next on the last-but-one step turns the
@@ -280,7 +281,7 @@ export function OnboardingForm({
                 without the last step ever being shown. */}
             {paged && step < LAST ? (
               <Button key="next" full onClick={next}>
-                Next
+                {onboarding.next}
               </Button>
             ) : (
               <Button

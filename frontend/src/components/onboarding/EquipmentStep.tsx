@@ -1,6 +1,7 @@
 import type { JSX } from 'preact'
 import { useState } from 'preact/hooks'
 import { EQUIPMENT_LIST, EQUIPMENT_PRESETS } from '../../constants/equipment'
+import * as onboarding from '../../i18n/en/onboarding'
 import { Button } from '../../ui/Button'
 import { Chip } from '../../ui/Chip'
 import { Collapsible, chevronClass, collapsibleTrigger } from '../../ui/Collapsible'
@@ -13,11 +14,7 @@ type ItemState = 'none' | 'own' | 'avoid'
 
 // Tap order: not owned, owned, avoid, and round again.
 const NEXT: Record<ItemState, ItemState> = { none: 'own', own: 'avoid', avoid: 'none' }
-const STATE_WORDS: Record<ItemState, string> = {
-  none: 'not selected',
-  own: 'have it',
-  avoid: 'never use',
-}
+const STATE_WORDS: Record<ItemState, string> = onboarding.equipmentStates
 
 // What each state looks like: shape and icon differ, not only colour.
 const LOOK: Record<ItemState, string> = {
@@ -49,7 +46,7 @@ const ItemChip = ({
   return (
     <button
       type="button"
-      aria-label={`${label}, ${STATE_WORDS[state]}. Tap to mark ${STATE_WORDS[NEXT[state]]}`}
+      aria-label={onboarding.equipmentChip(label, STATE_WORDS[state], STATE_WORDS[NEXT[state]])}
       onClick={onClick}
       class={cls}
     >
@@ -75,7 +72,7 @@ const counts = (keys: string[], owned: string[], avoided: string[]) => {
   return { have: own.length - avoid, avoid }
 }
 const countText = ({ have, avoid }: { have: number; avoid: number }): string =>
-  avoid > 0 ? `${have} have · ${avoid} avoid` : `${have} have`
+  onboarding.equipmentCount(have, avoid)
 
 /**
  * One list for what you own and what you never want to use: each item cycles not owned, owned,
@@ -100,7 +97,7 @@ export const EquipmentStep = ({ values, errors, update, setEquipment }: StepProp
       },
       'equipment',
     )
-    setAnnouncement(`${label}: ${STATE_WORDS[state]}`)
+    setAnnouncement(onboarding.equipmentAnnounce(label, STATE_WORDS[state]))
   }
   const setCategory = (keys: string[], all: boolean): void =>
     update(
@@ -115,25 +112,27 @@ export const EquipmentStep = ({ values, errors, update, setEquipment }: StepProp
 
   return (
     <FormSection
-      title="Your equipment"
+      title={onboarding.equipmentTitle}
       required
       sectionProps={{ ...invalidProps('equipment', errors.equipment), tabIndex: -1 }}
       action={
         <Button variant="ghost" onClick={() => setEquipment(allSelected ? [] : allKeys)}>
-          {allSelected ? 'Clear all' : 'Select all'}
+          {allSelected ? onboarding.clearAll : onboarding.selectAll}
         </Button>
       }
     >
       <div class="flex flex-col gap-label-gap">
-        <p class="text-sm text-text-secondary">Tap once if you have it, twice to never use it.</p>
+        <p class="text-sm text-text-secondary">{onboarding.equipmentHowTo}</p>
         <div class="flex flex-wrap items-center gap-2" aria-hidden="true">
-          <ItemChip label="Not owned" state="none" decorative />
-          <ItemChip label="Have it" state="own" decorative />
-          <ItemChip label="Never use" state="avoid" decorative />
+          <ItemChip label={onboarding.notOwned} state="none" decorative />
+          <ItemChip label={onboarding.haveIt} state="own" decorative />
+          <ItemChip label={onboarding.neverUse} state="avoid" decorative />
         </div>
       </div>
       <div class="flex flex-col gap-label-gap">
-        <p class="text-xs font-medium uppercase tracking-wide text-text-muted">Quick start</p>
+        <p class="text-xs font-medium uppercase tracking-wide text-text-muted">
+          {onboarding.quickStart}
+        </p>
         <div class="flex flex-wrap gap-2">
           {EQUIPMENT_PRESETS.map((preset) => (
             <Chip
@@ -145,10 +144,10 @@ export const EquipmentStep = ({ values, errors, update, setEquipment }: StepProp
             </Chip>
           ))}
         </div>
-        <p class="text-caption text-text-muted">Start with a preset, then adjust below.</p>
+        <p class="text-caption text-text-muted">{onboarding.presetHint}</p>
       </div>
       <p class="text-sm text-text-secondary" data-equipment-total>
-        {countText(counts(allKeys, owned, avoided))} of {allKeys.length}
+        {onboarding.equipmentTotal(countText(counts(allKeys, owned, avoided)), allKeys.length)}
       </p>
       <span role="status" class="sr-only">
         {announcement}
@@ -179,7 +178,7 @@ export const EquipmentStep = ({ values, errors, update, setEquipment }: StepProp
                 <div class="flex flex-col gap-2 pb-3 pt-1">
                   <div class="flex justify-end">
                     <Button variant="ghost" onClick={() => setCategory(keys, !allIn)}>
-                      {allIn ? 'None' : 'All'}
+                      {allIn ? onboarding.categoryNone : onboarding.categoryAll}
                     </Button>
                   </div>
                   <div class="flex flex-wrap gap-2">

@@ -1,30 +1,15 @@
 import type { JSX } from 'preact'
+import * as app from '../i18n/en/app'
 import { StatusScreen } from '../ui/StatusScreen'
 
 type ScheduleErrorKind = 'load_failed' | 'not_ready' | 'empty' | 'too_new'
 
 const COPY: Record<ScheduleErrorKind, { message: string; next: string; action: string }> = {
-  load_failed: {
-    message: "Couldn't load your block.",
-    next: 'Check your connection, then tap Retry.',
-    action: 'Retry',
-  },
-  not_ready: {
-    message: "Your block isn't ready yet. Check back in a few minutes.",
-    next: 'New blocks are built once a day, in the morning (UTC). Tap Check again later.',
-    action: 'Check again',
-  },
-  empty: {
-    message: 'Your current block has no workouts.',
-    next: 'Tap Reload. If it is still empty, email us.',
-    action: 'Reload',
-  },
+  load_failed: { message: app.loadFailedMessage, next: app.loadFailedNext, action: app.retry },
+  not_ready: { message: app.notReadyMessage, next: app.notReadyNext, action: app.checkAgain },
+  empty: { message: app.emptyBlockMessage, next: app.emptyBlockNext, action: app.reload },
   // The saved block has a newer `schema_version` than this app reads.
-  too_new: {
-    message: "This version of the app can't show your block.",
-    next: 'Your block was made for a newer version. Tap Reload to update the app. If this screen comes back, email us.',
-    action: 'Reload',
-  },
+  too_new: { message: app.tooNewMessage, next: app.tooNewNext, action: app.reload },
 }
 
 interface Props {
@@ -38,7 +23,7 @@ export const ScheduleError = ({ kind, onRetry }: Props): JSX.Element => {
     <StatusScreen
       title={message}
       action={{ label: action, onClick: onRetry }}
-      support="Block problem"
+      support={app.scheduleErrorSubject}
     >
       <p class="text-sm">{next}</p>
     </StatusScreen>
