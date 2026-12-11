@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { gzipBytes, initialScriptPaths, isLazyChunk, largestPrecached, measure, precacheUrls, shellPaths, unclassified, violations } from './check-budget.ts';
+import { gzipBytes, initialScriptPaths, isLazyChunk, largestPrecached, measure, offlineNotPrecached, precacheUrls, shellPaths, unclassified, violations } from './check-budget.ts';
 
 const HTML = `<head>
 <script type="module" crossorigin src="/assets/index-A.js"></script>
@@ -36,7 +36,7 @@ test('measure sizes a fixture dist and violations apply the limits', () => {
     writeFileSync(join(dist, 'assets/preact-B.js'), 'b'.repeat(1000));
     writeFileSync(join(dist, 'assets/supabase-C.js'), 'c'.repeat(1000));
     writeFileSync(join(dist, 'assets/index-D.css'), 'd'.repeat(500));
-    const m = measure(dist);
+    const m = measure(dist, []);
     assert.equal(m.precacheBytes, HTML.length + 100 + 1000 * 3 + 500 + 200);
     assert.deepEqual(m.missingFromPrecache, []);
     assert.deepEqual(
@@ -57,7 +57,7 @@ test('measure sizes a fixture dist and violations apply the limits', () => {
     assert.equal(violations({ ...m, precacheBytes: 400 * 1024 + 1 }).length, 1);
     assert.equal(violations({ ...m, precacheBytes: 400 * 1024 }).length, 0);
     rmSync(join(dist, 'favicon.ico'));
-    assert.throws(() => measure(dist), /favicon\.ico is listed but missing/);
+    assert.throws(() => measure(dist, []), /favicon\.ico is listed but missing/);
   } finally {
     rmSync(dist, { recursive: true, force: true });
   }
@@ -76,10 +76,10 @@ test('a shell file missing from the precache is a violation; a lazy chunk being 
     writeFileSync(join(dist, 'assets/OnboardingForm-E.js'), 'o');
     for (const f of ['registerSW.js', 'favicon.ico', 'assets/index-A.js', 'assets/preact-B.js', 'assets/supabase-C.js', 'assets/index-D.css']) writeFileSync(join(dist, f), 'x');
     writeFileSync(join(dist, 'sw.js'), SW);
-    assert.deepEqual(violations(measure(dist)), []);
+    assert.deepEqual(violations(measure(dist, [])), []);
     // The service worker forgets the stylesheet and the page itself.
     writeFileSync(join(dist, 'sw.js'), SW.replace('{url:"assets/index-D.css",revision:null},', '').replace('{url:"index.html",revision:"h"},', ''));
-    const m = measure(dist);
+    const m = measure(dist, []);
     assert.deepEqual(m.missingFromPrecache, ['index.html', 'assets/index-D.css']);
     assert.match(violations(m)[0] ?? '', /cannot open offline: index\.html, assets\/index-D\.css/);
   } finally {
@@ -104,10 +104,37 @@ test('measure reports a built script that is neither precached nor lazy, and vio
     for (const f of ['registerSW.js', 'favicon.ico', 'assets/index-A.js', 'assets/preact-B.js', 'assets/supabase-C.js', 'assets/index-D.css']) writeFileSync(join(dist, f), 'x');
     writeFileSync(join(dist, 'assets/StatsBody-zz.js'), 'lazy');
     writeFileSync(join(dist, 'assets/mystery-q1.js'), 'surprise');
-    const m = measure(dist);
+    const m = measure(dist, []);
     assert.deepEqual(m.unclassifiedChunks, ['assets/mystery-q1.js']);
     assert.match(violations(m).join('\n'), /neither precached nor listed.*mystery-q1/);
     assert.deepEqual(violations({ ...m, unclassifiedChunks: [] }), []);
+  } finally {
+    rmSync(dist, { recursive: true, force: true });
+  }
+});
+
+test('a workout chunk counts only when a built file of that name is precached', () => {
+  const cases: { name: string; scripts: string[]; precached: string[]; missing: string[] }[] = [
+    { name: 'built and precached', scripts: ['assets/SetEditorSheet-a1.js'], precached: ['assets/SetEditorSheet-a1.js'], missing: [] },
+    { name: 'built but left to the runtime cache', scripts: ['assets/SetEditorSheet-a1.js'], precached: [], missing: ['SetEditorSheet'] },
+    { name: 'not built (renamed or merged away)', scripts: [], precached: [], missing: ['SetEditorSheet'] },
+    { name: 'only a longer name is precached', scripts: ['assets/SetEditorSheetX-a1.js'], precached: ['assets/SetEditorSheetX-a1.js'], missing: ['SetEditorSheet'] },
+  ];
+  for (const c of cases) assert.deepEqual(offlineNotPrecached(c.scripts, c.precached, ['SetEditorSheet']), c.missing, c.name);
+});
+
+test('measure fails the build when a workout chunk falls out of the precache', () => {
+  const dist = mkdtempSync(join(tmpdir(), 'budget-offline-'));
+  try {
+    mkdirSync(join(dist, 'assets'));
+    writeFileSync(join(dist, 'index.html'), HTML);
+    for (const f of ['registerSW.js', 'favicon.ico', 'assets/index-A.js', 'assets/preact-B.js', 'assets/supabase-C.js', 'assets/index-D.css', 'assets/Crash-E.js']) writeFileSync(join(dist, f), 'x');
+    writeFileSync(join(dist, 'sw.js'), SW.replace('{url:"favicon.ico"', '{url:"assets/Crash-E.js",revision:null},{url:"favicon.ico"'));
+    assert.deepEqual(violations(measure(dist, ['Crash'])), []);
+    writeFileSync(join(dist, 'sw.js'), SW);
+    const m = measure(dist, ['Crash']);
+    assert.deepEqual(m.offlineNotPrecached, ['Crash']);
+    assert.match(violations(m).join('\n'), /offline-chunks\.json not precached.*Crash/);
   } finally {
     rmSync(dist, { recursive: true, force: true });
   }

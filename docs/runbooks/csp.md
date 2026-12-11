@@ -36,7 +36,7 @@ Other headers:
 
 ## The build stamp
 
-The service worker precaches `index.html`. A deploy that changes only `netlify.toml` would leave that file identical, and an installed app would keep serving its cached document. `frontend/vite.config.ts` therefore stamps it with `<meta name="build" content="<COMMIT_REF>">`, so every commit, including a revert, updates the service worker (installed apps pick it up after the second open).
+The service worker precaches `index.html`. A deploy that changes only `netlify.toml` would leave that file identical, and an installed app would keep serving its cached document. `frontend/vite.config.ts` therefore stamps it with `<meta name="build" content="<COMMIT_REF>">`, so every commit, including a revert, updates the service worker. An open app installs the new one in the background and switches to it when no workout is running and the app goes to the background, or at the next start after it was closed ([toolchain.md](../toolchain.md), "Updates").
 
 ## Post-deploy checklist
 
@@ -56,7 +56,7 @@ The built page must carry `<meta name="build">`.
 6. **Export**: Settings, Export my data, on iOS and Android. If the share sheet or file save fails, the text box shows the document to copy.
 7. **First real delete** (once, on a throwaway account; [security.md](security.md)).
 8. **Video embed**: open a "How to" and press play, on iOS too. A blank frame means `frame-src`. "Video unavailable" can mean `Referrer-Policy`; check it first after a header change.
-9. **Offline**: reload with the network off; the app opens. Back online, reload twice: the new version appears.
+9. **Offline**: reload with the network off; the app opens. Back online, reload, then switch to another app or tab and back (no workout running): the new version appears.
 10. **Privacy**: `#/privacy` opens signed out.
 
 ## Revert

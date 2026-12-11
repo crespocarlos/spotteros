@@ -1,10 +1,22 @@
+import { registerSW } from 'virtual:pwa-register'
 import { render } from 'preact'
 import { App } from './App'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import './index.css'
 import { logger, setErrorReporter } from './logger'
 import { setDayZone } from './stats/localDay'
+import { updateGate } from './updateGate'
 import { migrateStorageKeys, rememberedZone } from './utils/userData'
+
+// A new deploy's service worker waits; it takes over and the page reloads only when no workout is running and the
+// page is off screen (updateGate.ts). `workbox-window` is its own lazy chunk, loaded after the page has loaded.
+const updateSW = registerSW({
+  onNeedRefresh: () => updateGate.waiting(() => void updateSW(true)),
+  onRegisterError: (error) => logger.warn('sw', error),
+})
+const reportHidden = (): void => updateGate.setHidden(document.visibilityState === 'hidden')
+reportHidden()
+document.addEventListener('visibilitychange', reportHidden)
 
 // Errors leave the page through one lazy chunk: it sends nothing while signed out and never throws.
 setErrorReporter((scope, error) => {

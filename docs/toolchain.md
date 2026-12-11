@@ -42,13 +42,22 @@ Migrations run in the Netlify build before the frontend is built, so the previou
 ### Precache
 
 - Precached: the app shell and what Today needs (built JS, CSS, HTML, manifest, favicon), so the app opens and shows the saved block offline.
-- Not precached: PNG icons (the OS reads them at install; the build renders them from the logo into the ignored `frontend/.generated/public/`, Vite's public directory, and `scripts/icons.test.ts` fails when the manifest or the page names one the generator does not produce) and every lazy chunk. A lazy chunk is cached on first use by a `CacheFirst` runtime route (`lazy-chunks`). Offline, a lazy screen never opened on the device needs the network once.
-- A chunk shared by two lazy chunks is named after one of its modules, so list it too. Check `dist/assets` when adding code.
-- `scripts/check-budget.ts` fails the build when `index.html`, the entry script, its modulepreloads or its stylesheets are missing from the precache.
+- Also precached: the lazy chunks a workout or its error path needs with no connection, listed in `frontend/offline-chunks.json`: `SetEditorSheet` (the set steppers), `GuidanceSheet` (the how-to, which reads the guidance copy on the device and falls back to the cues) and `Crash` (the crash screen). They stay out of the entry; the gym is the offline case, and a person may never have opened them online. A chunk named there is also in `lazy-chunks.json`.
+- Left to the runtime cache on purpose: `ExerciseOptionsSheet` with `Chip` and `exerciseApi` (every action is a server call), `clientOps` (an error report or a time zone sync needs the network; the remembered zone is read in the entry), and `exercise-ids` (only a block saved before ids needs it, and only to save, which needs the network; the workout keeps its sets until then).
+- Not precached: PNG icons (the OS reads them at install; the build renders them from the logo into the ignored `frontend/.generated/public/`, Vite's public directory, and `scripts/icons.test.ts` fails when the manifest or the page names one the generator does not produce) and every other lazy chunk. Such a chunk is cached on first use by a `CacheFirst` runtime route (`lazy-chunks`). Offline, a lazy screen never opened on the device needs the network once.
+- A chunk shared by two lazy chunks is named after one of its modules, so list it too. Check `dist/assets` when adding code. A chunk a workout needs offline goes in `offline-chunks.json` as well.
+- `scripts/check-budget.ts` fails the build when `index.html`, the entry script, its modulepreloads or its stylesheets are missing from the precache, and when a name of `offline-chunks.json` has no built file in it (renamed, merged into another chunk, or ignored).
+
+### Updates
+
+- `registerType: 'prompt'`: a deploy's service worker installs in the background and waits. `main.tsx` registers it through `virtual:pwa-register` (no `registerSW.js`); `workbox-window` is a lazy chunk of its own.
+- `src/updateGate.ts` lets the waiting worker take over, which reloads the page, only when the workout hook has reported that no workout is running (`useActiveWorkout`: idle after it looked for a stored workout and found none, after a workout ends, or signed out) and the page is off screen. Nobody is reloaded mid-workout, and the effort prompt after Done is never cut short. Until then the running page keeps its own version's precache.
+- Closing the app fully lets the waiting worker take over on its own at the next start. A reload with the app still open keeps the old version.
+- `clientsClaim` is on: the first visit is controlled without a reload, so the lazy chunks it opens are cached too.
 
 ### Budget
 
-`npm run build -w frontend && npm run check:budget` enforces and prints two limits: initial JavaScript (entry module script and modulepreloads, gzipped) at most 90 kB, and the total of every file `sw.js` precaches, uncompressed, at most 400 KiB. Cut something rather than raise a limit. A production build without `VITE_SUPPORT_EMAIL` prints a warning and still builds.
+`npm run build -w frontend && npm run check:budget` enforces and prints two limits: initial JavaScript (entry module script and modulepreloads, gzipped) at most 90 kB, and the total of every file `sw.js` precaches, uncompressed, at most 400 KiB (the workout chunks fit without raising it). Cut something rather than raise a limit. A production build without `VITE_SUPPORT_EMAIL` prints a warning and still builds.
 
 ## CI and dependencies
 

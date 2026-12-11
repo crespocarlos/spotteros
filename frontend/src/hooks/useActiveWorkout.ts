@@ -5,6 +5,7 @@ import { logger } from '../logger'
 import { adoptEntry, hasEntry, onPopped, pushEntry, releaseEntry } from '../nav'
 import { openSheet } from '../sheets'
 import type { Schedule, SessionRow } from '../types'
+import { updateGate } from '../updateGate'
 import {
   type ActiveWorkout,
   clearActiveWorkout,
@@ -145,6 +146,12 @@ export const useActiveWorkout = ({
   }
   useEffect(() => () => unsubscribeRef.current?.(), [])
 
+  // Signed out, no workout can be on screen: a waiting new version may take over (updateGate.ts).
+  // Signed in, the restore below says whether one is running.
+  useEffect(() => {
+    if (authState === 'login') updateGate.setWorkout('idle')
+  }, [authState])
+
   // Back on the workout screen with a workout still running and no entry (Back fell through while
   // another screen was showing): the workout owns one entry again, never two.
   useEffect(() => {
@@ -194,7 +201,11 @@ export const useActiveWorkout = ({
       if (legacy !== null) start = legacy
     }
     removeKey(LEGACY_TIMER_KEY)
-    if (day === null) return
+    if (day === null) {
+      updateGate.setWorkout('idle')
+      return
+    }
+    updateGate.setWorkout('active')
     const restoredDay = day
     // A workout stored before ids existed gets its one id now.
     clientIdRef.current ??= newClientId()
@@ -242,6 +253,7 @@ export const useActiveWorkout = ({
 
   const handleStart = (idx: number): void => {
     dismissToast()
+    updateGate.setWorkout('active')
     const now = Date.now()
     setActiveDay(idx)
     setStartedAt(now)
@@ -410,6 +422,7 @@ export const useActiveWorkout = ({
   // Everything that ends this block's workout (see `endWorkoutFor`), plus the rest bar.
   const endWorkout = (): void => {
     endWorkoutFor(storageKey)
+    updateGate.setWorkout('idle')
     onEnd?.()
   }
 
