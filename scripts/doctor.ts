@@ -96,6 +96,7 @@ export const WORKFLOW_NEEDS: Record<string, WorkflowNeeds> = {
     backupsOnly: true,
   },
   'ci.yml': { title: 'CI', secrets: [], optionalSecrets: [], optionalVariables: [] },
+  'dependabot-scope.yml': { title: 'Dependabot scope', secrets: [], optionalSecrets: [], optionalVariables: [] },
   'e2e.yml': { title: 'Phone browser tests', secrets: [], optionalSecrets: [], optionalVariables: [] },
   'generate-workout.yml': {
     title: 'Generate Training Blocks',

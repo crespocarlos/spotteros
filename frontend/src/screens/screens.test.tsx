@@ -50,6 +50,7 @@ describe('retry screens', () => {
     ['load_failed', "Couldn't load your block.", 'Retry'],
     ['not_ready', "Your block isn't ready yet. Check back in a few minutes.", 'Check again'],
     ['empty', 'Your current block has no workouts.', 'Reload'],
+    ['too_new', "This version of the app can't show your block.", 'Reload'],
   ] as const)('ScheduleError %s', (kind, message, label) => {
     const onRetry = vi.fn()
     render(<ScheduleError kind={kind} onRetry={onRetry} />)

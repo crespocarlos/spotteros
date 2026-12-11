@@ -412,6 +412,14 @@ test('a saved schedule that is not the shape the app reads is invalid_schedule, 
   assert.equal(make({}, storage).data.readCachedSchedule('user-1'), null)
 })
 
+test('a saved schedule of a newer schema_version is schedule_too_new and is not cached', async () => {
+  const content = JSON.stringify({ ...SCHEDULE, schema_version: 99 })
+  const t = make({ answers: [{ data: { content }, error: null }] })
+  const res = await t.data.loadSchedule('user-1')
+  assert.equal(res.ok === false && res.error.kind, 'schedule_too_new')
+  assert.deepEqual(t.storage.dump(), {})
+})
+
 test('a legacy-shaped block (no rest, a null field) loads repaired and is cached repaired', async () => {
   const legacy = {
     ...SCHEDULE,

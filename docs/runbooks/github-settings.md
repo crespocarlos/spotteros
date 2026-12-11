@@ -12,7 +12,7 @@ Settings that live in the GitHub UI, not in the repository. Set them once and re
 ## Security (Settings, Code security)
 
 - [ ] Secret scanning and push protection on.
-- [ ] Dependabot alerts and security updates on (`.github/dependabot.yml` opens the weekly version updates).
+- [ ] Dependabot alerts on. In the template, security updates on too (`.github/dependabot.yml` opens the weekly version updates). In a deployment, security updates off: the **Dependabot scope** workflow closes every Dependabot pull request there, and the fix arrives with an upgrade ([maintaining-a-downstream.md](../maintaining-a-downstream.md#dependency-updates)).
 - [ ] Private vulnerability reporting on (`SECURITY.md` points to it).
 
 ## Actions (Settings, Actions)

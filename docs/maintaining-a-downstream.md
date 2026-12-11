@@ -19,7 +19,15 @@ npm ci && npm run doctor && npm test
 
 Push and open the pull request. Read the preview first: it names the changes that run with your credentials (workflows, the build) and warns about any file you and the template both changed outside the surface.
 
-Release notes are in [CHANGELOG.md](../CHANGELOG.md). Do a line headed "Required action" **before** the merge reaches production (for example a renamed secret). The next build applies a new migration. The template adds columns and tables in one release and removes them in a later one ([migrations](runbooks/migrations.md)), so old and new code both run against the new schema.
+Release notes are in [CHANGELOG.md](../CHANGELOG.md). Do a line headed "Required action" **before** the merge reaches production (for example a renamed secret). The next build applies a new migration. The template adds columns and tables in one release and removes them in a later one ([migrations](runbooks/migrations.md)), so old and new code both run against the new schema. What a release may change and what it must announce: [compatibility.md](compatibility.md).
+
+## Dependency updates
+
+**The template owns dependency bumps; a deployment takes them with `npm run upgrade`.** Both repositories carry the same `.github/dependabot.yml`, and Dependabot has no setting that limits it to one repository, so it opens the same bump pull requests in both. A bump merged in the deployment then conflicts with the template's on the next upgrade, at least in `package-lock.json`.
+
+- In a deployment, the **Dependabot scope** workflow (`.github/workflows/dependabot-scope.yml`) closes each pull request Dependabot opens, with a comment pointing here. In the template it does not run (`github.repository` is the template's).
+- Keep Dependabot alerts on, and security updates off (they would be closed too): an alert tells you about an advisory, and the template's bump reaches you with the next upgrade.
+- To take a fix before the template has it, reopen the closed pull request and merge it: the workflow acts only when one is opened. Expect a conflict in `package-lock.json` on the next upgrade; take the template's side and run `npm ci`.
 
 A repository with no shared history with the template needs `npm run upgrade -- --bridge --yes` once. Never run it twice.
 

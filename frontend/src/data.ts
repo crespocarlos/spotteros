@@ -49,6 +49,7 @@ import { GUIDANCE_CACHE_KEY, scheduleCacheKey } from './utils/userData.ts'
  *   offline            the request never reached Supabase
  *   not_found          nothing matched (no schedule yet, a session outside the 24-hour window)
  *   invalid_schedule   the saved schedule does not have the shape the app reads
+ *   schedule_too_new   the saved schedule's `schema_version` is newer than this app knows (the app is out of date)
  *   invalid_profile    the profile was rejected; `fields` has one message per field
  *   sets_conflict      the sets of a workout cannot be saved as they are (SQLSTATE CS409); the workout itself can
  *   invite_required    the sign-up was refused by the Before User Created hook: the address is not on the list
@@ -65,6 +66,7 @@ export type FailureKind =
   | 'offline'
   | 'not_found'
   | 'invalid_schedule'
+  | 'schedule_too_new'
   | 'invalid_profile'
   | 'sets_conflict'
   | 'invite_required'
@@ -512,7 +514,11 @@ export function createData(getClient: () => DataClient, storage: StorageLike | n
       return fail('invalid_schedule', { message: 'the saved schedule is not valid JSON' })
     }
     const checked = parseSchedule(parsed)
-    if (!checked.ok) return fail('invalid_schedule', { message: checked.message })
+    if (!checked.ok) {
+      return fail(checked.tooNew ? 'schedule_too_new' : 'invalid_schedule', {
+        message: checked.message,
+      })
+    }
     const saved = checked.schedule
     const blockId = saved.block_id
     if (typeof blockId !== 'number') {

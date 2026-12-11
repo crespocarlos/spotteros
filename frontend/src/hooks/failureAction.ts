@@ -28,6 +28,7 @@ const ACTIONS: Record<FailureKind, FailureAction> = {
   offline: 'none',
   not_found: 'none',
   invalid_schedule: 'none',
+  schedule_too_new: 'none',
   invalid_profile: 'none',
   sets_conflict: 'none',
   // Only the sign-in screen meets it (before there is a session): it shows the invite field.

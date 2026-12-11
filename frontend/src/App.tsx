@@ -192,6 +192,10 @@ export const App = (): JSX.Element => {
       )
     }
 
+    // Even over the device's older copy: a newer block exists, so the older one is not the one to train.
+    if (d.scheduleTooNew) {
+      return screen(<ScheduleError kind="too_new" onRetry={() => location.reload()} />)
+    }
     if (d.scheduleFetchError && !schedule) {
       return screen(<ScheduleError kind="load_failed" onRetry={d.retrySchedule} />)
     }

@@ -1,0 +1,32 @@
+name: Dependabot scope
+
+# The template owns dependency bumps; a deployment takes them with `npm run upgrade`
+# (docs/maintaining-a-downstream.md, "Dependency updates"). A deployment carries the template's
+# .github/dependabot.yml, which cannot be limited to one repository, so Dependabot opens the same bump pull
+# requests in both, and a bump merged in the deployment conflicts with the template's on the next upgrade.
+# In a deployment this job closes each pull request Dependabot opens, with a comment saying why. It never runs
+# in the template. Reopening one by hand is not undone (only `opened` triggers it): the way to take a fix early.
+# A Dependabot-triggered run gets a read-only token unless the workflow asks for more: closing needs
+# `pull-requests: write`, and nothing is checked out or run from the pull request.
+
+on:
+  pull_request:
+    types: [opened]
+
+permissions:
+  pull-requests: write
+
+jobs:
+  close:
+    name: Close a Dependabot pull request in a deployment
+    if: github.repository != 'crespocarlos/spotteros' && github.event.pull_request.user.login == 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Close it and point to npm run upgrade
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          gh pr close "$PR_NUMBER" --comment "Closed: this repository takes dependency updates from the template through \`npm run upgrade\`, so a bump merged here would conflict with the template's. See docs/maintaining-a-downstream.md, \"Dependency updates\". Reopen it to take this one early."

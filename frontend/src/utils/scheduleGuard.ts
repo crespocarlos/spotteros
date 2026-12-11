@@ -1,11 +1,12 @@
 import { array, looseObject, safeParse, string, unknown } from 'valibot'
+import { SCHEDULE_VERSION } from '../../../lib/schedule/version.ts'
 import type { Schedule } from '../types.ts'
 
 // The shape of `schedules.content`. Only what the app cannot draw without is required: a title, a
 // list of days, each day's list of exercises and each exercise's name. Everything else is optional
 // and tolerated: a missing `rest` or `prescription` gets an empty default, and any other field of
 // the wrong type is dropped (with one console warning), so a block saved by an older writer never
-// locks a person out. Unknown keys are kept.
+// locks a person out. Unknown keys are kept. A block from a newer writer (`schema_version`) is refused.
 const required = looseObject({
   title: string(),
   days: array(looseObject({ exercises: array(looseObject({ name: string() })) })),
@@ -17,7 +18,10 @@ const required = looseObject({
 type Rec = Record<string, unknown>
 const isRec = (v: unknown): v is Rec => typeof v === 'object' && v !== null && !Array.isArray(v)
 
-export type ParsedSchedule = { ok: true; schedule: Schedule } | { ok: false; message: string }
+/** `tooNew`: the schedule declares a `schema_version` above `SCHEDULE_VERSION`, so this app is older than its data. */
+export type ParsedSchedule =
+  | { ok: true; schedule: Schedule }
+  | { ok: false; message: string; tooNew?: true }
 
 const warned = new Set<string>()
 const warnOnce = (what: string): void => {
@@ -79,8 +83,19 @@ function repairDay(day: Rec, index: number, repairs: string[]): Rec {
 /**
  * Check a parsed `schedules.content` against the shape the app reads. A value without the required
  * parts gives a message; one with only optional parts missing or malformed comes back repaired.
+ * The version is read first, the one place a newer shape is refused: a version above
+ * `SCHEDULE_VERSION` is `tooNew` whatever its fields, since a newer writer may have changed them. A
+ * missing version is 0 (the legacy shape, read as before); one that is not a whole number is dropped.
  */
 export function parseSchedule(value: unknown): ParsedSchedule {
+  const version = isRec(value) ? value.schema_version : undefined
+  if (Number.isInteger(version) && (version as number) > SCHEDULE_VERSION) {
+    return {
+      ok: false,
+      tooNew: true,
+      message: `the saved schedule is version ${version}; this app reads up to ${SCHEDULE_VERSION}`,
+    }
+  }
   const res = safeParse(required, value)
   if (!res.success) {
     const issue = res.issues[0]
@@ -102,6 +117,7 @@ export function parseSchedule(value: unknown): ParsedSchedule {
   keep(out, 'block_id', isNumber, repairs)
   keep(out, 'adaptations', isAdaptations, repairs)
   keep(out, 'deload_weeks', isWeeks, repairs)
+  keep(out, 'schema_version', (v) => Number.isInteger(v) && (v as number) >= 0, repairs)
   out.days = (out.days as Rec[]).map((d, i) => repairDay(d, i, repairs))
   if (repairs.length > 0) warnOnce([...new Set(repairs)].sort().join(', '))
   return { ok: true, schedule: out as unknown as Schedule }
