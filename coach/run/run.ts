@@ -277,7 +277,7 @@ export async function buildForUser(
     `model run: ${generated.attempts} attempt${generated.attempts === 1 ? '' : 's'}, last stop reason ${generated.stopReason ?? 'none'}, ${generated.usage.outputTokens} output tokens, ${generated.usage.inputTokens} input tokens`,
   );
   if (generated.fallbackUsed) warn(`fallback used (${generated.fallbackCause ?? 'unknown'}): ${generated.fallbackReason ?? 'no reason given'}`);
-  if (detail && generated.modelErrorDetail) warn(`the model API said: ${generated.modelErrorDetail}`);
+  if (detail && generated.modelErrorDetail) warn(`the model call failed, in full: ${generated.modelErrorDetail}`);
   const { plan, skeleton: finalSkeleton, modelErrorDetail: _detail, ...result } = generated;
   const modelWroteBriefs = Object.keys(plan.briefs ?? {}).length > 0;
   return { ...base, adjustments: adjustmentsFor(plan), noteIds: modelWroteBriefs ? shownNoteIds : [], mode: 'model', skeleton: finalSkeleton, plan, result };

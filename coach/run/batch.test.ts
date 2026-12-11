@@ -5,6 +5,7 @@ import { after, test } from 'node:test';
 import type { ScratchDb } from '../../db/testing/scratch.ts';
 import { stripTlsParams } from '../../lib/db/client.ts';
 import { DEFAULT_MAX_USERS_PER_RUN, maxUsersPerRun, PROMPT_VERSION } from '../config.ts';
+import { modelApiError } from '../model/api-error.ts';
 import type { MessagesApi, ModelClient } from '../model/llm.ts';
 import { anthropicClient } from '../model/llm.ts';
 import { makeDb } from '../test-db.ts';
@@ -129,10 +130,20 @@ test('when the model fails, cannot be reached or is refused, the fallback plan i
       'unreachable',
       {
         async createMessage() {
-          throw new Error('connect ECONNREFUSED');
+          // A fetch rejection: its message can quote COACH_BASE_URL with credentials.
+          throw Object.assign(new TypeError('fetch failed SENTINEL https://u:k@x'), { cause: { code: 'ECONNREFUSED' } });
         },
       },
-      /ECONNREFUSED/,
+      /^the model call failed on attempt 3 \(no response \(TypeError ECONNREFUSED\)\)$/,
+    ],
+    [
+      'an error body sent with a 200',
+      {
+        async createMessage() {
+          throw modelApiError(undefined, { error: { code: 'insufficient_quota', message: 'SENTINEL' } });
+        },
+      },
+      /^the model call failed on attempt 3 \(model API returned an error \(insufficient_quota\)\)$/,
     ],
     [
       'no tool call',
@@ -147,7 +158,10 @@ test('when the model fails, cannot be reached or is refused, the fallback plan i
   for (const [name, client, reason] of cases) {
     const db = await world();
     await db.query("INSERT INTO session_notes (user_id, text) VALUES ($1, 'tight shoulder')", [id(3)]);
-    const summary = await runBatch(db, { ...base, allExpired: false, personId: personIdOf('fresh'), fallbackOnly: false, client });
+    const warned: string[] = [];
+    const summary = await runBatch(db, { ...base, allExpired: false, personId: personIdOf('fresh'), fallbackOnly: false, client, detail: true, warn: (m) => warned.push(m) });
+    assert.ok(!JSON.stringify(summary).includes('SENTINEL'), `${name}: the raw message stays out of the summary`);
+    if (name === 'unreachable') assert.ok(warned.includes('the model call failed, in full: fetch failed SENTINEL https://u:k@x'), warned.join('\n'));
     assert.deepEqual([people(summary.saved), summary.failed], [[personOf('fresh')], []], name);
     assert.equal((await db.query('SELECT consumed_at FROM session_notes')).rows[0]?.consumed_at, null, `${name}: the model never read the note, so it stays pending`);
     assert.equal(summary.saved[0]?.fallbackUsed, true, name);
@@ -159,7 +173,7 @@ test('when the model fails, cannot be reached or is refused, the fallback plan i
 test('an all-expired run does not set a month-long fallback while the live block has days left and the model is unavailable', async () => {
   const down: ModelClient = {
     async createMessage() {
-      throw new Error('connect ECONNREFUSED');
+      throw Object.assign(new Error('connect ECONNREFUSED 10.0.0.1:443'), { code: 'ECONNREFUSED' });
     },
   };
   const db = await world();
@@ -433,7 +447,7 @@ test('the JSON summary, the job summary, the alert and the log of a run with a f
     log: (m) => local.push(m),
     warn: (m) => local.push(m),
   });
-  assert.ok(local.includes('the model API said: BODY_SENTINEL internal details'), local.join('\n'));
+  assert.ok(local.includes('the model call failed, in full: BODY_SENTINEL internal details'), local.join('\n'));
   assert.ok(local.some((m) => m.startsWith(`${personOf('expired')}: in full:`) && m.includes('expired@example.com')));
   assert.ok(!JSON.stringify(detailed).includes('SENTINEL'));
 });

@@ -9,6 +9,9 @@ const MAX_DETAIL = 500;
  */
 export type ModelApiError = Error & { status?: number; detail?: string };
 
+/** Every error `modelApiError` built, so its clean message can be told from any other error's. */
+const BUILT = new WeakSet<Error>();
+
 const errorOf = (body: unknown): unknown => (typeof body === 'object' && body !== null ? (body as { error?: unknown }).error : undefined);
 
 /**
@@ -45,11 +48,20 @@ export function modelApiError(status: number | undefined, body: unknown): ModelA
   if (status !== undefined) error.status = status;
   const detail = providerMessageOf(body);
   if (detail) Object.defineProperty(error, 'detail', { value: detail, enumerable: false });
+  BUILT.add(error);
   return error;
 }
 
-/** The provider's own message of a failed model call (`modelApiError`), when there is one: for a local terminal only. */
+/** Whether `modelApiError` built this error: its message is safe for public logs, with or without a status. */
+export const isModelApiError = (error: unknown): error is ModelApiError => error instanceof Error && BUILT.has(error);
+
+/**
+ * The full text of a failed model call, for a local terminal only: the provider's own message (`modelApiError`), else
+ * the message of any other error (a fetch rejection, a timeout). Null for a `modelApiError` without a body message:
+ * its own message is already the public reason.
+ */
 export function modelErrorDetail(error: unknown): string | null {
-  const detail = typeof error === 'object' && error !== null ? (error as { detail?: unknown }).detail : undefined;
-  return typeof detail === 'string' ? detail : null;
+  if (!(error instanceof Error)) return null;
+  if (isModelApiError(error)) return error.detail ?? null;
+  return error.message.trim() === '' ? null : error.message.slice(0, MAX_DETAIL);
 }

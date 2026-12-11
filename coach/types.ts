@@ -232,12 +232,7 @@ export interface Violation {
  * otherwise only fields, rules, indexes or configuration names. `reasonOf` (coach/run/batch.ts) prints its message,
  * as for every `PublicError`; any other error without a SQLSTATE or system code is printed as its type only.
  */
-export class RunError extends PublicError {
-  constructor(message: string) {
-    super(message);
-    this.name = 'RunError';
-  }
-}
+export class RunError extends PublicError {}
 
 export class NoValidPlanError extends Error {
   violations: Violation[];
