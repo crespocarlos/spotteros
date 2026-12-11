@@ -15,6 +15,19 @@ The exercise card in a workout uses focus mode (chosen 2026-11-26 over an inline
 
 The swipe is the only "complete everything" gesture and is not reachable by keyboard; per-set circles are.
 
+## Sets adjusted from last week
+
+The card's set count can move by one set from how the week before went (`utils/weekAdjust.ts`), applied on read after the week's `sets_multiplier` and the swaps; the saved block never changes. It reads only last week's logged workouts of this block: the effort rating and the exercises started or completed (`exercisesDoneCount` in `stats/exercisesDone.ts`: `exercises_done`, where an exercise counts once it is completed or has a confirmed set). Until the history has loaded there is no adjustment.
+
+| Last week | This week | Line under "Week N of M" on Today and Plan |
+|---|---|---|
+| More than half the workouts rated Hard or Max | One set fewer on every exercise with 3 or more sets (never below 2) | "…Last week felt hard." |
+| Under 70% of the planned exercises started or completed | the same | "…Last week, some exercises were left undone." |
+| Every workout rated Easy or Light (the coach's `effort.low`) and every planned exercise started or completed | One more set on the first exercise of each workout | "…Last week felt easy." |
+| Anything else, week 1, a deload week, or fewer than 2 workouts | No change | none |
+
+The thresholds are `WEEK_ADJUST`; the words are `WEEK_ADJUST_LINE` in `constants/copy.ts`. Swap options change with their slot. Rating a workout of last week later can change this week's sets outside a workout. A running workout keeps the week it started in and the adjustment of its Start, stored in its `::active` record (`adjustment`; a record without one reads as none), so a reload or a rating never changes its sets. The weight suggestion is not touched, and the statistics count only logged sets, never the adjusted plan.
+
 ## The grid
 
 | Part | Rule |

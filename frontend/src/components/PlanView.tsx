@@ -192,6 +192,7 @@ export const PlanView = ({
                   log={d.log}
                   logLastDone={d.logLastDone}
                   storageKey={d.storageKey}
+                  weekAdjustment={d.weekAdjustment}
                   weekDay={d.weekDay}
                   planConfirmed={d.planConfirmed}
                   activeDay={activeDay}
@@ -220,6 +221,7 @@ export const PlanView = ({
                   activeDay={activeDay}
                   startDisabled={!d.planConfirmed}
                   nextBlockLate={nextBlockLate}
+                  weekAdjustment={d.weekAdjustment}
                   weekDay={d.weekDay}
                   onStartDay={(idx) => {
                     start(idx)
