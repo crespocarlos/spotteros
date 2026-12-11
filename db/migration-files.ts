@@ -16,6 +16,38 @@ export const DEFAULT_DIR = join(import.meta.dirname, 'migrations');
 /** A deployment's own migrations. The template never creates this folder and does not git-ignore it: a deployment commits its files as usual. */
 export const INSTANCE_DIR = join(import.meta.dirname, '..', 'instance', 'migrations');
 
+/**
+ * The generated syncs of the two catalog tables (db/gen-equipment-migration.ts, db/gen-guidance-migration.ts): the
+ * deployment overlay that feeds each, the file names of its syncs and the command that writes the next one.
+ */
+export const CATALOG_SYNCS = {
+  equipment: { overlay: 'equipment.json', file: /^\d{3}_equipment_catalog\.sql$/, command: 'node db/gen-equipment-migration.ts --next' },
+  guidance: { overlay: 'exercises.json', file: /^\d{3}_(?:guidance_sync|exercise_guidance)\.sql$/, command: 'node db/gen-guidance-migration.ts --next' },
+} as const;
+
+export type CatalogSync = keyof typeof CATALOG_SYNCS;
+
+/** The last file of `dir` whose name matches `pattern`, or null (also for a missing folder). */
+export const lastMatching = (dir: string, pattern: RegExp): string | null =>
+  existsSync(dir)
+    ? (readdirSync(dir)
+        .filter((f) => pattern.test(f))
+        .sort()
+        .at(-1) ?? null)
+    : null;
+
+/** A sync's text with LF line endings, so a checkout that wrote CRLF (Windows, core.autocrlf) compares equal to the generator's output. */
+export const readSyncText = (path: string): string => readFileSync(path, 'utf8').replace(/\r\n/g, '\n');
+
+/**
+ * Whether a catalog's syncs belong in the deployment's `instance/migrations/`: it has the overlay, or had one and wrote
+ * a sync there (so deleting the overlay still writes one more sync, back to the template's list).
+ */
+export function instanceMode(kind: CatalogSync, { instanceRoot = join(INSTANCE_DIR, '..'), instanceDir = INSTANCE_DIR }: { instanceRoot?: string; instanceDir?: string } = {}): boolean {
+  const { overlay, file } = CATALOG_SYNCS[kind];
+  return existsSync(join(instanceRoot, overlay)) || lastMatching(instanceDir, file) !== null;
+}
+
 /** What a deployment's migration is recorded as in `_migrations`, before its file name. */
 const INSTANCE_PREFIX = 'instance/';
 

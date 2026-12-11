@@ -32,6 +32,7 @@ import type { Db } from '../lib/db/client.ts';
 import { createDb, dbHost, isLocalUrl } from '../lib/db/client.ts';
 import { loadLocalEnv } from '../lib/env/load-env.ts';
 import { BASELINE, REPLACED_BY_BASELINE } from './baseline.ts';
+import { catalogSyncProblems } from './catalog-sync.ts';
 import type { MigrationFile, NameProblem } from './migration-files.ts';
 import { DEFAULT_DIR, INSTANCE_DIR, migrationPlan, nameRefusal } from './migration-files.ts';
 
@@ -172,10 +173,18 @@ function checkNames(problems: readonly NameProblem[], done: ReadonlySet<string>,
 /**
  * The command: print the host and the plan, then apply it, unless the host is not this machine and `yes` is false.
  * Nothing is written before that check. A database with only part of the history the baseline replaced is refused
- * even with `yes`. Returns the exit code.
+ * even with `yes`. So is any run while `catalogProblems` (catalog-sync.ts) lists a sync of the deployment's still to
+ * write: applying would leave its equipment or guidance at the template's. Returns the exit code.
  */
-async function runMigrations(db: Db, { url, yes, dir = DEFAULT_DIR, instanceDir, log = () => {} }: Sources & { url: string; yes: boolean; log?: (message: string) => void }): Promise<number> {
+async function runMigrations(
+  db: Db,
+  { url, yes, dir = DEFAULT_DIR, instanceDir, catalogProblems = [], log = () => {} }: Sources & { url: string; yes: boolean; catalogProblems?: readonly string[]; log?: (message: string) => void },
+): Promise<number> {
   log(`database: ${dbHost(url)}`);
+  if (catalogProblems.length > 0) {
+    log(`Refused, nothing applied: ${catalogProblems.join('; ')}. docs/runbooks/migrations.md, "Your own migrations".`);
+    return 1;
+  }
   const { pending, done } = await pendingMigrations(db, { dir, instanceDir }, log);
   if (pending.length === 0) {
     log('Nothing to migrate.');
@@ -215,7 +224,9 @@ async function main() {
 
   const db = createDb(url);
   try {
-    process.exitCode = await runMigrations(db, { url, yes, dir, instanceDir: process.env.MIGRATIONS_DIR ? undefined : INSTANCE_DIR, log: console.log });
+    // MIGRATIONS_DIR applies another folder alone (a catch-up), so the deployment's syncs are not its business.
+    const own = !process.env.MIGRATIONS_DIR;
+    process.exitCode = await runMigrations(db, { url, yes, dir, instanceDir: own ? INSTANCE_DIR : undefined, catalogProblems: own ? catalogSyncProblems() : [], log: console.log });
   } finally {
     await db.close();
   }

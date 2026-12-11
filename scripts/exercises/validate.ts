@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 /**
- * Validates data/exercises.json against the vocabulary in scripts/exercises/vocab.ts.
+ * Validates the exercise bank (data/exercises.json with the deployment's instance/exercises.json
+ * applied, lib/catalog/load.ts) against the vocabulary in scripts/exercises/vocab.ts and the
+ * equipment list (likewise merged).
  *
  * Usage:
  *   node scripts/exercises/validate.ts
@@ -15,8 +17,7 @@
  */
 
 import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
-import equipment from '../../data/equipment.json' with { type: 'json' };
+import { type BankRow, INSTANCE_ROOT, loadBank, loadEquipment } from '../../lib/catalog/load.ts';
 import { type BankInfo, needsGuidance, validateGuidance } from './guidance.ts';
 import type { BankEntry } from './vocab.ts';
 import vocab from './vocab.ts';
@@ -210,6 +211,20 @@ function validateBank(bank: unknown, equipmentKeys: Iterable<string>): string[] 
   return errors;
 }
 
+/**
+ * The merged bank (data/exercises.json with instance/exercises.json applied) checked against the merged equipment
+ * keys, or a throw that lists every error: what the coach plans from, and what the build and `npm run doctor` check.
+ */
+function loadValidBank(instanceRoot: string | null = INSTANCE_ROOT): BankRow[] {
+  const bank = loadBank(instanceRoot);
+  const errors = validateBank(
+    bank,
+    loadEquipment(instanceRoot).map((e) => e.key),
+  );
+  if (errors.length > 0) throw new Error(`the exercise bank does not pass npm run validate:exercises:\n${errors.join('\n')}`);
+  return bank;
+}
+
 const messageOf = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 
 const USAGE = 'usage: validate.ts [--bank <file>] [--require-patterns a,b,c [--min N]]';
@@ -249,12 +264,11 @@ function main(argv: string[]): void {
     process.exit(1);
   }
 
-  const bankPath = options.bank ?? join(import.meta.dirname, '..', '..', 'data', 'exercises.json');
-  const equipmentKeys = equipment.map((e) => e.key);
-
   let bank: unknown;
+  let equipmentKeys: string[];
   try {
-    bank = JSON.parse(readFileSync(bankPath, 'utf8'));
+    bank = options.bank === null ? loadBank() : JSON.parse(readFileSync(options.bank, 'utf8'));
+    equipmentKeys = loadEquipment().map((e) => e.key);
   } catch (e) {
     console.error(`ERROR: ${messageOf(e)}`);
     process.exit(1);
@@ -283,4 +297,4 @@ function main(argv: string[]): void {
 
 if (import.meta.main) main(process.argv);
 
-export { normalizeName, validateBank };
+export { loadValidBank, normalizeName, validateBank };

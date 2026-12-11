@@ -5,8 +5,8 @@ import { makeScratchDb } from '../testing/scratch.ts';
 
 const uid = (n: number): string => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 
-/** A migrated scratch database with auth.users and auth.identities. */
-const makeRlsDb = (): Promise<ScratchDb> => makeScratchDb({ auth: 'full' });
+/** A migrated scratch database with auth.users and auth.identities; with `instanceDir`, the deployment's migrations too. */
+const makeRlsDb = (instanceDir?: string): Promise<ScratchDb> => makeScratchDb({ auth: 'full', ...(instanceDir === undefined ? {} : { instanceDir }) });
 
 /**
  * An enrolled person who has signed in: an auth user plus an allowed_users row bound to the same id.

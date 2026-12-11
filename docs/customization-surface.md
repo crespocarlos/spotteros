@@ -12,6 +12,7 @@ What a deployment may change without conflicting with a template update. What a 
 | `instance/template-version` | The template version you last merged. `npm run upgrade -- --apply` writes and commits it; do not edit it |
 | `instance/migrations/` | Optional: your own schema changes, `NNN_description.sql`, applied after the template's. Not ignored: commit them as usual. [runbooks/migrations.md](runbooks/migrations.md#your-own-migrations) |
 | `instance/rls-expected.json` | Optional: the policies, grants and functions your own migrations add, in the shape of `EXPECTED` (`db/tests/inventory-lib.ts`), so the access inventory accepts them. Not ignored |
+| `instance/exercises.json`, `instance/equipment.json` | Optional overlays on `data/exercises.json` and `data/equipment.json`: entries of your own, and other names, cues, guidance or labels for the template's. Everything reads the merged lists; their database syncs go in `instance/migrations/`. Not ignored. [instance/README.md](../instance/README.md#your-own-exercises-and-equipment) |
 | `.env.local`, `.env.production` | Keys, database and Supabase project for the command-line tools: `.env.local` by default, `.env.production` with `--prod`. In production the same names are repository and Netlify variables |
 | `docs/drafts/` | Ignored notes |
 
@@ -22,8 +23,9 @@ The template ships `*.example.*` files and does not track these, so a merge neve
 | Group | What | How |
 |---|---|---|
 | Configurable | Name, theme, logo, operator facts in the privacy notice | `instance/` ([instance/README.md](../instance/README.md)) |
+| Configurable | New exercises and equipment; the name, aliases, cues and guidance of a template exercise; the label and group of a template item | Overlays `instance/exercises.json`, `instance/equipment.json` ([instance/README.md](../instance/README.md#your-own-exercises-and-equipment)) |
 | Configurable | Model provider, model, block length, support email, sign-in code length | Variables: `COACH_PROVIDER`, `COACH_MODEL`, `COACH_BLOCK_WEEKS`, `VITE_SUPPORT_EMAIL`, `VITE_OTP_LENGTH` ([AGENTS.md](../AGENTS.md#environment-variables)) |
-| Patch and expect conflicts | On-screen copy, the exercise bank, equipment, onboarding questions | Edit tracked files (`frontend/src/`, `data/exercises.json`, `data/equipment.json`); each template change to the same file can conflict |
+| Patch and expect conflicts | On-screen copy, onboarding questions, removing a template exercise or item, or changing what a template exercise trains (pattern, muscles, equipment, roles; an overlay can add your own entry for it instead) | Edit tracked files (`frontend/src/`, `data/exercises.json`, `data/equipment.json`); each template change to the same file can conflict |
 | Not supported | Other languages, lb units, other sign-in providers, hosts other than Netlify, databases other than Supabase | No setting, and the code assumes the one choice |
 
 `operator.hosting` and `operator.database` change the names the notice prints. They do not make another host or database work.
@@ -42,4 +44,4 @@ Editing any other file makes your repository diverge, and each template change t
 - A fact the privacy notice states about a deployment is an `operator` key, never a literal in `frontend/src/content/privacy.ts`.
 - The terms version is `TEMPLATE_TERMS_VERSION` plus a digest of the printed operator facts that differ from `DEFAULT_OPERATOR`. A change to the notice's wording, or to a DEFAULT fact, needs a `TEMPLATE_TERMS_VERSION` bump (a changed default would otherwise change what default deployments say with nobody asked, and shift the digests of the others). A new `operator` key with a default every deployment then has needs nothing: only differing facts enter a digest. A new printed fact goes into `printedFacts` (`frontend/operator-config.ts`).
 - A change to `instance/spotter.config.schema.json` or to `SURFACE` is a CHANGELOG entry.
-- The **Downstream merge** job of CI checks this contract on every pull request: a deployment on the previous release, with its own config, logo and one patched exercise, merges the change with no conflict and builds ([runbooks/releases.md](runbooks/releases.md#the-downstream-merge-check)).
+- The **Downstream merge** job of CI checks this contract on every pull request: a deployment on the previous release, with its own config, logo and overlays (one exercise's cues, one equipment item), merges the change with no conflict and builds ([runbooks/releases.md](runbooks/releases.md#the-downstream-merge-check)).
