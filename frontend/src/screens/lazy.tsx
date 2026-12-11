@@ -10,15 +10,16 @@ import { Blank } from './Blank'
 import type { NotEnrolledProps } from './NotEnrolled'
 import type { PreferencesHoldingProps } from './PreferencesHolding'
 
-const loadAuthGate = () => import('../components/AuthGate').then((m) => m.AuthGate)
-
 /** The sign-in screen: a signed-in person never needs it. Precached, so a signed-out phone still opens it offline. */
-export const AuthGate = lazyComponent<AuthGateProps>(loadAuthGate, () => <Blank />)
+export const AuthGate = lazyComponent<AuthGateProps>(
+  () => import('../components/AuthGate').then((m) => m.AuthGate),
+  () => <Blank />,
+)
 
 // No stored session (a first visit, or signed out): sign-in is the screen to come, so its chunk loads beside the
 // session check instead of after it. A failure here is retried when the screen renders.
 try {
-  if (!hasStoredSession(localStorage)) loadAuthGate().catch((e) => logger.warn('auth-gate', e))
+  if (!hasStoredSession(localStorage)) AuthGate.preload().catch((e) => logger.warn('auth-gate', e))
 } catch (error) {
   logger.warn('auth-gate', error)
 }
@@ -46,3 +47,7 @@ export const PreferencesHolding = lazyComponent<PreferencesHoldingProps>(
   () => import('./PreferencesHolding').then((m) => m.PreferencesHolding),
   () => <Blank />,
 )
+
+/** Loads the screens above that used to be in the entry, so a test that draws one can assert on it at once. */
+export const preloadScreens = (): Promise<unknown> =>
+  Promise.all([AuthGate.preload(), NotEnrolled.preload(), PreferencesHolding.preload()])

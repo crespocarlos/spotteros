@@ -1,9 +1,11 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/preact'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { App } from './App'
 import type { AuthData } from './auth'
+import { preloadSheets } from './components/sheetSlots'
 import { TERMS_VERSION } from './constants/copy'
 import { resetEntries } from './nav'
+import { preloadScreens } from './screens/lazy'
 import { resetSheets } from './sheets'
 import { type FakeHistory, installFakeHistory, settle } from './testing/fakeHistory'
 import type { Schedule, SessionRow } from './types'
@@ -97,6 +99,9 @@ const activeSetup = (sessions: SessionRow[] = []): void => {
 }
 
 let fake: FakeHistory
+
+// The screens and sheets that load as chunks of their own: loaded once, so each draws on its first render.
+beforeAll(() => Promise.all([preloadScreens(), preloadSheets()]))
 
 beforeEach(() => {
   localStorage.clear()

@@ -37,6 +37,10 @@ const EffortPrompt = lazyComponent<EffortPromptProps>(
   () => <p class="text-sm text-text-muted">{app.loading}</p>,
 )
 
+/** Loads the sheets above that used to be in the entry, so a test that opens one can assert on it at once. */
+export const preloadSheets = (): Promise<unknown> =>
+  Promise.all([SettingsSheet.preload(), EffortPrompt.preload()])
+
 /** Export, import and delete are used once in a long while: a chunk of their own, loaded when Settings asks for one. */
 const Account = lazyComponent<AccountDataProps>(
   () => import('./AccountData').then((m) => m.AccountData),
