@@ -8,6 +8,9 @@ import type { Day, Exercise, SetRow } from './types'
 import { updateGate } from './updateGate'
 import type { LoadSuggestion } from './utils/progression'
 
+/** The account sheet's content: Settings, "Export my data", "Import workouts" or "Delete my account". */
+export type AccountMode = 'export' | 'import' | 'delete'
+
 /** What each slot receives. A new id needs a slot in `components/sheetSlots.tsx`: its map is total, so a missing one is a type error. */
 export interface SheetProps {
   brief: { day: Day }
@@ -51,7 +54,7 @@ export interface SheetProps {
     onPrivacy: () => void
     /** Opens `#/admin`; the row shows only for an admin (the database says so). */
     onAdmin: () => void
-    onAccount: (mode: 'export' | 'delete') => void
+    onAccount: (mode: AccountMode) => void
     onExcluded: () => void
     onSignOut: () => void
   }
@@ -60,11 +63,13 @@ export interface SheetProps {
     /** `handleFailure`: true when the app has acted on the failure. */
     onFailure: (failure: DataFailure) => boolean
   }
-  /** Settings, "Export my data" and "Delete my account". */
+  /** Settings, "Export my data", "Import workouts" and "Delete my account". */
   account: {
-    mode: 'export' | 'delete'
+    mode: AccountMode
     onSignOut: () => void
     onFailure: (failure: DataFailure) => void
+    /** After an import added workouts: read the history again. */
+    onImported: () => void
   }
   /** A workout whose timer is older than 8 hours. */
   staleWorkout: {

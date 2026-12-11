@@ -32,6 +32,7 @@ One word per idea, on every screen, in copy and in tests.
 | Privacy notice | The page at `#/privacy` and the line accepted before onboarding. | privacy policy, terms and conditions |
 | Invite code | The one-use code typed on "Have an invite code?". | token, key, voucher |
 | Export my data / Delete my account | The Settings rows that download or erase everything stored about the person. | deactivate |
+| Import workouts | The Settings row that adds past workouts from another app's CSV export. | sync, upload |
 | Search YouTube | The button when no checked video exists. It says it is a search. | Watch video |
 
 ## Rules

@@ -12,6 +12,7 @@
   "inviteFirst",
   "googleSignIn",
   "AccountData",
+  "ImportHistory",
   "operator",
   "accountApi",
   "AdminPage",

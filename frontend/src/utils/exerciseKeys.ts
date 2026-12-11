@@ -11,8 +11,8 @@ export const normalizeName = (name: string): string => name.toLowerCase().replac
 let idsPromise: Promise<Record<string, string>> | null = null
 let loadedIds: Record<string, string> | null = null
 
-/** The generated map, loaded on first use so it stays out of the entry chunk. */
-const loadIds = (): Promise<Record<string, string>> => {
+/** The generated map (normalized name to bank id), loaded on first use so it stays out of the entry chunk. */
+export const loadIds = (): Promise<Record<string, string>> => {
   idsPromise ??= import('../generated/exercise-ids.json', { with: { type: 'json' } }).then((m) => {
     loadedIds = m.default as Record<string, string>
     return loadedIds
