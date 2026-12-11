@@ -215,6 +215,7 @@ export interface SessionsRow {
   block_id: string | null;
   exercises_done: string | null;
   client_id: string | null;
+  imported_from: string | null;
 }
 
 export interface Database {

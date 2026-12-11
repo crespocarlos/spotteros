@@ -2,7 +2,7 @@ import type { JSX } from 'preact'
 import { useEffect, useState } from 'preact/hooks'
 import { data } from '../data'
 import { logger } from '../logger'
-import { SHEET_TITLE_ID } from '../sheets'
+import { type AccountMode, SHEET_TITLE_ID } from '../sheets'
 import { Collapsible } from '../ui/Collapsible'
 import { ListRow } from '../ui/ListRow'
 import { lazyComponent } from '../utils/lazyComponent'
@@ -23,7 +23,7 @@ interface SettingsSheetProps {
   onPreferences: () => void
   onPrivacy: () => void
   onAdmin: () => void
-  onAccount: (mode: 'export' | 'delete') => void
+  onAccount: (mode: AccountMode) => void
   onExcluded: () => void
   onSignOut: () => void
 }
@@ -90,6 +90,7 @@ export const SettingsSheet = ({
         <ListRow label="Privacy" icon="lock" onClick={onPrivacy} />
         {isAdmin && <ListRow label="Admin" icon="sliders" onClick={onAdmin} />}
         <ListRow label="Export my data" icon="plan" onClick={() => onAccount('export')} />
+        <ListRow label="Import workouts" icon="plan" onClick={() => onAccount('import')} />
         <ListRow
           label="Help and glossary"
           icon="help"

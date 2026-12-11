@@ -33,7 +33,7 @@ Not routes, because they must not survive a reload as a place:
 
 The tab bar shows only on the signed-in plan screens: not on sign-in, onboarding, the waiting screen or any blocked screen.
 
-The header avatar opens Settings as identical rows (`ui/ListRow`): Preferences, Privacy, Export my data, Help and glossary, Sign out, Delete my account, version. Export and Delete open the `account` sheet. Delete asks for the typed word `delete`.
+The header avatar opens Settings as identical rows (`ui/ListRow`): Preferences, Privacy, Export my data, Import workouts, Help and glossary, Sign out, Delete my account, version. Export, Import and Delete open the `account` sheet. Export offers the whole JSON document (`export_my_data()`) or the workouts as CSV, one row per set with kilograms and pounds, made in the browser from the sessions and sets the person reads. Import takes a Strong or Hevy CSV export (at most 5 MB), shows how many workouts and sets it holds and which exercises it does not recognise (their sets are left out), then writes them with `import_sessions()`; importing the same file again adds nothing. A Strong file does not record its unit, so Import waits until the person picks kilograms or pounds. File times are read in the person's stored time zone. "Remove workouts imported from Strong" (or Hevy) asks to confirm, then removes those workouts with `remove_imported_sessions()`, so a wrong import can be undone. Delete asks for the typed word `delete`.
 
 ## Tasks and their taps
 

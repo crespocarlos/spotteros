@@ -23,7 +23,7 @@ const Guidance = lazyComponent<{
   Error: GuidanceLoadError,
 })
 
-/** Export and delete are used once in a long while: a chunk of their own, loaded when Settings asks for one. */
+/** Export, import and delete are used once in a long while: a chunk of their own, loaded when Settings asks for one. */
 const Account = lazyComponent<AccountDataProps>(
   () => import('./AccountData').then((m) => m.AccountData),
   () => <p class="text-sm text-text-muted">Loading…</p>,
@@ -112,8 +112,14 @@ const SLOTS = {
   },
   account: {
     panelClass: SCROLLING_PANEL,
-    render: ({ mode, onSignOut, onFailure }, close) => (
-      <Account mode={mode} onSignOut={onSignOut} onFailure={onFailure} onClose={close} />
+    render: ({ mode, onSignOut, onFailure, onImported }, close) => (
+      <Account
+        mode={mode}
+        onSignOut={onSignOut}
+        onFailure={onFailure}
+        onImported={onImported}
+        onClose={close}
+      />
     ),
   },
   // The settings sheet scrolls its own body: Help and glossary can be taller than the screen, and
