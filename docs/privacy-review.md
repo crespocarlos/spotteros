@@ -20,6 +20,7 @@ People are asked to accept again, on their next visit, when the version of the b
 - [ ] YouTube. The no-cookie embed is contacted only after a tap on play (`GuidanceSheet`).
 - [ ] Age. The app is invite-only for adults you know and the notice does not mention age. Add a line if that is wrong.
 - [ ] Medical disclaimer. Same wording as the sign-in and onboarding line (`DISCLAIMER`) plus the line beside every coach note (`COACH_DISCLAIMER`). Have someone who would know read it.
+- [ ] Health question. The terms screen asks one yes/no question (`SCREENING_QUESTION` in `constants/copy.ts`); a "yes" shows `SCREENING_ADVICE` and needs the "I understand" tick (`SCREENING_ACK`) before Continue. It never blocks. The answer is never stored or sent, and the notice says so; only the accepted version is kept. Have someone who would know read the question too.
 - [ ] Export and delete. Run both on a throwaway account ([runbooks/security.md](runbooks/security.md)), including the export from the installed app on iOS and Android.
 - [ ] Terms gate. People who used the app before the notice see one card once, after any workout in progress ends. Someone who accepted an older version sees "We updated the privacy notice. Please read and continue."
 - [ ] Error reports. The notice says the app may send a short report (screen, kind of error, app version, never anything typed), at most 20 different errors a day, kept up to 90 days and removed with the account. True of `report_error()` and `frontend/src/errorReport.ts`; re-read both if either changes.
