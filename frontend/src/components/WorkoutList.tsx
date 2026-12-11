@@ -9,6 +9,7 @@ import {
   workoutTitle,
 } from '../stats/blocks'
 import { isCountedDuration } from '../stats/duration'
+import { exercisesDoneCount } from '../stats/exercisesDone'
 import { localDay } from '../stats/localDay'
 import { canRate, effortWord, longDay } from '../stats/progress'
 import type { Schedule, SessionRow } from '../types'
@@ -154,7 +155,7 @@ export const WorkoutList = ({ sessions, schedule, onRate }: WorkoutListProps): J
   }
 
   const rate = (s: SessionRow): void => {
-    const done = s.exercises_done?.length ?? Object.keys(s.exercise_end_at ?? {}).length
+    const done = exercisesDoneCount(s) ?? 0
     const planned = schedule.days.find((d) => d.title === s.day)?.exercises.length ?? done
     openSheet('effort', {
       sessionId: s.id,

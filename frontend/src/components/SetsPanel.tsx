@@ -3,6 +3,7 @@ import { useState } from 'preact/hooks'
 import { useControl, useSetsRow } from '../hooks/useSetsRow'
 import { useWeightUnit } from '../hooks/useWeightUnit'
 import type { Exercise, LoggingKind, SetRow } from '../types'
+import { isBarbell } from '../utils/plates'
 import type { LoadSuggestion } from '../utils/progression'
 import {
   type Control,
@@ -23,6 +24,7 @@ import {
 } from '../utils/setEntries'
 import { setsStore } from '../utils/setsStore'
 import { displayWeight, formatWeight, kgFrom, type WeightUnit } from '../utils/units'
+import { PlateLine } from './PlateLine'
 
 /** The steppers of the editor sheet are bigger than the ones that correct a confirmed set. */
 const LARGE_STEP = 'min-h-14 min-w-14 text-2xl'
@@ -269,6 +271,9 @@ export const SetsPanel = ({
         onChange={setControl}
         large
       />
+      {kind === 'weight_reps' && isBarbell(exercise) && (
+        <PlateLine weightKg={ctl.weight} unit={unit} />
+      )}
       {kind === 'reps' && (
         <button
           type="button"
