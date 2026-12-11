@@ -63,6 +63,7 @@ export const RPC_ARGS: Record<string, Record<string, unknown>> = {
   admin_people: {},
   admin_remove_person: { person: '00000000-0000-0000-0000-000000000000', dry_run: true },
   admin_revoke_invite: { invite_id: 0 },
+  block_request_status: {},
   delete_my_account: {},
   enrollment: {},
   exclude_exercise: { exercise_id: 'smoke' },
@@ -78,6 +79,8 @@ export const RPC_ARGS: Record<string, Record<string, unknown>> = {
   // 'smoke' is not a source: answered `invalid`, nothing is removed.
   remove_imported_sessions: { source: 'smoke' },
   report_error: { payload: {} },
+  // 'smoke' is not a reason: answered `invalid` (or refused before it), nothing is written.
+  request_new_block: { reason: 'smoke' },
   save_profile: { mode: 'smoke', profile: {} },
   set_timezone: { tz: 'UTC' },
   set_weight_unit: { unit: 'kg' },

@@ -112,6 +112,31 @@ export interface Schedule {
    * optional fields are detected one by one. `parseSchedule` refuses a version newer than the app knows.
    */
   schema_version?: number
+  /** What the coach used for this block (`CoachInputs` in coach/run/schedule.ts). Absent on older blocks. */
+  inputs?: CoachInputs
+}
+
+/** The reasons a person can give when asking for a new block (`request_new_block`). */
+export type BlockRequestReason = 'too_hard' | 'too_easy' | 'wrong_equipment' | 'other'
+
+/** A compact summary of what a block was built from, as the coach stored it. Read defensively: any field may be off. */
+export interface CoachInputs {
+  profile?: {
+    experience?: unknown
+    goal?: unknown
+    days_min?: unknown
+    days_max?: unknown
+    session_minutes?: unknown
+    equipment_count?: unknown
+  }
+  /** Workouts logged over workouts planned, 0 to 1 (or above); null with nothing to count. */
+  adherence?: unknown
+  /** Average effort rating, 1 to 5; null without ratings. */
+  avg_effort?: unknown
+  /** `model` or `fallback`. */
+  planner?: unknown
+  /** Present when the person asked for this block, with their reason (a `BlockRequestReason` or null). */
+  request?: { reason?: unknown }
 }
 
 /** One set as logged: `exercise_key` is the bank id (or the normalized name when unknown). */

@@ -57,6 +57,8 @@ export interface BlocksRow {
   prompt_version: string | null;
   input_hash: string | null;
   created_at: string;
+  requested_at: string | null;
+  request_reason: string | null;
 }
 
 export interface ClientErrorsRow {
@@ -151,6 +153,8 @@ export interface PreferencesRow {
   equipment_catalog_size: number | null;
   timezone: string | null;
   weight_unit: string;
+  block_request_at: string | null;
+  block_request_reason: string | null;
 }
 
 export interface ScheduleHistoryRow {
