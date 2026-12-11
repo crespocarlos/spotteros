@@ -17,6 +17,8 @@ export interface Theme {
 const HEX = /^#[0-9a-fA-F]{6}$/
 const KEYS = ['mode', 'appBg', 'accent'] as const
 const MODES: readonly string[] = ['dark', 'light']
+// The nearest passing colour is searched in 1% mixes toward black and white.
+const MIX_STEPS = 100
 // White text on the accent fill (a primary button) and the lighter hover shade as text on the page background.
 // The template's own indigo gives 4.47 and 6.2, so these floors let it through and stop an unreadable colour.
 export const MIN_ON_ACCENT = 4
@@ -79,6 +81,58 @@ export function mix(hex: string, toward: string, amount: number): string {
 export const hoverOf = (accent: string, mode: Mode = 'dark'): string =>
   mode === 'light' ? mix(accent, '#000000', 0.2) : mix(accent, '#ffffff', 0.25)
 
+interface ContrastProblem {
+  field: 'appBg' | 'accent'
+  /** The colour that breaks the rule. */
+  value: string
+  message: string
+}
+
+/**
+ * The first contrast rule the colours break, with the ratio and the floor, or undefined. The one rule set: the
+ * build (`loadInstance`), `npm run doctor` and the customize page all reach it through `parseTheme`.
+ */
+function contrastProblem(mode: Mode, bg: string, accent?: string): ContrastProblem | undefined {
+  const muted = mode === 'light' ? LIGHT_MUTED_TEXT : MUTED_TEXT
+  const mutedOnBg = contrast(muted, bg)
+  if (mutedOnBg < MIN_TEXT_ON_BG) {
+    return {
+      field: 'appBg',
+      value: bg,
+      message: `instance config: theme.appBg does not suit the ${mode} theme (the faintest text, ${muted}, has contrast ${mutedOnBg.toFixed(2)}, needs ${MIN_TEXT_ON_BG}); pick a ${mode === 'light' ? 'lighter' : 'darker'} colour, or set theme.mode to "${mode === 'light' ? 'dark' : 'light'}"`,
+    }
+  }
+  if (!accent) return undefined
+  const onAccent = contrast('#ffffff', accent)
+  if (onAccent < MIN_ON_ACCENT) {
+    return {
+      field: 'accent',
+      value: accent,
+      message: `instance config: theme.accent is too light for white button text (contrast ${onAccent.toFixed(2)}, needs ${MIN_ON_ACCENT}); pick a darker colour`,
+    }
+  }
+  const hoverOnBg = contrast(hoverOf(accent, mode), bg)
+  if (hoverOnBg < MIN_HOVER_ON_BG) {
+    return {
+      field: 'accent',
+      value: accent,
+      message: `instance config: theme.accent is too ${mode === 'light' ? 'light' : 'dark'} to read as text on the background (contrast ${hoverOnBg.toFixed(2)}, needs ${MIN_HOVER_ON_BG}); pick a ${mode === 'light' ? 'darker' : 'lighter'} colour or a ${mode === 'light' ? 'lighter' : 'darker'} theme.appBg`,
+    }
+  }
+  return undefined
+}
+
+/** The colour closest to `hex` (the least mixed toward black or white, in 1% steps) that `passes`, or undefined. */
+function nearestPassing(hex: string, passes: (candidate: string) => boolean): string | undefined {
+  for (let step = 1; step <= MIX_STEPS; step++) {
+    for (const toward of ['#000000', '#ffffff']) {
+      const candidate = mix(hex, toward, step / MIX_STEPS)
+      if (passes(candidate)) return candidate
+    }
+  }
+  return undefined
+}
+
 /** Checks the `theme` object of a parsed config; throws a message that names the field. */
 export function parseTheme(raw: unknown): Theme {
   if (raw === undefined) return {}
@@ -109,26 +163,19 @@ export function parseTheme(raw: unknown): Theme {
   }
   const mode: Mode = theme.mode ?? 'dark'
   const bg = theme.appBg ?? (mode === 'light' ? LIGHT_APP_BG : DEFAULT_APP_BG)
-  const muted = mode === 'light' ? LIGHT_MUTED_TEXT : MUTED_TEXT
-  const mutedOnBg = contrast(muted, bg)
-  if (mutedOnBg < MIN_TEXT_ON_BG) {
-    throw new Error(
-      `instance config: theme.appBg does not suit the ${mode} theme (the faintest text, ${muted}, has contrast ${mutedOnBg.toFixed(2)}, needs ${MIN_TEXT_ON_BG}); pick a ${mode === 'light' ? 'lighter' : 'darker'} colour, or set theme.mode to "${mode === 'light' ? 'dark' : 'light'}"`,
+  const problem = contrastProblem(mode, bg, theme.accent)
+  if (problem) {
+    // The nearest colour of the same field that passes every rule, the other colour kept.
+    const nearest = nearestPassing(problem.value, (c) =>
+      problem.field === 'appBg'
+        ? contrastProblem(mode, c, theme.accent) === undefined
+        : contrastProblem(mode, bg, c) === undefined,
     )
-  }
-  if (theme.accent) {
-    const onAccent = contrast('#ffffff', theme.accent)
-    if (onAccent < MIN_ON_ACCENT) {
-      throw new Error(
-        `instance config: theme.accent is too light for white button text (contrast ${onAccent.toFixed(2)}, needs ${MIN_ON_ACCENT}); pick a darker colour`,
-      )
-    }
-    const hoverOnBg = contrast(hoverOf(theme.accent, mode), bg)
-    if (hoverOnBg < MIN_HOVER_ON_BG) {
-      throw new Error(
-        `instance config: theme.accent is too ${mode === 'light' ? 'light' : 'dark'} to read as text on the background (contrast ${hoverOnBg.toFixed(2)}, needs ${MIN_HOVER_ON_BG}); pick a ${mode === 'light' ? 'darker' : 'lighter'} colour or a ${mode === 'light' ? 'lighter' : 'darker'} theme.appBg`,
-      )
-    }
+    throw new Error(
+      nearest
+        ? `${problem.message}; the nearest passing theme.${problem.field} is ${nearest}`
+        : problem.message,
+    )
   }
   return theme
 }

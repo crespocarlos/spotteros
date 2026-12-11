@@ -155,6 +155,28 @@ test('a theme that would make the app unreadable stops the build with the field 
     [{ mode: 'light', accent: '#e0e7ff' }, /too light for white button text/],
   ]
   for (const [raw, message] of bad) assert.throws(() => parseTheme(raw), message)
+  // A contrast failure names the nearest colour of the same field that passes every rule, the other colour kept.
+  const nearest = (raw: Record<string, string>): string => {
+    try {
+      parseTheme(raw)
+    } catch (error) {
+      return (
+        /nearest passing theme\.\w+ is (#[0-9a-f]{6})/.exec((error as Error).message)?.[1] ?? ''
+      )
+    }
+    return ''
+  }
+  for (const raw of [
+    { accent: '#ffff00' },
+    { accent: '#1a1a80' },
+    { mode: 'light', accent: '#e0e7ff' },
+    { appBg: '#3a3f4a', accent: '#0f766e' },
+  ]) {
+    const field = 'appBg' in raw ? 'appBg' : 'accent'
+    const fix = nearest(raw)
+    assert.match(fix, /^#[0-9a-f]{6}$/, JSON.stringify(raw))
+    assert.doesNotThrow(() => parseTheme({ ...raw, [field]: fix }), JSON.stringify(raw))
+  }
   assert.ok(
     contrast('#ffffff', '#6366f1') >= MIN_ON_ACCENT,
     'the template accent passes its own rule',
