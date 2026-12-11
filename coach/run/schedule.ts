@@ -9,6 +9,7 @@ import { slotKey } from '../select/candidates.ts';
 import type { SwapContext, SwapMatch, SwapOption } from '../select/swapOptions.ts';
 import { swapOptionsFor } from '../select/swapOptions.ts';
 import type { AdaptResult, BankEntry, Phase, Plan, Profile, Skeleton, Slot } from '../types.ts';
+import { RunError } from '../types.ts';
 
 /** The schedule JSON the app reads (`frontend/src/types.ts`), with the optional block note. */
 interface ScheduleExercise {
@@ -189,10 +190,11 @@ export function planToSchedule({
     const names = new Set<string>();
     const exercises = day.slots.map((slot): ScheduleSlotExercise => {
       const id = plan.slots.find((p) => p.day === day.index && p.slot === slot.slot)?.exerciseId;
-      if (!id) throw new Error(`day ${day.index} slot ${slot.slot} has no exercise in the plan`);
+      // Indexes only: the message can reach the public run log and alert, so it names no exercise or day title.
+      if (!id) throw new RunError(`day ${day.index} slot ${slot.slot} has no exercise in the plan`);
       const entry = byId.get(id);
-      if (!entry) throw new Error(`exercise "${id}" is not in the bank`);
-      if (names.has(entry.name)) throw new Error(`day ${day.index} ("${day.title}") has "${entry.name}" twice`);
+      if (!entry) throw new RunError(`day ${day.index} slot ${slot.slot} names an exercise that is not in the bank`);
+      if (names.has(entry.name)) throw new RunError(`day ${day.index} slot ${slot.slot} repeats an exercise of the same day`);
       names.add(entry.name);
       const alternatives = swap
         ? (options[slotKey(day.index, slot.slot)] ?? []).map((option) => optionExercise({ option, slot, dayIndex: day.index, phase: skeleton.phase, profile: swap.profile, equipmentLabels }))

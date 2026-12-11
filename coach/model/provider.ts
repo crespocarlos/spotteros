@@ -1,4 +1,5 @@
 import { DEFAULT_MODEL } from '../config.ts';
+import { RunError } from '../types.ts';
 import { anthropicClient, type ModelClient } from './llm.ts';
 import { openaiCompatibleClient } from './openai.ts';
 
@@ -12,7 +13,7 @@ const set = (value: string | undefined): string => (value ?? '').trim();
 /** `COACH_PROVIDER`, default `anthropic`; throws for any other word so a typo never silently picks the wrong server. */
 export function providerOf(env: Env): Provider {
   const name = set(env.COACH_PROVIDER) || 'anthropic';
-  if (!(PROVIDERS as readonly string[]).includes(name)) throw new Error(`COACH_PROVIDER must be one of ${PROVIDERS.join(', ')} (got "${name}")`);
+  if (!(PROVIDERS as readonly string[]).includes(name)) throw new RunError(`COACH_PROVIDER must be one of ${PROVIDERS.join(', ')} (got "${name}")`);
   return name as Provider;
 }
 
@@ -37,7 +38,7 @@ export function defaultModelOf(env: Env): string {
 /** The client for the chosen provider; throws the setup problem when the environment is incomplete. */
 export function createModelClient(env: Env, model: string): ModelClient {
   const problem = modelSetupProblem(env, model);
-  if (problem) throw new Error(problem);
+  if (problem) throw new RunError(problem);
   const apiKey = apiKeyOf(env) as string; // modelSetupProblem returned null, so the key is set
   if (providerOf(env) === 'anthropic') return anthropicClient({ apiKey });
   return openaiCompatibleClient({ apiKey, baseUrl: set(env.COACH_BASE_URL) });

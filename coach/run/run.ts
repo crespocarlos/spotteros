@@ -20,6 +20,7 @@ import { ratingsUsed, withRatings } from '../select/ratingsUsed.ts';
 import { prepareSkeleton } from '../select/repair.ts';
 import type { SwapContext } from '../select/swapOptions.ts';
 import type { AdaptResult, BankEntry, Db, Plan, Profile, Skeleton, Violation, Warning } from '../types.ts';
+import { RunError } from '../types.ts';
 import { titleNumber } from './schedule.ts';
 
 /** How a plan was chosen, in one shape for a model run and a fallback-only run. */
@@ -70,13 +71,13 @@ export interface BuiltBlock {
 export async function loadProfile(db: Db, userId: string, person: string): Promise<{ profile: Profile; row: Record<string, unknown>; saved: Record<string, unknown> }> {
   const prefs = await db.query('SELECT * FROM preferences WHERE user_id = $1', [userId]);
   const row = prefs.rows[0] as Record<string, unknown> | undefined;
-  if (!row) throw new Error(`"${person}" has no saved training profile`);
+  if (!row) throw new RunError(`"${person}" has no saved training profile`);
   const saved: Record<string, unknown> = { ...rowToProfile(row) };
   const missing = ['experience', 'goal', 'days_min', 'days_max', 'session_minutes', 'equipment'].filter((f) => {
     const v = saved[f];
     return v === null || v === undefined || (Array.isArray(v) && v.length === 0);
   });
-  if (missing.length > 0) throw new Error(`the profile of "${person}" is incomplete; missing: ${missing.join(', ')}`);
+  if (missing.length > 0) throw new RunError(`the profile of "${person}" is incomplete; missing: ${missing.join(', ')}`);
   const isInt = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v);
   const isStrings = (v: unknown): v is string[] => Array.isArray(v) && v.every((x) => typeof x === 'string');
   const wrong = [
@@ -91,7 +92,7 @@ export async function loadProfile(db: Db, userId: string, person: string): Promi
   ]
     .filter(([, ok]) => !ok)
     .map(([field]) => field);
-  if (wrong.length > 0) throw new Error(`the profile of "${person}" has values of the wrong type: ${wrong.join(', ')}`);
+  if (wrong.length > 0) throw new RunError(`the profile of "${person}" has values of the wrong type: ${wrong.join(', ')}`);
   const profile = {
     experience: saved.experience,
     goal: saved.goal,
@@ -135,6 +136,7 @@ export async function buildForUser(
     weeks,
     log = () => {},
     warn = log,
+    detail = false,
   }: {
     /** `allowed_users.id` in full. */
     personId: string;
@@ -149,12 +151,14 @@ export async function buildForUser(
     log?: (message: string) => void;
     /** Where a fallback is reported (warn level); defaults to `log`. */
     warn?: (message: string) => void;
+    /** Also report the model API's own message of a fallback (`modelErrorDetail`): a local terminal only, never under CI. */
+    detail?: boolean | undefined;
   },
 ): Promise<BuiltBlock> {
   const blockLength = weeks ?? blockWeeks(env.COACH_BLOCK_WEEKS);
   const person = shortId(personId);
   const { userId } = await resolveUser(db, personId);
-  if (userId === null) throw new Error(`"${person}" has not signed in yet; a block can only be generated after they have`);
+  if (userId === null) throw new RunError(`"${person}" has not signed in yet; a block can only be generated after they have`);
 
   const { profile, row, saved } = await loadProfile(db, userId, person);
 
@@ -250,7 +254,7 @@ export async function buildForUser(
   }
 
   const problem = client ? null : modelSetupProblem(env, model);
-  if (problem) throw new Error(problem);
+  if (problem) throw new RunError(problem);
   log(`asking ${model}`);
   const generated = await generateBlock({
     skeleton: prepared.skeleton,
@@ -273,7 +277,8 @@ export async function buildForUser(
     `model run: ${generated.attempts} attempt${generated.attempts === 1 ? '' : 's'}, last stop reason ${generated.stopReason ?? 'none'}, ${generated.usage.outputTokens} output tokens, ${generated.usage.inputTokens} input tokens`,
   );
   if (generated.fallbackUsed) warn(`fallback used (${generated.fallbackCause ?? 'unknown'}): ${generated.fallbackReason ?? 'no reason given'}`);
-  const { plan, skeleton: finalSkeleton, ...result } = generated;
+  if (detail && generated.modelErrorDetail) warn(`the model API said: ${generated.modelErrorDetail}`);
+  const { plan, skeleton: finalSkeleton, modelErrorDetail: _detail, ...result } = generated;
   const modelWroteBriefs = Object.keys(plan.briefs ?? {}).length > 0;
   return { ...base, adjustments: adjustmentsFor(plan), noteIds: modelWroteBriefs ? shownNoteIds : [], mode: 'model', skeleton: finalSkeleton, plan, result };
 }

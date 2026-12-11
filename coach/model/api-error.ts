@@ -1,19 +1,36 @@
 /** A provider's machine error code or type: printed only when it is this plain, so no free text rides along. */
-const MACHINE_CODE = /^[A-Za-z0-9_.:-]{1,64}$/;
+const MACHINE_CODE = /^[a-z0-9_]{1,40}$/i;
+/** The most of a provider's own message kept for a local terminal. */
+const MAX_DETAIL = 500;
 
-/** The thrown error of a failed model call: what the generation loop's retry policy reads is `status`. */
-export type ModelApiError = Error & { status?: number };
+/**
+ * The thrown error of a failed model call: what the generation loop's retry policy reads is `status`. `detail` is the
+ * provider's own message, non-enumerable and never in `message`: for a local terminal only (`modelErrorDetail`).
+ */
+export type ModelApiError = Error & { status?: number; detail?: string };
+
+const errorOf = (body: unknown): unknown => (typeof body === 'object' && body !== null ? (body as { error?: unknown }).error : undefined);
 
 /**
  * The machine code of a parsed provider error body: `error.code`, else `error.type` (OpenAI-compatible servers set
- * either; Anthropic sets `error.type`). Null when neither is a plain token.
+ * either; Anthropic sets `error.type`). A plain token or an integer; null otherwise.
  */
 function machineCodeOf(body: unknown): string | null {
-  const inner = typeof body === 'object' && body !== null ? (body as { error?: unknown }).error : undefined;
+  const inner = errorOf(body);
   if (typeof inner !== 'object' || inner === null) return null;
   const { code, type } = inner as { code?: unknown; type?: unknown };
-  const found = [code, type].find((v): v is string => typeof v === 'string' && MACHINE_CODE.test(v));
-  return found ?? null;
+  for (const value of [code, type]) {
+    if (typeof value === 'number' && Number.isInteger(value)) return String(value);
+    if (typeof value === 'string' && MACHINE_CODE.test(value)) return value;
+  }
+  return null;
+}
+
+/** The provider's own words: `error.message`, or `error` when it is a string. */
+function providerMessageOf(body: unknown): string | null {
+  const inner = errorOf(body);
+  const text = typeof inner === 'string' ? inner : typeof inner === 'object' && inner !== null ? (inner as { message?: unknown }).message : undefined;
+  return typeof text === 'string' && text.trim() !== '' ? text.slice(0, MAX_DETAIL) : null;
 }
 
 /**
@@ -26,5 +43,13 @@ export function modelApiError(status: number | undefined, body: unknown): ModelA
   const what = status === undefined ? 'an error' : String(status);
   const error: ModelApiError = new Error(`model API returned ${what}${code ? ` (${code})` : ''}`);
   if (status !== undefined) error.status = status;
+  const detail = providerMessageOf(body);
+  if (detail) Object.defineProperty(error, 'detail', { value: detail, enumerable: false });
   return error;
+}
+
+/** The provider's own message of a failed model call (`modelApiError`), when there is one: for a local terminal only. */
+export function modelErrorDetail(error: unknown): string | null {
+  const detail = typeof error === 'object' && error !== null ? (error as { detail?: unknown }).detail : undefined;
+  return typeof detail === 'string' ? detail : null;
 }

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { DEFAULT_MODEL } from '../config.ts';
-import { modelApiError } from './api-error.ts';
+import { modelApiError, modelErrorDetail } from './api-error.ts';
 import { type Fetch, openaiCompatibleClient } from './openai.ts';
 import { apiKeyOf, createModelClient, defaultModelOf, modelSetupProblem, providerOf } from './provider.ts';
 import { buildToolSchema } from './schema.ts';
@@ -75,21 +75,25 @@ test('a 200 answer that carries an error body is thrown, not read as an answer w
   });
 });
 
-test('a provider error keeps the status and a plain machine code, never the body text', () => {
-  const cases: [name: string, status: number | undefined, body: unknown, message: string][] = [
-    ['OpenAI code wins over type', 400, { error: { code: 'model_not_found', type: 'invalid_request_error', message: 'SENTINEL' } }, 'model API returned 400 (model_not_found)'],
-    ['OpenAI type when the code is null', 401, { error: { code: null, type: 'invalid_request_error', message: 'SENTINEL' } }, 'model API returned 401 (invalid_request_error)'],
-    ['Anthropic error.type', 529, { type: 'error', error: { type: 'overloaded_error', message: 'SENTINEL' } }, 'model API returned 529 (overloaded_error)'],
-    ['a code with free text is dropped', 400, { error: { code: 'SENTINEL has spaces', message: 'SENTINEL' } }, 'model API returned 400'],
-    ['a code over 64 characters is dropped', 400, { error: { type: 'x'.repeat(65) } }, 'model API returned 400'],
-    ['an error that is a string', 500, { error: 'SENTINEL' }, 'model API returned 500'],
-    ['no body', 502, undefined, 'model API returned 502'],
-    ['no status', undefined, { error: { type: 'server_error' } }, 'model API returned an error (server_error)'],
+test('a provider error keeps the status and a plain machine code, never the body text; the body message is a hidden detail', () => {
+  const cases: [name: string, status: number | undefined, body: unknown, message: string, detail: string | null][] = [
+    ['OpenAI code wins over type', 400, { error: { code: 'model_not_found', type: 'invalid_request_error', message: 'SENTINEL' } }, 'model API returned 400 (model_not_found)', 'SENTINEL'],
+    ['OpenAI type when the code is null', 401, { error: { code: null, type: 'invalid_request_error', message: 'SENTINEL' } }, 'model API returned 401 (invalid_request_error)', 'SENTINEL'],
+    ['an integer code is printed as a number', 200, { error: { code: 429, message: 'SENTINEL' } }, 'model API returned 200 (429)', 'SENTINEL'],
+    ['Anthropic error.type', 529, { type: 'error', error: { type: 'overloaded_error', message: 'SENTINEL' } }, 'model API returned 529 (overloaded_error)', 'SENTINEL'],
+    ['a code with free text is dropped', 400, { error: { code: 'SENTINEL has spaces', message: 'SENTINEL' } }, 'model API returned 400', 'SENTINEL'],
+    ['a code with punctuation is dropped', 400, { error: { code: 'a.b:c-d' } }, 'model API returned 400', null],
+    ['a code over 40 characters is dropped', 400, { error: { type: 'x'.repeat(41) } }, 'model API returned 400', null],
+    ['an error that is a string', 500, { error: 'SENTINEL' }, 'model API returned 500', 'SENTINEL'],
+    ['no body', 502, undefined, 'model API returned 502', null],
+    ['no status', undefined, { error: { type: 'server_error' } }, 'model API returned an error (server_error)', null],
   ];
-  for (const [name, status, body, message] of cases) {
+  for (const [name, status, body, message, detail] of cases) {
     const error = modelApiError(status, body);
     assert.equal(error.message, message, name);
     assert.equal(error.status, status, name);
+    assert.equal(modelErrorDetail(error), detail, name);
+    assert.ok(!JSON.stringify({ ...error }).includes('SENTINEL'), `${name}: the detail is not enumerable`);
   }
 });
 

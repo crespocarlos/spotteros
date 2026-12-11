@@ -22,6 +22,7 @@ import { rebalance } from '../select/rebalance.ts';
 import { validatePlan } from '../select/validate-plan.ts';
 import type { BankEntry, BlockRecord, CandidateMap, Plan, Profile, Skeleton, Violation, Warning } from '../types.ts';
 import { NoValidPlanError } from '../types.ts';
+import { modelErrorDetail } from './api-error.ts';
 import type { ModelClient, ModelMessage, ModelReply } from './llm.ts';
 import type { UntrustedNotes } from './prompt.ts';
 import { buildUserMessage, inputHash, retryMessage } from './prompt.ts';
@@ -72,6 +73,11 @@ export interface GenerateResult {
    * (`rejected`), or produced a plan whose exercise choices had to come from the fallback (`quality`).
    */
   fallbackCause: 'unavailable' | 'rejected' | 'quality' | null;
+  /**
+   * The provider's own message of the last failed call (`modelErrorDetail`), when the cause is `unavailable` and it
+   * sent one. Never in `fallbackReason`: it is for a local terminal only.
+   */
+  modelErrorDetail?: string;
   /** Soft violations that remain on the returned plan. */
   warnings: Violation[];
   /** Slots with a single candidate that is not an anchor: the choice was made by code. */
@@ -227,6 +233,7 @@ export async function generateBlock({
   let conversation: ModelMessage[] = [{ role: 'user', content: message }];
   let reason = 'the model was not asked';
   let unavailable = false;
+  let errorDetail: string | null = null;
   let best: { plan: Plan; skeleton: Skeleton; soft: Violation[] } | null = null;
 
   const merge = (input: ToolInput): Plan => ({
@@ -289,6 +296,7 @@ export async function generateBlock({
     if ('error' in call) {
       reason = `the model call failed on attempt ${attempt} (${describe(call.error)})`;
       unavailable = true;
+      errorDetail = modelErrorDetail(call.error);
       // A rejected key, request or model cannot be fixed by asking again.
       if (FATAL_STATUSES.includes(statusOf(call.error) ?? 0)) break;
       continue;
@@ -362,5 +370,6 @@ export async function generateBlock({
   }
 
   const fb = fallback();
-  return finish(fb.plan, fb.skeleton, { fallbackUsed: true, fallbackReason: reason, fallbackCause: unavailable ? 'unavailable' : 'rejected', warnings: fb.warnings });
+  const result = finish(fb.plan, fb.skeleton, { fallbackUsed: true, fallbackReason: reason, fallbackCause: unavailable ? 'unavailable' : 'rejected', warnings: fb.warnings });
+  return unavailable && errorDetail ? { ...result, modelErrorDetail: errorDetail } : result;
 }

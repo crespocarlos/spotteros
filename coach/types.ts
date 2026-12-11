@@ -1,3 +1,5 @@
+import { PublicError } from '../lib/errors.ts';
+
 export type Phase = 'volume' | 'intensity' | 'variation';
 export type Role = 'main' | 'secondary' | 'accessory' | 'isolation' | 'core';
 export type Experience = 'beginner' | 'intermediate' | 'advanced';
@@ -223,6 +225,18 @@ export interface Violation {
   day: number | null;
   slot: number | null;
   detail: string;
+}
+
+/**
+ * An error of the run's own whose message is safe where logs are public: it names a person only by short id, and
+ * otherwise only fields, rules, indexes or configuration names. `reasonOf` (coach/run/batch.ts) prints its message,
+ * as for every `PublicError`; any other error without a SQLSTATE or system code is printed as its type only.
+ */
+export class RunError extends PublicError {
+  constructor(message: string) {
+    super(message);
+    this.name = 'RunError';
+  }
 }
 
 export class NoValidPlanError extends Error {

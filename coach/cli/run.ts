@@ -1,5 +1,6 @@
 import { writeFileSync } from 'node:fs';
 import { createDb } from '../../lib/db/client.ts';
+import { inCi } from '../../lib/env/ci.ts';
 import { loadLocalEnv } from '../../lib/env/load-env.ts';
 import { resolveUser } from '../../lib/identity/resolve.ts';
 import { blockWeeks, maxUsersPerRun } from '../config.ts';
@@ -17,8 +18,8 @@ function fail(message: string): never {
 }
 const say = (message: string) => console.error(message);
 const warn = (message: string) => console.warn(`warning: ${message}`);
-/** Under Actions the log is public on a public repository: the full text of an error is printed only on a local terminal. */
-const LOCAL = process.env.GITHUB_ACTIONS !== 'true';
+/** Under CI the log is public on a public repository: the full text of an error is printed only on a local terminal. */
+const LOCAL = !inCi(process.env);
 /** `reasonOf`, plus the full message on a local terminal. */
 const describeError = (error: unknown): string => (LOCAL && messageOf(error) !== reasonOf(error) ? `${reasonOf(error)}; in full: ${messageOf(error)}` : reasonOf(error));
 

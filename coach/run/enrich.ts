@@ -6,6 +6,7 @@ import { historyContext, needsStableMains, slotKey } from '../select/candidates.
 import type { SwapContext } from '../select/swapOptions.ts';
 import { optionsForSlot } from '../select/swapOptions.ts';
 import type { BankEntry, Db, Phase, Role } from '../types.ts';
+import { RunError } from '../types.ts';
 import { loadProfile } from './run.ts';
 import { optionExercise, titleNumber } from './schedule.ts';
 
@@ -225,7 +226,7 @@ export async function enrichForUser(
   const context: SwapContext = { profile, history: await loadBlockHistory(db, userId), dropCandidates: excluded, stableMains: needsStableMains(profile), preferences };
   const enrich = (id: number) => {
     const next = enrichSchedule({ content, blockId: id, phase, slots: roles, bank, context, equipmentLabels });
-    if (!next) throw new Error('nothing to enrich');
+    if (!next) throw new RunError('nothing to enrich');
     return next;
   };
   const outcome = (id: number | null, insertedBlock: boolean): EnrichOutcome => ({ status: 'enriched', title, blockId: id, insertedBlock, unresolved });
@@ -261,7 +262,7 @@ export async function enrichForUser(
       }
     }
     const updated = await c.query('UPDATE schedules SET content = $1 WHERE user_id = $2 AND content = $3', [JSON.stringify(enrich(id)), userId, raw]);
-    if (updated.rowCount !== 1) throw new Error('the schedule changed while it was being enriched; the next run tries again');
+    if (updated.rowCount !== 1) throw new RunError('the schedule changed while it was being enriched; the next run tries again');
     return outcome(id, blockId === null);
   });
 }

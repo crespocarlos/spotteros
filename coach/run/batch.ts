@@ -1,3 +1,4 @@
+import { PublicError } from '../../lib/errors.ts';
 import { shortId } from '../../lib/identity/resolve.ts';
 import { loadBank } from '../bank.ts';
 import { DEFAULT_MAX_USERS_PER_RUN } from '../config.ts';
@@ -7,7 +8,7 @@ import type { GenerateResult } from '../model/generate.ts';
 import type { ModelClient } from '../model/llm.ts';
 import { dollars, priceOf } from '../model/prices.ts';
 import type { Db, Skeleton } from '../types.ts';
-import { NoValidPlanError } from '../types.ts';
+import { NoValidPlanError, RunError } from '../types.ts';
 import { enrichForUser } from './enrich.ts';
 import { saveBlock } from './persist.ts';
 import { buildForUser } from './run.ts';
@@ -15,7 +16,8 @@ import { loadEquipmentLabels, planToSchedule } from './schedule.ts';
 
 /** A Postgres SQLSTATE: its class starts with a digit or F, H, P or X, so a Node errno code (`EPIPE`) never matches. */
 const SQLSTATE = /^[0-9FHPX][0-9A-Z]{4}$/;
-const ERRNO = /^E[A-Z]+$/;
+/** A system code printed as it is (`ECONNREFUSED`, `ERR_TLS_CERT_ALTNAME_INVALID`); any other code is not printed. */
+const SYSTEM_CODE = /^[A-Z][A-Z0-9_]{1,63}$/;
 /** The SQLSTATE classes a run can meet, in a few words (the first two characters of the code). */
 const SQLSTATE_CLASSES: Readonly<Record<string, string>> = {
   '08': 'connection exception',
@@ -44,16 +46,19 @@ export const messageOf = (error: unknown): string => (error instanceof Error ? e
 
 /**
  * Why a person or the run failed, fit for the Actions log, the job summary and the alert issue (public on a public
- * repository). A database error is its SQLSTATE and class (its message can quote values: `22P02` quotes the input, a
- * failed login names the user), a system error its errno code (its message can name the host), and no valid plan
- * its rule names (the details name exercises and injury tags). Any other error is one of the run's own messages.
+ * repository). Only a `PublicError` (`RunError`, `ResolveError`, the database URL and `DATABASE_TLS` refusals) prints its message; they name a person by short
+ * id only. No valid plan is its rule names (the details name exercises and injury tags), a database error its
+ * SQLSTATE and class (its message can quote values: `22P02` quotes the input, a failed login names the user), any
+ * other coded error its code when the code is plain (its message can name the host), and anything else its type.
  */
 export function reasonOf(error: unknown): string {
+  if (error instanceof PublicError) return error.message;
   if (error instanceof NoValidPlanError) return `no valid plan (${[...new Set(error.violations.map((v) => v.rule))].join(', ')})`;
   const code = codeOf(error);
   if (SQLSTATE.test(code)) return `database error ${code} (${SQLSTATE_CLASSES[code.slice(0, 2)] ?? 'other'})`;
-  if (ERRNO.test(code)) return `system error ${code}`;
-  return messageOf(error);
+  if (code) return SYSTEM_CODE.test(code) ? `system error ${code}` : 'system error';
+  const type = typeof error === 'object' && error !== null ? error.constructor?.name || 'Object' : typeof error;
+  return `unexpected error (${type})`;
 }
 
 /** One block saved (or, in a dry run, that would be saved), as printed in the run's JSON summary. `person` is a short id everywhere below. */
@@ -82,7 +87,7 @@ interface SavedBlock {
 }
 
 /** More people are due than `COACH_MAX_USERS_PER_RUN` allows: the run refuses to start. */
-export class RunLimitError extends Error {}
+export class RunLimitError extends RunError {}
 
 export interface Summary {
   dryRun: boolean;
@@ -206,6 +211,7 @@ export async function runBatch(db: Db, args: BatchOptions): Promise<Summary> {
         ...(args.weeks === undefined ? {} : { weeks: args.weeks }),
         log: say,
         warn: args.warn ?? say,
+        detail: args.detail,
       });
       // Counted as soon as the model has answered: a save that then fails, or a person who is skipped, still cost these tokens.
       const used = built.result.usage ?? { inputTokens: 0, outputTokens: 0 };
