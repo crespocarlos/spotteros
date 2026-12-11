@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import test from 'node:test'
 import { pathToFileURL } from 'node:url'
 import { loadBrand, loadOperator, parseBrand } from '../brand-config.ts'
-import { factsDigest, printedFacts } from '../operator-config.ts'
+import { factsDigest, noticeDigest, printedFacts } from '../operator-config.ts'
 import {
   applyTheme,
   contrast,
@@ -101,6 +101,12 @@ test('the terms version carries a digest of the operator facts that differ from 
     factsDigest({ ...printed, region: 'US' }, { ...defaults, region: 'EU' }),
     own.digest,
   )
+
+  // A build without Google sign-in prints a notice without Google: its own digest.
+  assert.equal(noticeDigest(DEFAULT_OPERATOR, true), '', 'Google on is the default')
+  assert.equal(noticeDigest(own.facts, true), own.digest)
+  assert.match(noticeDigest(DEFAULT_OPERATOR, false), /^[0-9a-f]{8}$/)
+  assert.notEqual(noticeDigest(own.facts, false), own.digest)
 
   const bad: [unknown, RegExp][] = [
     [{ model: { company: '' } }, /operator\.model\.company must be a non-empty string/],

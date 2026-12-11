@@ -73,6 +73,17 @@ export function factsDigest(printed: Printed, defaults: Printed): string {
   return createHash('sha256').update(JSON.stringify(differing)).digest('hex').slice(0, 8)
 }
 
+/**
+ * The digest of a build's notice: its operator facts, plus Google sign-in, which the notice names only when the build
+ * has a client id (`VITE_GOOGLE_CLIENT_ID`). The template's default is on, so a build with Google equals `facts`'
+ * own digest, and switching Google on or off asks everyone again.
+ */
+export const noticeDigest = (facts: Operator, googleSignIn: boolean): string =>
+  factsDigest(
+    { ...printedFacts(facts), googleSignIn },
+    { ...printedFacts(DEFAULT_OPERATOR), googleSignIn: true },
+  )
+
 /** Checks the `operator` object of a parsed config; throws a message that names the field. */
 export function parseOperator(raw: unknown): OperatorConfig {
   const root = section(raw, 'operator', ROOT_KEYS)

@@ -92,6 +92,9 @@ describe('the privacy text', () => {
     expect(own).not.toMatch(/weekly backup|owner's backup/)
     expect(own).toContain('Supabase keeps its own backups')
 
+    const noGoogle = privacySections(DEFAULT_OPERATOR, false).flatMap((s) => s.body)
+    expect(noGoogle.join('\n'), 'a build without Google sign-in').not.toContain('Google')
+
     const kept = textOf({ ...DEFAULT_OPERATOR, backups: { enabled: true, retentionDays: 14 } })
     expect(kept).toContain('an encrypted weekly backup for 14 days')
     expect(kept).toContain("in the owner's backup, for up to 14 days")

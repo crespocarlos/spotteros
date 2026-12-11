@@ -116,7 +116,7 @@ export const WORKFLOW_NEEDS: Record<string, WorkflowNeeds> = {
 };
 
 /** The site's build variables: no Netlify CLI is a dependency, so they are listed for a check by hand. */
-const NETLIFY_ENV = ['DATABASE_URL_DIRECT', 'VITE_SUPABASE_URL', 'VITE_SUPABASE_ANON_KEY', 'VITE_GOOGLE_CLIENT_ID', 'VITE_SUPPORT_EMAIL', 'VITE_OTP_LENGTH'];
+const NETLIFY_ENV = ['DATABASE_URL_DIRECT', 'VITE_SUPABASE_URL', 'VITE_SUPABASE_ANON_KEY', 'VITE_GOOGLE_CLIENT_ID (optional: unset, no Google sign-in)', 'VITE_SUPPORT_EMAIL', 'VITE_OTP_LENGTH'];
 const PER_PAGE = 100;
 const GH_TIMEOUT_MS = 15_000;
 /** A remote address with any `user:token@` removed, so a skip reason never prints a credential. */
@@ -349,6 +349,15 @@ export function diagnose(input: DoctorInput): Check[] {
     const set = (input.env[name] ?? '').trim() !== '';
     checks.push({ level: set ? 'ok' : 'warn', name, detail: set ? 'set' : `not set: ${consequence}` });
   }
+  // Optional: without it the sign-in screen offers the emailed code alone and the notice leaves Google out.
+  const google = (input.env.VITE_GOOGLE_CLIENT_ID ?? '').trim() !== '';
+  checks.push({
+    level: google ? 'ok' : 'info',
+    name: 'VITE_GOOGLE_CLIENT_ID',
+    detail: google
+      ? 'set: Google sign-in on (Supabase needs the Google provider with the same client)'
+      : 'Google sign-in off: not set, so the sign-in screen offers the emailed code alone (docs/auth.md)',
+  });
   for (const [name, consequence] of OPERATOR_ENV) {
     const set = (input.env[name] ?? '').trim() !== '';
     checks.push({ level: set ? 'ok' : 'warn', name, detail: set ? 'set' : `not set: ${consequence}` });

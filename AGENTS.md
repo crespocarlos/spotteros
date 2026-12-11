@@ -4,7 +4,7 @@ Personal fitness PWA with an AI workout generator. The product name is configura
 
 ## Stack
 
-Vite, Preact, TypeScript, Tailwind CSS v4, `vite-plugin-pwa`. Biome at the root for every package (not ESLint or Prettier); `knip` for unused code. Supabase Auth (Google or an email code) and Postgres. The frontend talks to Supabase directly under row-level security, behind `frontend/src/supabase.ts`; the SQL functions `enrollment()` and `save_profile()` hold the rules. Node uses `pg`, tests PGlite. The `coach/` planner runs in a GitHub Action (`npm run coach:run`). Netlify serves a static build, production branch only, no functions. Workflows: [docs/runbooks/README.md](docs/runbooks/README.md). Actions are pinned by SHA.
+Vite, Preact, TypeScript, Tailwind CSS v4, `vite-plugin-pwa`. Biome at the root for every package (not ESLint or Prettier); `knip` for unused code. Supabase Auth (an email code, plus Google when `VITE_GOOGLE_CLIENT_ID` is set) and Postgres. The frontend talks to Supabase directly under row-level security, behind `frontend/src/supabase.ts`; the SQL functions `enrollment()` and `save_profile()` hold the rules. Node uses `pg`, tests PGlite. The `coach/` planner runs in a GitHub Action (`npm run coach:run`). Netlify serves a static build, production branch only, no functions. Workflows: [docs/runbooks/README.md](docs/runbooks/README.md). Actions are pinned by SHA.
 
 ## Commands
 
@@ -82,12 +82,12 @@ DATABASE_TLS            # optional: `no-verify` keeps TLS on but skips the certi
 BACKUP_DATABASE_URL     # secret of backup.yml, in the GitHub environment `backup`: the session pooler URL, no `sslmode=`; BACKUP_AGE_PUBLIC_KEY: your age PUBLIC key (the private key stays offline)
 VITE_SUPABASE_URL       # frontend build (also the smoke script and smoke.yml secrets of that name)
 VITE_SUPABASE_ANON_KEY  # frontend build: the public anon/publishable key
-VITE_GOOGLE_CLIENT_ID   # frontend build
+VITE_GOOGLE_CLIENT_ID   # optional, frontend build: unset, no Google button (the emailed code alone) and the notice leaves Google out (its terms version gets a digest)
 VITE_SUPPORT_EMAIL      # LAUNCH-BLOCKING, frontend build: the address on the privacy page, behind "Email support" and on the crash screen (unset: no link, the build warns)
 VITE_OTP_LENGTH         # LAUNCH-BLOCKING, frontend build: digits of the emailed code, must equal Supabase's Email OTP length (6 to 10; default 6)
 ```
 
-Locally these live in `.env.local` (development) or `.env.production` (read with `--prod`); see `.env.example`. The Netlify production command is `npm ci && npm run build -w frontend && npm run migrate -- --yes`: a failed build never migrates, and Netlify publishes only after the whole command succeeds, so migrations still land before the new frontend goes live. Netlify needs `DATABASE_URL_DIRECT` (and optionally `DATABASE_CA`) for the migrate step, plus the three `VITE_*` variables.
+Locally these live in `.env.local` (development) or `.env.production` (read with `--prod`); see `.env.example`. The Netlify production command is `npm ci && npm run build -w frontend && npm run migrate -- --yes`: a failed build never migrates, and Netlify publishes only after the whole command succeeds, so migrations still land before the new frontend goes live. Netlify needs `DATABASE_URL_DIRECT` (and optionally `DATABASE_CA`) for the migrate step, plus the `VITE_*` variables.
 
 ## Areas
 

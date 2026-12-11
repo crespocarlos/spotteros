@@ -5,6 +5,8 @@ declare const __APP_VERSION__: string
 declare const __BRAND__: { name: string; shortName: string }
 
 interface ImportMetaEnv {
+  /** The Google OAuth client id (build time). Unset: no Google sign-in, the emailed code alone. */
+  readonly VITE_GOOGLE_CLIENT_ID?: string
   /** Where "Email support" links go (build time). Unset: the link is left out. */
   readonly VITE_SUPPORT_EMAIL?: string
   /** Digits in the emailed sign-in code; must equal Supabase's Email OTP length (6 to 10, default 6). */

@@ -4,7 +4,7 @@ import { type AuthData, requestEmailCode, signInWithGoogleToken, verifyEmailCode
 import { brand } from '../brand'
 import { DISCLAIMER } from '../constants/copy'
 import { mapError } from '../data'
-import { renderGoogleButton } from '../googleSignIn'
+import { googleSignInOn } from '../googleSignInOn'
 import { useCooldown } from '../hooks/useCooldown'
 import { logger } from '../logger'
 import { Button } from '../ui/Button'
@@ -99,6 +99,8 @@ export const AuthGate = ({ onAuth }: AuthGateProps): JSX.Element => {
   const inviteInput = useRef<HTMLInputElement>(null)
   const length = codeLength()
   const cooldown = useCooldown(RESEND_SECONDS)
+  // No client id in this build: no Google button, the emailed code alone.
+  const google = googleSignInOn()
   const googleRef = useRef<HTMLDivElement>(null)
   // The Google button is drawn once; the callback reads the latest onAuth and code through refs.
   const onAuthRef = useRef(onAuth)
@@ -115,29 +117,34 @@ export const AuthGate = ({ onAuth }: AuthGateProps): JSX.Element => {
 
   useEffect(() => {
     const parent = googleRef.current
-    if (!parent) return
-    renderGoogleButton(parent, async (credential, rawNonce) => {
-      setError('')
-      setInviteError('')
-      try {
-        const code = inviteRef.current
-        if (!typed(code)) {
-          onAuthRef.current(await signInWithGoogleToken(credential, rawNonce))
-          return
-        }
-        const res = await withInvite(
-          code,
-          (m) => m.emailFromCredential(credential),
-          () => signInWithGoogleToken(credential, rawNonce),
-        )
-        if ('inviteError' in res) setInviteError(res.inviteError)
-        else onAuthRef.current(res.value)
-      } catch (error) {
-        logger.warn('google', error)
-        if (inviteRequired(error)) askForInvite()
-        else setError(GOOGLE_FAILED)
-      }
-    }).catch(() => setGoogleError(GOOGLE_UNAVAILABLE))
+    if (!google || !parent) return
+    // A lazy chunk: a build without Google leaves it out.
+    import('../googleSignIn')
+      .then(({ renderGoogleButton }) =>
+        renderGoogleButton(parent, async (credential, rawNonce) => {
+          setError('')
+          setInviteError('')
+          try {
+            const code = inviteRef.current
+            if (!typed(code)) {
+              onAuthRef.current(await signInWithGoogleToken(credential, rawNonce))
+              return
+            }
+            const res = await withInvite(
+              code,
+              (m) => m.emailFromCredential(credential),
+              () => signInWithGoogleToken(credential, rawNonce),
+            )
+            if ('inviteError' in res) setInviteError(res.inviteError)
+            else onAuthRef.current(res.value)
+          } catch (error) {
+            logger.warn('google', error)
+            if (inviteRequired(error)) askForInvite()
+            else setError(GOOGLE_FAILED)
+          }
+        }),
+      )
+      .catch(() => setGoogleError(GOOGLE_UNAVAILABLE))
   }, [])
 
   const sendCode = async (e: Event): Promise<void> => {
@@ -264,16 +271,20 @@ export const AuthGate = ({ onAuth }: AuthGateProps): JSX.Element => {
             )}
           </div>
 
-          <div class="flex min-h-11 flex-col items-center justify-center gap-2">
-            <div ref={googleRef} />
-            {googleError && <p class="text-caption text-text-muted">{googleError}</p>}
-          </div>
+          {google && (
+            <>
+              <div class="flex min-h-11 flex-col items-center justify-center gap-2">
+                <div ref={googleRef} />
+                {googleError && <p class="text-caption text-text-muted">{googleError}</p>}
+              </div>
 
-          <div class="my-5 flex items-center gap-3 text-caption text-text-muted">
-            <span class="h-px flex-1 bg-border" />
-            or
-            <span class="h-px flex-1 bg-border" />
-          </div>
+              <div class="my-5 flex items-center gap-3 text-caption text-text-muted">
+                <span class="h-px flex-1 bg-border" />
+                or
+                <span class="h-px flex-1 bg-border" />
+              </div>
+            </>
+          )}
 
           {step === 'email' && (
             <form onSubmit={sendCode} class="flex flex-col gap-3 text-left">
