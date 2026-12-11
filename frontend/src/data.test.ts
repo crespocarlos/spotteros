@@ -131,6 +131,11 @@ test('mapError: every Supabase and Postgres failure becomes an outcome the app h
     [{ message: 'fetch failed' }, undefined, 'offline'],
     [{ message: 'Load failed' }, undefined, 'offline'],
     [{ message: 'x' }, 0, 'offline'],
+    [
+      { name: 'AuthApiError', message: 'This app is invite-only: enter your invite code first' },
+      403,
+      'invite_required',
+    ],
     [{ code: '23514', message: 'violates check constraint' }, 400, 'error'],
     [null, undefined, 'error'],
   ]

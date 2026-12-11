@@ -2,12 +2,13 @@
 
 The frontend calls Supabase directly with the signed-in person's token and Postgres decides what that person may see and change. Only `db/migrate.ts`, the admin scripts and the coach CLIs use the owner connection, which bypasses RLS.
 
-The Data API serves `public` and the anon key is public, so safety rests on four properties, each tested by `npm run test:db`:
+The Data API serves `public` and the anon key is public, so safety rests on these properties, each tested by `npm run test:db`:
 
 - RLS is on for every table.
 - Policies exist only for `authenticated`.
-- `anon` holds no privilege on any table, sequence or function.
-- Every `SECURITY DEFINER` function fixes `search_path = ''` and has `EXECUTE` revoked from `public` and `anon`.
+- `anon` holds no privilege on any table or sequence, and may execute one function: `reserve_invite(code, email)` (`EXPECTED.anonFunctions`). It runs on the sign-in screen before the person has an account, so it cannot require a session; see Functions.
+- Every `SECURITY DEFINER` function fixes `search_path = ''` and has `EXECUTE` revoked from `public` and `anon`, except that one.
+- `supabase_auth_admin`, the role Supabase Auth runs its hooks as, may execute only `hook_before_user_created(event)` (`EXPECTED.authAdminFunctions`).
 
 `db/tests/inventory-lib.ts` reads the catalogs; its `EXPECTED` is the contract. A migration that adds a table, grant or function without updating it fails the suite. The policies and grants themselves are in `db/migrations/`.
 
@@ -20,7 +21,7 @@ The Data API serves `public` and the anon key is public, so safety rests on four
 | `schedules`, `preferences` | `SELECT` | Own row. Writes only through `save_profile()`. |
 | `exercise_guidance` | `SELECT` | Any enrolled person. Only a migration writes it (`db/gen-guidance-migration.ts`). |
 | `exercise_feedback`, `exercise_exclusions`, `schedule_swaps` | `SELECT` | Own rows of an enrolled person. Written only by the exercise choice functions below. `exercise_feedback` and `schedule_swaps` are append-only. |
-| every other table (`allowed_users`, `schedule_history`, `blocks`, `block_exercises`, `session_notes`, `equipment_catalog`, `invites`, `invite_attempts`, `client_errors`, `admin_actions`, `_migrations`) | nothing | RLS on, no grant. Only the owner connection and `SECURITY DEFINER` functions touch them. |
+| every other table (`allowed_users`, `schedule_history`, `blocks`, `block_exercises`, `session_notes`, `equipment_catalog`, `invites`, `invite_attempts`, `invite_reservations`, `client_errors`, `admin_actions`, `_migrations`) | nothing | RLS on, no grant. Only the owner connection and `SECURITY DEFINER` functions touch them. |
 
 Check constraints on length and range are `NOT VALID`, so history is not rescanned.
 
@@ -38,6 +39,8 @@ The functions `authenticated` may execute are listed in `EXPECTED`. Rules that a
 - **`delete_my_account()`**: deletes the caller's rows in one transaction in a fixed order, then the `auth.users` row inside an exception block. A test fails when a table with a `user_id` column is missing from the order. Returns `{ ok, auth_deleted, auth_error?, deleted }`. `auth_deleted: false` means the data is gone but the auth delete was refused; `scripts/admin/purge.ts` retries it. Not yet tried against the real Supabase project: [runbooks/security.md](runbooks/security.md).
 - **`admin_*`, `is_admin()`**: see [admin.md](admin.md). `admin_actions` has `admin_id`, not `user_id`, so `delete_my_account()` does not sweep it.
 - **`redeem_invite(code)`**: consumes a hashed, expiring, one-use code in one conditional update and creates the caller's `allowed_users` and `preferences` rows. Errors are values, so failures are counted in `invite_attempts`. Five failures an hour by the same account or the same normalised address (lower case, `+tag` and Gmail dots removed) give `too_many_attempts`. The global failure count only alerts (WARNING at 500 an hour). `enrollment()` deliberately does not move `invite_attempts`.
+- **`reserve_invite(code, email)`**: the only function `anon` may execute. It checks the code (not used, expired or revoked) and stores the lowercased address in `invite_reservations` for one hour; it never consumes the code. It answers `{ ok }` or `{ ok: false, error }` with `invalid_code`, `too_many_attempts` or `invalid_email` (no `@`, over 320 characters). Failures go into `invite_attempts` and share `redeem_invite`'s limit of five an hour per normalised address (logged with the nil uuid when there is no session). One code holds at most five live reservations for other addresses. Expired reservations are deleted on each call. What anon learns: whether a code is valid, which a 128-bit code makes useless to guess. A stranger can lock an address out for an hour with five wrong codes, as before through `redeem_invite`; `invite.ts reset-attempts` clears it.
+- **`hook_before_user_created(event)`**: the Supabase Before User Created hook, executable only by `supabase_auth_admin`. `{}` lets the account be created when `event.user.email` (lowercased) has an `allowed_users` row that is not removed, or a reservation that has not expired whose invite is still open; otherwise `{ error: { http_code: 403, message } }`. The owner turns it on in the dashboard ([runbooks/launch.md](runbooks/launch.md)).
 - **`report_error(payload)`**: the only way to write `client_errors`. Cuts fields to size, refuses over 4096 bytes, allows 20 reports per person per 24 hours under a per-person advisory lock. Read it with `scripts/admin/errors.ts` ([runbooks/errors.md](runbooks/errors.md)). Not remapped when an account moves.
 - **Exercise choice functions** (`rate_exercise`, `exclude_exercise`, `include_exercise`, `swap_exercise`, `unswap_exercise`): `auth.uid()` only. Each answers `{ ok, error? }` and writes nothing on refusal. `swap_exercise` succeeds only for the current block, an existing slot, one of the slot's stored options, an id not excluded and not already on that day. Behavior and error names: [ux/exercise-options.md](ux/exercise-options.md).
 - **`set_timezone(tz)`**: stores `preferences.timezone` after checking the name against `pg_timezone_names`.

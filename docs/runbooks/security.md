@@ -20,7 +20,7 @@ The walk-through is [people.md](people.md). `redeem_invite` consumes the code an
 
 ### Bound account creation
 
-`shouldCreateUser` stays true on purpose: a friend must create a sign-in account **before** redeeming. The list keeps strangers out. **Account creation is bounded in the Supabase dashboard, not in the database.** If invites are the only way in, you may disable new sign-ups (Authentication, Sign In / Providers, "Allow new users to sign up") while nobody is waiting to redeem. Also:
+**The invite is checked before the account exists**, by the Before User Created hook (`hook_before_user_created`, migration 019). Turn it on: Authentication, Hooks, Before User Created, Postgres function `public.hook_before_user_created` ([launch.md](launch.md), item 7). With it on, a new sign-in account is created only for an address on the list or one reserved on the sign-in screen with a valid code (`reserve_invite`, one hour, at most five addresses per code; failures share the limit above). Without it, sign-up is open to anyone holding the anon key. `shouldCreateUser` stays true on purpose: the hook is the gate, and a friend still redeems the code after signing in. Do not turn off "Allow new users to sign up": invitees could not sign up at all. Also:
 
 - Authentication, Providers, Email: custom **SMTP**, **Confirm email** on, a short **Email OTP expiry** (for example 10 minutes), OTP length equal to `VITE_OTP_LENGTH`.
 - Authentication, Rate Limits: lower "emails sent" and "sign-ins and sign-ups" per hour to the size of your circle.

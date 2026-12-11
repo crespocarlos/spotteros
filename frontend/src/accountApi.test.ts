@@ -58,6 +58,27 @@ test('redeemInvite: joined, every refusal as a reason, and an unknown answer is 
   assert.equal(odd.ok, false)
 })
 
+test('reserveInvite goes through the call without a session, and maps every refusal to a reason', async () => {
+  const signedIn: unknown[][] = []
+  const anon: unknown[][] = []
+  const api = createAccountApi(answering({ ok: true }, signedIn), answering({ ok: true }, anon))
+  assert.deepEqual(await api.reserveInvite('abc', 'a@b.co'), { ok: true, data: { reserved: true } })
+  assert.deepEqual(anon, [['reserve_invite', { code: 'abc', email: 'a@b.co' }]])
+  assert.deepEqual(signedIn, [], 'never the signed-in call: there is no session yet')
+  for (const reason of ['invalid_code', 'too_many_attempts', 'invalid_email']) {
+    const res = await createAccountApi(
+      answering(null),
+      answering({ ok: false, error: reason }),
+    ).reserveInvite('c', 'a@b.co')
+    assert.deepEqual(res, { ok: true, data: { reserved: false, reason } })
+  }
+  const odd = await createAccountApi(
+    answering(null),
+    answering({ ok: false, error: 'something_new' }),
+  ).reserveInvite('c', 'a@b.co')
+  assert.equal(odd.ok, false)
+})
+
 test('exportMyData returns the document; deleteMyAccount says whether the sign-in account went too', async () => {
   const doc = { account: { id: 'a' }, tables: {} }
   assert.deepEqual(await createAccountApi(answering(doc)).exportMyData(), { ok: true, data: doc })

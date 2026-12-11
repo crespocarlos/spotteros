@@ -246,3 +246,127 @@ test('an invite row that cannot be deleted with the account is revoked: nobody e
     await db.query('drop table invite_refs');
   }
 });
+
+// ---------------------------------------------------------------------------
+// Invite first (019): reserve_invite(code, email) before the account exists, and the Before User
+// Created hook that lets in only a listed or reserved address.
+// ---------------------------------------------------------------------------
+
+const reserve = (code: unknown, email: unknown): Promise<Reply> => asAnon(db, async (c) => (await c.query('select public.reserve_invite($1, $2) as r', [code, email])).rows[0]?.r);
+
+type HookReply = { error?: { http_code: number; message: string } };
+/** Call the hook the way Supabase Auth does: as supabase_auth_admin, with the user about to be created. */
+const hook = (email: string | null): Promise<HookReply> =>
+  db.pglite.transaction(async (tx) => {
+    await tx.exec('set local role supabase_auth_admin');
+    const r = await tx.query<{ r: HookReply }>('select public.hook_before_user_created($1::jsonb) as r', [JSON.stringify({ metadata: { name: 'before-user-created' }, user: { email } })]);
+    return r.rows[0]?.r ?? {};
+  });
+const allowed = (r: HookReply): boolean => r.error === undefined;
+const count = async (sql: string, params: unknown[]): Promise<number> => Number((await db.query(sql, params)).rows[0]?.n);
+
+test('reserve_invite: anon reserves a valid code for the lowercased address, for an hour, without consuming it', async () => {
+  const code = await invite('Reserved');
+  assert.deepEqual(await reserve(code, '  New.Friend@Example.COM '), { ok: true });
+  const row = (await db.query("select expires_at from invite_reservations where email = 'new.friend@example.com'")).rows[0];
+  assert.ok(row, 'stored lower case and trimmed');
+  const minutes = (Date.parse(String(row?.expires_at)) - Date.now()) / 60000;
+  assert.ok(minutes > 55 && minutes <= 60, `expires in about an hour, got ${minutes}`);
+  assert.equal(await count('select count(*) as n from invites where code_hash = $1 and used_at is null', [hashOf(code)]), 1, 'the code is not consumed');
+  assert.deepEqual(await reserve(code, 'new.friend@example.com'), { ok: true }, 'a repeat renews the same row');
+  assert.equal(await count('select count(*) as n from invite_reservations where email = $1', ['new.friend@example.com']), 1);
+  // the person then signs in and redeems as before
+  assert.equal((await redeem(await newcomer('new.friend@example.com'), code)).ok, true);
+});
+
+test('reserve_invite: a used, expired, revoked or unknown code is invalid_code, counted, and reserves nothing', async () => {
+  const used = await invite('Used');
+  await redeem(await newcomer(), used);
+  const cases = [used, await invite('Old', { expiresInMs: -1000 }), await invite('Revoked', { revoked: true }), 'f'.repeat(32), 'nope', null];
+  for (const [i, code] of cases.entries()) {
+    const email = `refused${i}@example.com`;
+    assert.deepEqual(await reserve(code, email), { ok: false, error: 'invalid_code' }, String(code));
+    assert.equal(await count('select count(*) as n from invite_reservations where email = $1', [email]), 0);
+    assert.equal(await count('select count(*) as n from invite_attempts where email_key = $1', [email]), 1, 'the failure is counted by address');
+  }
+});
+
+test('reserve_invite: an address without @ or over 320 characters is invalid_email', async () => {
+  const code = await invite();
+  for (const email of ['no-at-sign', '@example.com', '', null, `${'a'.repeat(320)}@example.com`]) {
+    assert.deepEqual(await reserve(code, email), { ok: false, error: 'invalid_email' }, String(email));
+  }
+});
+
+test('reserve_invite: five failures in an hour lock the mailbox out, even for a correct code, and redeem_invite shares the budget', async () => {
+  for (const v of ['lock.out@gmail.com', 'lockout+1@gmail.com', 'LOCKOUT@googlemail.com', 'lock.out+2@gmail.com', 'lockout@gmail.com']) {
+    assert.equal((await reserve('e'.repeat(32), v)).error, 'invalid_code', v);
+  }
+  const good = await invite('Locked Out');
+  assert.deepEqual(await reserve(good, 'lockout@gmail.com'), { ok: false, error: 'too_many_attempts' });
+  assert.deepEqual(await redeem(await newcomer('lock.out@gmail.com'), good), { ok: false, error: 'too_many_attempts' }, 'the same budget after sign-in');
+  assert.deepEqual(await reserve(good, 'someone.else@example.com'), { ok: true }, 'another address is not affected');
+});
+
+test('reserve_invite: one code reserves at most five other addresses at a time', async () => {
+  const code = await invite('Shared');
+  for (let i = 0; i < 5; i++) assert.deepEqual(await reserve(code, `crowd${i}@example.com`), { ok: true });
+  assert.deepEqual(await reserve(code, 'crowd5@example.com'), { ok: false, error: 'too_many_attempts' });
+  assert.deepEqual(await reserve(code, 'crowd0@example.com'), { ok: true }, 'an address already reserved may renew');
+});
+
+test('reserve_invite deletes expired reservations as it goes', async () => {
+  await reserve(await invite('Stale'), 'stale@example.com');
+  await db.query("update invite_reservations set expires_at = '2000-01-01T00:00:00.000Z' where email = 'stale@example.com'");
+  await reserve(await invite(), 'fresh@example.com');
+  assert.equal(await count('select count(*) as n from invite_reservations where email = $1', ['stale@example.com']), 0);
+});
+
+test('hook: allows a listed address (any case), refuses a removed person and an unknown address with the invite-only message', async () => {
+  await person(db, 60, { email: 'listed@example.com' });
+  await db.query("insert into allowed_users (name, email) values ('By Hand', 'by.hand@example.com')");
+  await person(db, 61, { email: 'gone@example.com', removed: true });
+  assert.deepEqual(await hook('Listed@Example.COM'), {});
+  assert.ok(allowed(await hook('by.hand@example.com')), 'enrolled by hand, never signed in');
+  for (const email of ['gone@example.com', 'stranger@example.com', '', null]) {
+    assert.deepEqual(await hook(email), { error: { http_code: 403, message: 'This app is invite-only: enter your invite code first' } }, String(email));
+  }
+});
+
+test('hook: allows a reserved address until the reservation expires or its invite is no longer open', async () => {
+  const code = await invite('Hooked');
+  assert.equal(allowed(await hook('hooked@example.com')), false, 'not before the reservation');
+  await reserve(code, 'Hooked@Example.com');
+  assert.ok(allowed(await hook('HOOKED@example.com')));
+  await db.query("update invite_reservations set expires_at = '2000-01-01T00:00:00.000Z' where email = 'hooked@example.com'");
+  assert.equal(allowed(await hook('hooked@example.com')), false, 'expired');
+
+  const revoked = await invite('Revoked Later');
+  await reserve(revoked, 'revoked.later@example.com');
+  await db.query('update invites set revoked_at = $1 where code_hash = $2', [new Date().toISOString(), hashOf(revoked)]);
+  assert.equal(allowed(await hook('revoked.later@example.com')), false, 'the invite was revoked after the reservation');
+});
+
+test('hook and reserve_invite: only supabase_auth_admin runs the hook, and nobody reads the reservations', async () => {
+  await assert.rejects(
+    asAnon(db, (c) => c.query(`select public.hook_before_user_created('{}'::jsonb)`)),
+    /permission denied for function/,
+  );
+  await assert.rejects(
+    asUser(db, uid(1), (c) => c.query(`select public.hook_before_user_created('{}'::jsonb)`)),
+    /permission denied for function/,
+  );
+  for (const run of [asAnon, (d: ScratchDb, fn: Parameters<typeof asAnon>[1]) => asUser(d, uid(1), fn)]) {
+    await assert.rejects(
+      run(db, (c) => c.query('select * from invite_reservations')),
+      /permission denied/,
+    );
+  }
+  await assert.rejects(
+    db.pglite.transaction(async (tx) => {
+      await tx.exec('set local role supabase_auth_admin');
+      await tx.query("select public.reserve_invite('x', 'a@b.c')");
+    }),
+    /permission denied for function/,
+  );
+});
