@@ -1,6 +1,7 @@
 import type { JSX } from 'preact'
 import { useEffect, useState } from 'preact/hooks'
 import { useControl, useSetsRow } from '../hooks/useSetsRow'
+import { useWeightUnit } from '../hooks/useWeightUnit'
 import type { Exercise, SetRow } from '../types'
 import { Icon } from '../ui/Icon'
 import { type ClearedSet, toggleSet } from '../utils/setActions'
@@ -42,6 +43,7 @@ export const SetCircles = ({
 }: SetCirclesProps): JSX.Element => {
   const row = useSetsRow(storageKey, rowKey)
   const { kind, ctl } = useControl(storageKey, rowKey, exercise, last)
+  const unit = useWeightUnit()
   const count = setCount(exercise)
   const [nudge, setNudge] = useState<{ index: number; at: number } | null>(null)
   useEffect(() => {
@@ -69,7 +71,7 @@ export const SetCircles = ({
         : `Undo set ${i + 1} for ${name} and the sets after it`
     }
     if (i === next)
-      return `Confirm set ${i + 1} of ${count} for ${name}: ${spokenControl(kind, ctl)}`
+      return `Confirm set ${i + 1} of ${count} for ${name}: ${spokenControl(kind, ctl, unit)}`
     return `Set ${i + 1} of ${count} for ${name}, confirm set ${next + 1} first`
   }
 

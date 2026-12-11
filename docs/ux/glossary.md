@@ -13,7 +13,8 @@ One word per idea, on every screen, in copy and in tests.
 | Sets × reps | "4 × 8" is 4 sets of 8; "4 × 6–8" is 4 sets of 6 to 8. Free text after the numbers shows as a note. | "4 / 8" |
 | Effort | How hard a workout felt, 1 (easy) to 5 (max). Shapes the next block. | RPE, difficulty |
 | Personal record | A workout where an exercise's estimated one-rep max beat every earlier one. Shown with a star and "PR". | PB, best |
-| Estimated one-rep max | Heaviest single rep you could probably lift, from weight × (1 + reps ÷ 30) for sets of 1 to 12 reps. Written "about 82 kg for one rep". | 1RM, e1RM |
+| Estimated one-rep max | Heaviest single rep you could probably lift, from weight × (1 + reps ÷ 30) for sets of 1 to 12 reps. Written "about 82 kg for one rep" (or "about 180.8 lb"). | 1RM, e1RM |
+| Weight unit | Kilograms (kg) or pounds (lb), picked once in Settings; every weight on screen and every weight typed uses it. Sets are stored in kilograms. | units, lbs, kilos |
 | Hard set | A logged set with at least one rep. The coach counts them per muscle group per week. | working set |
 | Deload | The lighter last week of a block, shaded on the weight chart. | recovery week |
 | Streak | Consecutive weeks (Monday to Sunday) that met the block's weekly target. The week in progress never breaks it. | |

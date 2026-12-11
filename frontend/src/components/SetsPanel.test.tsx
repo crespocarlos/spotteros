@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/preact'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useSetsRow } from '../hooks/useSetsRow'
+import { WeightUnitContext, type WeightUnitState } from '../hooks/useWeightUnit'
 import { resetSheets } from '../sheets'
 import type { Day, LastSets } from '../types'
 import { setsStore } from '../utils/setsStore'
@@ -572,5 +573,26 @@ describe('the sets store re-renders only the exercise that changed', () => {
     expect(screen.getByTestId('a').textContent).toBe('1')
     expect(rendersA.mock.calls.length).toBe(a0 + 1)
     expect(rendersB.mock.calls.length).toBe(b0)
+  })
+})
+
+describe('in pounds', () => {
+  it('the pill, last time and the stepper show lb, and a weight typed in lb is kept in kg', async () => {
+    const lb: WeightUnitState = { unit: 'lb', setUnit: () => Promise.resolve(true) }
+    render(<WeightUnitContext.Provider value={lb}>{card()}</WeightUnitContext.Provider>)
+    const chip = await pill('Bench', ': 126.8 pounds, 8 reps')
+    expect(value(chip)).toBe('126.8 lb × 8')
+    const panel = await openControls('Bench')
+    expect(panel.textContent).toMatch(/Last time: 126.8 lb × 8; 132.3 lb × 7; 137.8 lb × 6/)
+    const weight = within(panel).getByRole('textbox', {
+      name: 'Weight in lb for Bench',
+    }) as HTMLInputElement
+    fireEvent.input(weight, { target: { value: '135' } })
+    fireEvent.blur(weight)
+    fireEvent.click(within(panel).getByRole('button', { name: 'Increase weight for Bench' }))
+    expect(weight.value).toBe('140')
+    fireEvent.click(circle(1))
+    expect(setsStore.get('day-0-ex-0')[0]).toEqual({ weight: 63.5, reps: 8, done: true })
+    expect(value(chip)).toBe('140 lb × 8')
   })
 })

@@ -1,4 +1,4 @@
-// The lazy chunk behind the logger and the time zone: what it sends, and when it sends nothing.
+// The lazy chunk behind the logger, the time zone and the weight unit: what it sends, and when it sends nothing.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const loadSession = vi.fn()
@@ -160,5 +160,22 @@ describe('syncTimezone', () => {
     const { syncTimezone } = await importFresh()
     await syncTimezone()
     expect(rpc).not.toHaveBeenCalled()
+  })
+})
+
+describe('saveWeightUnit', () => {
+  it('saves through set_weight_unit and remembers it for the next first render; a refusal or a failure remembers nothing', async () => {
+    const { saveWeightUnit } = await importFresh()
+    const { rememberedUnit, USER_ID_KEY } = await import('./utils/userData')
+    localStorage.setItem(USER_ID_KEY, 'u')
+    rpc.mockResolvedValue({ ok: true, data: { ok: true, weight_unit: 'lb' } })
+    expect(await saveWeightUnit('u', 'lb')).toBe(true)
+    expect(rpc).toHaveBeenCalledWith('set_weight_unit', { unit: 'lb' })
+    expect(rememberedUnit(localStorage)).toBe('lb')
+    rpc.mockResolvedValue({ ok: true, data: { ok: false, error: 'not_found' } })
+    expect(await saveWeightUnit('u', 'kg')).toBe(false)
+    rpc.mockResolvedValue({ ok: false, error: { kind: 'offline' } })
+    expect(await saveWeightUnit('u', 'kg')).toBe(false)
+    expect(rememberedUnit(localStorage)).toBe('lb')
   })
 })

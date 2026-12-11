@@ -1,4 +1,5 @@
 import { logger } from '../logger.ts'
+import { isWeightUnit, type WeightUnit } from './units.ts'
 
 // Per-user data kept in the browser: the plan cache, workout progress, the timer. None of it may
 // survive a change of person, so it is cleared on sign-out and whenever a different person signs in.
@@ -24,6 +25,12 @@ export const GUIDANCE_CACHE_KEY = 'spotter_guidance_cache'
 const ZONE_PREFIX = 'spotter_timezone:'
 export const zoneKey = (userId: string): string => `${ZONE_PREFIX}${userId}`
 export const zoneRefusedKey = (userId: string): string => `${ZONE_PREFIX}${userId}:refused`
+/**
+ * The weight unit the server last gave for a person (`spotter_weight_unit:<userId>`), so the first render already
+ * shows their unit, offline too. The server's `preferences.weight_unit` is the truth; this is its copy.
+ */
+const UNIT_PREFIX = 'spotter_weight_unit:'
+export const unitKey = (userId: string): string => `${UNIT_PREFIX}${userId}`
 
 /**
  * One-time carry-over: earlier builds stored the app's keys under `cebola_`. Each is copied to its `spotter_`
@@ -72,6 +79,22 @@ export function rememberedZone(storage: StorageLike): string | null {
   } catch (error) {
     logger.warn('user-zone', error)
     return null
+  }
+}
+
+/**
+ * The weight unit remembered for `userId` (by default the person who owns this device's data), read
+ * synchronously; kg when none, or when there is no person.
+ */
+export function rememberedUnit(storage: StorageLike, userId?: string | null): WeightUnit {
+  try {
+    const who = userId === undefined ? storage.getItem(USER_ID_KEY) : userId
+    const raw = who ? storage.getItem(unitKey(who)) : null
+    const unit: unknown = raw === null ? null : JSON.parse(raw)
+    return isWeightUnit(unit) ? unit : 'kg'
+  } catch (error) {
+    logger.warn('weight-unit', error)
+    return 'kg'
   }
 }
 /** Cache Storage left by earlier builds (the service worker cached function responses); nothing reads it now. */

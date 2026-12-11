@@ -8,6 +8,7 @@ import {
   deloadRange,
   durationPoints,
   durationTakeaway,
+  e1rmTakeaway,
   effortPoints,
   effortTakeaway,
   epley,
@@ -487,5 +488,32 @@ describe('the list and the alternatives', () => {
       '3 workouts in the last 6 months, most in Oct (2).',
     )
     assert.equal(heatmapSummary([]), 'No workouts in the last 6 months.')
+  })
+})
+
+describe('in pounds', () => {
+  it('the sentences convert, the numbers stay kilograms', () => {
+    const sessions = [session(1, '2026-11-10'), session(2, '2026-11-17')]
+    const names = new Map([['bench', 'Bench press']])
+    const sets = [set(1, 'bench', 1, 100, 1), set(2, 'bench', 1, 105, 1)]
+    const [bench] = exerciseProgress(sets, sessions, names, 'lb')
+    const weeks = weeklyVolume(sets, sessions, '2026-11-18', [], { unit: 'lb' })
+    const now = weeks[weeks.length - 1]
+    const cases: [actual: unknown, expected: unknown][] = [
+      [bench?.best, 105],
+      [
+        bench?.points[1]?.detail,
+        '17 Nov: Bench press, about 231.5 lb for one rep, a personal record',
+      ],
+      // A 5 kg gain reads about 11 lb, from the two shown values (231.5 - 220.5).
+      [
+        bench && e1rmTakeaway(bench, 'lb'),
+        'Bench press: about 231.5 lb for one rep, up 11 lb since 10 Nov, with 1 personal record.',
+      ],
+      [now?.load, 105],
+      [now?.detail, 'This week so far: 231 lb lifted'],
+      [volumeTakeaway(weeks, 'lb'), 'You lifted 231 lb this week, 5% more than last week.'],
+    ]
+    for (const [actual, expected] of cases) assert.equal(actual, expected)
   })
 })

@@ -150,6 +150,7 @@ export interface PreferencesRow {
   remarks: string | null;
   equipment_catalog_size: number | null;
   timezone: string | null;
+  weight_unit: string;
 }
 
 export interface ScheduleHistoryRow {

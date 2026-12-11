@@ -2,6 +2,7 @@ import type { JSX } from 'preact'
 import { useEffect, useMemo, useState } from 'preact/hooks'
 import type { DataFailure } from '../data'
 import { useSetHistory } from '../hooks/useSetHistory'
+import { useWeightUnit } from '../hooks/useWeightUnit'
 import { bandsFor } from '../stats/bands'
 import {
   bodyProgress,
@@ -47,6 +48,7 @@ export const StatsBody = ({
 }: StatsBodyProps): JSX.Element => {
   const [activeTab, setActiveTab] = useState<Tab>('history')
   const history = useSetHistory(onFailure)
+  const unit = useWeightUnit()
   const today = localToday()
   const streak = useMemo(() => planStreak(sessions, schedule, today), [sessions, schedule, today])
   const bands = useMemo(() => bandsFor({ experience, goal }), [experience, goal])
@@ -89,8 +91,8 @@ export const StatsBody = ({
   }, [schedule, mapReady])
 
   const progress = useMemo(
-    () => (history.status === 'ready' ? exerciseProgress(history.sets, sessions, names) : []),
-    [history, sessions, names],
+    () => (history.status === 'ready' ? exerciseProgress(history.sets, sessions, names, unit) : []),
+    [history, sessions, names, unit],
   )
   const body = useMemo(
     () =>
