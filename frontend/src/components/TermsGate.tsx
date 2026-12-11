@@ -1,14 +1,10 @@
 import type { JSX } from 'preact'
 import { useState } from 'preact/hooks'
 import { accountApi } from '../accountApi'
-import {
-  DISCLAIMER,
-  TERMS_ADDED_INTRO,
-  TERMS_LABEL,
-  TERMS_RETURNING_INTRO,
-  TERMS_VERSION,
-} from '../constants/copy'
+import { TERMS_VERSION } from '../constants/copy'
 import type { DataFailure } from '../data'
+import * as common from '../i18n/en/common'
+import * as terms from '../i18n/en/terms'
 import { StatusScreen } from '../ui/StatusScreen'
 import { HealthScreening, type ScreeningAnswer } from './HealthScreening'
 
@@ -28,9 +24,9 @@ const missing = (
   acknowledged: boolean,
   checked: boolean,
 ): string | null => {
-  if (!answer) return 'Answer the health question to continue.'
-  if (answer === 'yes' && !acknowledged) return 'Tick "I understand" to continue.'
-  if (!checked) return 'Tick the box to continue.'
+  if (!answer) return terms.missingAnswer
+  if (answer === 'yes' && !acknowledged) return terms.missingAcknowledge
+  if (!checked) return terms.missingTick
   return null
 }
 
@@ -66,20 +62,22 @@ export const TermsGate = ({
       return
     }
     onFailure(res.error)
-    setError('Could not save that. Check your connection and try again.')
+    setError(terms.saveFailed)
   }
   return (
     <StatusScreen
-      title="One thing before you start"
-      action={{ label: busy ? 'Saving…' : 'Continue', onClick: () => void accept(), loading: busy }}
-      secondary={[{ label: 'Use a different account', onClick: onLogout }]}
+      title={terms.title}
+      action={{
+        label: busy ? terms.saving : terms.continueLabel,
+        onClick: () => void accept(),
+        loading: busy,
+      }}
+      secondary={[{ label: terms.otherAccount, onClick: onLogout }]}
     >
       {returning && (
-        <p class="text-sm text-text-primary">
-          {updated ? TERMS_RETURNING_INTRO : TERMS_ADDED_INTRO}
-        </p>
+        <p class="text-sm text-text-primary">{updated ? terms.returningIntro : terms.addedIntro}</p>
       )}
-      <p class="text-sm">{DISCLAIMER}</p>
+      <p class="text-sm">{common.disclaimer}</p>
       <HealthScreening
         answer={answer}
         acknowledged={acknowledged}
@@ -97,13 +95,13 @@ export const TermsGate = ({
           onChange={(e) => setChecked(e.currentTarget.checked)}
           class="mt-0.5 h-6 w-6 shrink-0 accent-accent"
         />
-        <span>{TERMS_LABEL}</span>
+        <span>{terms.label}</span>
       </label>
       <a
         href="#/privacy"
         class="inline-flex min-h-11 items-center justify-center text-sm font-semibold text-accent-hover underline"
       >
-        Read the privacy notice
+        {terms.readNotice}
       </a>
       {error && (
         <p role="alert" class="text-sm text-danger-soft">

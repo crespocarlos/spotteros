@@ -3,11 +3,12 @@
 // A weight shown in pounds is rounded to 0.1 lb: 0.01 kg is 0.022 lb, so any weight typed to 0.1 lb comes back
 // as the same number after it is stored in kilograms.
 
+import * as common from '../i18n/en/common.ts'
+import { formatNumber } from '../i18n/format.ts'
+
 export type WeightUnit = 'kg' | 'lb'
 
 const LB_PER_KG = 2.2046226218
-
-const UNIT_NAMES: Record<WeightUnit, string> = { kg: 'kilograms', lb: 'pounds' }
 
 /**
  * The smallest load step in each unit, and the plate marks a weight rounds to: 2.5 kg, or 5 lb (the
@@ -39,7 +40,7 @@ export const floorToPlate = (value: number, unit: WeightUnit): number =>
 
 /** "60 kg", "132.3 lb". */
 export const formatWeight = (kg: number, unit: WeightUnit): string =>
-  `${displayWeight(kg, unit)} ${unit}`
+  `${formatNumber(displayWeight(kg, unit))} ${unit}`
 
 /** A large total in the person's unit, whole: the bar of a chart and its sentence both use it. */
 export const displayLoad = (kg: number, unit: WeightUnit): number =>
@@ -47,7 +48,7 @@ export const displayLoad = (kg: number, unit: WeightUnit): number =>
 
 /** A large total, whole and grouped: "12,400 kg", "27,337 lb". */
 export const formatLoad = (kg: number, unit: WeightUnit): string =>
-  `${displayLoad(kg, unit).toLocaleString('en-US')} ${unit}`
+  `${formatNumber(displayLoad(kg, unit))} ${unit}`
 
 /** "kilograms" or "pounds", for a screen reader and a chart summary. */
-export const unitName = (unit: WeightUnit): string => UNIT_NAMES[unit]
+export const unitName = (unit: WeightUnit): string => common.unitNames[unit]

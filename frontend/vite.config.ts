@@ -9,6 +9,7 @@ import { loadValidBank } from '../scripts/exercises/validate.ts'
 import { ensureIcons, ICONS_DIR, iconSource, refuseLeftoverPublic } from '../scripts/icons.ts'
 import { loadInstance } from './brand-config'
 import { launchWarnings } from './build-warnings'
+import { i18nLanguage } from './i18n-language'
 import { noticeDigest } from './operator-config'
 import { googleClientId } from './src/googleClientId'
 import { applyTheme, tokenOverrides } from './theme-config'
@@ -47,7 +48,11 @@ const escapeRegExp = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/
 // The deployment's config, checked as a whole (`instance/spotter.config.json`, else the example beside it;
 // instance/README.md): the brand, the theme with its contrast rules and the operator facts. `npm run doctor` runs
 // the same function, so it accepts exactly what this build accepts.
-const { brand, theme, operator } = loadInstance(new URL('../instance/', import.meta.url))
+const { brand, theme, operator, language } = loadInstance(new URL('../instance/', import.meta.url))
+
+// The dictionaries: the app imports `src/i18n/en/<area>`, and a build in another language gets
+// `src/i18n/<language>/<area>` in its place (i18n-language.ts; docs/i18n.md). The tests get English.
+const I18N_DIR = normalizePath(fileURLToPath(new URL('./src/i18n/', import.meta.url)))
 
 // The equipment list the first-run form shows: `data/equipment.json` with the deployment's `instance/equipment.json`
 // applied (lib/catalog/load.ts, the loader the coach and the database syncs use). A broken overlay stops the build here,
@@ -100,6 +105,7 @@ export default defineConfig({
     __APP_VERSION__: JSON.stringify(appVersion),
     __BRAND__: JSON.stringify(brand),
     __OPERATOR__: JSON.stringify(operator.facts),
+    __LANGUAGE__: JSON.stringify(language),
   },
   publicDir: fileURLToPath(ICONS_DIR),
   // The env files sit at the repository root (see .env.example): the dev server reads .env.local, a local
@@ -151,7 +157,7 @@ export default defineConfig({
         return {
           define: {
             __GOOGLE_SIGN_IN__: JSON.stringify(google),
-            __NOTICE_DIGEST__: JSON.stringify(noticeDigest(operator.facts, google)),
+            __NOTICE_DIGEST__: JSON.stringify(noticeDigest(operator.facts, google, language)),
           },
         }
       },
@@ -163,6 +169,14 @@ export default defineConfig({
       enforce: 'pre',
       load: (id) =>
         normalizePath(id.split('?')[0] ?? '') === EQUIPMENT_JSON ? JSON.stringify(equipment) : null,
+    },
+    // Serves `src/i18n/<language>/<area>` wherever the app imports `src/i18n/en/<area>`. A missing file stops the
+    // build: a language ships every area (the `Messages` type and i18n/parity.test.ts check them).
+    i18nLanguage(I18N_DIR, language),
+    {
+      // The page's language: `<html lang>`, and the manifest's `lang` below.
+      name: 'html-lang',
+      transformIndexHtml: (html) => html.replace('<html lang="en">', `<html lang="${language}">`),
     },
     {
       name: 'app-bg',
@@ -208,6 +222,7 @@ export default defineConfig({
       manifest: {
         name: brand.name,
         short_name: brand.shortName,
+        lang: language,
         display: 'standalone',
         background_color: appBg,
         theme_color: appBg,

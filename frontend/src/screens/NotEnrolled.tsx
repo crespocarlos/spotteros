@@ -1,7 +1,7 @@
 import type { JSX } from 'preact'
 import { useState } from 'preact/hooks'
-import { brand } from '../brand'
 import type { DataFailure } from '../data'
+import * as app from '../i18n/en/app'
 import { lazyComponent } from '../utils/lazyComponent'
 import { savedInviteCode } from '../utils/storage'
 import { Blocked } from './Blocked'
@@ -9,7 +9,7 @@ import { Blocked } from './Blocked'
 // Used once per friend: its own chunk, loaded when "Have an invite code?" is pressed.
 const InviteRedeem = lazyComponent(
   () => import('../components/InviteRedeem').then((m) => m.InviteRedeem),
-  () => <p class="text-sm text-text-muted">Loading…</p>,
+  () => <p class="text-sm text-text-muted">{app.loading}</p>,
 )
 
 interface Props {
@@ -25,14 +25,14 @@ export const NotEnrolled = ({ email, onLogout, onJoined, onFailure }: Props): JS
   const [asking, setAsking] = useState(() => savedInviteCode() !== null)
   return (
     <Blocked
-      message={`This email address isn't on the list for ${brand.name}.`}
-      next={`${brand.name} is invite-only. Have an invite code? Enter it below. If not, ask the person who invited you to add this address, or sign in with the address they invited.`}
-      subject="Access request"
+      message={app.notEnrolledMessage}
+      next={app.notEnrolledNext}
+      subject={app.notEnrolledSubject}
       email={email}
       onLogout={onLogout}
       {...(asking
         ? { quietLogout: true }
-        : { primary: { label: 'Have an invite code?', onClick: () => setAsking(true) } })}
+        : { primary: { label: app.haveInviteCode, onClick: () => setAsking(true) } })}
       extra={asking ? <InviteRedeem onJoined={onJoined} onFailure={onFailure} /> : null}
     />
   )

@@ -1,4 +1,6 @@
 import type { JSX } from 'preact'
+import * as app from '../../i18n/en/app'
+import * as onboarding from '../../i18n/en/onboarding'
 import { Field } from '../../ui/Field'
 import { FormSection } from '../../ui/FormSection'
 import { Segmented } from '../../ui/Segmented'
@@ -15,17 +17,17 @@ import {
 } from './model'
 
 const daysSummary = (min: string, max: string): string => {
-  if (!min) return 'Pick the number of days you can train.'
+  if (!min) return onboarding.pickDays
   return min === max
-    ? `Exactly ${min} ${min === '1' ? 'day' : 'days'} a week.`
-    : `${min} ${min === '1' ? 'day' : 'days'} a week, up to ${max} when it suits you.`
+    ? onboarding.exactlyDays(Number(min))
+    : onboarding.upToDays(Number(min), Number(max))
 }
 
 export const ScheduleStep = ({ values, errors, set, update, blur }: StepProps): JSX.Element => {
   const flexible = isFlexible(values)
   const everyDay = values.daysMin === String(MAX_DAYS)
   return (
-    <FormSection title="Schedule">
+    <FormSection title={onboarding.stepSchedule}>
       <fieldset
         {...invalidProps('days', errors.days)}
         tabIndex={-1}
@@ -33,12 +35,12 @@ export const ScheduleStep = ({ values, errors, set, update, blur }: StepProps): 
         class="min-w-0 rounded-control outline-none"
       >
         <legend class="text-sm text-text-secondary">
-          Days per week
-          <span class="text-caption font-normal text-text-muted"> (required)</span>
+          {onboarding.daysLabel}
+          <span class="text-caption font-normal text-text-muted">{` ${app.required}`}</span>
         </legend>
         <div class="mt-label-gap">
           <Segmented
-            label="Days per week"
+            label={onboarding.daysLabel}
             options={DAY_OPTIONS}
             value={values.daysMin ? Number(values.daysMin) : null}
             onChange={(n) => update(pickDays(values, n), 'days')}
@@ -54,10 +56,10 @@ export const ScheduleStep = ({ values, errors, set, update, blur }: StepProps): 
             class="h-5 w-5 accent-accent"
           />
           <span>
-            My week is flexible
+            {onboarding.flexible}
             {everyDay && (
               <span id="days-flexible-hint" class="block text-caption text-text-muted">
-                Already every day
+                {onboarding.everyDay}
               </span>
             )}
           </span>
@@ -70,10 +72,10 @@ export const ScheduleStep = ({ values, errors, set, update, blur }: StepProps): 
 
       <Field
         id="field-sessionMinutes"
-        label="Workout length"
+        label={onboarding.lengthLabel}
         required
         error={errors.sessionMinutes}
-        hint="The longest a workout can take, warm-up included."
+        hint={onboarding.lengthHint}
       >
         {(control) => (
           <Select
@@ -82,7 +84,7 @@ export const ScheduleStep = ({ values, errors, set, update, blur }: StepProps): 
             onChange={(e) => set('sessionMinutes', e.currentTarget.value)}
             onBlur={() => blur('sessionMinutes')}
           >
-            <option value="">Select workout length…</option>
+            <option value="">{onboarding.lengthPlaceholder}</option>
             {SESSION_LENGTHS.map((s) => (
               <option key={s.value} value={s.value}>
                 {s.label}

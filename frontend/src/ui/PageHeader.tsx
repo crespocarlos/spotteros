@@ -1,4 +1,5 @@
 import type { ComponentChildren, JSX } from 'preact'
+import * as app from '../i18n/en/app'
 import { Icon } from './Icon'
 
 interface PageHeaderProps {
@@ -19,18 +20,18 @@ interface PageHeaderProps {
 export const PageHeader = ({
   title,
   description,
-  backTo = 'workouts',
+  backTo = app.placeWorkouts,
   onBack,
 }: PageHeaderProps): JSX.Element => (
   <header class="page-header pb-4">
     <button
       type="button"
       onClick={onBack}
-      aria-label={`Back to ${backTo}`}
+      aria-label={app.backTo(backTo)}
       class="-ml-3 inline-flex min-h-11 min-w-11 items-center gap-1 rounded-control pr-4 pl-3 text-sm font-semibold text-text-secondary transition-colors duration-(--duration-fast) ease-out hover:text-text-primary active:bg-surface-2 focus-visible:ring-2 focus-visible:ring-accent-hover"
     >
       <Icon name="back" size={18} />
-      Back
+      {app.back}
     </button>
     <h1 class="mt-hint-gap text-xl font-bold text-text-primary">{title}</h1>
     {description && <p class="mt-hint-gap text-sm text-text-secondary">{description}</p>}

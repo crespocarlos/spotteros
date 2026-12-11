@@ -2,6 +2,7 @@ import type { JSX } from 'preact'
 import { useEffect, useState } from 'preact/hooks'
 import { useControl, useSetsRow } from '../hooks/useSetsRow'
 import { useWeightUnit } from '../hooks/useWeightUnit'
+import * as workout from '../i18n/en/workout'
 import type { Exercise, SetRow } from '../types'
 import { Icon } from '../ui/Icon'
 import type { LoadSuggestion } from '../utils/progression'
@@ -71,12 +72,12 @@ export const SetCircles = ({
   const labelFor = (i: number): string => {
     if (i < next) {
       return i === lastDone
-        ? `Undo set ${i + 1} for ${name}`
-        : `Undo set ${i + 1} for ${name} and the sets after it`
+        ? workout.circlesUndo(i + 1, name)
+        : workout.circlesUndoWithLater(i + 1, name)
     }
     if (i === next)
-      return `Confirm set ${i + 1} of ${count} for ${name}: ${spokenControl(kind, ctl, unit)}`
-    return `Set ${i + 1} of ${count} for ${name}, confirm set ${next + 1} first`
+      return workout.circlesConfirm(i + 1, count, name, spokenControl(kind, ctl, unit))
+    return workout.circlesLater(i + 1, count, name, next + 1)
   }
 
   return (

@@ -1,6 +1,8 @@
 import type { ComponentChildren, JSX } from 'preact'
 import { useState } from 'preact/hooks'
 import { type GuidanceState, useGuidance } from '../hooks/useGuidance'
+import * as guidance from '../i18n/en/guidance'
+import { formatList } from '../i18n/format'
 import { openSheet, SHEET_TITLE_ID } from '../sheets'
 import type { Exercise, Guidance, GuidanceMap, GuidanceVideo } from '../types'
 import { Button } from '../ui/Button'
@@ -75,7 +77,7 @@ const VideoPlayer = ({
           <iframe
             class="h-full w-full"
             src={src}
-            title={`${name}: ${video.title}`}
+            title={guidance.videoTitle(name, video.title)}
             allow="encrypted-media; picture-in-picture; fullscreen"
             allowFullScreen
             referrerPolicy="strict-origin-when-cross-origin"
@@ -84,17 +86,15 @@ const VideoPlayer = ({
         </div>
       ) : (
         <>
-          <p class="mb-2 text-caption text-text-secondary">
-            Playing loads YouTube, which may set cookies and see your IP address.
-          </p>
+          <p class="mb-2 text-caption text-text-secondary">{guidance.videoPrivacy}</p>
           <Button full onClick={() => setPlaying(true)}>
             <Icon name="play" size={16} />
-            Play video
+            {guidance.videoPlay}
           </Button>
         </>
       )}
       <a class={`${LINK} mt-2`} href={page} target="_blank" rel="noopener noreferrer">
-        Open on YouTube
+        {guidance.videoOpen}
       </a>
     </div>
   )
@@ -110,7 +110,7 @@ const Videos = ({
 }): JSX.Element => {
   if (videos.length > 0) {
     return (
-      <Section title="Video">
+      <Section title={guidance.sectionsVideo}>
         <div class="flex flex-col gap-2">
           {videos.slice(0, 3).map((v) => (
             <VideoPlayer key={v.id} video={v} name={exercise.name} />
@@ -122,21 +122,19 @@ const Videos = ({
   const own = youtubeUrl(exercise.youtube_url)
   const query = searchQuery(exercise.name, exercise.machine)
   return (
-    <Section title="Video">
+    <Section title={guidance.sectionsVideo}>
       {own ? (
         <a class={LINK} href={own} target="_blank" rel="noopener noreferrer">
           <Icon name="play" size={16} />
-          Open on YouTube (not checked)
+          {guidance.videoOpenUnchecked}
         </a>
       ) : (
         <>
           <a class={LINK} href={searchUrl(query)} target="_blank" rel="noopener noreferrer">
             <Icon name="play" size={16} />
-            Search YouTube
+            {guidance.videoSearch}
           </a>
-          <p class="mt-1.5 text-caption text-text-secondary">
-            This is a search for “{query}”, not a checked video.
-          </p>
+          <p class="mt-1.5 text-caption text-text-secondary">{guidance.videoSearchNote(query)}</p>
         </>
       )}
     </Section>
@@ -147,12 +145,12 @@ const Videos = ({
 const Fallback = ({ exercise }: { exercise: Exercise }): JSX.Element => (
   <>
     {exercise.machine && (
-      <Section title="Equipment">
+      <Section title={guidance.sectionsEquipment}>
         <Text>{exercise.machine}</Text>
       </Section>
     )}
     {exercise.cues && (
-      <Section title="Cues">
+      <Section title={guidance.sectionsCues}>
         <p class="whitespace-pre-line text-sm leading-relaxed text-text-primary">{exercise.cues}</p>
       </Section>
     )}
@@ -163,11 +161,11 @@ const Muscles = ({ exercise }: { exercise: Exercise }): JSX.Element | null => {
   const { primary, secondary } = musclesOf(exercise)
   if (primary.length === 0 && secondary.length === 0) return null
   return (
-    <Section title="Muscles worked">
+    <Section title={guidance.sectionsMuscles}>
       <Text>
-        {primary.length > 0 && <span class="font-semibold">{primary.join(', ')}</span>}
-        {primary.length > 0 && secondary.length > 0 && ', then '}
-        {secondary.length > 0 && secondary.join(', ')}
+        {primary.length > 0 && <span class="font-semibold">{formatList(primary)}</span>}
+        {primary.length > 0 && secondary.length > 0 && guidance.musclesThen}
+        {secondary.length > 0 && formatList(secondary)}
       </Text>
     </Section>
   )
@@ -181,10 +179,8 @@ const Alternatives = ({
   items: Guidance['alternatives']
   all: GuidanceMap
 }): JSX.Element => (
-  <Section title="Alternatives">
-    <p class="mb-1.5 text-caption text-text-secondary">
-      These train similar muscles in a different way.
-    </p>
+  <Section title={guidance.sectionsAlternatives}>
+    <p class="mb-1.5 text-caption text-text-secondary">{guidance.alternativesHelp}</p>
     <ul class="space-y-1">
       {items.map((alt) => (
         <li key={alt.id}>
@@ -222,7 +218,7 @@ const Full = ({
     {g.summary && <p class="mt-2 text-sm leading-relaxed text-text-primary">{g.summary}</p>}
     <Muscles exercise={exercise} />
     {(g.find_it || exercise.machine) && (
-      <Section title="Where to find it">
+      <Section title={guidance.sectionsFindIt}>
         {g.find_it && (
           <Text>
             {g.find_it}
@@ -230,39 +226,41 @@ const Full = ({
               <>
                 {' '}
                 <span class="whitespace-nowrap rounded-pill border border-warning/50 bg-warning/20 px-2 py-0.5 text-caption text-warning-soft">
-                  Check this against your gym
+                  {guidance.checkGym}
                 </span>
               </>
             )}
           </Text>
         )}
         {exercise.machine && (
-          <p class="mt-1 text-caption text-text-secondary">Equipment: {exercise.machine}</p>
+          <p class="mt-1 text-caption text-text-secondary">
+            {guidance.equipmentLine(exercise.machine)}
+          </p>
         )}
       </Section>
     )}
     {g.setup.length > 0 && (
-      <Section title="Set up">
+      <Section title={guidance.sectionsSetUp}>
         <Steps items={g.setup} />
       </Section>
     )}
     {g.steps.length > 0 && (
-      <Section title="Steps">
+      <Section title={guidance.sectionsSteps}>
         <Steps items={g.steps} />
       </Section>
     )}
     {g.mistakes.length > 0 && (
-      <Section title="Common mistakes">
+      <Section title={guidance.sectionsMistakes}>
         <Bullets items={g.mistakes} />
       </Section>
     )}
     {g.breathing && (
-      <Section title="Breathing">
+      <Section title={guidance.sectionsBreathing}>
         <Text>{g.breathing}</Text>
       </Section>
     )}
     {g.safety && (
-      <Section title="Safety">
+      <Section title={guidance.sectionsSafety}>
         <Text>{g.safety}</Text>
       </Section>
     )}
@@ -271,10 +269,7 @@ const Full = ({
 )
 
 /** One line about why the full text is missing, above the cues that stand in for it. */
-const UNAVAILABLE: Record<NonNullable<GuidanceState['unavailable']>, string> = {
-  offline: 'The full how-to needs a connection the first time. Showing the cues for now.',
-  missing: 'The full how-to is not available yet for this exercise. Showing its cues.',
-}
+const UNAVAILABLE: Record<NonNullable<GuidanceState['unavailable']>, string> = guidance.unavailable
 
 /** Content of the `guidance` slot (the host owns the dialog, its scroll and its history entry). */
 export const GuidanceSheet = ({
@@ -282,23 +277,18 @@ export const GuidanceSheet = ({
   onOptions,
   onClose,
 }: GuidanceSheetProps): JSX.Element => {
-  const { guidance, all, loading, unavailable } = useGuidance(exercise)
+  const { guidance: g, all, loading, unavailable } = useGuidance(exercise)
   return (
     <>
       <h2 id={SHEET_TITLE_ID} class="text-lg font-semibold text-text-primary">
         {exercise.name}
       </h2>
-      {isDraft(guidance) && (
-        <p class="mt-1 text-caption text-text-secondary">
-          Written by the app, not yet checked by a coach. Stop and ask someone in the gym if you are
-          unsure.
-        </p>
-      )}
-      {guidance ? (
-        <Full exercise={exercise} g={guidance} all={all} />
+      {isDraft(g) && <p class="mt-1 text-caption text-text-secondary">{guidance.draft}</p>}
+      {g ? (
+        <Full exercise={exercise} g={g} all={all} />
       ) : loading ? (
         <div role="status" class="mt-3">
-          <p class="text-sm text-text-secondary">Loading how to…</p>
+          <p class="text-sm text-text-secondary">{guidance.loading}</p>
           <div class="mt-2 h-24 animate-pulse rounded-control bg-surface-2" />
         </div>
       ) : (
@@ -310,15 +300,15 @@ export const GuidanceSheet = ({
           <Fallback exercise={exercise} />
         </>
       )}
-      <Videos exercise={exercise} videos={guidance?.videos ?? []} />
+      <Videos exercise={exercise} videos={g?.videos ?? []} />
       <div class={`mt-6 grid gap-2 ${onOptions ? 'grid-cols-2' : ''}`}>
         {onOptions && (
           <Button full variant="secondary" onClick={onOptions}>
-            Feedback
+            {guidance.feedback}
           </Button>
         )}
         <Button full variant="secondary" onClick={onClose}>
-          Close
+          {guidance.close}
         </Button>
       </div>
     </>

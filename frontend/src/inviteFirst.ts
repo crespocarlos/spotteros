@@ -5,6 +5,7 @@
 // still what puts the person on the list.
 import { accountApi, type ReserveOutcome, type ReserveReason } from './accountApi.ts'
 import type { Result } from './data.ts'
+import * as inviteFirst from './i18n/en/inviteFirst.ts'
 import { logger } from './logger.ts'
 import { isRecord, saveInviteCode } from './utils/storage.ts'
 
@@ -29,15 +30,7 @@ export const emailFromCredential = (credential: string): string | null => {
   }
 }
 
-const REFUSALS: Record<ReserveReason, string> = {
-  invalid_code:
-    'That invite code is wrong, already used or expired. Check it, or ask for a new one.',
-  too_many_attempts: 'This invite code was tried with too many addresses. Ask for a new one.',
-  invalid_email: 'Enter a valid email address.',
-}
-const NO_EMAIL = 'Could not read the address of that Google account. Use an email code instead.'
-const OFFLINE = "Can't reach the server. Check your connection and try again."
-const NOT_CHECKED = 'Could not check the invite code. Try again.'
+const REFUSALS: Record<ReserveReason, string> = inviteFirst.refusals
 
 export type InviteFirst<T> = { ok: true; value: T } | { ok: false; message: string }
 
@@ -63,9 +56,14 @@ export const reserveThenSignIn = async <T>({
   reserve = accountApi.reserveInvite,
   remember = saveInviteCode,
 }: Steps<T>): Promise<InviteFirst<T>> => {
-  if (!email) return { ok: false, message: NO_EMAIL }
+  if (!email) return { ok: false, message: inviteFirst.noEmail }
   const res = await reserve(code, email)
-  if (!res.ok) return { ok: false, message: res.error.kind === 'offline' ? OFFLINE : NOT_CHECKED }
+  if (!res.ok) {
+    return {
+      ok: false,
+      message: res.error.kind === 'offline' ? inviteFirst.offline : inviteFirst.notChecked,
+    }
+  }
   if (!res.data.reserved) return { ok: false, message: REFUSALS[res.data.reason] }
   remember(code)
   return { ok: true, value: await signIn() }

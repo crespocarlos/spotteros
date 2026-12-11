@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/preact'
 import type { JSX } from 'preact'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { HOLDING_USUAL_WAIT } from '../constants/copy'
+import * as common from '../i18n/en/common'
 import { supportHref } from '../utils/support'
 import { AccountConflict } from './AccountConflict'
 import { AuthUnavailable } from './AuthUnavailable'
@@ -79,7 +79,7 @@ describe('retry screens', () => {
     expect(onCheckAgain).toHaveBeenCalledTimes(1)
     expect(onEditAnswers).toHaveBeenCalledTimes(1)
     expect(onLogout).toHaveBeenCalledTimes(1)
-    expect(screen.getByText(HOLDING_USUAL_WAIT)).toBeTruthy()
+    expect(screen.getByText(common.holdingUsualWait)).toBeTruthy()
     rerender(<PreferencesHolding sub="error" {...props} />)
     expect(screen.getByText(/Email us/)).toBeTruthy()
   })

@@ -1,3 +1,4 @@
+import * as common from '../i18n/en/common.ts'
 import type { SessionRow, WorkoutLog } from '../types'
 import { localToday } from './dates.ts'
 
@@ -16,21 +17,6 @@ export const todayDate = (): Date => {
   const [y = 1970, m = 1, d = 1] = localToday().split('-').map(Number)
   return new Date(y, m - 1, d)
 }
-
-const FULL_MONTH_NAMES = [
-  'January',
-  'February',
-  'March',
-  'April',
-  'May',
-  'June',
-  'July',
-  'August',
-  'September',
-  'October',
-  'November',
-  'December',
-]
 
 export interface DayCell {
   date: number | null
@@ -82,7 +68,7 @@ export function buildMonthGrid(
   }
   const rows: DayCell[][] = []
   for (let i = 0; i < cells.length; i += 7) rows.push(cells.slice(i, i + 7))
-  return { label: `${FULL_MONTH_NAMES[month]} ${year}`, rows }
+  return { label: common.monthYear(common.monthsLong[month] ?? '', year), rows }
 }
 
 const COMPACT_WEEKS = 26
