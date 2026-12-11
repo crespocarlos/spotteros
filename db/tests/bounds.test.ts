@@ -1,4 +1,4 @@
-// The server-side bounds of migration 010: text lengths, the exercise-end map, durations, and the
+// The server-side bounds on sessions: text lengths, the exercise-end map, durations, and the
 // daily session cap, for a person using the Data API directly.
 
 import assert from 'node:assert/strict';

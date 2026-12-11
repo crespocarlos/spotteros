@@ -1,4 +1,4 @@
-// Migration 006: exercise_guidance mirrors the guidance in data/exercises.json, enrolled people can read it, anon cannot.
+// exercise_guidance mirrors the guidance in data/exercises.json, enrolled people can read it, anon cannot.
 import assert from 'node:assert/strict';
 import { copyFileSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -8,7 +8,7 @@ import bank from '../../data/exercises.json' with { type: 'json' };
 import { parseGuidance } from '../../frontend/src/utils/guidanceGuard.ts';
 import { GUIDANCE_FIELDS } from '../../scripts/exercises/guidance.ts';
 import { contentOf, contentVersion, diffSql, guidanceRows, latestMigratedVersion, nextMigration, syncSql } from '../gen-guidance-migration.ts';
-import { DEFAULT_DIR } from '../migrate.ts';
+import { BASELINE, DEFAULT_DIR } from '../migrate.ts';
 import { asAnon, asUser } from '../testing/auth-stub.ts';
 import type { ScratchDb } from '../testing/scratch.ts';
 import { makeRlsDb, person } from './fixtures.ts';
@@ -68,7 +68,7 @@ test('an edit to the guidance changes the version and yields the next numbered m
 
 test('a later migration changes the table to the new bank, and removes an exercise that lost its guidance', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'guidance-'));
-  copyFileSync(join(DEFAULT_DIR, '006_exercise_guidance.sql'), join(dir, '006_exercise_guidance.sql'));
+  copyFileSync(join(DEFAULT_DIR, BASELINE), join(dir, BASELINE));
   const rows = guidanceRows();
   const kept = rows.slice(1).map((r, i) => (i === 0 ? { ...r, content: JSON.stringify({ ...JSON.parse(r.content), status: 'reviewed' }) } : r));
   const next = nextMigration(dir, kept);

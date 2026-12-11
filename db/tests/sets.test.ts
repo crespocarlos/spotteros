@@ -1,14 +1,9 @@
-// Migration 005: session_sets, log_session and last_sets, as a person using the Data API.
+// session_sets, log_session and last_sets, as a person using the Data API.
 
 import assert from 'node:assert/strict';
-import { cpSync, mkdtempSync, readdirSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import test from 'node:test';
-import { DEFAULT_DIR, migrate } from '../migrate.ts';
-import { addAuthUser, asAnon, asUser } from '../testing/auth-stub.ts';
+import { asAnon, asUser } from '../testing/auth-stub.ts';
 import type { ScratchDb } from '../testing/scratch.ts';
-import { makeScratchDb } from '../testing/scratch.ts';
 import { HOUR, iso, makeRlsDb, ownerSession, person, uid } from './fixtures.ts';
 
 let db: ScratchDb;
@@ -327,63 +322,5 @@ test('log_session and last_sets are SECURITY INVOKER with an empty search_path',
   for (const r of rows) {
     assert.equal(r.prosecdef, false, r.proname);
     assert.ok(r.proconfig.includes('search_path=""'), r.proname);
-  }
-});
-
-// ---------------------------------------------------------------------------
-// upgrade
-// ---------------------------------------------------------------------------
-
-test('upgrade: a database that already has sessions keeps every row untouched', async () => {
-  const dir = mkdtempSync(join(tmpdir(), 'mig-'));
-  for (const f of readdirSync(DEFAULT_DIR).filter((n) => /^00[1-4]_/.test(n))) cpSync(join(DEFAULT_DIR, f), join(dir, f));
-  const old = await makeScratchDb({ dir, auth: 'full' });
-  try {
-    // Only 001 to 004 are applied here, so allowed_users still keys on slug: the row names one.
-    const who = uid(1);
-    await addAuthUser(old, { id: who, email: 'p1@example.com' });
-    await old.query("insert into allowed_users (slug, name, email, user_id) values ('p1', 'Person 1', 'p1@example.com', $1)", [who]);
-    for (let i = 0; i < 3; i++) {
-      await old.query("insert into sessions (workout, day, duration_seconds, logged_at, effort, exercise_end_at, user_id) values ($1, 'D', $2, $3, $4, '{}', $5)", [
-        `W${i}`,
-        100 + i,
-        iso(i * HOUR),
-        i + 1,
-        who,
-      ]);
-    }
-    await old.query("insert into sessions (workout, day, logged_at) values ('ownerless', 'D', 'x')");
-    const before = (await old.query('select * from sessions order by id')).rows;
-    assert.equal(before.length, 4);
-    assert.deepEqual(await migrate(old), [
-      '005_sets.sql',
-      '006_exercise_guidance.sql',
-      '007_terms.sql',
-      '008_invites.sql',
-      '009_export_delete.sql',
-      '010_bounds.sql',
-      '011_client_errors.sql',
-      '012_timezone.sql',
-      '013_exercise_choice.sql',
-      '014_allowed_users_id.sql',
-      '015_drop_slug.sql',
-      '016_admin.sql',
-      '017_delete_revokes_invite.sql',
-      '018_terms_version_digest.sql',
-    ]);
-    const after = (await old.query('select * from sessions order by id')).rows;
-    assert.equal(after.length, 4);
-    for (const [i, row] of after.entries()) {
-      assert.deepEqual(
-        { ...row, started_at: undefined, block_id: undefined, exercises_done: undefined, client_id: undefined },
-        { ...before[i], started_at: undefined, block_id: undefined, exercises_done: undefined, client_id: undefined },
-      );
-      assert.deepEqual([row.started_at, row.block_id, row.exercises_done, row.client_id], [null, null, null, null]);
-    }
-    // several old rows share the null client id, and the person can still log with the new function
-    const r = await asUser(old, who, (c) => c.query('select public.log_session($1::jsonb) as r', [JSON.stringify(payload({ sets: [set('a', 1)] }))]));
-    assert.equal(r.rows[0]?.r.created, true);
-  } finally {
-    await old.close();
   }
 });

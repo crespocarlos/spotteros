@@ -9,7 +9,7 @@ import type { BankEntry, Db, Phase, Role } from '../types.ts';
 import { loadProfile } from './run.ts';
 import { optionExercise, titleNumber } from './schedule.ts';
 
-// A schedule saved before the coach wrote slots (a legacy "Workout N", or a coach block from before migration 013)
+// A schedule saved before the coach wrote slots (a legacy "Workout N", or a coach block from before exercise options)
 // has no `block_id`, no `day_index`/`slot_index` and no `swapOptions`, so the app can neither swap nor, for an
 // exercise without `id`, rate it. Enrichment adds exactly those fields to the saved content and changes nothing else.
 

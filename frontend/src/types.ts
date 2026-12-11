@@ -14,7 +14,7 @@ export interface Exercise {
   secondary_muscles?: string[]
   /** How its sets are logged (written by the coach; derived by `utils/loggingOf` for older blocks). */
   logging?: LoggingKind
-  // Written by the coach since migration 005; a block saved before it has none of these, and the
+  // Written by the coach since set logging; a block saved before it has none of these, and the
   // exercise is then keyed by name through `generated/exercise-ids.json`.
   /** The exercise bank id: what a logged set is keyed by. */
   id?: string
@@ -22,7 +22,7 @@ export interface Exercise {
   rep_min?: number
   rep_max?: number
   rest_s?: number
-  // Written by the coach since migration 013; a block saved before it has none, and offers no swap.
+  // Written by the coach since exercise options; a block saved before them has none, and offers no swap.
   /** The slot's day and position, as `block_exercises` numbers them: how a swap names the slot. */
   day_index?: number
   slot_index?: number
@@ -150,7 +150,7 @@ export interface SessionRow {
   effort: number | null
   user_id: string | null
   exercise_end_at: Record<string, string> | null
-  // Written since migration 005; an older session has none of these.
+  // Written since set logging; an older session has none of these.
   started_at?: string | null
   block_id?: number | null
   /** Bank ids of the exercises completed. */

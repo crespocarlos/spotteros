@@ -3,7 +3,7 @@
 // The app can read only the CURRENT block's schedule (`blocks` is not exposed), so older blocks are
 // rebuilt from the sessions themselves. Membership, in order:
 //
-//   1. `block_id` (written since migration 005): sessions with the same id are one block.
+//   1. `block_id` (written since set logging): sessions with the same id are one block.
 //   2. The current schedule: a session without an id is in the current block when its `workout`
 //      title is the schedule's title or its day falls between `from_date` and `to_date`.
 //   3. A numbered title ("Workout 26": the coach stamps it on every session of a block, N rises by one per

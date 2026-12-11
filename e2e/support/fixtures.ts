@@ -459,7 +459,7 @@ export type PersonaName =
   | 'legacy'
   | 'legacy-enriched'
 
-/** A `schedule_swaps` row (migration 013): an open swap has `ended_at` null. */
+/** A `schedule_swaps` row: an open swap has `ended_at` null. */
 export interface SwapDb {
   block_id: number
   day_index: number

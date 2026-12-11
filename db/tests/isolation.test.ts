@@ -28,7 +28,7 @@ test.before(async () => {
   }
   // Rows that belong to nobody (logged before sign-in) are shown to nobody.
   await db.query("insert into sessions (workout, day, logged_at) values ('ownerless', 'D', 'x')");
-  // Exercise choice (013): one row of each kind per person, written as the owner.
+  // Exercise choice: one row of each kind per person, written as the owner.
   for (const id of [A, B]) {
     await db.query("insert into exercise_feedback (user_id, exercise_id, exercise_name, rating) values ($1, 'squat', 'Squat', 1)", [id]);
     await db.query("insert into exercise_exclusions (user_id, exercise_id, exercise_name, reason) values ($1, 'squat', 'Squat', 'asked')", [id]);

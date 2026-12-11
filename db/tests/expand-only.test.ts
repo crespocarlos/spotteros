@@ -1,19 +1,16 @@
 /**
- * Every migration newer than 004 must be expand-only, so the schema is always compatible with the
- * previous frontend (Netlify runs the migration before the new build is live, and a phone can hold the
- * old build for weeks). Rejected unless the file carries `-- approved-destructive: <reason>`:
+ * Every migration must be expand-only, so the schema is always compatible with the previous frontend
+ * (Netlify runs the migration before the new build is live, and a phone can hold the old build for
+ * weeks). Rejected unless the file carries `-- approved-destructive: <reason>`:
  *   DROP anything, RENAME anything, ALTER COLUMN ... TYPE, and a NOT NULL added to an existing table
  *   without a DEFAULT (ADD COLUMN ... NOT NULL, ALTER COLUMN ... SET NOT NULL).
- * Migrations 001-004 are already applied and below the threshold.
+ * The baseline (000) is checked too: it only creates, so it passes without an approval.
  */
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
 import { DEFAULT_DIR } from '../migrate.ts';
-
-/** First migration number the rule applies to. */
-const FIRST_CHECKED = 5;
 
 const APPROVAL = /^[ \t]*--[ \t]*approved-destructive:[ \t]*\S.*$/m;
 
@@ -70,26 +67,15 @@ function addColumnClauses(statement: string): string[] {
   return clauses.filter((c) => /\badd\s+(?:column\b|(?!constraint\b|primary\b|unique\b|foreign\b|check\b))/i.test(c));
 }
 
-const number = (file: string): number => Number.parseInt(file.slice(0, file.indexOf('_')), 10);
-
-test('every migration above 004 is expand-only (or says why not)', () => {
+test('every migration is expand-only (or says why not)', () => {
   const files = readdirSync(DEFAULT_DIR)
-    .filter((f) => f.endsWith('.sql') && number(f) >= FIRST_CHECKED)
+    .filter((f) => f.endsWith('.sql'))
     .sort();
+  assert.ok(files.length > 0, 'no migration found: the check would pass on nothing');
   for (const file of files) {
     const found = expandOnlyViolations(readFileSync(join(DEFAULT_DIR, file), 'utf8'));
     assert.deepEqual(found, [], `${file} is not expand-only; fix it or add "-- approved-destructive: <reason>"`);
   }
-});
-
-test('the sentinel: migrations below the threshold are not checked, and the threshold is the first without history', () => {
-  assert.equal(FIRST_CHECKED, 5);
-  const applied = readdirSync(DEFAULT_DIR)
-    .filter((f) => f.endsWith('.sql') && number(f) < FIRST_CHECKED)
-    .sort();
-  assert.deepEqual(applied.map(number), [1, 2, 3, 4]);
-  // Running the checker over them only reports (they are not asserted), proving it can read them.
-  for (const file of applied) assert.ok(Array.isArray(expandOnlyViolations(readFileSync(join(DEFAULT_DIR, file), 'utf8'))));
 });
 
 test('fixture: DROP is rejected', () => {

@@ -130,7 +130,7 @@ export function mapError(err: unknown, status?: number): DataFailure {
     return { kind: 'signed_out', message }
   }
   if (code === 'CS409') return { kind: 'sets_conflict', message }
-  // The daily cap of migration 010 (the 21st workout in 24 hours): say it in words.
+  // The server's daily cap (the 21st workout in 24 hours): say it in words.
   if (/at most 20 sessions a day/i.test(message))
     return { kind: 'error', message: DAILY_LIMIT_MESSAGE }
   if (http !== undefined && http >= 500) return { kind: 'auth_unavailable', message }

@@ -22,6 +22,7 @@ import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import bank from '../data/exercises.json' with { type: 'json' };
+import { nextMigrationNumber } from './migrate.ts';
 
 const MIGRATIONS = join(import.meta.dirname, 'migrations');
 const VERSION_LINE = /^-- content_version: ([0-9a-f]{16})$/m;
@@ -162,11 +163,7 @@ export function nextMigration(dir: string = MIGRATIONS, rows: readonly GuidanceR
   const previous = guidanceMigrations(dir);
   const last = previous.at(-1);
   if (last?.version === version) return null;
-  const highest = readdirSync(dir)
-    .filter((f) => /^\d+_.*\.sql$/.test(f))
-    .map((f) => Number(f.split('_')[0]))
-    .reduce((a, b) => Math.max(a, b), 0);
-  const number = String(highest + 1).padStart(3, '0');
+  const number = nextMigrationNumber(dir);
   const first = last === undefined;
   const note = first ? '-- The how-to text the app shows for an exercise: one row per exercise, the guidance as JSON text.\n' : '';
   const manifest = rows.map((r) => `-- row ${r.exercise_id} ${rowVersion(r)}\n`).join('');

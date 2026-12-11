@@ -31,7 +31,7 @@ How the repository is built, checked and guarded. Commands: [AGENTS.md](../AGENT
 
 ## Expand-only migrations
 
-Migrations run in the Netlify build before the frontend is built, so the previous frontend must keep working against the new schema. `db/tests/expand-only.test.ts` rejects in every migration above `004`: `DROP`, `RENAME`, `ALTER COLUMN ... TYPE`, `ADD COLUMN ... NOT NULL` without a default and `SET NOT NULL`. `-- approved-destructive: <reason>` exempts a file. The scan ignores comments, strings and quoted identifiers but scans `DO $$ ... $$` blocks. Remove things in a later migration, after the frontend that stopped using them has shipped.
+Migrations run in the Netlify build before the frontend is built, so the previous frontend must keep working against the new schema. `db/tests/expand-only.test.ts` rejects in every migration, the baseline `000_schema_v1.sql` included: `DROP`, `RENAME`, `ALTER COLUMN ... TYPE`, `ADD COLUMN ... NOT NULL` without a default and `SET NOT NULL`. `-- approved-destructive: <reason>` exempts a file. The scan ignores comments, strings and quoted identifiers but scans `DO $$ ... $$` blocks. Remove things in a later migration, after the frontend that stopped using them has shipped.
 
 ## Frontend bundle
 

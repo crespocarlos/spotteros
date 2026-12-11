@@ -38,7 +38,7 @@ test('rowToProfile tolerates malformed JSON columns', () => {
   assert.equal(rowToProfile({ equipment_json: '{"a":1}' }).equipment, null);
 });
 
-// The profile columns of `preferences`, in the order `save_profile()` writes them (db/migrations/003_profile.sql).
+// The profile columns of `preferences`, in the order `save_profile()` writes them (db/migrations/000_schema_v1.sql).
 const COLUMN_NAMES = [
   'experience',
   'goal',

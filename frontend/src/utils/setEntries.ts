@@ -1,5 +1,5 @@
 // The numbers of set logging, pure: bounds, steps, defaults and the payload. The server checks the
-// same bounds (migration 005), so a value outside them can never be sent. An exercise is logged in
+// same bounds (`session_sets`), so a value outside them can never be sent. An exercise is logged in
 // one of three ways (`LoggingKind`): weight and reps, reps only (bodyweight) or seconds (a hold).
 import { type LoggingKind, loggingKind } from '../../../lib/logging/kind.ts'
 import type { Exercise, SetInput, SetRow } from '../types.ts'

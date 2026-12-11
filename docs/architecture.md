@@ -149,7 +149,7 @@ Results and what is unmeasured: [coach-quality.md](coach-quality.md).
 
 ## Data model
 
-`allowed_users` (the person, keyed by a uuid `id`) is the root. Per person: `preferences`, `blocks` with their `block_exercises`, the `schedules` the app reads (with `schedule_history`), `sessions` with `session_sets`, `session_notes`, `exercise_feedback`, `exercise_exclusions` and `schedule_swaps`. Shared and read-only to the app: `exercise_guidance`, `equipment_catalog`. Operational: `invites`, `invite_attempts`, `client_errors`, `_migrations`. Migrations are applied in order, one transaction each, and are expand-only after `004`, because the Netlify build migrates before the new frontend is live.
+`allowed_users` (the person, keyed by a uuid `id`) is the root. Per person: `preferences`, `blocks` with their `block_exercises`, the `schedules` the app reads (with `schedule_history`), `sessions` with `session_sets`, `session_notes`, `exercise_feedback`, `exercise_exclusions` and `schedule_swaps`. Shared and read-only to the app: `exercise_guidance`, `equipment_catalog`. Operational: `invites`, `invite_attempts`, `client_errors`, `_migrations`. Migrations are applied in order, one transaction each, starting from the baseline `000_schema_v1.sql`, and are expand-only, because the Netlify build migrates before the new frontend is live.
 
 ## This deployment's settings
 

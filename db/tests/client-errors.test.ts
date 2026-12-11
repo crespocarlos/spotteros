@@ -1,4 +1,4 @@
-// report_error() of migration 011: bounded fields, errors as values, 20 a day per person, no direct
+// report_error(): bounded fields, errors as values, 20 a day per person, no direct
 // access to the table, and the delete and export sweeps.
 
 import assert from 'node:assert/strict';

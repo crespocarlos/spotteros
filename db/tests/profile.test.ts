@@ -175,7 +175,7 @@ const stripTimes = ({ submitted_at: _submittedAt, updated_at: _updatedAt, user_i
 
 /** The columns recorded from the JavaScript write for the valid profile and a mode. */
 const recordedRow = (mode: string): Row => {
-  // save_profile never writes the time zone (migration 012 owns it): it stays unset.
+  // save_profile never writes the time zone (set_timezone owns it): it stays unset.
   const row = { ...FIXTURE.columnsWritten[mode], timezone: null };
   if (row.equipment_catalog_size === '$catalog') row.equipment_catalog_size = EQUIPMENT_KEYS.length;
   return row;
