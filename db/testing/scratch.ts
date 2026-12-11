@@ -54,12 +54,13 @@ async function run(target: PGlite | Transaction, sql: string, params?: readonly 
 }
 
 /**
- * Wrap a PGlite in the db interface; `dir` overrides the migrations directory.
+ * Wrap a PGlite in the db interface; `dir` overrides the migrations directory. A deployment's own migrations apply
+ * only when `instanceDir` names their folder, so the template's tests and gen:types see the template's schema alone.
  * The pieces of Supabase the migrations need (the roles anon and authenticated, auth.uid()) are
  * installed first. `auth: "full"` adds auth.users and auth.identities too (the RLS tests); the
  * default leaves them out, so the older fixtures can use ids that are not auth users.
  */
-async function makeScratchDb({ dir, auth = 'minimal' }: { dir?: string; auth?: 'minimal' | 'full' } = {}): Promise<ScratchDb> {
+async function makeScratchDb({ dir, instanceDir, auth = 'minimal' }: { dir?: string; instanceDir?: string; auth?: 'minimal' | 'full' } = {}): Promise<ScratchDb> {
   const pglite = new PGlite({ parsers: { 20: AS_STRING, 1700: AS_STRING } });
   await installAuthStub(pglite, { full: auth === 'full' });
   const db: ScratchDb = {
@@ -68,7 +69,7 @@ async function makeScratchDb({ dir, auth = 'minimal' }: { dir?: string; auth?: '
     close: () => pglite.close(),
     pglite,
   };
-  await migrate(db, dir ? { dir } : undefined);
+  await migrate(db, { dir, instanceDir });
   return db;
 }
 
