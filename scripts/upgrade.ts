@@ -18,6 +18,7 @@
  */
 import { execFileSync } from 'node:child_process';
 import { BASELINE, REPLACED_BY_BASELINE } from '../db/baseline.ts';
+import { nameProblems, SQL_FILE } from '../db/migration-files.ts';
 import { UPSTREAM_REMOTE } from './upstream.ts';
 
 export interface UpgradeState {
@@ -32,6 +33,8 @@ export interface UpgradeState {
   newMigrations: string[];
   /** Files in `db/migrations/` that the merge would change or remove but this repository already has (an applied migration must never change). */
   changedMigrations: string[];
+  /** What the runner would refuse in `db/migrations/` after the merge, each with its fix (`postMergeMigrationProblems`). */
+  migrationProblems: string[];
   /** When the template ships the schema baseline and this branch does not: the files it replaced that this branch lacks (taking the template would leave no way to apply them). */
   missingReplacedMigrations: string[];
   /** Of those, the ones the common ancestor had: deleted on this branch, so merging v0.3.0 does not bring them back. */
@@ -47,12 +50,67 @@ export interface UpgradeState {
  * owner; the "Yours" table of docs/customization-surface.md names the same paths (update-path.test.ts fails when
  * they differ). The other files of `instance/` (README, example, schema) are the template's.
  */
-export const SURFACE = [/^instance\/spotter\.config\.json$/, /^instance\/logo\.svg$/, /^instance\/icons\//, /^docs\/drafts\//, /^\.env\.local$/, /^\.env\.production$/];
+export const SURFACE = [
+  /^instance\/spotter\.config\.json$/,
+  /^instance\/logo\.svg$/,
+  /^instance\/icons\//,
+  /^instance\/migrations\//,
+  /^instance\/rls-expected\.json$/,
+  /^docs\/drafts\//,
+  /^\.env\.local$/,
+  /^\.env\.production$/,
+];
 
 /** The files both sides changed, minus the surface: what a merge will have to reconcile. */
 export function divergedOutsideSurface(ours: string[], theirs: string[]): string[] {
   const theirSet = new Set(theirs);
   return ours.filter((file) => theirSet.has(file) && !SURFACE.some((pattern) => pattern.test(file)));
+}
+
+/** The generated syncs: a deployment's copy is deleted and regenerated after the merge, never moved. */
+const GENERATED: [RegExp, string][] = [
+  [/_(guidance_sync|exercise_guidance)\.sql$/, 'node db/gen-guidance-migration.ts --next'],
+  [/_equipment_catalog\.sql$/, 'node db/gen-equipment-migration.ts --next'],
+];
+
+/**
+ * How to take a file of this branch out of the template's way. A generated file that has the template's name (`sameName`)
+ * is recorded under it wherever it ran, so the template's file would be skipped there until that row goes.
+ */
+function fixFor(file: string, sameName = false): string {
+  const generated = GENERATED.find(([pattern]) => pattern.test(file));
+  if (!generated) return `move db/migrations/${file} to instance/migrations/`;
+  const forget = sameName ? `, then on every database that applied it run \`delete from _migrations where name = '${file}'\` before the deploy (so the template's file runs)` : '';
+  return `delete db/migrations/${file}, merge${forget}, then run ${generated[1]}`;
+}
+
+/**
+ * The runner's own file checks (db/migration-files.ts) over `db/migrations/` as the merge would leave it: this branch's
+ * files (`mine`) plus the ones the template adds (`incoming`). A file of the template's (`template`, its whole folder)
+ * that this branch has with other content (`differing`) clashes too. Each problem names the fix for the files of yours.
+ */
+export function postMergeMigrationProblems({
+  mine,
+  incoming,
+  template,
+  differing,
+}: {
+  mine: readonly string[];
+  incoming: readonly string[];
+  template: ReadonlySet<string>;
+  differing: readonly string[];
+}): string[] {
+  const yours = (file: string): boolean => !template.has(file) || differing.includes(file);
+  const fixes = (files: readonly string[]): string => {
+    const own = files.filter(yours);
+    return own.length > 0 ? `: ${own.map((f) => fixFor(f, differing.includes(f))).join('; ')}` : '';
+  };
+  const { unnamed, duplicates } = nameProblems([...mine, ...incoming].filter((f) => SQL_FILE.test(f)));
+  return [
+    ...unnamed.map((file) => `${file} is not named NNN_description.sql${fixes([file])}`),
+    ...duplicates.map((same) => `${same.length} files numbered ${same[0]?.slice(0, 3)} (${same.join(', ')})${fixes(same)}`),
+    ...differing.map((file) => `your ${file} differs from the template's file of that name${fixes([file])}`),
+  ];
 }
 
 /** Paths whose content runs on your machine (`npm ci`), in your CI with your secrets, or in your production build. */
@@ -87,6 +145,10 @@ export function planUpgrade(state: UpgradeState): UpgradePlan {
     blockers.push(
       `the template replaced migrations 001 to 018 with one baseline file, and this branch lacks ${missing.join(', ')}: ${how}, then run this again (docs/runbooks/migrations.md, "The schema baseline")`,
     );
+    return { blockers, lines };
+  }
+  if (state.migrationProblems.length > 0) {
+    blockers.push(...state.migrationProblems.map((p) => `after the merge every build would refuse db/migrations/: ${p} (docs/runbooks/migrations.md, "Your own migrations")`));
     return { blockers, lines };
   }
   if (!state.related) {
@@ -167,6 +229,7 @@ function gather(): UpgradeState {
     behind: 0,
     newMigrations: [],
     changedMigrations: [],
+    migrationProblems: [],
     missingReplacedMigrations: [],
     missingDeletedHere: [],
     sensitiveFiles: [],
@@ -203,11 +266,23 @@ function gather(): UpgradeState {
   } catch (error) {
     fail(`could not compare your changes with the template's: ${stderrOf(error)}`, 'run git fetch upstream and try again');
   }
-  for (const change of lines(git(['diff', '--name-status', '--no-renames', `HEAD...${UPSTREAM_REMOTE}/main`, '--', 'db/migrations']))) {
-    const [status, file] = change.split('\t');
-    if (!file) continue;
-    if (status === 'A') state.newMigrations.push(file.replace('db/migrations/', ''));
-    else state.changedMigrations.push(file.replace('db/migrations/', ''));
+  try {
+    const removed = new Set<string>();
+    for (const change of lines(git(['diff', '--name-status', '--no-renames', `HEAD...${UPSTREAM_REMOTE}/main`, '--', 'db/migrations']))) {
+      const [status, file] = change.split('\t');
+      if (!file) continue;
+      const name = file.replace('db/migrations/', '');
+      if (status === 'A') state.newMigrations.push(name);
+      else state.changedMigrations.push(name);
+      if (status === 'D') removed.add(name);
+    }
+    // The folder as the merge leaves it: this branch's files less the ones the template deletes, plus the ones it adds.
+    const kept = [...mine].filter((file) => !removed.has(file));
+    const blob = (rev: string, file: string): string => git(['rev-parse', `${rev}:db/migrations/${file}`]);
+    const differing = state.newMigrations.filter((file) => mine.has(file) && blob('HEAD', file) !== blob(`${UPSTREAM_REMOTE}/main`, file));
+    state.migrationProblems = postMergeMigrationProblems({ mine: kept, incoming: state.newMigrations, template: migrationsAt(`${UPSTREAM_REMOTE}/main`), differing });
+  } catch (error) {
+    fail(`could not compare your migrations with the template's: ${stderrOf(error)}`, 'run git fetch upstream and try again');
   }
   return state;
 }

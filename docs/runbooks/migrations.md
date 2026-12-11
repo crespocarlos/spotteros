@@ -1,6 +1,6 @@
 # Migrations
 
-Files in `db/migrations/NNN_description.sql` are applied in filename order by `db/migrate.ts`, one transaction each, and recorded in `_migrations`. Never edit an applied file: add a new one. A first deploy: [launch.md](launch.md).
+Files in `db/migrations/NNN_description.sql` are applied in filename order by `db/migrate.ts`, one transaction each, and recorded in `_migrations`; a deployment's own follow, from `instance/migrations/` ([Your own migrations](#your-own-migrations)). Never edit an applied file: add a new one. A first deploy: [launch.md](launch.md).
 
 `npm run migrate` reads `.env.local`, or `.env.production` with `--prod` (a variable set in the shell wins). It first prints the database host and the pending files. When the host is not this machine (`localhost`, `127.0.0.1`, `::1`) it applies them only with `--yes`, and otherwise exits 1 having written nothing; with nothing pending it exits 0 either way. Against production: `npm run migrate -- --prod` to read the plan, then `npm run migrate -- --prod --yes`.
 
@@ -33,6 +33,28 @@ A migration of your own numbered `001` to `018` is not in `REPLACED_BY_BASELINE`
 `npm run upgrade` warns that the template "changed migrations you already have" for the 18 deleted files: that is this change, and it is safe once your database has all 18.
 
 New migrations start at `019`: `node db/gen-equipment-migration.ts --next` and `node db/gen-guidance-migration.ts --next` never reuse `001` to `018`.
+
+## Your own migrations
+
+A deployment's own schema change goes in `instance/migrations/NNN_description.sql`, numbered in its own sequence from `001`, never in `db/migrations/`: the template's next file would take the same number. `npm run migrate` (and so the Netlify build) applies every pending template migration first, then every pending one of yours, each in filename order. `_migrations` records yours as `instance/NNN_description.sql`, so `instance/001_x.sql` and the template's `001_...` never meet. The plan prints them last, marked `(this deployment's own)`.
+
+The template never creates that folder and does not ignore it: commit your files as usual (`git add instance/migrations`). `npm run upgrade` never touches them.
+
+Rules for your files:
+
+- **Depend only on what your branch already has.** A template migration you merge later runs at the next deploy, after your files that are already applied. Yours may use any template table or function of the release you are on, never one a later release might add.
+- **Survive the template's later changes.** Prefer `create table if not exists`, `add column if not exists`, and names the template is unlikely to take (a prefix of your own). A template release that creates the same name fails your next deploy, with nothing applied from that file.
+- **Expand-only, like the template's.** `db/tests/expand-only.test.ts` checks yours too.
+- **A new table needs row-level security** and, if the app reads it, a grant and a policy. List them in `instance/rls-expected.json`, never in `EXPECTED` of `db/tests/inventory-lib.ts`: the same keys, each optional (`{ "policies": ["my_notes:SELECT"], "tableGrants": ["my_notes:SELECT"], "columns": { "my_notes": { "select": "*" } } }`). It can only add: an entry on a template table or a function the template lists is refused. A function of yours that signed-in people may call also needs its arguments for the live smoke check, `"rpcArgs": { "my_fn": { "arg_name": "value" } }` (`npm run test:db` and `test:scripts` compare them with the real parameters). The access inventory test (`db/tests/inventory.test.ts`) migrates the template's files and yours and checks them against both. The Netlify build does not run it: run `npm run test:db` before you push a migration of yours.
+- **The template's own tests and `npm run gen:types` see the template's schema only** (`migrate()` and `makeScratchDb` apply yours only when given `instanceDir`; `npm run migrate` passes it), so `lib/db/types.ts` never lists your tables. Type them in your own code.
+
+**The build refuses** two files with the same number in one folder (`2 files numbered 020: 020_mine.sql, 020_theirs.sql`), and any `.sql` file not named `NNN_description.sql`, before it applies anything; the previous deploy stays live. The fix it names: in `db/migrations/`, move yours to `instance/migrations/`; in `instance/migrations/`, renumber one. When every file of such a pair is already applied (it reached the database before this check), the build only prints a warning and goes on. `npm run upgrade` runs the same checks on `db/migrations/` as the merge would leave it, and also refuses a file of yours whose name the template uses for other content. It names the fix: move a hand-written file to `instance/migrations/`; delete a generated sync (`*_guidance_sync.sql`, `*_exercise_guidance.sql`, `*_equipment_catalog.sql`) and run its `--next` again after the merge (for a same-name sync, after removing its `_migrations` row first: below).
+
+**Moving a migration of yours out of `db/migrations/`:** `git mv db/migrations/020_mine.sql instance/migrations/001_mine.sql`. Every database that applied it records the old name, so it would run again under the new one. Either make it safe to repeat (`if not exists`), or rename its row first in each of those databases: `update _migrations set name = 'instance/001_mine.sql' where name = '020_mine.sql';`.
+
+**The generated syncs** (`node db/gen-equipment-migration.ts --next`, `node db/gen-guidance-migration.ts --next`) write into `db/migrations/`: they are the template's. A deployment that edits `data/equipment.json` or the guidance and runs one gets a template-numbered file. When `npm run upgrade` reports the clash (a number or a name the template also uses), delete your generated file, merge, then run `--next` again: the new file is computed against the template's latest. When the template's file has **the same name** as yours, every database that applied yours records that name, so it would skip the template's: there, before the deploy, run `delete from _migrations where name = '<file>';` so the template's file runs.
+
+`MIGRATIONS_DIR=<dir>` applies that directory alone, without `instance/migrations/` (the v0.3.0 catch-up above).
 
 ## Expand, deploy, contract
 

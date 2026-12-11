@@ -5,8 +5,9 @@ import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { join } from 'node:path';
 import test from 'node:test';
+import { INSTANCE_DIR } from '../db/migration-files.ts';
 import { makeScratchDb, ROOT } from '../db/testing/scratch.ts';
-import { EXPECTED } from '../db/tests/inventory-lib.ts';
+import { EXPECTED, instanceContract } from '../db/tests/inventory-lib.ts';
 import { callableFunctions, type Fetch, projectUrl, RPC_ARGS, runSmoke, tablesFromMigrations } from './smoke.ts';
 
 const URL_ = 'https://abcdefgh.supabase.co';
@@ -34,7 +35,8 @@ const goodAnswer = (path: string): [number, string] =>
   path.endsWith('jwks.json') ? [200, JSON.stringify({ keys: [{ kty: 'EC', kid: 'k1' }] })] : [401, '{"code":"42501","message":"permission denied"}'];
 
 test('the table list is the migrated schema: it equals the catalog of a database built from the migrations and covers every table of the inventory contract', async () => {
-  const db = await makeScratchDb();
+  // The live check reads the deployment's own tables too, so this catalog includes them.
+  const db = await makeScratchDb({ instanceDir: INSTANCE_DIR });
   try {
     const catalog = (await db.query("select table_name from information_schema.tables where table_schema = 'public' and table_type = 'BASE TABLE' order by 1")).rows.map((r) => String(r.table_name));
     assert.deepEqual(tablesFromMigrations(), catalog);
@@ -145,18 +147,19 @@ test('a function answering 404 (PGRST202) fails: it is not a refusal, it may be 
   assert.match(failed[0]?.detail ?? '', /PGRST202/);
 });
 
-test('RPC_ARGS cannot drift: its keys equal the argument names of every callable function in the migrated catalog', async () => {
-  const db = await makeScratchDb();
+test("RPC_ARGS (and a deployment's rpcArgs) cannot drift: its keys equal the argument names of every callable function in the migrated catalog", async () => {
+  const db = await makeScratchDb({ instanceDir: INSTANCE_DIR });
   try {
     const rows = (await db.query("select p.proname, p.proargnames, p.pronargs from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public'")).rows;
     const names = callableFunctions();
+    const args = { ...RPC_ARGS, ...instanceContract().rpcArgs };
     assert.equal(new Set(names).size, names.length, 'no function listed twice');
-    assert.deepEqual(Object.keys(RPC_ARGS).sort(), [...names].sort());
+    assert.deepEqual(Object.keys(args).sort(), [...names].sort());
     for (const name of names) {
       const row = rows.find((r) => r.proname === name);
       assert.ok(row, `${name} exists`);
       const inputs = ((row.proargnames as string[] | null) ?? []).slice(0, Number(row.pronargs));
-      assert.deepEqual(Object.keys(RPC_ARGS[name] ?? {}).sort(), [...inputs].sort(), `${name}: RPC_ARGS names the real parameters`);
+      assert.deepEqual(Object.keys(args[name] ?? {}).sort(), [...inputs].sort(), `${name}: RPC_ARGS names the real parameters`);
     }
   } finally {
     await db.close();
