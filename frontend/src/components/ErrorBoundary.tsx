@@ -3,6 +3,7 @@ import { logger } from '../logger'
 import { Blank } from '../screens/Blank'
 import { Button } from '../ui/Button'
 import { lazyComponent } from '../utils/lazyComponent'
+import { reloadApp } from '../utils/reloadApp'
 
 /**
  * Shown when the Crash chunk itself cannot be loaded (a deploy just replaced it, or there is no network):
@@ -12,7 +13,7 @@ const CrashFallback = (): JSX.Element => (
   <div role="alert" class="app-shell flex min-h-screen items-center justify-center bg-app-bg">
     <div class="flex flex-col items-center gap-4 px-6 text-center">
       <p class="text-base text-text-secondary">Something went wrong. Reload the app to carry on.</p>
-      <Button onClick={() => location.reload()}>Reload</Button>
+      <Button onClick={reloadApp}>Reload</Button>
     </div>
   </div>
 )

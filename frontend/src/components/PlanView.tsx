@@ -89,10 +89,9 @@ export const PlanView = ({
     () => planStreak(d.sessions, schedule, localToday()),
     [d.sessions, schedule],
   )
-  // The weight and reps controls and the exercise-id map are fetched while the browser is idle and
-  // online, so a workout started later without a connection can still use them.
+  // The weight and reps controls, the how-to and the crash screen are loaded while the browser is idle (from
+  // the precache when offline), and the exercise-id map when online, so a workout can use them later.
   useEffect(() => {
-    if (!navigator.onLine) return
     const idle = window.requestIdleCallback
     if (idle) {
       const handle = idle(warmSets, { timeout: 4000 })

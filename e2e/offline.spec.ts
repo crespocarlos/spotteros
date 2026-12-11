@@ -15,8 +15,7 @@ test('offline, after Today has loaded once, a reload still shows the plan', asyn
   await gotItIfShown(page)
   await expect(page.getByRole('heading', { name: 'Upper body push', level: 3 })).toBeVisible()
 
-  // Wait for the service worker to finish precaching the shell (the app may reload itself once it activates, so
-  // every probe tolerates a navigation in the middle).
+  // Wait for the service worker to finish precaching the shell (every probe tolerates a navigation in the middle).
   await expect
     .poll(
       async () => {
