@@ -79,8 +79,9 @@ export default defineConfig({
     __NOTICE_DIGEST__: JSON.stringify(operator.digest),
   },
   publicDir: fileURLToPath(ICONS_DIR),
-  // The repository keeps one .env at its root (see .env.example); only VITE_-prefixed names reach the
-  // bundle, so the server-side secrets in the same file stay out of it.
+  // The env files sit at the repository root (see .env.example): the dev server reads .env.local, a local
+  // `vite build` reads .env.local and then .env.production, which wins. Only VITE_-prefixed names reach the
+  // bundle, so the server-side secrets in the same files stay out of it.
   envDir: '..',
   build: {
     // iOS 16 is the oldest Safari the app supports.

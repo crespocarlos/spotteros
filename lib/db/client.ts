@@ -53,13 +53,35 @@ export interface PoolLike {
   end(): Promise<void>;
 }
 
-const LOCAL_HOST = /@(localhost|127\.0\.0\.1|\[::1\])([:/]|$)/;
+const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '::1', '[::1]']);
+
+/**
+ * The host a connection URL reaches, as `pg` reads it: a `host` query parameter wins over the authority. Null when the
+ * URL does not parse.
+ */
+function connectionHost(url: string): { host: string; port: string; path: string } | null {
+  try {
+    const u = new URL(url);
+    return { host: u.searchParams.get('host') ?? u.hostname, port: u.port, path: u.pathname };
+  } catch {
+    return null;
+  }
+}
+
+/** Whether a connection URL reaches this machine (the same test that turns TLS off). An unparseable URL is not local. */
+const isLocalUrl = (connectionString: string): boolean => LOCAL_HOSTS.has(connectionHost(connectionString)?.host ?? '');
+
+/** The host and database of a connection URL, never the user or the password. */
+function dbHost(url: string): string {
+  const c = connectionHost(url);
+  return c ? `${c.host}${c.port ? `:${c.port}` : ''}${c.path}` : '(unparseable DATABASE_URL)';
+}
 
 let warnedUnverified = false;
 
 /** The `ssl` option for a connection string: false locally, else TLS, verified when DATABASE_CA is set. */
 function sslFor(connectionString: string, env: Record<string, string | undefined> = process.env): false | { ca?: string; rejectUnauthorized: boolean } {
-  if (LOCAL_HOST.test(connectionString)) return false;
+  if (isLocalUrl(connectionString)) return false;
   if (env.DATABASE_CA) {
     // An environment variable cannot always hold newlines, so a literal \n is accepted too.
     return { ca: env.DATABASE_CA.replace(/\\n/g, '\n'), rejectUnauthorized: true };
@@ -131,4 +153,4 @@ function wrapPool(pool: PoolLike): ClosableDb {
   };
 }
 
-export { createDb, sslFor, wrapPool };
+export { createDb, dbHost, isLocalUrl, sslFor, wrapPool };

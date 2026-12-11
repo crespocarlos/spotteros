@@ -19,13 +19,15 @@ You run your own copy: your database, your site, your model key. Nothing talks t
 1. **Copy the project.** Use this repository as a template (or fork it) and clone your copy. Later changes: [Updating from the template](#updating-from-the-template).
 2. **Name it.** `cp instance/spotter.config.example.json instance/spotter.config.json`, then edit `brand.name` and `brand.shortName` ([instance/README.md](../instance/README.md)). Keep that file in your own repository.
 3. **Supabase.** Create a project, enable the Google and Email providers, set the Email OTP length, and collect the URL, the anon key and the two database URLs. [runbooks/supabase-cutover.md](runbooks/supabase-cutover.md) lists every setting.
-4. **Netlify.** Connect your repository. `netlify.toml` holds the build command (migrate, then build). Set the variables from the table in [AGENTS.md](../AGENTS.md#environment-variables) (`DATABASE_URL_DIRECT`, the three `VITE_*` values, `VITE_SUPPORT_EMAIL`, `VITE_OTP_LENGTH`). `netlify.toml` needs no edit for a hosted Supabase project: `https://*.supabase.co` in the `connect-src` directive already covers it. Only a custom Supabase domain replaces that origin: [runbooks/csp.md](runbooks/csp.md).
+4. **Netlify.** Connect your repository. `netlify.toml` holds the build command (build, then migrate; Netlify publishes only when both succeed). Set the variables from the table in [AGENTS.md](../AGENTS.md#environment-variables) (`DATABASE_URL_DIRECT`, the three `VITE_*` values, `VITE_SUPPORT_EMAIL`, `VITE_OTP_LENGTH`). `netlify.toml` needs no edit for a hosted Supabase project: `https://*.supabase.co` in the `connect-src` directive already covers it. Only a custom Supabase domain replaces that origin: [runbooks/csp.md](runbooks/csp.md).
 5. **GitHub.** Add the secrets `COACH_API_KEY` and `DATABASE_URL` (the transaction pooler URL), and the variables from [runbooks/launch.md](runbooks/launch.md). Scheduled workflows stay off until you set the repository variable `ENABLE_SCHEDULED` to `true`. Set it last, once a manual run of **Generate Training Blocks** with `dry_run` works.
-6. **Invite yourself.** `node scripts/admin/invite.ts create --name "Your Name"`, sign in, enter the code, finish onboarding. [runbooks/launch.md](runbooks/launch.md) has the full first-time checklist, including the backup and the restore drill.
+6. **Invite yourself.** `node scripts/admin/invite.ts create --name "Your Name" --prod`, sign in, enter the code, finish onboarding. [runbooks/launch.md](runbooks/launch.md) has the full first-time checklist, including the backup and the restore drill.
 
-Variables for local runs go in `.env` at the repository root (it holds your production values: see the [README](../README.md)). Workflows, triggers and the secrets each needs: [runbooks/README.md](runbooks/README.md). Dev server, tests and the size budget: [toolchain.md](toolchain.md).
+The command-line tools (`migrate`, `coach:*`, `doctor`, the admin scripts) read their variables from a file at the repository root: `.env.local` by default, for a local or development database and key, and `.env.production` only when the command carries `--prod`. Copy `.env.example` to the one you need. A variable set in the shell wins over both, and a plain `.env` stops every command until you rename it. `migrate` also asks for `--yes` before it writes to a database that is not on your machine. Workflows, triggers and the secrets each needs: [runbooks/README.md](runbooks/README.md). Dev server, tests and the size budget: [toolchain.md](toolchain.md).
 
 ## Operating it
+
+The commands below act on the database of `.env.local`. Add `--prod` to act on production (`.env.production`).
 
 ### Invite a person
 
@@ -59,7 +61,7 @@ When anyone failed, was skipped, got a fallback plan or has no block, the run op
 
 ### Routine operations
 
-- **Migrations** run in every Netlify production build, before the frontend is built. **Actions, Migrate Database** runs the same runner earlier, behind the `production` environment's approval. Expand-only rule: [runbooks/migrations.md](runbooks/migrations.md).
+- **Migrations** run in every Netlify production build, after the frontend is built and before it is published. **Actions, Migrate Database** runs the same runner earlier, behind the `production` environment's approval. Expand-only rule: [runbooks/migrations.md](runbooks/migrations.md).
 - **Backups:** every Sunday an `age`-encrypted `pg_dump` is kept for 30 days as a workflow artifact. Restore with your offline private key ([runbooks/restore.md](runbooks/restore.md); the restore drill is still to be done).
 - **Smoke check:** daily ([runbooks/smoke.md](runbooks/smoke.md)).
 - **Errors:** people see a reload screen with the support address; the report reaches `node scripts/admin/errors.ts list` ([runbooks/errors.md](runbooks/errors.md)).

@@ -6,7 +6,7 @@
  *   node scripts/admin/errors.ts summary [--days 7]                                the same error counted, most frequent first
  *
  * Read only: it runs two SELECTs and writes nothing, and it prints the database host first so you see
- * which database it read (the repo .env is production). Reports hold a route, a short message and stack and
+ * which database it read (`.env.local`, or `.env.production` with --prod). Reports hold a route, a short message and stack and
  * the build id, never text a person typed; the person is shown by short id, never by name or email. Requires DATABASE_URL.
  */
 import type { Db } from '../../lib/db/client.ts';

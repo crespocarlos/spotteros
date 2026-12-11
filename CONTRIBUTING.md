@@ -23,7 +23,7 @@ Run the first three checks before you open a PR.
 - Migrations are expand-only: add a new file in `db/migrations/`, never edit an applied one, do not drop, rename or retype a column ([docs/runbooks/migrations.md](docs/runbooks/migrations.md)).
 - A new table needs row-level security, a policy and a line in `db/tests/inventory-lib.ts`.
 - The frontend entry is at its size budget. Put new code in a lazy chunk.
-- Do not commit secrets or a `.env` file.
+- Do not commit secrets or an env file (`.env.local`, `.env.production`).
 
 ## Pull requests
 

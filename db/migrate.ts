@@ -14,15 +14,18 @@
  * Later migrations apply as usual on top of either.
  *
  * Usage:
- *   node db/migrate.ts
+ *   node db/migrate.ts [--prod] [--yes]
  *   MIGRATIONS_DIR=<dir> node db/migrate.ts   # apply a different directory (tests, the v0.3.0 catch-up)
  *
- * Reads DATABASE_URL_DIRECT (the direct connection, port 5432), else DATABASE_URL.
+ * Reads DATABASE_URL_DIRECT (the direct connection, port 5432), else DATABASE_URL: from the shell, else from
+ * .env.local, or .env.production with --prod (lib/env/load-env.ts). It prints the host and the pending files
+ * before it writes anything. A host other than this machine needs --yes to apply them (the Netlify build and
+ * migrate.yml pass it); nothing pending needs no --yes.
  */
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import type { Db } from '../lib/db/client.ts';
-import { createDb } from '../lib/db/client.ts';
+import { createDb, dbHost, isLocalUrl } from '../lib/db/client.ts';
 import { loadLocalEnv } from '../lib/env/load-env.ts';
 import { BASELINE, REPLACED_BY_BASELINE } from './baseline.ts';
 
@@ -31,22 +34,32 @@ const DEFAULT_DIR = join(import.meta.dirname, 'migrations');
 // Held for the length of each migration transaction, so two builds that overlap apply a file once.
 const LOCK_KEY = 727274;
 
+/** How much of the history the baseline replaced this database recorded: none, all, or only some (refused). */
+function replacedHistory(done: ReadonlySet<string>): 'none' | 'all' | 'some' {
+  const recorded = REPLACED_BY_BASELINE.filter((name) => done.has(name)).length;
+  return recorded === 0 ? 'none' : recorded === REPLACED_BY_BASELINE.length ? 'all' : 'some';
+}
+
+/** Why a database with only part of the replaced history is refused, and the catch-up command. */
+function partialHistoryRefusal(done: ReadonlySet<string>): string {
+  const recorded = REPLACED_BY_BASELINE.filter((name) => done.has(name));
+  const missing = REPLACED_BY_BASELINE.filter((name) => !done.has(name));
+  return (
+    `this database applied ${recorded.length} of the ${REPLACED_BY_BASELINE.length} migrations that ${BASELINE} replaces; missing: ${missing.join(', ')}. ` +
+    'Nothing was applied. Apply them from the template release v0.3.0 (the last with those files), against this same database: ' +
+    '`git fetch upstream --tags && git worktree add ../spotter-v0.3.0 v0.3.0`, then `MIGRATIONS_DIR=../spotter-v0.3.0/db/migrations node db/migrate.ts --prod --yes`, then deploy again. ' +
+    'docs/runbooks/migrations.md, "The schema baseline".'
+  );
+}
+
 /**
  * Before the baseline runs on a database that already has some history: record it without running it when every
  * replaced migration is recorded, refuse when only some are. Returns whether the baseline row was written.
  */
 async function recordBaselineIfReplaced(db: Db, done: ReadonlySet<string>, log: (message: string) => void): Promise<boolean> {
-  const recorded = REPLACED_BY_BASELINE.filter((name) => done.has(name));
-  if (recorded.length === 0) return false;
-  if (recorded.length < REPLACED_BY_BASELINE.length) {
-    const missing = REPLACED_BY_BASELINE.filter((name) => !done.has(name));
-    throw new Error(
-      `this database applied ${recorded.length} of the ${REPLACED_BY_BASELINE.length} migrations that ${BASELINE} replaces; missing: ${missing.join(', ')}. ` +
-        'Nothing was applied. Apply them from the template release v0.3.0 (the last with those files), against this same database: ' +
-        '`git fetch upstream --tags && git worktree add ../spotter-v0.3.0 v0.3.0`, then `MIGRATIONS_DIR=../spotter-v0.3.0/db/migrations node db/migrate.ts`, then deploy again. ' +
-        'docs/runbooks/migrations.md, "The schema baseline".',
-    );
-  }
+  const history = replacedHistory(done);
+  if (history === 'none') return false;
+  if (history === 'some') throw new Error(partialHistoryRefusal(done));
   return db.tx(async (c) => {
     await c.query('SELECT pg_advisory_xact_lock($1)', [LOCK_KEY]);
     // Another build may have recorded it while this one waited for the lock.
@@ -120,8 +133,49 @@ async function migrate(db: Db, { dir = DEFAULT_DIR, log = () => {} }: { dir?: st
   return applied;
 }
 
+/** The files of `dir` that `_migrations` does not record, and what it does record. Only reads: a database never migrated has no table yet. */
+async function pendingMigrations(db: Db, dir: string): Promise<{ pending: string[]; done: Set<string> }> {
+  const table = await db.query("SELECT to_regclass('public._migrations') IS NOT NULL AS present");
+  const done = new Set<string>();
+  if (table.rows[0]?.present === true) for (const r of (await db.query('SELECT name FROM _migrations')).rows) done.add(String(r.name));
+  const pending = readdirSync(dir)
+    .filter((f) => f.endsWith('.sql') && !done.has(f))
+    .sort();
+  return { pending, done };
+}
+
+/**
+ * The command: print the host and the plan, then apply it, unless the host is not this machine and `yes` is false.
+ * Nothing is written before that check. A database with only part of the history the baseline replaced is refused
+ * even with `yes`. Returns the exit code.
+ */
+async function runMigrations(db: Db, { url, yes, dir = DEFAULT_DIR, log = () => {} }: { url: string; yes: boolean; dir?: string; log?: (message: string) => void }): Promise<number> {
+  log(`database: ${dbHost(url)}`);
+  const { pending, done } = await pendingMigrations(db, dir);
+  if (pending.length === 0) {
+    log('Nothing to migrate.');
+    return 0;
+  }
+  const history = pending.includes(BASELINE) ? replacedHistory(done) : 'none';
+  const span = `${REPLACED_BY_BASELINE[0]?.slice(0, 3)}-${REPLACED_BY_BASELINE.at(-1)?.slice(0, 3)}`;
+  log(`pending: ${pending.length}`);
+  for (const file of pending) log(file === BASELINE && history === 'all' ? `  record ${BASELINE} (already applied as ${span}; its SQL is not run)` : `  ${file}`);
+  if (history === 'some') {
+    log(`Refused: ${partialHistoryRefusal(done)}`);
+    return 1;
+  }
+  if (!isLocalUrl(url) && !yes) {
+    log('Nothing was applied: this database is not on this machine. Read the host above, then run again with --yes.');
+    return 1;
+  }
+  const applied = await migrate(db, { dir, log });
+  log(applied.length === 0 ? 'Nothing to migrate.' : `Done. ${applied.length} migration(s) applied.`);
+  return 0;
+}
+
 async function main() {
   loadLocalEnv();
+  const yes = process.argv.slice(2).includes('--yes');
   const url = process.env.DATABASE_URL_DIRECT || process.env.DATABASE_URL;
   if (!url) {
     console.error('Missing DATABASE_URL_DIRECT (or DATABASE_URL)');
@@ -132,14 +186,13 @@ async function main() {
 
   const db = createDb(url);
   try {
-    const applied = await migrate(db, { dir, log: console.log });
-    console.log(applied.length === 0 ? 'Nothing to migrate.' : `Done. ${applied.length} migration(s) applied.`);
+    process.exitCode = await runMigrations(db, { url, yes, dir, log: console.log });
   } finally {
     await db.close();
   }
 }
 
-export { DEFAULT_DIR, migrate };
+export { DEFAULT_DIR, migrate, runMigrations };
 
 if (import.meta.main) {
   main().catch((err) => {

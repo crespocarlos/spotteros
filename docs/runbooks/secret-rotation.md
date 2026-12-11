@@ -4,8 +4,8 @@ Rotate once a year, and **immediately** when a value was pasted somewhere it sho
 
 | Secret | How to rotate | Check afterwards |
 |---|---|---|
-| `COACH_API_KEY` | Your model provider's console: create a new key (own workspace, with the spend limit), update the GitHub secret and `.env`, delete the old key. | Actions, Generate Training Blocks with `dry_run` ticked. |
-| Supabase database password (`DATABASE_URL`, `DATABASE_URL_DIRECT`, `BACKUP_DATABASE_URL`) | Project Settings, Database, reset the password. Paste the new strings in **every** place: GitHub secrets, the `production` environment, the `backup` environment, Netlify, `.env`. | The next Netlify build passes its migrate step (or run **Migrate Database**). **Backup Database** and **Generate Training Blocks** (dry run) pass. |
+| `COACH_API_KEY` | Your model provider's console: create a new key (own workspace, with the spend limit), update the GitHub secret and `.env.production`, delete the old key. | Actions, Generate Training Blocks with `dry_run` ticked. |
+| Supabase database password (`DATABASE_URL`, `DATABASE_URL_DIRECT`, `BACKUP_DATABASE_URL`) | Project Settings, Database, reset the password. Paste the new strings in **every** place: GitHub secrets, the `production` environment, the `backup` environment, Netlify, `.env.production`. | The next Netlify build passes its migrate step (or run **Migrate Database**). **Backup Database** and **Generate Training Blocks** (dry run) pass. |
 | `DATABASE_CA` | Download the new certificate from Project Settings, Database, SSL. Same places. | The same runs. Unset, the connection still works with the certificate unchecked. |
 | Supabase anon key (`VITE_SUPABASE_ANON_KEY`, Netlify and GitHub) | Public by design: rotate only when the project's keys are rotated (Project Settings, API Keys). Rebuild the site. | **Smoke Check**; sign in on a phone. |
 | Supabase JWT signing key | Project Settings, JWT Keys: rotate. Everyone is signed out. | Sign in. **Smoke Check** (the JWKS lists the new key). |

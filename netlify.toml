@@ -8,8 +8,11 @@
   #   DATABASE_CA          optional: Supabase CA (PEM); verifies the server certificate in the migrate step
   #   VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY, VITE_GOOGLE_CLIENT_ID   frontend build
 
+# Build first, then migrate: a build that fails never touches the database. Netlify publishes only after the whole
+# command succeeds, so the migrations still land before the new frontend goes live, and a failed migration publishes
+# nothing. `--yes` is the migrate step's consent to write to a database that is not on this machine.
 [context.production]
-  command = "npm ci && npm run migrate && npm run build -w frontend"
+  command = "npm ci && npm run build -w frontend && npm run migrate -- --yes"
 
 [context.deploy-preview]
   ignore = "true"

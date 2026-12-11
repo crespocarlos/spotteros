@@ -30,6 +30,6 @@ People sign in with Google (Google Identity Services in the page, no redirect, s
 
 ## Local development
 
-Put `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` and `VITE_GOOGLE_CLIENT_ID` in `.env` (see `.env.example`), run `npm run dev`, and add `http://localhost:5173` to the Google client's authorized origins. Tests: `npm run test:db` (`db/tests/enrollment.test.ts`, with the auth stub), `npm run test:frontend`, `npm run test:ui`.
+Put `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` and `VITE_GOOGLE_CLIENT_ID` in `.env.local` (see `.env.example`), run `npm run dev`, and add `http://localhost:5173` to the Google client's authorized origins. Tests: `npm run test:db` (`db/tests/enrollment.test.ts`, with the auth stub), `npm run test:frontend`, `npm run test:ui`.
 
 Project setup (providers, SMTP) and the Netlify Identity cutover: [runbooks/supabase-cutover.md](runbooks/supabase-cutover.md).

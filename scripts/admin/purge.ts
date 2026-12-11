@@ -14,7 +14,7 @@
  *
  * It runs `delete_my_account()` as that person (the JWT claims are set for the transaction), so it
  * deletes exactly what the person's own delete would, in the same order, and is safe to repeat.
- * Requires DATABASE_URL. The repo .env is production: run it against the database you mean.
+ * Requires DATABASE_URL (`.env.local`, or `.env.production` with --prod): run it against the database you mean.
  */
 import type { Db } from '../../lib/db/client.ts';
 import { createDb } from '../../lib/db/client.ts';

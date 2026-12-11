@@ -54,6 +54,12 @@ test('TLS: none locally; verified against DATABASE_CA when it is set; encrypted 
   const warn = t.mock.method(console, 'warn', () => {});
   assert.equal(sslFor('postgres://u:p@localhost:5432/x', {}), false);
   assert.equal(sslFor('postgres://u:p@127.0.0.1:6543/x', { DATABASE_CA: 'ignored' }), false);
+  assert.equal(sslFor('postgres://u:p@[::1]:5432/x', {}), false);
+  // The host pg connects to decides, not a look at the raw string: a host parameter, or a password that spells a local host.
+  assert.notEqual(sslFor('postgres://u:p@localhost:5432/x?host=prod.example.com', { DATABASE_CA: 'ca' }), false);
+  assert.notEqual(sslFor('postgres://u:pw@localhost:@prod.example.com:5432/postgres', { DATABASE_CA: 'ca' }), false);
+  assert.notEqual(sslFor('postgres://u:pw%40localhost%2F@prod.example.com:5432/postgres', { DATABASE_CA: 'ca' }), false);
+  assert.notEqual(sslFor('not a url @localhost/', { DATABASE_CA: 'ca' }), false, 'an unparseable URL is not local');
 
   const pinned = sslFor('postgres://u:p@aws-0.pooler.supabase.com:6543/postgres', { DATABASE_CA: '-----BEGIN CERTIFICATE-----\\nabc\\n-----END CERTIFICATE-----' });
   assert.deepEqual(pinned, { ca: '-----BEGIN CERTIFICATE-----\nabc\n-----END CERTIFICATE-----', rejectUnauthorized: true });

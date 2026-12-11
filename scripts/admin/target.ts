@@ -2,15 +2,7 @@
 import type { Db } from '../../lib/db/client.ts';
 import { shortId } from '../../lib/identity/resolve.ts';
 
-/** The host and database of a connection URL, never the password. */
-export function dbHost(url: string): string {
-  try {
-    const u = new URL(url);
-    return `${u.hostname}${u.port ? `:${u.port}` : ''}${u.pathname}`;
-  } catch {
-    return '(unparseable DATABASE_URL)';
-  }
-}
+export { dbHost } from '../../lib/db/client.ts';
 
 export interface Target {
   /** The short id of the person's `allowed_users` row, null when they are not on the list. */

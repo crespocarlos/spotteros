@@ -183,7 +183,7 @@ COACH_API_KEY=... npm run coach:eval -- --judge                    # prints the 
 COACH_API_KEY=... npm run coach:eval -- --judge --yes-spend --max-usd 2   # spends: scores each plan with coach/evals/rubric.md
 ```
 
-The judge is opt-in three times over (`--judge`, `--yes-spend`, a key set in the shell; the repo `.env` is never read) and never runs in CI or a test. It prints an estimate first and refuses when the worst case is above `--max-usd` (default 2; a generation counts at all its attempts). It asks for one attempt when the budget left is below a worst-case call, stops mid-run if the real spend passes the cap, records a failing profile with no score and always prints the comparison and real cost.
+The judge is opt-in three times over (`--judge`, `--yes-spend`, a key set in the shell; no env file is ever read) and never runs in CI or a test. It prints an estimate first and refuses when the worst case is above `--max-usd` (default 2; a generation counts at all its attempts). It asks for one attempt when the budget left is below a worst-case call, stops mid-run if the real spend passes the cap, records a failing profile with no score and always prints the comparison and real cost.
 
 `--prompt-a` and `--prompt-b` take `before` (the `coach-2.0.2` prompt in `coach/fixtures/legacy/prompt-2.0.2/`), `current`, or a system prompt file path. Each profile gets a block from each prompt, then both are judged.
 

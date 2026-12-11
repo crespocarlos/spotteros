@@ -163,6 +163,8 @@ test('describeTarget names the person and counts rows; dbHost never shows a pass
   assert.equal(t.email, 'who@example.com');
   assert.equal(t.rows.sessions, 1);
   assert.equal(dbHost('postgres://u:secret@aws-0-eu.pooler.supabase.com:6543/postgres'), 'aws-0-eu.pooler.supabase.com:6543/postgres');
+  assert.equal(dbHost('postgres://u:secret@localhost:5432/postgres?host=prod.example.com'), 'prod.example.com:5432/postgres', 'the host pg connects to');
+  assert.equal(dbHost('postgres://u:se@localhost:@prod.example.com:5432/postgres'), 'prod.example.com:5432/postgres');
 });
 
 test('purge and release are a dry run without --yes and act with it', async () => {

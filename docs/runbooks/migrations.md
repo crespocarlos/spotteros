@@ -2,6 +2,8 @@
 
 Files in `db/migrations/NNN_description.sql` are applied in filename order by `db/migrate.ts`, one transaction each, and recorded in `_migrations`. Never edit an applied file: add a new one. A first deploy: [launch.md](launch.md).
 
+`npm run migrate` reads `.env.local`, or `.env.production` with `--prod` (a variable set in the shell wins). It first prints the database host and the pending files. When the host is not this machine (`localhost`, `127.0.0.1`, `::1`) it applies them only with `--yes`, and otherwise exits 1 having written nothing; with nothing pending it exits 0 either way. Against production: `npm run migrate -- --prod` to read the plan, then `npm run migrate -- --prod --yes`.
+
 ## The schema baseline
 
 `000_schema_v1.sql` is the whole schema in one file: tables, functions, grants, policies and the seeded equipment and guidance rows that the migrations `001_baseline.sql` to `018_terms_version_digest.sql` used to build one by one. Those 18 names are listed in `REPLACED_BY_BASELINE` in `db/migrate.ts`. What `npm run migrate` does with it depends on what the database recorded in `_migrations`:
@@ -12,12 +14,12 @@ Files in `db/migrations/NNN_description.sql` are applied in filename order by `d
 
 Before you merge this update, avoid the refusal: merge the template tag `v0.3.0` (the last release with the 18 files), deploy it so its build applies them, then take the update. `npm run upgrade` blocks until your branch has all 18.
 
-If you already merged and the build stopped, apply the missing files from a checkout of `v0.3.0`, without touching your branch's history. Run this in your repository, against the database the build migrates (`DATABASE_URL_DIRECT` from your `.env` or the shell):
+If you already merged and the build stopped, apply the missing files from a checkout of `v0.3.0`, without touching your branch's history. Run this in your repository, against the database the build migrates (`DATABASE_URL_DIRECT` from your `.env.production` with `--prod`, or the shell):
 
 ```bash
 git fetch upstream --tags
 git worktree add ../spotter-v0.3.0 v0.3.0
-MIGRATIONS_DIR=../spotter-v0.3.0/db/migrations node db/migrate.ts   # applies only the missing files
+MIGRATIONS_DIR=../spotter-v0.3.0/db/migrations node db/migrate.ts --prod --yes   # applies only the missing files
 git worktree remove ../spotter-v0.3.0
 ```
 
@@ -34,7 +36,7 @@ New migrations start at `019`: `node db/gen-equipment-migration.ts --next` and `
 
 ## Expand, deploy, contract
 
-The Netlify build runs `npm ci && npm run migrate && npm run build -w frontend`. The migration runs **before** the new frontend is live, and a phone can keep the old build for weeks. The database must work for the build before and the build after.
+The Netlify build runs `npm ci && npm run build -w frontend && npm run migrate -- --yes`. A build that fails never migrates. Netlify publishes only after the whole command succeeds, so the migration still runs **before** the new frontend is live, and a phone can keep the old build for weeks. The database must work for the build before and the build after.
 
 1. **Expand.** A migration may only add: tables, nullable columns or columns with a default, functions, `NOT VALID` constraints. `db/tests/expand-only.test.ts` rejects `DROP`, `RENAME`, a column type change and `NOT NULL` without a default unless the file says `-- approved-destructive: <reason>`.
 2. **Deploy** the frontend that uses the new shape. Keep the old shape working meanwhile.
@@ -49,9 +51,10 @@ Each migration starts with `SET LOCAL lock_timeout = '5s'`: an `ALTER TABLE` tha
 For anything that rewrites data or locks a big table.
 
 1. In the Supabase dashboard, create a branch (Branching).
-2. Run the migration against the branch's session-pooler URL. Never put the branch URL in `.env`.
+2. Run the migration against the branch's session-pooler URL. Never put the branch URL in an env file.
    ```bash
-   DATABASE_URL_DIRECT=<branch url> node db/migrate.ts
+   DATABASE_URL_DIRECT=<branch url> node db/migrate.ts          # prints the host and the plan
+   DATABASE_URL_DIRECT=<branch url> node db/migrate.ts --yes    # applies it
    ```
 3. Check the result in the branch's SQL editor and with `node scripts/smoke.ts` against the branch.
 4. Delete the branch.
@@ -67,7 +70,7 @@ To watch a migration or put the schema ahead of a deploy: Actions, **Migrate Dat
 
 ## A migration fails in the Netlify build
 
-The build stops at `npm run migrate` and **no new frontend is published**; the site keeps the previous deploy. The failed migration ran in a transaction, so none of it was applied. Earlier files in the same run stay applied.
+The build stops at `npm run migrate` (its last step, after the frontend built) and **no new frontend is published**; the site keeps the previous deploy. The failed migration ran in a transaction, so none of it was applied. Earlier files in the same run stay applied.
 
 1. Read the build log. The error starts `applying NNN_name.sql: ...`.
 2. Reproduce on a scratch database: `npm run test:db`. A failure only on real data (a constraint old rows break, a lock timeout) needs a branch rehearsal.
