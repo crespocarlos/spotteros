@@ -26,6 +26,8 @@
 // Planned workouts: the current block knows its plan (non-bonus days of the week times its weeks).
 // Any other block estimates it: the median of workouts per week the block had, times its ACTIVE weeks (weeks
 // with a workout, at most the block's own weeks (4 to 8), so a paused block does not get an absurd plan), never fewer than done.
+import * as app from '../i18n/en/app.ts'
+import * as progress from '../i18n/en/progress.ts'
 import type { Schedule, SessionRow } from '../types.ts'
 import { blockLabel } from '../utils/blockLabel.ts'
 import { durationStats } from './duration.ts'
@@ -88,7 +90,7 @@ const titleOf = (s: SessionRow): string => (s.workout ?? '').trim()
 /** The label for a block from its stored title. */
 const labelFor = (title: string, blockId: number | null): string => {
   if (title !== '') return blockLabel(title)
-  return blockId !== null ? `Block ${blockId}` : 'Earlier workouts'
+  return blockId !== null ? app.blockLabel(blockId) : progress.blocksEarlier
 }
 
 const NUMBERED = /^Workout \d+$/
@@ -121,8 +123,9 @@ const perWeekCounts = (days: string[]): number[] => {
 /** "8 Nov – 5 Dec" (the year is added to each end when the range spans two years). */
 export const rangeLabel = (from: string, to: string): string => {
   const years = from.slice(0, 4) !== to.slice(0, 4)
-  const one = (d: string): string => (years ? `${shortDay(d)} ${d.slice(0, 4)}` : shortDay(d))
-  return from === to ? one(from) : `${one(from)} – ${one(to)}`
+  const one = (d: string): string =>
+    years ? progress.dayWithYear(shortDay(d), d.slice(0, 4)) : shortDay(d)
+  return from === to ? one(from) : progress.range(one(from), one(to))
 }
 
 /** "1 - Upper Body - Chest and Triceps" as "Upper Body – Chest and Triceps": the leading day number is dropped. */
@@ -328,11 +331,11 @@ const uniqueLabels = (groups: BlockGroup[]): BlockGroup[] => {
     let label = g.label
     let labelHasRange = false
     if ((count.get(g.label) ?? 0) > 1) {
-      label = `${g.label} (${rangeLabel(g.from, g.to)})`
+      label = progress.blockWithRange(g.label, rangeLabel(g.from, g.to))
       labelHasRange = true
     }
     const base = label
-    for (let n = 2; seen.has(label); n += 1) label = `${base} #${n}`
+    for (let n = 2; seen.has(label); n += 1) label = progress.blockDuplicate(base, n)
     seen.add(label)
     return { ...g, label, labelHasRange }
   })

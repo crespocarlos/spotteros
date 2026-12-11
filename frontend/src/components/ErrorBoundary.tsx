@@ -1,4 +1,5 @@
 import { Component, type ComponentChildren, type JSX } from 'preact'
+import * as app from '../i18n/en/app'
 import { logger } from '../logger'
 import { Blank } from '../screens/Blank'
 import { Button } from '../ui/Button'
@@ -12,8 +13,8 @@ import { reloadApp } from '../utils/reloadApp'
 const CrashFallback = (): JSX.Element => (
   <div role="alert" class="app-shell flex min-h-screen items-center justify-center bg-app-bg">
     <div class="flex flex-col items-center gap-4 px-6 text-center">
-      <p class="text-base text-text-secondary">Something went wrong. Reload the app to carry on.</p>
-      <Button onClick={reloadApp}>Reload</Button>
+      <p class="text-base text-text-secondary">{app.crashFallback}</p>
+      <Button onClick={reloadApp}>{app.reload}</Button>
     </div>
   </div>
 )

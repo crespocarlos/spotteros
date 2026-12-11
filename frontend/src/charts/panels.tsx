@@ -3,6 +3,7 @@
 import type { ComponentChildren, JSX } from 'preact'
 import { useMemo, useState } from 'preact/hooks'
 import { useWeightUnit } from '../hooks/useWeightUnit'
+import * as progress from '../i18n/en/progress'
 import { type Band as CoachBand, EFFORT_HIGH, EFFORT_LOW } from '../stats/bands'
 import {
   type DurationPoint,
@@ -51,12 +52,12 @@ export const WorkoutsPerWeekChart = ({ data }: { data: WeeklyWorkouts }): JSX.El
   <ChartCard>
     <BarChart
       id="weekly-workouts"
-      title="Workouts per week"
+      title={progress.weeklyTitle}
       takeaway={data.takeaway}
       summary={data.summary}
-      valueHead="Workouts"
-      legend="A solid bar met the plan; an outlined bar did not. The dashed line is the plan."
-      target={{ value: data.target, label: `Plan: ${data.target}` }}
+      valueHead={progress.weeklyValueHead}
+      legend={progress.weeklyLegend}
+      target={{ value: data.target, label: progress.weeklyTarget(data.target) }}
       data={data.weeks.map((w) => ({
         key: w.start,
         label: w.label,
@@ -73,16 +74,19 @@ export const WorkoutsPerWeekChart = ({ data }: { data: WeeklyWorkouts }): JSX.El
 // ---------- 2. effort with the coach's thresholds ----------
 
 export const EffortChart = ({ points }: { points: readonly EffortPoint[] }): JSX.Element => {
-  const title = 'How hard your workouts felt'
+  const title = progress.effortTitle
   if (points.length < MIN_FOR_TREND) {
+    const rated = progress.nounRatedWorkout
     return (
       <EmptyChart
         title={title}
-        text={`Rate how hard each workout felt, right after it or from the History tab. ${unlockText(points.length, MIN_FOR_TREND, 'rated workout')}`}
+        text={progress.effortEmpty(
+          unlockText(points.length, MIN_FOR_TREND, rated.one, rated.other),
+        )}
       />
     )
   }
-  const summary = `Effort from 1 easy to 5 as hard as you can go, for your last ${points.length} rated workouts. The coach reads an average at or below ${EFFORT_LOW} as easy and at or above ${EFFORT_HIGH} as very hard.`
+  const summary = progress.effortSummary(points.length, EFFORT_LOW, EFFORT_HIGH)
   return (
     <ChartCard>
       <LineChart
@@ -90,12 +94,12 @@ export const EffortChart = ({ points }: { points: readonly EffortPoint[] }): JSX
         title={title}
         takeaway={effortTakeaway(points)}
         summary={summary}
-        valueHead="Effort"
+        valueHead={progress.effortValueHead}
         yDomain={[1, 5]}
         yTicks={[1, 2, 3, 4, 5].map((value) => ({ value, label: String(value) }))}
         bands={[
-          { from: 1, to: EFFORT_LOW, label: 'Easy: coach adds sets', tone: 'good' },
-          { from: EFFORT_HIGH, to: 5, label: 'Very hard: coach eases off', tone: 'warn' },
+          { from: 1, to: EFFORT_LOW, label: progress.effortEasyBand, tone: 'good' },
+          { from: EFFORT_HIGH, to: 5, label: progress.effortHardBand, tone: 'warn' },
         ]}
         data={points.map((p) => ({
           key: String(p.id),
@@ -103,7 +107,7 @@ export const EffortChart = ({ points }: { points: readonly EffortPoint[] }): JSX
           detail: p.detail,
           value: p.value,
         }))}
-        legend="The shaded bands are where the coach changes your next block."
+        legend={progress.effortLegend}
       />
     </ChartCard>
   )
@@ -112,12 +116,12 @@ export const EffortChart = ({ points }: { points: readonly EffortPoint[] }): JSX
 // ---------- 3. duration against the plan ----------
 
 export const DurationChart = ({ points }: { points: readonly DurationPoint[] }): JSX.Element => {
-  const title = 'How long your workouts take'
+  const title = progress.durationTitle
   if (points.length < MIN_FOR_TREND) {
     return (
       <EmptyChart
         title={title}
-        text={`${unlockText(points.length, MIN_FOR_TREND)} Workouts with no timer or over 6 hours are left out.`}
+        text={progress.durationEmpty(unlockText(points.length, MIN_FOR_TREND))}
       />
     )
   }
@@ -128,9 +132,9 @@ export const DurationChart = ({ points }: { points: readonly DurationPoint[] }):
         id="duration"
         title={title}
         takeaway={durationTakeaway(points)}
-        summary={`Minutes per workout for your last ${points.length} workouts, with the planned minutes of each day as a short dash.`}
-        valueHead="Minutes"
-        referenceHead="Planned minutes"
+        summary={progress.durationSummary(points.length)}
+        valueHead={progress.durationValueHead}
+        referenceHead={progress.durationReferenceHead}
         yDomain={[0, top]}
         yTicks={ticks(top).map((value) => ({ value, label: String(value) }))}
         data={points.map((p) => ({
@@ -140,7 +144,7 @@ export const DurationChart = ({ points }: { points: readonly DurationPoint[] }):
           value: p.minutes,
           reference: p.planned,
         }))}
-        legend="Dots are your workouts; short dashes are the minutes the coach planned."
+        legend={progress.durationLegend}
       />
     </ChartCard>
   )
@@ -170,7 +174,7 @@ export const E1rmChart = ({
     <ChartCard>
       <div class="mb-4 flex flex-col gap-1">
         <label for="e1rm-exercise" class="text-sm text-text-secondary">
-          Exercise
+          {progress.e1rmExercise}
         </label>
         <Select
           id="e1rm-exercise"
@@ -179,21 +183,26 @@ export const E1rmChart = ({
         >
           {exercises.map((e) => (
             <option key={e.key} value={e.key}>
-              {e.name} ({e.points.length})
+              {progress.e1rmOption(e.name, e.points.length)}
             </option>
           ))}
         </Select>
       </div>
       <LineChart
         id="e1rm"
-        title={`${current.name}: estimated one-rep max`}
+        title={progress.e1rmTitle(current.name)}
         takeaway={e1rmTakeaway(current, unit)}
-        summary={`Estimated heaviest single rep of ${current.name} in ${unitName(unit)}, worked out from your best set of each workout, over ${current.points.length} workouts. ${current.records} personal ${current.records === 1 ? 'record' : 'records'}.`}
-        valueHead={`Estimated one-rep max (${unit})`}
+        summary={progress.e1rmSummary(
+          current.name,
+          unitName(unit),
+          current.points.length,
+          current.records,
+        )}
+        valueHead={progress.e1rmValueHead(unit)}
         yDomain={[0, top]}
         yTicks={ticks(top).map((value) => ({ value, label: String(value) }))}
         data={data}
-        legend="Worked out from weight and reps (weight × (1 + reps ÷ 30)), sets of 1 to 12 reps. A star marks a new best."
+        legend={progress.e1rmLegend}
       />
     </ChartCard>
   )
@@ -208,12 +217,16 @@ export const VolumeChart = ({ weeks }: { weeks: readonly VolumeWeek[] }): JSX.El
     <ChartCard>
       <BarChart
         id="volume"
-        title="Weight lifted per week"
+        title={progress.volumeTitle}
         takeaway={volumeTakeaway(weeks, unit)}
-        summary={`Total weight times reps for each of the last ${weeks.length} weeks, in ${name}. ${weeks.some((w) => w.deload) ? 'The deload week is shaded and labelled.' : ''}`}
-        valueHead={`${name.charAt(0).toUpperCase()}${name.slice(1)} lifted`}
+        summary={progress.volumeSummary(
+          weeks.length,
+          name,
+          weeks.some((w) => w.deload),
+        )}
+        valueHead={progress.volumeValueHead[unit]}
         tickLabel={compact}
-        legend="Weight × reps of every set you logged. A shaded column is the lighter deload week."
+        legend={progress.volumeLegend}
         data={weeks.map((w) => {
           const value = displayLoad(w.load, unit)
           return {
@@ -224,7 +237,7 @@ export const VolumeChart = ({ weeks }: { weeks: readonly VolumeWeek[] }): JSX.El
             valueLabel: compact(value),
             tone: 'series',
             solid: true,
-            ...(w.deload ? { shade: 'Deload' } : {}),
+            ...(w.deload ? { shade: progress.volumeShade } : {}),
           }
         })}
       />
@@ -272,34 +285,33 @@ export const HardSetsChart = ({
           variant="ghost"
           onClick={() => setBack(back + 1)}
           disabled={back >= 11}
-          aria-label="Earlier week"
+          aria-label={progress.hardSetsEarlier}
         >
-          ‹ Earlier
+          {progress.hardSetsEarlierButton}
         </Button>
         <span class="text-sm text-text-secondary">
-          {back === 0 ? 'This week' : `Week of ${shortDay(week)}`}
+          {back === 0 ? progress.thisWeek : progress.weekOf(shortDay(week))}
         </span>
         <Button
           variant="ghost"
           onClick={() => setBack(back - 1)}
           disabled={back === 0}
-          aria-label="Later week"
+          aria-label={progress.hardSetsLater}
         >
-          Later ›
+          {progress.hardSetsLaterButton}
         </Button>
       </div>
       <BandBars
         id="hard-sets"
-        title="Hard sets per muscle group"
+        title={progress.hardSetsTitle}
         takeaway={data.takeaway}
         summary={data.summary}
         rows={rows}
-        statusWord={{ below: 'low', within: 'in range', above: 'high' }}
+        statusWord={progress.hardSetsStatusWord}
       />
       {data.unknownSets > 0 && data.rows.some((r) => r.sets > 0) && (
         <p class="mt-3 text-caption text-text-muted">
-          {data.unknownSets} {data.unknownSets === 1 ? 'set' : 'sets'} of exercises outside this
-          block are not counted.
+          {progress.hardSetsUncounted(data.unknownSets)}
         </p>
       )}
     </ChartCard>

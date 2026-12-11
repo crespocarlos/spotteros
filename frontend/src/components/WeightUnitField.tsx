@@ -1,12 +1,11 @@
 import type { JSX } from 'preact'
 import { useContext, useState } from 'preact/hooks'
 import { WeightUnitContext } from '../hooks/useWeightUnit'
+import * as session from '../i18n/en/session'
 import { logger } from '../logger'
 import { Field } from '../ui/Field'
 import { Select } from '../ui/Select'
 import { isWeightUnit } from '../utils/units'
-
-const SAVE_FAILED = "Couldn't save your weight unit. Check your connection and try again."
 
 /**
  * The weight unit of Settings (a lazy chunk): kilograms or pounds, saved on the server for the person, so every
@@ -28,14 +27,14 @@ export const WeightUnitField = (): JSX.Element => {
       logger.warn('weight-unit', e)
     }
     setSaving(false)
-    if (!saved) setError(SAVE_FAILED)
+    if (!saved) setError(session.weightUnitSaveFailed)
   }
 
   return (
     <Field
       id="weight-unit"
-      label="Weight unit"
-      hint="Your sets are saved the same way; only what you see and type changes."
+      label={session.label}
+      hint={session.hint}
       error={error}
       errorRole="alert"
     >
@@ -46,8 +45,8 @@ export const WeightUnitField = (): JSX.Element => {
           disabled={saving}
           onChange={(e) => void change(e.currentTarget.value)}
         >
-          <option value="kg">Kilograms (kg)</option>
-          <option value="lb">Pounds (lb)</option>
+          <option value="kg">{session.kg}</option>
+          <option value="lb">{session.lb}</option>
         </Select>
       )}
     </Field>

@@ -1,5 +1,6 @@
 import type { ComponentChildren, JSX } from 'preact'
 import { useContext, useId, useMemo, useState } from 'preact/hooks'
+import * as app from '../i18n/en/app'
 import { openExerciseOptions, PlanActionsContext, undoSwap } from '../planActions'
 import { openSheet } from '../sheets'
 import type { Exercise } from '../types'
@@ -77,7 +78,7 @@ export const DaySummary = ({
   children,
   startLabel,
   startDisabled = false,
-  startHint = 'Updating your block…',
+  startHint = app.updatingBlock,
   onStart,
 }: DaySummaryProps): JSX.Element => {
   const [open, setOpen] = useState(false)
@@ -86,7 +87,7 @@ export const DaySummary = ({
   const warmUp = (): void => setWarm(true)
   const panel = useId()
   const canStart = startLabel !== undefined && onStart !== undefined
-  const inline = startLabel === 'Start'
+  const inline = startLabel === app.dayStart
   return (
     <div class="px-4 py-2">
       <div class="flex items-center gap-2">
