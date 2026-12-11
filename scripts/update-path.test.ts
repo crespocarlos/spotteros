@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { BASELINE, REPLACED_BY_BASELINE } from '../db/migrate.ts';
+import { BASELINE, REPLACED_BY_BASELINE } from '../db/baseline.ts';
 import { DEFAULT_OPERATOR } from '../frontend/src/operatorFacts.ts';
 import { diagnose } from './doctor.ts';
 import { divergedOutsideSurface, planUpgrade, SURFACE, sensitiveChanges, type UpgradeState } from './upgrade.ts';
@@ -19,6 +19,7 @@ const state = (over: Partial<UpgradeState> = {}): UpgradeState => ({
   newMigrations: [],
   changedMigrations: [],
   missingReplacedMigrations: [],
+  missingDeletedHere: [],
   sensitiveFiles: [],
   divergedFiles: [],
   ...over,
@@ -201,7 +202,7 @@ test('bridge needs --yes, then a later apply merges only what the template chang
   }
 });
 
-test('a branch behind v0.3.0 is blocked from the update that deletes the migrations the baseline replaced, and told to merge v0.3.0 first', () => {
+test('a branch behind v0.3.0 is blocked, by merge or by bridge, from the template that replaced the migrations with the baseline', () => {
   const root = mkdtempSync(join(tmpdir(), 'upgrade-'));
   try {
     const template = join(root, 'template');
@@ -228,6 +229,18 @@ test('a branch behind v0.3.0 is blocked from the update that deletes the migrati
       assert.match(result.out, /error: .*lacks 017_delete_revokes_invite\.sql, 018_terms_version_digest\.sql: merge the template tag v0\.3\.0 first/);
     }
     assert.equal(git(mine, 'rev-parse', 'HEAD'), before, 'nothing was merged');
+
+    // A repository with no shared history cannot bridge onto the baseline either: it is told to take the files by hand.
+    const unrelated = join(root, 'unrelated');
+    mkdirSync(join(unrelated, 'db', 'migrations'), { recursive: true });
+    git(unrelated, 'init', '-q', '-b', 'main');
+    for (const name of REPLACED_BY_BASELINE.slice(0, 16)) writeFileSync(join(unrelated, 'db', 'migrations', name), `-- ${name}\n`);
+    commit(unrelated, 'own');
+    git(unrelated, 'remote', 'add', 'upstream', template);
+    const bridged = upgrade(unrelated, '--bridge', '--yes');
+    assert.equal(bridged.code, 1);
+    assert.match(bridged.out, /lacks 017_delete_revokes_invite\.sql, 018_terms_version_digest\.sql: .*git checkout v0\.3\.0 -- db\/migrations\/017_delete_revokes_invite\.sql/);
+    assert.equal(git(unrelated, 'rev-list', '--count', 'HEAD'), '1', 'nothing was bridged');
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

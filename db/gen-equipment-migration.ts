@@ -16,7 +16,7 @@
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import equipment from '../data/equipment.json' with { type: 'json' };
-import { nextMigrationNumber } from './migrate.ts';
+import { nextMigrationNumber } from './baseline.ts';
 
 const MIGRATIONS = join(import.meta.dirname, 'migrations');
 

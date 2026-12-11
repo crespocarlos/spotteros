@@ -23,7 +23,10 @@ git worktree remove ../spotter-v0.3.0
 
 Then deploy again: the build records `000_schema_v1.sql` without running it. The runner applies a directory that has no baseline file like any other directory, so it does not refuse the old files.
 
-A migration of your own numbered `001` to `018` (written by `--next` on an older release, say `017_equipment_catalog.sql`) is not in `REPLACED_BY_BASELINE`: on a fresh database it runs after the baseline. Renumber it above the highest migration (a database that applied it under the old name then runs it once more, so it must be safe to repeat, as the generated equipment and guidance syncs are), or delete it if the baseline already does what it does.
+A migration of your own numbered `001` to `018` is not in `REPLACED_BY_BASELINE`: on a fresh database it runs after the baseline.
+
+- **A generated equipment or guidance sync** (`--next` on an older release, say `017_equipment_catalog.sql`): delete it, then run `node db/gen-equipment-migration.ts --next` or `node db/gen-guidance-migration.ts --next` to write a fresh one above the highest number. Do not renumber it: its list is from when it was written, so running it again later would delete newer equipment keys or overwrite newer guidance.
+- **A hand-written one:** renumber it above the highest migration. A database that applied it under the old name runs it once more, so make sure it is safe to repeat; delete it instead if the baseline already does what it does.
 
 `npm run upgrade` warns that the template "changed migrations you already have" for the 18 deleted files: that is this change, and it is safe once your database has all 18.
 

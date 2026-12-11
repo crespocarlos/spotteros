@@ -22,7 +22,7 @@ import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import bank from '../data/exercises.json' with { type: 'json' };
-import { nextMigrationNumber } from './migrate.ts';
+import { nextMigrationNumber } from './baseline.ts';
 
 const MIGRATIONS = join(import.meta.dirname, 'migrations');
 const VERSION_LINE = /^-- content_version: ([0-9a-f]{16})$/m;

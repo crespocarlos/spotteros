@@ -5,7 +5,8 @@ import { copyFileSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { BASELINE, DEFAULT_DIR, migrate, nextMigrationNumber, REPLACED_BY_BASELINE } from '../migrate.ts';
+import { BASELINE, nextMigrationNumber, REPLACED_BY_BASELINE } from '../baseline.ts';
+import { DEFAULT_DIR, migrate } from '../migrate.ts';
 import type { ScratchDb } from '../testing/scratch.ts';
 import { makeScratchDb } from '../testing/scratch.ts';
 

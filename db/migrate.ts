@@ -24,48 +24,12 @@ import { join, resolve } from 'node:path';
 import type { Db } from '../lib/db/client.ts';
 import { createDb } from '../lib/db/client.ts';
 import { loadLocalEnv } from '../lib/env/load-env.ts';
+import { BASELINE, REPLACED_BY_BASELINE } from './baseline.ts';
 
 const DEFAULT_DIR = join(import.meta.dirname, 'migrations');
 
 // Held for the length of each migration transaction, so two builds that overlap apply a file once.
 const LOCK_KEY = 727274;
-
-/** The file that holds the whole schema of the migrations it replaced. Sorts before every other name. */
-const BASELINE = '000_schema_v1.sql';
-
-/** The migrations BASELINE replaced, exactly as a database that applied them recorded them in `_migrations`. Never edit. */
-const REPLACED_BY_BASELINE: readonly string[] = [
-  '001_baseline.sql',
-  '002_rls_tables.sql',
-  '003_profile.sql',
-  '004_enrollment.sql',
-  '005_sets.sql',
-  '006_exercise_guidance.sql',
-  '007_terms.sql',
-  '008_invites.sql',
-  '009_export_delete.sql',
-  '010_bounds.sql',
-  '011_client_errors.sql',
-  '012_timezone.sql',
-  '013_exercise_choice.sql',
-  '014_allowed_users_id.sql',
-  '015_drop_slug.sql',
-  '016_admin.sql',
-  '017_delete_revokes_invite.sql',
-  '018_terms_version_digest.sql',
-];
-
-/**
- * The number of the next migration file in `dir`, zero-padded: one above the highest on disk, and never one of the
- * numbers the replaced migrations took (a database that applied them records those names).
- */
-function nextMigrationNumber(dir: string): string {
-  const highest = readdirSync(dir)
-    .filter((f) => /^\d+_.*\.sql$/.test(f))
-    .map((f) => Number(f.split('_')[0]))
-    .reduce((a, b) => Math.max(a, b), REPLACED_BY_BASELINE.length);
-  return String(highest + 1).padStart(3, '0');
-}
 
 /**
  * Before the baseline runs on a database that already has some history: record it without running it when every
@@ -175,7 +139,7 @@ async function main() {
   }
 }
 
-export { BASELINE, DEFAULT_DIR, migrate, nextMigrationNumber, REPLACED_BY_BASELINE };
+export { DEFAULT_DIR, migrate };
 
 if (import.meta.main) {
   main().catch((err) => {
