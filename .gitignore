@@ -15,7 +15,8 @@ instance/spotter.config.json
 instance/logo.svg
 instance/icons/
 # instance/migrations/ is a deployment's too, but NOT ignored: a migration skipped by `git add -A` would deploy a
-# frontend without its schema. The template simply never creates that folder.
+# frontend without its schema. The template simply never creates that folder. The same holds for the overlays
+# instance/exercises.json and instance/equipment.json, which their syncs in instance/migrations/ follow.
 
 # Local Netlify folder
 .netlify

@@ -1,11 +1,28 @@
-import raw from '../data/exercises.json' with { type: 'json' };
+import { INSTANCE_ROOT, loadEquipment, loadBank as mergedBank } from '../lib/catalog/load.ts';
+import { validateBank } from '../scripts/exercises/validate.ts';
 import vocab from '../scripts/exercises/vocab.ts';
 import type { BankEntry, PatternMuscles } from './types.ts';
 
 const { PATTERNS } = vocab;
 
-export function loadBank(): BankEntry[] {
-  return raw as unknown as BankEntry[];
+const loaded = new Map<string | null, BankEntry[]>();
+
+/**
+ * The bank the coach plans from: `data/exercises.json` with the deployment's `instance/exercises.json` applied
+ * (lib/catalog/load.ts), checked as `npm run validate:exercises` checks it, so a broken overlay stops the run before
+ * any plan. Read once per process. `instanceRoot` is for the tests.
+ */
+export function loadBank(instanceRoot: string | null = INSTANCE_ROOT): BankEntry[] {
+  const cached = loaded.get(instanceRoot);
+  if (cached) return cached;
+  const bank = mergedBank(instanceRoot);
+  const errors = validateBank(
+    bank,
+    loadEquipment(instanceRoot).map((e) => e.key),
+  );
+  if (errors.length > 0) throw new Error(`the exercise bank does not pass npm run validate:exercises:\n${errors.join('\n')}`);
+  loaded.set(instanceRoot, bank as unknown as BankEntry[]);
+  return bank as unknown as BankEntry[];
 }
 
 /**

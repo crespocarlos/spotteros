@@ -26,8 +26,8 @@ npm run validate:exercises
 
 # Database (these write: only against the database you mean to change; production needs --prod)
 npm run migrate [-- --prod --yes]   # pending migrations (DATABASE_URL_DIRECT, else DATABASE_URL); prints host and plan; a non-local host needs --yes
-node db/gen-equipment-migration.ts --next   # after editing data/equipment.json
-node db/gen-guidance-migration.ts --next    # after editing a `guidance` in data/exercises.json
+node db/gen-equipment-migration.ts --next   # after editing data/equipment.json (or instance/equipment.json: writes into instance/migrations/)
+node db/gen-guidance-migration.ts --next    # after editing a `guidance` in data/exercises.json (or instance/exercises.json: likewise)
 
 # Coach (COACH_API_KEY + DATABASE_URL, or --fallback-only for no key)
 npm run coach:run -- --user <id|prefix|email> [--fallback-only] [--model <id>] [--dry-run]   # one person, due or not
@@ -104,7 +104,7 @@ Locally these live in `.env.local` (development) or `.env.production` (read with
 
 ## Invariants
 
-- `data/exercises.json` is the source of truth for the coach, the guidance table and the generated ids. `data/coach-bands.json` is read by `coach/config.ts` and the Progress charts (`frontend/src/stats/bands.test.ts` keeps them equal). `data/equipment.json` mirrors `frontend/src/constants/equipment.ts`.
+- `data/exercises.json` and `data/equipment.json`, with a deployment's overlays `instance/exercises.json` and `instance/equipment.json` (add, or override listed fields by id), are the source of truth for the coach, the validator, the guidance and equipment tables and the first-run form. Read them only through `lib/catalog/load.ts` (`loadBank`, `loadEquipment`; `null` for the template's alone, as the generated ids do). The frontend list is the build's: the `instance-equipment` plugin in `vite.config.ts` serves the merged list for the `data/equipment.json` import of `constants/equipment.ts`. With an overlay, the gen scripts write their syncs into `instance/migrations/` ([docs/runbooks/migrations.md](docs/runbooks/migrations.md#your-own-migrations)). `data/coach-bands.json` is read by `coach/config.ts` and the Progress charts (`frontend/src/stats/bands.test.ts` keeps them equal).
 - Migrations: never edit an applied one; every one is expand-only. `000_schema_v1.sql` is the baseline that replaced `001` to `018` (`REPLACED_BY_BASELINE` in `db/migrate.ts`); new files start at `019`. `allowed_users.id` (uuid) is the identity every CLI, log and alert uses (`lib/identity/resolve.ts`).
 - `frontend/src/App.tsx` stays at most 300 lines: it composes hooks and screens.
 - `frontend/src/nav.ts` is the only `popstate`/`hashchange` listener.

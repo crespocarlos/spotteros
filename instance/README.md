@@ -74,6 +74,28 @@ Names are 1 to 40 characters with no `<`, `>`, `&` or `"`.
 
 A schema change of your own goes in `instance/migrations/NNN_description.sql`, numbered from `001` in your own sequence. `npm run migrate` and the Netlify build apply them after every template migration and record them as `instance/NNN_description.sql`, so they never collide with the template's numbers. Unlike the files above, the template does not ignore this folder: commit them with a plain `git add`. Never put one in `db/migrations/`: the template's next migration would take the same number and the build would refuse both. The grants and policies of your tables go in `instance/rls-expected.json`; run `npm run test:db` before pushing. Rules and moving an existing one: [docs/runbooks/migrations.md](../docs/runbooks/migrations.md#your-own-migrations).
 
+## Your own exercises and equipment
+
+Two optional overlays change the template's exercise bank (`data/exercises.json`) and equipment list (`data/equipment.json`) without editing them, so an upgrade never conflicts on them. Everything reads the merged lists: the coach, `npm run validate:exercises`, the first-run equipment form (at build time) and the database syncs. Commit them with a plain `git add`: the template does not ignore them.
+
+```json
+{
+  "add": [{ "id": "wall-pull-up", "name": "Climbing Wall Pull-up", "...": "every field of a data/exercises.json entry" }],
+  "override": { "goblet-squat": { "cues": "Hold the bell at your chest. Sit between your heels." } }
+}
+```
+
+| File | `add` | `override` may set |
+|---|---|---|
+| `instance/exercises.json` | Whole entries in the format of `data/exercises.json`, with ids the template does not use | `name`, `aliases`, `cues`, `guidance` (the whole object) |
+| `instance/equipment.json` | `{ "key", "label", "category" }`, the key in lower case with underscores; a new category is a new group at the end of the form | `label`, `category` |
+
+- An override replaces the fields it lists and keeps the rest of the template's entry. Every other field (an exercise's pattern, muscles, equipment or roles; an item's key) is refused: add an entry with its own id instead. A template entry cannot be removed.
+- The overlay is checked strictly: an unknown key, an override of an id the template does not have, an added id the template already has or that is added twice, a field of the wrong type. The message names the file and the entry. The merged bank must then pass `npm run validate:exercises`; the coach runs the same check before every plan and stops with its message.
+- After editing either file, run `npm run validate:exercises`, then `node db/gen-guidance-migration.ts --next` (exercises) or `node db/gen-equipment-migration.ts --next` (equipment). With an overlay they write the sync into `instance/migrations/`, not `db/migrations/`, and only when the database would differ: labels and cues live only in the app and the coach, so they need none. `npm run test:db` fails while a sync is missing. Restart `npm run dev` to see a change in the form.
+- **After an upgrade that brings a template sync** (a new `db/migrations/*_guidance_sync.sql` or `*_equipment_catalog.sql`), run the same `--next` again before you deploy: on your database the template's sync runs after yours and sets the table back to the template's lists. `npm run test:db` fails until you do. Details: [docs/runbooks/migrations.md](../docs/runbooks/migrations.md#your-own-migrations).
+- Blocks saved before the coach wrote exercise ids find their exercise by the template's names (`frontend/src/generated/exercise-ids.json`, which stays the template's); a renamed exercise keeps working there.
+
 ## Colours
 
 The optional `theme` object sets the mode and the two colours a deployment usually owns. Leave a key out to keep the template's value.

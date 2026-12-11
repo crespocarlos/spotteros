@@ -56,6 +56,8 @@ export const SURFACE = [
   /^instance\/icons\//,
   /^instance\/migrations\//,
   /^instance\/rls-expected\.json$/,
+  /^instance\/exercises\.json$/,
+  /^instance\/equipment\.json$/,
   /^docs\/drafts\//,
   /^\.env\.local$/,
   /^\.env\.production$/,
