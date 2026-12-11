@@ -10,8 +10,8 @@
 // Checks wait for a microtask, so a step that ends a workout and opens a sheet in the same turn is seen
 // as one change. A reload the person asked for (Reload after a chunk failed to load) runs the waiting
 // step at once (`applyWaiting`); the step is told it was forced, so the take-over can force its own
-// reload, and nothing stays forced after it. Closing the app fully lets the waiting worker take over
-// on its own at the next start. In the entry, so it stays small: no import and no DOM.
+// reload (`createUpdater`), and nothing stays forced after it. Closing the app fully lets the waiting
+// worker take over on its own at the next start. In the entry, so it stays small: no import and no DOM.
 
 /** What the app knows about a workout: `unknown` until it has looked, or while a form or sign-in is on screen. */
 export type WorkoutState = 'unknown' | 'active' | 'idle'
@@ -30,7 +30,7 @@ interface UpdateGate {
   waiting: (step: Step, forced?: boolean) => void
   /** The person asked for a reload: run the waiting step now, forced. False when nothing waits. */
   applyWaiting: () => boolean
-  /** A workout is running or a sheet is open: an automatic reload would lose what is on screen. */
+  /** Not known to be idle (a workout, sign-in, a form) or a sheet is open: an automatic reload could lose what is on screen. */
   busy: () => boolean
 }
 
@@ -77,8 +77,52 @@ export const createUpdateGate = (): UpdateGate => {
       run(true)
       return true
     },
-    busy: () => workout === 'active' || sheetOpen,
+    busy: () => workout !== 'idle' || sheetOpen,
   }
 }
 
 export const updateGate = createUpdateGate()
+
+interface UpdaterDeps {
+  gate: UpdateGate
+  /** Tell the waiting worker to take over (`updateSW(true)`). */
+  updateSW: () => void
+  /** Whether a worker is waiting now. */
+  hasWaiting: () => boolean
+  /** Subscribe, once and for good, to a new worker taking control of this page (whoever made it take over). */
+  onControllerChange: (handler: () => void) => void
+  reload: () => void
+}
+
+/**
+ * The take-over step main.tsx hands the gate, and the reload after it. One permanent `controllerchange`
+ * handler queues the reload through the gate, so a take-over by this page or by another open one reloads
+ * once (vite-plugin-pwa's own `onNeedReload` fires only on a page that was controlled when it registered).
+ * A forced take-over (the person pressed Reload) forces that one reload, then nothing stays forced. With no
+ * worker waiting any more (another page took over), the take-over goes straight to the reload.
+ */
+export const createUpdater = ({
+  gate,
+  updateSW,
+  hasWaiting,
+  onControllerChange,
+  reload,
+}: UpdaterDeps): Step => {
+  let reloading = false
+  let forcedTakeOver = false
+  const reloadOnce = (): void => {
+    if (reloading) return
+    reloading = true
+    reload()
+  }
+  onControllerChange(() => {
+    const forced = forcedTakeOver
+    forcedTakeOver = false
+    gate.waiting(reloadOnce, forced)
+  })
+  return (forced) => {
+    if (!hasWaiting()) return gate.waiting(reloadOnce, forced)
+    forcedTakeOver = forced
+    updateSW()
+  }
+}

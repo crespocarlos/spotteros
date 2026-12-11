@@ -217,13 +217,14 @@ export const App = (): JSX.Element => {
     // wait invisibly with its own history entry.
     if (!planVisible) closeSheet()
   }, [planVisible])
-  // Off the plan, the update gate hears `idle` only on a settled screen with no workout stored; sign-in,
-  // the forms, the invite screen and the loading screen stay `unknown` (updateGate.ts). On the plan the
-  // workout hook reports.
+  // Off the plan the update gate hears `active` while a workout is stored (Preferences opened mid-workout),
+  // `idle` on a settled screen, and `unknown` on sign-in, the forms, the invite screen and the loading
+  // screen (updateGate.ts). On the plan the workout hook reports.
   const settledView = !view.plan && view.settled === true
   useEffect(() => {
     if (view.plan) return
-    updateGate.setWorkout(settledView && !readActiveWorkout(d.storageKey) ? 'idle' : 'unknown')
+    const stored = readActiveWorkout(d.storageKey) !== null
+    updateGate.setWorkout(stored ? 'active' : settledView ? 'idle' : 'unknown')
   }, [view.plan, settledView, d.storageKey])
 
   const rest = useRest(d.storageKey)

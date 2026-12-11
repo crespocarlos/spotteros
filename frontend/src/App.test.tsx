@@ -253,6 +253,17 @@ describe('what the update gate hears off the plan', () => {
       heard: 'idle',
     },
     {
+      name: 'a settled screen with a workout stored: active',
+      setup: () => {
+        localStorage.setItem('workout_7::active', JSON.stringify({ day: 0, startedAt: Date.now() }))
+        loadSession.mockResolvedValue(auth())
+        loadEnrollment.mockResolvedValue({ ok: true, data: { state: 'removed' } })
+        loadSchedule.mockReturnValue(pending())
+        loadSessions.mockReturnValue(pending())
+      },
+      heard: 'active',
+    },
+    {
       name: 'not enrolled (the invite code field): unknown',
       setup: () => {
         loadSession.mockResolvedValue(auth())

@@ -5,7 +5,7 @@ import { ErrorBoundary } from './components/ErrorBoundary'
 import './index.css'
 import { logger, setErrorReporter } from './logger'
 import { setDayZone } from './stats/localDay'
-import { updateGate } from './updateGate'
+import { createUpdater, updateGate } from './updateGate'
 import { reloadApp } from './utils/reloadApp'
 import { migrateStorageKeys, rememberedZone } from './utils/userData'
 
@@ -13,25 +13,33 @@ import { migrateStorageKeys, rememberedZone } from './utils/userData'
 // another open page made it take over), both go through the gate: only with no workout, no open sheet and the
 // page off screen, unless the person pressed Reload (updateGate.ts). `workbox-window` is its own lazy chunk,
 // loaded after the page has loaded.
-let reloading = false
-const reloadOnce = (): void => {
-  if (reloading) return
-  reloading = true
-  location.reload()
-}
-// The take-over queues its own reload: vite-plugin-pwa asks for one (`onNeedReload`) only on a page that was
-// already controlled when it registered, not after a first visit or a hard reload.
-const takeOver = (forced: boolean): void => {
-  navigator.serviceWorker?.addEventListener(
-    'controllerchange',
-    () => updateGate.waiting(reloadOnce, forced),
-    { once: true },
-  )
-  void updateSW(true)
-}
+let registration: ServiceWorkerRegistration | undefined
+const takeOver = createUpdater({
+  gate: updateGate,
+  updateSW: () => void updateSW(true),
+  hasWaiting: () => Boolean(registration?.waiting),
+  onControllerChange: (handler) => {
+    const sw = navigator.serviceWorker
+    if (!sw) return
+    // The first install claims the page (`clientsClaim`): same version, nothing to reload.
+    let hadWorker = Boolean(sw.controller)
+    void sw.getRegistration().then((r) => {
+      hadWorker ||= Boolean(r?.active)
+    })
+    sw.addEventListener('controllerchange', () => {
+      if (hadWorker) handler()
+      hadWorker = true
+    })
+  },
+  reload: () => location.reload(),
+})
 const updateSW = registerSW({
   onNeedRefresh: () => updateGate.waiting(takeOver),
-  onNeedReload: () => updateGate.waiting(reloadOnce),
+  // The controllerchange handler above reloads, through the gate; without this the plugin would reload at once.
+  onNeedReload: () => {},
+  onRegisteredSW: (_url, r) => {
+    registration = r
+  },
   onRegisterError: (error) => logger.warn('sw', error),
 })
 const reportHidden = (): void => updateGate.setHidden(document.visibilityState === 'hidden')
@@ -58,7 +66,8 @@ try {
 
 // A stale chunk after a deploy: reload once per session (the guard keeps a missing file from looping), into the
 // waiting version when there is one, since the old version's chunk is gone from the server. This reload is
-// automatic, so never during a workout or under an open sheet: there lazyComponent's fallback offers Reload.
+// automatic, so only when the app is known idle with no sheet open (not during a workout, sign-in or a form):
+// otherwise lazyComponent's fallback offers Reload.
 window.addEventListener('vite:preloadError', () => {
   if (updateGate.busy()) return
   try {
