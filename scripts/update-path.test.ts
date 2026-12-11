@@ -18,6 +18,7 @@ const state = (over: Partial<UpgradeState> = {}): UpgradeState => ({
   targetError: null,
   from: 'v1.0.0',
   sections: [],
+  seenRequired: [],
   related: true,
   behind: 3,
   newMigrations: [],
@@ -107,8 +108,11 @@ test('doctor fails only on an old Node or a bad instance config, and advises on 
   );
 });
 
-test('every changed file that runs with a secret is named under where it runs and with what, before the merge; only docs and e2e are left out', () => {
-  const where = (file: string) => exposureOf([file]).groups[0]?.runs ?? 'not run with a secret';
+test('every changed file is named under where it runs and with what, before the merge; only docs are left out, and an unknown file is unclassified, never safe', () => {
+  const where = (file: string) => {
+    const { groups, docs, unclassified } = exposureOf([file]);
+    return groups[0]?.runs ?? (docs.length > 0 ? 'docs' : unclassified.length > 0 ? 'unclassified' : '');
+  };
   for (const [file, runs] of [
     ['package-lock.json', /npm ci/],
     ['.husky/pre-commit', /npm ci/],
@@ -121,13 +125,19 @@ test('every changed file that runs with a secret is named under where it runs an
     ['coach/run/run.ts', /COACH_API_KEY and DATABASE_URL/],
     ['scripts/admin/people.ts', /env files on your machine/],
     ['frontend/src/App.tsx', /browsers/],
-    ['docs/coach.md', /not run with a secret/],
-    ['e2e/today.spec.ts', /not run with a secret/],
+    ['e2e/today.spec.ts', /npm ci/],
+    ['playwright.config.ts', /npm ci/],
+    ['instance/spotter.config.example.json', /Netlify production build/],
+    ['coach/model/prompts/system.md', /COACH_API_KEY/],
+    ['docs/coach.md', /^docs$/],
+    ['README.md', /^docs$/],
+    ['.python-version', /^unclassified$/],
+    ['tools/new.sh', /^unclassified$/],
   ] as const)
     assert.match(where(file), runs, file);
-  const lines = planUpgrade(state({ changedFiles: ['coach/run/run.ts', 'docs/x.md'] })).lines.join('\n');
-  assert.match(lines, /before merging, read the code .*git diff HEAD\.\.\.v1\.1\.0/);
-  assert.match(lines, / - the coach .*: coach\/run\/run\.ts\n - not run with a secret .*: 1 file$/m);
+  const lines = planUpgrade(state({ changedFiles: ['coach/run/run.ts', 'tools/new.sh', 'docs/x.md'] })).lines.join('\n');
+  assert.match(lines, /before merging, read the code .*git diff HEAD\.\.\.upstream-tags\/v1\.1\.0/);
+  assert.match(lines, / - the coach .*: coach\/run\/run\.ts\n - unclassified, .*: tools\/new\.sh\n - not run \(docs\): 1 file$/m);
 });
 
 test('a file both sides changed outside the customization surface is warned about as a likely conflict; the surface never is', () => {
@@ -257,7 +267,7 @@ test('a branch behind v0.3.0 is blocked, by merge or by bridge, from the templat
     git(unrelated, 'remote', 'add', 'upstream', template);
     const bridged = upgrade(unrelated, '--bridge', '--yes');
     assert.equal(bridged.code, 1);
-    assert.match(bridged.out, /lacks 017_delete_revokes_invite\.sql, 018_terms_version_digest\.sql: .*git checkout v0\.3\.0 -- db\/migrations\/017_delete_revokes_invite\.sql/);
+    assert.match(bridged.out, /lacks 017_delete_revokes_invite\.sql, 018_terms_version_digest\.sql: .*git checkout upstream-tags\/v0\.3\.0 -- db\/migrations\/017_delete_revokes_invite\.sql/);
     assert.equal(git(unrelated, 'rev-list', '--count', 'HEAD'), '1', 'nothing was bridged');
   } finally {
     rmSync(root, { recursive: true, force: true });
@@ -290,8 +300,12 @@ const RELEASES = [
   ['v1.2.0', '- **Required action, before you merge:** rename the secret OLD_KEY to NEW_KEY.\n- Added c.'],
 ] as const;
 
-/** Runs `fn` with a template (tags v0.9.0 to v1.2.0, then an untagged "Unreleased" commit) and a deployment on v1.0.0 that recorded it. */
-function withTaggedTemplate(fn: (mine: string) => void): void {
+/**
+ * Runs `fn` with a template (tags v0.9.0 to v1.2.0, then an untagged "Unreleased" commit with a required action) and a
+ * deployment on v1.0.0 that recorded it (unless `recorded` is false). The deployment owns tags of its own: v5.0.0, and
+ * v1.2.0 on its own commit, which would make a plain `git fetch --tags` refuse to clobber it.
+ */
+function withTaggedTemplate(fn: (mine: string, template: string) => void, recorded = true): void {
   const root = mkdtempSync(join(tmpdir(), 'upgrade-'));
   try {
     const template = join(root, 'template');
@@ -307,20 +321,23 @@ function withTaggedTemplate(fn: (mine: string) => void): void {
       commit(template, tag);
       git(template, 'tag', '-a', tag, '-m', tag);
     }
-    writeFileSync(join(template, 'CHANGELOG.md'), `# Changelog\n\n## Unreleased\n\n- Added d.\n\n${changelog}`);
+    writeFileSync(join(template, 'CHANGELOG.md'), `# Changelog\n\n## Unreleased\n\n- Required action: set NEW_FLAG.\n- Added d.\n\n${changelog}`);
     commit(template, 'unreleased');
 
     git(root, 'clone', '-q', template, mine);
     git(mine, 'remote', 'rename', 'origin', 'upstream');
     git(mine, 'reset', '-q', '--hard', 'v1.0.0');
-    mkdirSync(join(mine, 'instance'));
-    writeFileSync(join(mine, 'instance', 'template-version'), 'v1.0.0\n');
+    if (recorded) {
+      mkdirSync(join(mine, 'instance'));
+      writeFileSync(join(mine, 'instance', 'template-version'), 'v1.0.0\n');
+      git(mine, 'add', '-f', 'instance/template-version');
+    }
     writeFileSync(join(mine, 'own.txt'), 'mine\n');
-    git(mine, 'add', '-f', 'instance/template-version', 'own.txt');
+    git(mine, 'add', 'own.txt');
     git(mine, 'commit', '-q', '-m', 'own');
-    // A tag of the deployment's own is never a template release.
     git(mine, 'tag', 'v5.0.0');
-    fn(mine);
+    git(mine, 'tag', '-f', 'v1.2.0', 'HEAD');
+    fn(mine, template);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
@@ -358,8 +375,8 @@ test('the preview prints the CHANGELOG sections after the recorded version up to
   });
 });
 
-test('a "Required action" in between stops --apply until --ack-required; a merge records the version it took', () => {
-  withTaggedTemplate((mine) => {
+test('a "Required action" in between stops --apply until --ack-required; a merge records the version it took; an unreleased one merged before does not stop it again', () => {
+  withTaggedTemplate((mine, template) => {
     const before = git(mine, 'rev-parse', 'HEAD');
     const stopped = upgrade(mine, '--apply');
     assert.equal(stopped.code, 1);
@@ -368,17 +385,50 @@ test('a "Required action" in between stops --apply until --ack-required; a merge
     assert.equal(git(mine, 'rev-parse', 'HEAD'), before, 'nothing was merged');
 
     const recorded = () => git(mine, 'show', 'HEAD:instance/template-version');
-    for (const [args, version] of [
-      [['--to', 'v1.1.0', '--apply'], /^v1\.1\.0$/],
-      [['--apply', '--ack-required'], /^v1\.2\.0$/],
-      [['--to', 'main', '--apply'], /^v1\.2\.0-1-g[0-9a-f]+$/],
+    const laterCommit = () => {
+      writeFileSync(join(template, 'e.txt'), 'e\n');
+      commit(template, 'more unreleased');
+    };
+    for (const [args, version, before] of [
+      [['--to', 'v1.1.0', '--apply'], /^v1\.1\.0$/, null],
+      [['--apply', '--ack-required'], /^v1\.2\.0$/, null],
+      [['--to', 'main', '--apply', '--ack-required'], /^v1\.2\.0-1-g[0-9a-f]+$/, null],
+      // A later untagged commit: the "Unreleased" required action is already in this branch's CHANGELOG, so no --ack-required.
+      [['--to', 'main', '--apply'], /^v1\.2\.0-2-g[0-9a-f]+$/, laterCommit],
     ] as const) {
+      before?.();
       const result = upgrade(mine, ...args);
       assert.equal(result.code, 0, `${args.join(' ')}: ${result.out}`);
       assert.match(recorded(), version, args.join(' '));
       assert.equal(git(mine, 'status', '--porcelain'), '', 'the version file is committed with the merge');
     }
     assert.equal(readFileSync(join(mine, 'own.txt'), 'utf8'), 'mine\n');
-    assert.match(upgrade(mine, '--to', 'v1.2.0').out, /older than the version you are on \(v1\.2\.0-1-g/);
+    for (const args of [['--to', 'v1.2.0'], []]) {
+      const result = upgrade(mine, ...args);
+      assert.equal(result.code, 1, args.join(' '));
+      assert.match(result.out, /error: v1\.2\.0 is older than the version you are on \(v1\.2\.0-2-g/, args.join(' '));
+    }
   });
+});
+
+test('a first upgrade with no recorded version counts from the template releases in its history, never its own tags, and never from a file an aborted merge left', () => {
+  withTaggedTemplate((mine) => {
+    const preview = upgrade(mine);
+    assert.equal(preview.code, 0);
+    assert.match(preview.out, /you are on v1\.0\.0\)/);
+    assert.match(preview.out, /^## v1\.2\.0\b/m);
+    assert.match(upgrade(mine, '--apply').out, /error: nothing merged: 1 required action up to v1\.2\.0/);
+
+    writeFileSync(join(mine, 'CHANGELOG.md'), 'mine\n');
+    commit(mine, 'own changelog');
+    const conflicted = upgrade(mine, '--to', 'v1.1.0', '--apply');
+    assert.equal(conflicted.code, 1);
+    assert.match(conflicted.out, /conflicting file.*\n - CHANGELOG\.md/);
+    git(mine, 'merge', '--abort');
+    // `git merge --abort` removes the staged file; one left in the working tree any other way (ignored, so the tree is clean) is not a merge.
+    mkdirSync(join(mine, 'instance'), { recursive: true });
+    writeFileSync(join(mine, 'instance', 'template-version'), 'v1.1.0\n');
+    assert.equal(git(mine, 'status', '--porcelain'), '');
+    assert.match(upgrade(mine, '--to', 'v1.1.0').out, /you are on v1\.0\.0\)/);
+  }, false);
 });

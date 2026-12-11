@@ -22,13 +22,22 @@
  * level with the template by hand: whatever the template has and you lack at that moment is not merged later.
  */
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { BASELINE, REPLACED_BY_BASELINE } from '../db/baseline.ts';
 import { UPSTREAM_REMOTE } from './upstream.ts';
 
 /** The template version this deployment last merged: one line, a tag (`v1.2.0`) or `git describe` of a merged commit (`v1.2.0-4-gabc1234`). */
 const VERSION_FILE = 'instance/template-version';
+
+const MAIN = `${UPSTREAM_REMOTE}/main`;
+/**
+ * The template's tags are fetched into their own namespace (`refs/upstream-tags/v1.2.0`, written `upstream-tags/v1.2.0`),
+ * never into your `refs/tags/`: a tag of your own with a release's name can neither block the fetch nor pass for a release.
+ */
+const TAGS = 'upstream-tags/';
+/** The git revision of a target: `upstream/main`, or a release tag in the template's namespace. */
+const refOf = (target: string): string => (target === MAIN ? MAIN : `${TAGS}${target}`);
 
 export interface UpgradeState {
   dirty: boolean;
@@ -42,6 +51,8 @@ export interface UpgradeState {
   from: string | null;
   /** The CHANGELOG.md sections of the target that are newer than `from`; null when the target has no CHANGELOG.md. */
   sections: ChangelogSection[] | null;
+  /** The "Required action" lines of the CHANGELOG.md at the merge base: an "Unreleased" one already there was merged before and does not stop the merge again. */
+  seenRequired: string[];
   /** False when this branch and the target have no common ancestor. */
   related: boolean;
   /** Commits of the target that this branch does not have. */
@@ -97,12 +108,14 @@ function latestTag(tags: string[]): string | null {
   return releases[0] ?? null;
 }
 
-/** Why `--to <tag>` is refused, or null: not a template release tag, or older than the version this branch is on. */
-function refuseTarget(tag: string, releaseTags: string[], from: string | null): string | null {
-  if (!isReleaseTag(tag) || !releaseTags.includes(tag)) {
-    const known = releaseTags.filter(isReleaseTag);
-    return `unknown tag ${tag}: the template's release tags are ${known.length > 0 ? known.join(', ') : 'none'} (or use --to main)`;
-  }
+/** Why `--to <tag>` is refused as unknown (not a release tag on the template's main), or null. */
+function unknownTag(tag: string, releaseTags: string[]): string | null {
+  if (isReleaseTag(tag) && releaseTags.includes(tag)) return null;
+  return `unknown tag ${tag}: the template's release tags are ${releaseTags.length > 0 ? releaseTags.join(', ') : 'none'} (or use --to main)`;
+}
+
+/** Why a release tag is refused as older than the version this branch is on, or null. */
+function olderThanCurrent(tag: string, from: string | null): string | null {
   const current = from === null ? null : parseVersion(from);
   if (current === null) return null;
   const order = compare(parseVersion(tag) ?? ZERO, current);
@@ -145,26 +158,38 @@ function sectionsBetween(sections: ChangelogSection[], from: string | null, to: 
 }
 
 /**
- * The marker release authors write (docs/runbooks/releases.md): a top-level CHANGELOG bullet whose text starts with
- * "Required action", bold or not, with or without a qualifier before the colon (`- **Required action, before you merge:** ...`).
+ * The marker release authors write (docs/runbooks/releases.md): a top-level CHANGELOG bullet (`-` or `*`) whose text
+ * starts with "Required action(s)", bold or not, with or without a qualifier before the colon
+ * (`- **Required action, before you merge:** ...`).
  */
-const REQUIRED_ACTION = /^- (?:\*\*)?Required action\b/;
+const REQUIRED_ACTION = /^[-*] (?:\*\*|__)?Required actions?\b/;
 
-/** The "Required action" bullets of the given sections, each prefixed with its release (`v1.2.0`, `Unreleased`). */
-function requiredActions(sections: ChangelogSection[]): string[] {
-  return sections.flatMap(({ heading, body }) => body.split('\n').flatMap((line) => (REQUIRED_ACTION.test(line) ? [`${heading.split(/[ :(]/)[0]}: ${line.slice(2)}`] : [])));
+/** The "Required action" lines of a CHANGELOG.md. */
+const requiredLines = (text: string): string[] => text.split('\n').filter((line) => REQUIRED_ACTION.test(line));
+
+/** The "Required action" bullets of the given sections, each prefixed with its release (`v1.2.0`, `Unreleased`); an "Unreleased" one in `seen` is left out. */
+function requiredActions(sections: ChangelogSection[], seen: string[]): string[] {
+  return sections.flatMap(({ heading, version, body }) =>
+    requiredLines(body)
+      .filter((line) => version !== null || !seen.includes(line))
+      .map((line) => `${heading.split(/[ :(]/)[0]}: ${line.slice(2)}`),
+  );
 }
 
 // ---- What the merge runs, where, with which secret ----
 
+/** Files nothing runs or feeds to the model: the docs. Checked first. */
+const NOT_RUN = [/^docs\//, /^[^/]+\.md$/, /^\.github\/[^/]+\.md$/, /^instance\/README\.md$/, /^LICENSE$/, /^\.gitignore$/, /^\.env\.example$/];
+
 /**
  * Where the template's code runs with something secret. Every group can read a secret or a person's data: there is no
- * safe subset of a merge, only an order in which to read it. The first matching group names a file.
+ * safe subset of a merge, only an order in which to read it. The first matching group names a file; a file no group
+ * names is "unclassified", never assumed safe.
  */
 const EXPOSURE: { runs: string; patterns: RegExp[] }[] = [
   {
-    runs: 'npm ci and npm run (dependency install scripts, the prepare hook, the package scripts) on your machine with your shell and env files, in GitHub Actions and in the Netlify build',
-    patterns: [/^(frontend\/)?package(-lock)?\.json$/, /^\.husky\//, /^\.npmrc$/],
+    runs: 'npm ci and npm run (dependency install scripts, the prepare hook, the package scripts and the tool configs they load) on your machine with your shell and env files, in GitHub Actions and in the Netlify build',
+    patterns: [/^(frontend\/)?package(-lock)?\.json$/, /^\.husky\//, /^\.npmrc$/, /^\.nvmrc$/, /^tsconfig[^/]*\.json$/, /^biome\.jsonc?$/, /^knip\.jsonc?$/, /^playwright\.config\.ts$/, /^e2e\//],
   },
   {
     runs: 'GitHub Actions: what runs in your CI and which repository secrets it gets (COACH_API_KEY, DATABASE_URL, DATABASE_URL_DIRECT, BACKUP_DATABASE_URL, DATABASE_CA)',
@@ -172,7 +197,7 @@ const EXPOSURE: { runs: string; patterns: RegExp[] }[] = [
   },
   {
     runs: 'the Netlify production build, beside DATABASE_URL_DIRECT (the database owner) and the VITE_* variables',
-    patterns: [/^netlify\.toml$/, /^frontend\/[^/]+$/, /^scripts\/icons\.ts$/],
+    patterns: [/^netlify\.toml$/, /^frontend\/[^/]+$/, /^scripts\/icons\.ts$/, /^instance\//],
   },
   { runs: 'migrations, run as the database owner by your next production build: every row can be read or changed', patterns: [/^db\/migrations\//] },
   {
@@ -185,16 +210,21 @@ const EXPOSURE: { runs: string; patterns: RegExp[] }[] = [
 const MAX_LISTED = 12;
 const listed = (files: string[]): string => (files.length <= MAX_LISTED ? files.join(', ') : `${files.slice(0, MAX_LISTED).join(', ')} and ${files.length - MAX_LISTED} more`);
 
-/** The changed files by where they run with a secret; files no group names (docs, e2e tests) are counted apart. */
-export function exposureOf(files: string[]): { groups: { runs: string; files: string[] }[]; other: string[] } {
+/** The changed files by where they run with a secret, the docs apart, and the files no rule places (`unclassified`). */
+export function exposureOf(files: string[]): { groups: { runs: string; files: string[] }[]; docs: string[]; unclassified: string[] } {
   const groups = EXPOSURE.map(({ runs }) => ({ runs, files: [] as string[] }));
-  const other: string[] = [];
+  const docs: string[] = [];
+  const unclassified: string[] = [];
   for (const file of files) {
+    if (NOT_RUN.some((pattern) => pattern.test(file))) {
+      docs.push(file);
+      continue;
+    }
     const index = EXPOSURE.findIndex(({ patterns }) => patterns.some((pattern) => pattern.test(file)));
-    if (index === -1) other.push(file);
+    if (index === -1) unclassified.push(file);
     else groups[index]?.files.push(file);
   }
-  return { groups: groups.filter((group) => group.files.length > 0), other };
+  return { groups: groups.filter((group) => group.files.length > 0), docs, unclassified };
 }
 
 export interface UpgradePlan {
@@ -216,7 +246,7 @@ export function planUpgrade(state: UpgradeState): UpgradePlan {
   if (blockers.length > 0) return { blockers, lines, required };
   const missing = state.missingReplacedMigrations;
   if (missing.length > 0) {
-    const restore = `git checkout v0.3.0 -- ${missing.map((name) => `db/migrations/${name}`).join(' ')}`;
+    const restore = `git checkout ${TAGS}v0.3.0 -- ${missing.map((name) => `db/migrations/${name}`).join(' ')}`;
     const how = !state.related
       ? `this repository shares no history with the template, so take them from the tag v0.3.0 by hand (${restore}), commit, deploy`
       : state.missingDeletedHere.length > 0
@@ -245,7 +275,7 @@ export function planUpgrade(state: UpgradeState): UpgradePlan {
     lines.push(`changelog, ${state.from ?? 'every release'} to ${state.target}:`);
     for (const section of state.sections) lines.push('', `## ${section.heading}`, '', section.body);
     lines.push('');
-    required.push(...requiredActions(state.sections));
+    required.push(...requiredActions(state.sections, state.seenRequired));
   }
   if (state.newMigrations.length > 0) {
     lines.push(
@@ -255,14 +285,15 @@ export function planUpgrade(state: UpgradeState): UpgradePlan {
   if (state.changedMigrations.length > 0) {
     lines.push(`warning: the template changed migrations you already have: ${state.changedMigrations.join(', ')}. An applied migration is never edited, so read the diff before merging.`);
   }
-  const { groups, other } = exposureOf(state.changedFiles);
-  if (groups.length > 0) {
+  const { groups, docs, unclassified } = exposureOf(state.changedFiles);
+  if (groups.length > 0 || unclassified.length > 0) {
     lines.push(
-      `before merging, read the code this merge makes you run. It is not a short list: each file below runs with a secret or with your people's data, so link only a template you trust (git diff HEAD...${state.target} -- <file>):`,
+      `before merging, read the code this merge makes you run. It is not a short list: each file below runs with a secret or with your people's data, so link only a template you trust (git diff HEAD...${refOf(state.target)} -- <file>):`,
     );
     for (const group of groups) lines.push(` - ${group.runs}: ${listed(group.files)}`);
-    if (other.length > 0) lines.push(` - not run with a secret (docs, end-to-end tests): ${other.length} file${other.length === 1 ? '' : 's'}`);
+    if (unclassified.length > 0) lines.push(` - unclassified, no rule says where these run, so read each: ${unclassified.join(', ')}`);
   }
+  if (docs.length > 0) lines.push(` - not run (docs): ${docs.length} file${docs.length === 1 ? '' : 's'}`);
   if (state.divergedFiles.length > 0) {
     lines.push(
       `warning: you and the template both changed ${state.divergedFiles.length} file${state.divergedFiles.length === 1 ? '' : 's'} outside the customization surface (docs/customization-surface.md); expect conflicts: ${state.divergedFiles.join(', ')}`,
@@ -316,23 +347,32 @@ function isRelated(target: string): boolean {
 /** The migration file names in `db/migrations/` at a revision. */
 const migrationsAt = (rev: string): Set<string> => new Set(lines(git(['ls-tree', '--name-only', rev, 'db/migrations/'])).map((f) => f.replace('db/migrations/', '')));
 
-const MAIN = `${UPSTREAM_REMOTE}/main`;
+/** The template's release tags (`vX.Y.Z` in its namespace) in the history of `rev`. */
+const releaseTagsIn = (rev: string): string[] => lines(git(['for-each-ref', '--merged', rev, '--format=%(refname:strip=2)', `refs/${TAGS}`])).filter(isReleaseTag);
 
-/** The version recorded in VERSION_FILE, else the newest template release tag in this branch's history, else null. */
-function currentVersion(root: string): string | null {
-  const file = join(root, VERSION_FILE);
-  if (existsSync(file)) {
-    const recorded = readFileSync(file, 'utf8').trim();
+/**
+ * The version recorded in VERSION_FILE as committed (HEAD, never the working tree: a file left by an aborted merge is not
+ * a merge), else the newest template release in this branch's history, else null.
+ */
+function currentVersion(releaseTags: string[]): string | null {
+  const recorded = gitOrNull(['show', `HEAD:${VERSION_FILE}`])?.trim() ?? null;
+  if (recorded !== null) {
     if (parseVersion(recorded)) return recorded;
     console.error(`warning: ${VERSION_FILE} holds "${recorded}", which is not a version: ignored`);
   }
-  return gitOrNull(['describe', '--tags', '--abbrev=0', '--match', 'v[0-9]*', 'HEAD']);
+  return latestTag(releaseTagsIn('HEAD').filter((tag) => releaseTags.includes(tag)));
 }
 
-/** The version a merged commit is: its tag, or `git describe` of it (`v1.2.0-4-gabc1234`); null when no release tag precedes it. */
-const versionOf = (rev: string): string | null => gitOrNull(['describe', '--tags', '--match', 'v[0-9]*', rev]);
+/** The version a merged target is: its tag, or for main the latest release plus the commits after it (`v1.2.0-4-gabc1234`); null when main has no release. */
+function versionOf(target: string, releaseTags: string[]): string | null {
+  if (target !== MAIN) return target;
+  const latest = latestTag(releaseTags);
+  if (latest === null) return null;
+  const after = Number(git(['rev-list', '--count', `${refOf(latest)}..${MAIN}`]));
+  return after === 0 ? latest : `${latest}-${after}-g${git(['rev-parse', '--short', MAIN])}`;
+}
 
-function gather(to: string | null): UpgradeState {
+function gather(to: string | null): { state: UpgradeState; releaseTags: string[] } {
   let hasUpstream: boolean;
   let branchName: string;
   let dirty: boolean;
@@ -351,6 +391,7 @@ function gather(to: string | null): UpgradeState {
     targetError: null,
     from: null,
     sections: [],
+    seenRequired: [],
     related: true,
     behind: 0,
     newMigrations: [],
@@ -360,26 +401,29 @@ function gather(to: string | null): UpgradeState {
     changedFiles: [],
     divergedFiles: [],
   };
-  if (!hasUpstream || dirty || state.branch === null) return state;
+  if (!hasUpstream || dirty || state.branch === null) return { state, releaseTags: [] };
   if (git(['rev-parse', '--is-shallow-repository']) === 'true') fail('this is a shallow clone, so the shared history cannot be checked', 'git fetch --unshallow, then run this again');
   try {
-    git(['fetch', '--tags', '--quiet', UPSTREAM_REMOTE]);
+    git(['fetch', '--quiet', '--prune', '--no-tags', UPSTREAM_REMOTE, `+refs/heads/*:refs/remotes/${UPSTREAM_REMOTE}/*`, `+refs/tags/*:refs/${TAGS}*`]);
   } catch (error) {
     fail(`git fetch ${UPSTREAM_REMOTE} failed: ${stderrOf(error)}`, 'check the network and the remote address: git remote get-url upstream');
   }
   if (gitOrNull(['rev-parse', '--verify', '--quiet', MAIN]) === null) {
     fail(`the template has no "main" branch at ${git(['remote', 'get-url', UPSTREAM_REMOTE])}`, "this tool follows the template's main branch and its tags; link a repository that has one");
   }
-  // Only tags on the template's main are its releases: a tag of your own, on your branch, is never a target.
-  const releaseTags = lines(git(['tag', '--list', 'v*', '--merged', MAIN])).filter(isReleaseTag);
-  state.from = currentVersion(git(['rev-parse', '--show-toplevel']));
-  if (to === null) state.target = latestTag(releaseTags) ?? MAIN;
-  else if (to !== 'main') {
+  // Only tags on the template's main are its releases.
+  const releaseTags = releaseTagsIn(MAIN);
+  state.from = currentVersion(releaseTags);
+  if (to === null) {
+    state.target = latestTag(releaseTags) ?? MAIN;
+    const older = state.target === MAIN ? null : olderThanCurrent(state.target, state.from);
+    if (older) state.targetError = `${older}. No newer release yet: wait for one, or follow main with --to main`;
+  } else if (to !== 'main') {
     state.target = to;
-    state.targetError = refuseTarget(to, releaseTags, state.from);
-    if (state.targetError) return state;
+    state.targetError = unknownTag(to, releaseTags) ?? olderThanCurrent(to, state.from);
   }
-  const target = state.target;
+  if (state.targetError) return { state, releaseTags };
+  const target = refOf(state.target);
   const changelog = gitOrNull(['show', `${target}:CHANGELOG.md`]);
   state.sections = changelog === null ? null : sectionsBetween(changelogSections(changelog), state.from, target === MAIN ? null : target);
   // Taking a template that ships the baseline (by merge or by bridge) deletes the files it replaced: this branch must have them all first.
@@ -388,7 +432,7 @@ function gather(to: string | null): UpgradeState {
     state.missingReplacedMigrations = REPLACED_BY_BASELINE.filter((name) => !mine.has(name));
   }
   state.related = isRelated(target);
-  if (!state.related) return state;
+  if (!state.related) return { state, releaseTags };
   state.behind = Number(git(['rev-list', '--count', `HEAD..${target}`]));
   try {
     // quotePath=false keeps non-ASCII names unquoted, so the surface patterns and the two lists compare as written.
@@ -398,6 +442,7 @@ function gather(to: string | null): UpgradeState {
     state.divergedFiles = divergedOutsideSurface(changed('HEAD'), changed(target));
     const inBase = migrationsAt(base);
     state.missingDeletedHere = state.missingReplacedMigrations.filter((name) => inBase.has(name));
+    state.seenRequired = requiredLines(gitOrNull(['show', `${base}:CHANGELOG.md`]) ?? '');
   } catch (error) {
     fail(`could not compare your changes with the template's: ${stderrOf(error)}`, 'run git fetch upstream and try again');
   }
@@ -407,7 +452,7 @@ function gather(to: string | null): UpgradeState {
     if (status === 'A') state.newMigrations.push(file.replace('db/migrations/', ''));
     else state.changedMigrations.push(file.replace('db/migrations/', ''));
   }
-  return state;
+  return { state, releaseTags };
 }
 
 /** Writes VERSION_FILE and stages it (`-f`: the template's .gitignore lists it, so it is never the template's). */
@@ -416,7 +461,9 @@ function stageVersion(version: string | null): void {
     console.log(`${VERSION_FILE} not written: no release tag precedes the merged template commit`);
     return;
   }
-  writeFileSync(join(git(['rev-parse', '--show-toplevel']), VERSION_FILE), `${version}\n`);
+  const file = join(git(['rev-parse', '--show-toplevel']), VERSION_FILE);
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(file, `${version}\n`);
   git(['add', '-f', VERSION_FILE]);
 }
 
@@ -463,11 +510,13 @@ function main(): void {
   const apply = argv.includes('--apply');
   const bridge = argv.includes('--bridge');
   const toArg = toArgument(argv);
-  const state = gather(toArg);
+  const { state, releaseTags } = gather(toArg);
   const plan = planUpgrade(state);
   for (const blocker of plan.blockers) console.error(`error: ${blocker}`);
   if (plan.blockers.length > 0) process.exit(1);
-  const target = state.target;
+  const label = state.target;
+  const target = refOf(label);
+  const message = ['-m', `Merge template ${label}`];
   const to = toArg === null ? '' : ` --to ${toArg}`;
   if (bridge) {
     if (state.related) {
@@ -477,14 +526,14 @@ function main(): void {
     const differing = lines(git(['diff', '--name-only', '--no-renames', 'HEAD', target])).length;
     if (!argv.includes('--yes')) {
       console.log(
-        `bridging records ${target} as merged and keeps every file of yours. ${differing} file${differing === 1 ? '' : 's'} differ between your ${state.branch} and the template today; none of those differences will ever be merged.`,
+        `bridging records ${label} as merged and keeps every file of yours. ${differing} file${differing === 1 ? '' : 's'} differ between your ${state.branch} and the template today; none of those differences will ever be merged.`,
       );
       console.log(`see them: git diff --stat HEAD ${target}`);
       console.log(`next: npm run upgrade --${to} --bridge --yes   (on the branch you deploy from)`);
       return;
     }
-    merge(['-s', 'ours', '--allow-unrelated-histories', target], versionOf(target));
-    console.log(`bridged: ${target} is now recorded as merged and no file of yours changed. next: npm run upgrade`);
+    merge([...message, '-s', 'ours', '--allow-unrelated-histories', target], versionOf(label, releaseTags));
+    console.log(`bridged: ${label} is now recorded as merged and no file of yours changed. next: npm run upgrade`);
     return;
   }
   for (const line of plan.lines) console.log(line);
@@ -497,13 +546,13 @@ function main(): void {
   }
   if (plan.required.length > 0 && !argv.includes('--ack-required')) {
     fail(
-      `nothing merged: ${plan.required.length} required action${plan.required.length === 1 ? '' : 's'} up to ${target} (listed above)`,
+      `nothing merged: ${plan.required.length} required action${plan.required.length === 1 ? '' : 's'} up to ${label} (listed above)`,
       `do the ones to do before merging, then: npm run upgrade --${to} --apply${ack}`,
     );
   }
-  console.log(`merging ${target} from ${git(['remote', 'get-url', UPSTREAM_REMOTE])}`);
-  const version = versionOf(target);
-  merge([target], version);
+  console.log(`merging ${label} from ${git(['remote', 'get-url', UPSTREAM_REMOTE])}`);
+  const version = versionOf(label, releaseTags);
+  merge([...message, target], version);
   console.log(`merged${version ? `; ${VERSION_FILE} is now ${version}` : ''}. next: npm ci && npm run doctor && npm test, then push; your build applies any new migrations.`);
 }
 
