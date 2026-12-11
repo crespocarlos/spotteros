@@ -42,7 +42,7 @@ npm run coach:eval -- --record [--yes-spend --max-usd <n>] [--case <name>]   # s
 # Template setup and updates (docs/self-hosting.md)
 npm run doctor [-- --strict]        # the launch gate, read only: the build's instance checks, missing variables, and via `gh` the GitHub secrets, visibility and Issues; names, never values
 npm run upstream:link [-- <github-url>]
-npm run upgrade [-- --apply | --bridge]
+npm run upgrade [-- --to <tag>|main] [--apply [--ack-required] | --bridge]   # default target: the latest release tag; a "Required action" in between needs --ack-required; records instance/template-version
 
 # Operations
 node scripts/admin/errors.ts list|summary [--days 7]  # read only, prints the host first

@@ -12,10 +12,15 @@ A release is a **tag on `main`** plus a GitHub release. [CHANGELOG.md](../../CHA
 
 Every change to `instance/spotter.config.schema.json`, to [the customization surface](../customization-surface.md) or to a migration gets its own CHANGELOG line under the release it ships in. While the template is `0.x`, a change that would be Major ships as a minor bump with a "Required action" line in the CHANGELOG.
 
+## The CHANGELOG format that `npm run upgrade` reads
+
+- A release is a section headed `## vX.Y.Z (YYYY-MM-DD): <title>`, exactly the tag at the start. Work not yet released sits under `## Unreleased`. `npm run upgrade` prints the sections between a deployment's recorded version and the tag it merges, read from the CHANGELOG.md of that tag; a heading that does not start with `vX.Y.Z` or `Unreleased` is never shown.
+- **Required action marker:** a top-level bullet whose text starts with `Required action`, bold or not, with an optional qualifier before the colon: `- **Required action:** ...`, `- **Required action, before you merge this update:** ...`. Any such bullet between a deployment's version and the target stops `npm run upgrade -- --apply` before it merges, until the owner passes `--ack-required`. Write one for anything a deployment must do by hand (a renamed secret, a dashboard setting, a file to move), say whether it comes before the merge or after the deploy, and keep it in the release it ships in: an action moved to a later section is shown again to people who already did it. Mention "required action" anywhere else in lower case or inside a sentence, so it does not trip the gate.
+
 ## Cut a release
 
 1. On `main`, up to date, run the gates: `SPOTTER_NO_DOTENV=1 npm test && npx biome ci . && npm run knip`. **Smoke Check** and the last **Backup Database** must be green.
-2. Tag and release:
+2. Rename `## Unreleased` to `## vX.Y.Z (YYYY-MM-DD): <title>` in a pull request, and start a new empty `## Unreleased` above it. The tag must contain this CHANGELOG: `npm run upgrade` reads the notes from the tagged commit. Tag and release on `main` (a tag elsewhere is not a release: the tool takes only tags in the history of the template's `main`):
    ```bash
    git tag -a vX.Y.Z -m "vX.Y.Z" && git push origin vX.Y.Z
    gh release create vX.Y.Z --notes-file <the section of CHANGELOG.md>
