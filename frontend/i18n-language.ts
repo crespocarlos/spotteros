@@ -1,7 +1,7 @@
 // The build's language (docs/i18n.md): the app imports `src/i18n/en/<area>`, and a build in another language serves
 // `src/i18n/<language>/<area>` in its place, so each lazy chunk still carries only its own area's words. English
 // builds change nothing. Used by vite.config.ts; tested in src/i18nLanguage.test.ts.
-import { existsSync } from 'node:fs'
+import { existsSync, realpathSync } from 'node:fs'
 import { normalizePath, type Plugin } from 'vite'
 
 /**
@@ -31,15 +31,45 @@ export function languageTarget(
   return target
 }
 
-/** The Vite plugin: `languageTarget` on every import that names `i18n/` or comes from a file under `i18nDir`. */
-export const i18nLanguage = (i18nDir: string, language: string): Plugin => ({
-  name: 'i18n-language',
-  enforce: 'pre',
-  async resolveId(source, importer, options) {
-    if (language === 'en' || !importer) return null
-    const from = normalizePath(importer)
-    if (!source.includes('i18n/') && !from.startsWith(i18nDir)) return null
-    const resolved = await this.resolve(source, importer, { ...options, skipSelf: true })
-    return resolved ? languageTarget(normalizePath(resolved.id), from, i18nDir, language) : null
-  },
-})
+/**
+ * The modules of `ids` under `<i18nDir>en/` in a build of another language: English that slipped past the redirect
+ * (a path spelled another way, a glob or a variable import). Empty for an English build.
+ */
+export function englishLeftovers(
+  ids: Iterable<string>,
+  i18nDir: string,
+  language: string,
+): string[] {
+  if (language === 'en') return []
+  const english = `${i18nDir}en/`
+  return [...ids]
+    .map((id) => normalizePath(id.split('?')[0] ?? ''))
+    .filter((id) => id.startsWith(english))
+}
+
+/**
+ * The Vite plugin: `languageTarget` on every import that names `i18n/` or comes from a file under `i18nDir`, and a
+ * build of another language that still holds an English area fails (`englishLeftovers`). `i18nDir` is compared in
+ * its real path, as Vite resolves ids (macOS `/var` is `/private/var`; a checkout may sit behind a symlink).
+ */
+export const i18nLanguage = (dir: string, language: string): Plugin => {
+  const i18nDir = `${normalizePath(realpathSync(dir))}/`
+  return {
+    name: 'i18n-language',
+    enforce: 'pre',
+    async resolveId(source, importer, options) {
+      if (language === 'en' || !importer) return null
+      const from = normalizePath(importer)
+      if (!source.includes('i18n/') && !from.startsWith(i18nDir)) return null
+      const resolved = await this.resolve(source, importer, { ...options, skipSelf: true })
+      return resolved ? languageTarget(normalizePath(resolved.id), from, i18nDir, language) : null
+    },
+    generateBundle() {
+      const left = englishLeftovers(this.getModuleIds(), i18nDir, language)
+      if (left.length > 0) {
+        const files = left.map((id) => id.slice(i18nDir.length)).join(', ')
+        this.error(`i18n: a ${language} build still holds English: ${files}`)
+      }
+    },
+  }
+}
