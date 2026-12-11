@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/preact'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/preact'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AuthData } from '../auth'
 import { SheetHost } from '../components/SheetHost'
@@ -209,8 +209,9 @@ describe('Back during a workout', () => {
     await startWorkout()
     await back()
     fireEvent.click(screen.getByText('Save what I did'))
+    // The finish flow is asynchronous after the click; on a slow CI runner it took more than one settle.
+    await waitFor(() => expect(logSession).toHaveBeenCalledTimes(1))
     await flush()
-    expect(logSession).toHaveBeenCalledTimes(1)
     expect(logSession.mock.calls[0]?.[0]).toMatchObject({ workout: 'Workout 1', day: 'Day B' })
     expect(state()).toBe('1|true')
     expect(localStorage.getItem(KEY)).toContain('day-1-ex-0')
@@ -221,8 +222,8 @@ describe('Back during a workout', () => {
     await startWorkout()
     await back()
     fireEvent.click(screen.getByText('Save what I did'))
+    await waitFor(() => expect(state()).toBe('none|false'))
     await flush()
-    expect(state()).toBe('none|false')
     expect(JSON.parse(localStorage.getItem(KEY) ?? '{}')).toEqual({})
     // The workout's entry is gone; the effort sheet that opened owns the one left.
     expect(fake.index).toBe(1)
