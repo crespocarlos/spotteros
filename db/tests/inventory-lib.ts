@@ -4,19 +4,27 @@
  * leaves a function open to anon, or widens a grant fails a test without anyone listing it.
  *
  * `EXPECTED` is the contract the migrations in db/migrations/ implement. Changing it is a
- * deliberate act: the diff of this file is the diff of what the Data API can do.
+ * deliberate act: the diff of this file is the diff of what the Data API can do. A deployment's own
+ * migrations add theirs in instance/rls-expected.json (`withInstanceExpected`), never here.
  */
 
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import type { Row, ScratchDb } from '../testing/scratch.ts';
 
-const EXPECTED: {
+interface Expected {
   policies: string[];
   columns: Record<string, Record<string, '*' | string[]>>;
   tableGrants: string[];
   authenticatedFunctions: string[];
   anonFunctions: string[];
   authAdminFunctions: string[];
-} = {
+}
+
+/** A deployment's additions for the tables and functions of its own migrations (docs/runbooks/migrations.md). Optional; the template never ships it. */
+const INSTANCE_EXPECTED = join(import.meta.dirname, '..', '..', 'instance', 'rls-expected.json');
+
+const EXPECTED: Expected = {
   // every policy that may exist: "table:command", all for the role `authenticated` and no other
   policies: [
     'exercise_exclusions:SELECT',
@@ -91,9 +99,31 @@ const EXPECTED: {
   authAdminFunctions: ['hook_before_user_created(jsonb)'],
 };
 
+/**
+ * EXPECTED plus the entries of the JSON file at `path` (the same keys, each optional), when it exists. An unknown
+ * key, or a table in `columns` the template already lists, is refused rather than ignored.
+ */
+function withInstanceExpected(path: string = INSTANCE_EXPECTED): Expected {
+  if (!existsSync(path)) return EXPECTED;
+  const extra = JSON.parse(readFileSync(path, 'utf8')) as Partial<Expected>;
+  const unknown = Object.keys(extra).filter((k) => !(k in EXPECTED));
+  if (unknown.length > 0) throw new Error(`${path}: unknown key ${unknown.join(', ')}; allowed: ${Object.keys(EXPECTED).join(', ')}`);
+  const taken = Object.keys(extra.columns ?? {}).filter((t) => t in EXPECTED.columns);
+  if (taken.length > 0) throw new Error(`${path}: columns of a template table (${taken.join(', ')}) are the template's contract`);
+  const list = (k: Exclude<keyof Expected, 'columns'>): string[] => [...EXPECTED[k], ...(extra[k] ?? [])];
+  return {
+    policies: list('policies'),
+    columns: { ...EXPECTED.columns, ...extra.columns },
+    tableGrants: list('tableGrants'),
+    authenticatedFunctions: list('authenticatedFunctions'),
+    anonFunctions: list('anonFunctions'),
+    authAdminFunctions: list('authAdminFunctions'),
+  };
+}
+
 const sig = (r: Row): string => `${r.name}(${r.args})`;
 
-async function inventoryProblems(db: ScratchDb): Promise<string[]> {
+async function inventoryProblems(db: ScratchDb, expected: Expected = EXPECTED): Promise<string[]> {
   const problems: string[] = [];
   const q = async (sql: string, params?: unknown[]): Promise<Row[]> => (await db.query(sql, params)).rows;
 
@@ -127,8 +157,8 @@ async function inventoryProblems(db: ScratchDb): Promise<string[]> {
     }
   }
   const have = policies.map((p) => `${p.tablename}:${p.cmd}`).sort();
-  for (const want of EXPECTED.policies) if (!have.includes(want)) problems.push(`missing policy ${want}`);
-  for (const got of have) if (!EXPECTED.policies.includes(got)) problems.push(`unexpected policy ${got}`);
+  for (const want of expected.policies) if (!have.includes(want)) problems.push(`missing policy ${want}`);
+  for (const got of have) if (!expected.policies.includes(got)) problems.push(`unexpected policy ${got}`);
 
   // --- anon: nothing ---
   for (const g of await q(`select table_name, privilege_type from information_schema.role_table_grants where grantee in ('anon', 'PUBLIC') and table_schema = 'public'`)) {
@@ -164,10 +194,10 @@ async function inventoryProblems(db: ScratchDb): Promise<string[]> {
   const tg = (await q(`select table_name, privilege_type from information_schema.role_table_grants where grantee = 'authenticated' and table_schema = 'public'`))
     .map((g) => `${g.table_name}:${g.privilege_type}`)
     .sort();
-  for (const want of EXPECTED.tableGrants) if (!tg.includes(want)) problems.push(`authenticated lacks ${want}`);
-  for (const got of tg) if (!EXPECTED.tableGrants.includes(got)) problems.push(`authenticated holds unexpected ${got}`);
+  for (const want of expected.tableGrants) if (!tg.includes(want)) problems.push(`authenticated lacks ${want}`);
+  for (const got of tg) if (!expected.tableGrants.includes(got)) problems.push(`authenticated holds unexpected ${got}`);
   for (const t of tableNames) {
-    const want = EXPECTED.columns[t] ?? {};
+    const want = expected.columns[t] ?? {};
     const cols = (await q('select attname from pg_attribute where attrelid = $1::regclass and attnum > 0 and not attisdropped order by attnum', [`public.${t}`])).map((c) => c.attname);
     for (const priv of ['select', 'insert', 'update', 'references']) {
       const allowed = want[priv] === '*' ? cols : (want[priv] ?? []);
@@ -207,24 +237,24 @@ async function inventoryProblems(db: ScratchDb): Promise<string[]> {
     if (pub) problems.push(`${s}: EXECUTE granted to PUBLIC`);
     const { anon } = await q1("select has_function_privilege('anon', $1, 'execute') as anon", [f.oid]);
     if (anon) anonCallable.push(s);
-    if (anon && !EXPECTED.anonFunctions.includes(s)) problems.push(`${s}: anon can EXECUTE`);
+    if (anon && !expected.anonFunctions.includes(s)) problems.push(`${s}: anon can EXECUTE`);
     const { hook } = await q1("select has_function_privilege('supabase_auth_admin', $1, 'execute') as hook", [f.oid]);
     if (hook) authAdminCallable.push(s);
     const { auth } = await q1("select has_function_privilege('authenticated', $1, 'execute') as auth", [f.oid]);
     if (auth) callable.push(s);
   }
-  const anonNames = EXPECTED.anonFunctions.map((f) => f.slice(0, f.indexOf('(')));
+  const anonNames = expected.anonFunctions.map((f) => f.slice(0, f.indexOf('(')));
   for (const r of await q(`select routine_name, grantee from information_schema.routine_privileges where routine_schema = 'public' and grantee in ('anon', 'PUBLIC')`)) {
     if (r.grantee === 'anon' && anonNames.includes(r.routine_name)) continue;
     problems.push(`${r.routine_name}: routine_privileges lists ${r.grantee}`);
   }
-  for (const want of EXPECTED.anonFunctions) if (!anonCallable.includes(want)) problems.push(`anon cannot EXECUTE ${want}`);
-  for (const want of EXPECTED.authAdminFunctions) if (!authAdminCallable.includes(want)) problems.push(`supabase_auth_admin cannot EXECUTE ${want}`);
-  for (const got of authAdminCallable) if (!EXPECTED.authAdminFunctions.includes(got)) problems.push(`supabase_auth_admin can EXECUTE unexpected ${got}`);
-  for (const want of EXPECTED.authenticatedFunctions) if (!callable.includes(want)) problems.push(`authenticated cannot EXECUTE ${want}`);
-  for (const got of callable) if (!EXPECTED.authenticatedFunctions.includes(got)) problems.push(`authenticated can EXECUTE unexpected ${got}`);
+  for (const want of expected.anonFunctions) if (!anonCallable.includes(want)) problems.push(`anon cannot EXECUTE ${want}`);
+  for (const want of expected.authAdminFunctions) if (!authAdminCallable.includes(want)) problems.push(`supabase_auth_admin cannot EXECUTE ${want}`);
+  for (const got of authAdminCallable) if (!expected.authAdminFunctions.includes(got)) problems.push(`supabase_auth_admin can EXECUTE unexpected ${got}`);
+  for (const want of expected.authenticatedFunctions) if (!callable.includes(want)) problems.push(`authenticated cannot EXECUTE ${want}`);
+  for (const got of callable) if (!expected.authenticatedFunctions.includes(got)) problems.push(`authenticated can EXECUTE unexpected ${got}`);
 
   return problems;
 }
 
-export { EXPECTED, inventoryProblems };
+export { EXPECTED, inventoryProblems, withInstanceExpected };

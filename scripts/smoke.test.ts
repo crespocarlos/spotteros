@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { join } from 'node:path';
 import test from 'node:test';
+import { INSTANCE_DIR } from '../db/migration-files.ts';
 import { makeScratchDb, ROOT } from '../db/testing/scratch.ts';
 import { EXPECTED } from '../db/tests/inventory-lib.ts';
 import { callableFunctions, type Fetch, projectUrl, RPC_ARGS, runSmoke, tablesFromMigrations } from './smoke.ts';
@@ -34,7 +35,8 @@ const goodAnswer = (path: string): [number, string] =>
   path.endsWith('jwks.json') ? [200, JSON.stringify({ keys: [{ kty: 'EC', kid: 'k1' }] })] : [401, '{"code":"42501","message":"permission denied"}'];
 
 test('the table list is the migrated schema: it equals the catalog of a database built from the migrations and covers every table of the inventory contract', async () => {
-  const db = await makeScratchDb();
+  // The live check reads the deployment's own tables too, so this catalog includes them.
+  const db = await makeScratchDb({ instanceDir: INSTANCE_DIR });
   try {
     const catalog = (await db.query("select table_name from information_schema.tables where table_schema = 'public' and table_type = 'BASE TABLE' order by 1")).rows.map((r) => String(r.table_name));
     assert.deepEqual(tablesFromMigrations(), catalog);

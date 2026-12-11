@@ -10,6 +10,7 @@ What a deployment may change without conflicting with a template update.
 | `instance/logo.svg` | Your logo. The build and the dev server render the icon set and favicon from it into `frontend/.generated/`, which git ignores |
 | `instance/icons/` | Optional: a ready-made icon set, for a deployment with no SVG logo. Used as it is instead of rendering |
 | `instance/migrations/` | Optional: your own schema changes, `NNN_description.sql`, applied after the template's. Not ignored: commit them as usual. [runbooks/migrations.md](runbooks/migrations.md#your-own-migrations) |
+| `instance/rls-expected.json` | Optional: the policies, grants and functions your own migrations add, in the shape of `EXPECTED` (`db/tests/inventory-lib.ts`), so the access inventory accepts them. Not ignored |
 | `.env.local`, `.env.production` | Keys, database and Supabase project for the command-line tools: `.env.local` by default, `.env.production` with `--prod`. In production the same names are repository and Netlify variables |
 | `docs/drafts/` | Ignored notes |
 

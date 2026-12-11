@@ -13,7 +13,7 @@ import { join } from 'node:path';
 /** The template's migrations. */
 export const DEFAULT_DIR = join(import.meta.dirname, 'migrations');
 
-/** A deployment's own migrations (git-ignored by the template, kept downstream with `git add -f`). */
+/** A deployment's own migrations. The template never creates this folder and does not git-ignore it: a deployment commits its files as usual. */
 export const INSTANCE_DIR = join(import.meta.dirname, '..', 'instance', 'migrations');
 
 /** What a deployment's migration is recorded as in `_migrations`, before its file name. */
@@ -21,6 +21,14 @@ const INSTANCE_PREFIX = 'instance/';
 
 /** A migration file name: three digits, an underscore, a description. */
 const NAME = /^(\d{3})_[\w.-]+\.sql$/;
+
+/** Of a set of `.sql` names: those not named `NNN_description.sql`, and each group of two or more sharing a number (sorted). */
+export function nameProblems(names: readonly string[]): { unnamed: string[]; duplicates: string[][] } {
+  const sorted = [...new Set(names)].sort();
+  const byNumber = new Map<string, string[]>();
+  for (const file of sorted.filter((f) => NAME.test(f))) byNumber.set(file.slice(0, 3), [...(byNumber.get(file.slice(0, 3)) ?? []), file]);
+  return { unnamed: sorted.filter((f) => !NAME.test(f)), duplicates: [...byNumber.values()].filter((same) => same.length > 1) };
+}
 
 /**
  * The `.sql` files of `dir` in the order they apply. Refuses, naming the files, a `.sql` file whose name does not
@@ -33,15 +41,11 @@ export function migrationFiles(dir: string): string[] {
   const files = readdirSync(dir)
     .filter((f) => f.endsWith('.sql'))
     .sort();
-  const problems: string[] = [];
-  const unnamed = files.filter((f) => !NAME.test(f));
-  if (unnamed.length > 0) problems.push(`not named NNN_description.sql: ${unnamed.join(', ')}`);
-  const byNumber = new Map<string, string[]>();
-  for (const file of files.filter((f) => NAME.test(f))) {
-    const number = file.slice(0, 3);
-    byNumber.set(number, [...(byNumber.get(number) ?? []), file]);
-  }
-  for (const [number, same] of byNumber) if (same.length > 1) problems.push(`${same.length} files numbered ${number}: ${same.join(', ')}`);
+  const { unnamed, duplicates } = nameProblems(files);
+  const problems = [
+    ...(unnamed.length > 0 ? [`not named NNN_description.sql: ${unnamed.join(', ')}`] : []),
+    ...duplicates.map((same) => `${same.length} files numbered ${same[0]?.slice(0, 3)}: ${same.join(', ')}`),
+  ];
   if (problems.length > 0) {
     throw new Error(
       `${dir}: ${problems.join('; ')}. Nothing was applied. A migration of your deployment's own goes in instance/migrations/, never in db/migrations/: docs/runbooks/migrations.md, "Your own migrations".`,
