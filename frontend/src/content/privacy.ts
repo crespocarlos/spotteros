@@ -32,6 +32,7 @@ export const privacySections = (op: Operator, google = googleSignInOn()): Privac
     body: [
       `${brand.name} gives general training guidance. It is not medical advice and it does not know your medical history. If you have an injury or a health condition, check with a doctor or physio before you start, and stop if something hurts.`,
       'The plans are written by a computer program (an AI model) from your answers. It can be wrong. You are responsible for how you train.',
+      'Before you start, the app asks one health question. Your answer is not stored or sent anywhere: only that you accepted this notice is kept.',
     ],
   },
   {

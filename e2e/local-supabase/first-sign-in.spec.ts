@@ -68,6 +68,7 @@ test('an enrolled person signs in with an email code, accepts the notice, sets u
 
   // The person was enrolled by email before signing in: `enrollment()` binds the account, then the notice gate.
   await expect(page.getByText('One thing before you start')).toBeVisible()
+  await card(page, /^No$/).click()
   await page.getByRole('checkbox').check()
   await page.getByRole('button', { name: 'Continue' }).click()
 

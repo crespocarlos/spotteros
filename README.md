@@ -46,6 +46,7 @@ Stack, commands and conventions: [AGENTS.md](AGENTS.md). Architecture map: [docs
 |---|---|
 | Set up your deployment, environment variables, operating it | [docs/self-hosting.md](docs/self-hosting.md) |
 | Name, colours, logo, operator facts in the privacy notice | [instance/README.md](instance/README.md) |
+| Your duties as the data controller: what is stored where, what you decide | [docs/you-are-the-controller.md](docs/you-are-the-controller.md) |
 | First launch; all workflows and runbooks | [docs/runbooks/launch.md](docs/runbooks/launch.md), [docs/runbooks/README.md](docs/runbooks/README.md) |
 | Sign-in design; Supabase project setup | [docs/auth.md](docs/auth.md), [docs/runbooks/supabase-cutover.md](docs/runbooks/supabase-cutover.md) |
 | Row-level security | [docs/rls.md](docs/rls.md) |

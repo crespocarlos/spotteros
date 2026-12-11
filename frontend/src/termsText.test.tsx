@@ -3,7 +3,14 @@
 // that it need not (a typo), and records the new hash here. The test cannot tell which: it only makes sure
 // the question is asked.
 import { describe, expect, it } from 'vitest'
-import { DISCLAIMER, TERMS_LABEL, TERMS_VERSION } from './constants/copy'
+import {
+  DISCLAIMER,
+  SCREENING_ACK,
+  SCREENING_ADVICE,
+  SCREENING_QUESTION,
+  TERMS_LABEL,
+  TERMS_VERSION,
+} from './constants/copy'
 import { PRIVACY_UPDATED, privacySections } from './content/privacy'
 import { DEFAULT_OPERATOR, type Operator } from './operatorFacts'
 
@@ -14,9 +21,9 @@ import { DEFAULT_OPERATOR, type Operator } from './operatorFacts'
  * notice; its operator facts do, and their digest is part of its TERMS_VERSION (frontend/operator-config.ts).
  */
 const RECORDED = {
-  version: '2026-12',
-  // Same version on purpose: "every month" became "every few weeks", no new processor or promise.
-  hash: '2ea420222519bed2099f52dfa67b11878cf82c2119ac3935ac50a318ee02ae34',
+  version: '2027-01',
+  // The health question before onboarding, and the notice's line that its answer is not kept.
+  hash: '9deddd8cb3c0d2f1f5128d6f34c4d30cb8d58ae0a3e098c592d4c75886455d5d',
 }
 
 // Takes every branch the defaults skip (a mail provider, no own backup, no product name), so their wording is covered too.
@@ -34,6 +41,9 @@ const termsText = (): string =>
       privacySections(op).flatMap((s) => [s.title, ...s.body]),
     ),
     DISCLAIMER,
+    SCREENING_QUESTION,
+    SCREENING_ADVICE,
+    SCREENING_ACK,
     TERMS_LABEL,
   ].join('\n')
 
