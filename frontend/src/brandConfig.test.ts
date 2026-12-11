@@ -4,7 +4,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
 import { pathToFileURL } from 'node:url'
-import { loadBrand, parseBrand } from '../brand-config.ts'
+import { loadBrand, loadOperator, parseBrand } from '../brand-config.ts'
+import { factsDigest, printedFacts } from '../operator-config.ts'
 import {
   applyTheme,
   contrast,
@@ -15,6 +16,8 @@ import {
   mix,
   parseTheme,
 } from '../theme-config.ts'
+import { termsOutdated, termsVersionFor } from './constants/copy.ts'
+import { DEFAULT_OPERATOR } from './operatorFacts.ts'
 
 const dir = (files: Record<string, string>): URL => {
   const path = mkdtempSync(join(tmpdir(), 'brand-'))
@@ -51,6 +54,77 @@ test('a bad file stops the build with a message that names the field', () => {
   ]
   for (const [raw, message] of bad) assert.throws(() => parseBrand(raw), message)
   assert.throws(() => loadBrand(dir({ 'spotter.config.example.json': '{' })), /cannot read/)
+})
+
+test('the terms version carries a digest of the operator facts that differ from the template, and only of those', () => {
+  const brand = { name: 'x', shortName: 'x' }
+  const load = (operator?: unknown) =>
+    loadOperator(dir({ 'spotter.config.example.json': JSON.stringify({ brand, operator }) }))
+  assert.equal(load().digest, '', "no operator object: the template's facts and its plain version")
+  assert.equal(
+    load({ mailProvider: '', hosting: ' Netlify ' }).digest,
+    '',
+    'keys equal to the defaults',
+  )
+
+  const own = load({ model: { company: 'Mistral AI' }, backups: { enabled: false } })
+  assert.match(own.digest, /^[0-9a-f]{8}$/)
+  assert.deepEqual(
+    own.facts.model,
+    { company: 'Mistral AI', product: '' },
+    "the template's product name does not follow another company",
+  )
+  const reordered = load({
+    backups: { enabled: false },
+    model: { product: '', company: 'Mistral AI' },
+  })
+  assert.equal(reordered.digest, own.digest, 'key order and a spelled-out default do not matter')
+  assert.equal(
+    load({ model: { company: 'Mistral AI' }, backups: { enabled: false, retentionDays: 7 } })
+      .digest,
+    own.digest,
+    'retention days are not printed without a backup',
+  )
+  assert.notEqual(load({ model: { company: 'Mistral AI' } }).digest, own.digest, 'a printed fact')
+  assert.notEqual(load({ backups: { retentionDays: 7 } }).digest, '', 'printed with the backup on')
+
+  // A key the template adds later arrives with the same default in every deployment.
+  const printed = printedFacts(own.facts)
+  const defaults = printedFacts(DEFAULT_OPERATOR)
+  assert.equal(factsDigest(printed, defaults), own.digest)
+  assert.equal(
+    factsDigest({ ...printed, region: 'EU' }, { ...defaults, region: 'EU' }),
+    own.digest,
+    'a new defaulted key changes no digest',
+  )
+  assert.notEqual(
+    factsDigest({ ...printed, region: 'US' }, { ...defaults, region: 'EU' }),
+    own.digest,
+  )
+
+  const bad: [unknown, RegExp][] = [
+    [{ model: { company: '' } }, /operator\.model\.company must be a non-empty string/],
+    [{ model: { name: 'x' } }, /unknown key "operator\.model\.name"/],
+    [{ backups: { enabled: 'no' } }, /operator\.backups\.enabled must be true or false/],
+    [{ backups: { retentionDays: 0 } }, /operator\.backups\.retentionDays must be a whole number/],
+    [{ description: 'An app.' }, /must not end with a full stop/],
+    [{ noticeVersion: '2027-03' }, /unknown key "operator\.noticeVersion"/],
+  ]
+  for (const [raw, message] of bad) assert.throws(() => load(raw), message)
+})
+
+test('the gate asks again when the facts of the build differ from the ones a person accepted, and never goes back a month', () => {
+  const template = termsVersionFor('')
+  const own = termsVersionFor('0a1b2c3d')
+  assert.equal(own, `${template}.0a1b2c3d`)
+  assert.equal(termsOutdated(undefined, template), true, 'nothing accepted yet')
+  assert.equal(termsOutdated(template, template), false)
+  assert.equal(termsOutdated(template, own), true, 'the template version, then a changed fact')
+  assert.equal(termsOutdated(own, own), false)
+  assert.equal(termsOutdated(own, termsVersionFor('ffffffff')), true, 'whatever the digest order')
+  assert.equal(termsOutdated(own, template), true, 'back to the template facts')
+  assert.equal(termsOutdated('2020-01.0a1b2c3d', template), true, 'an earlier month')
+  assert.equal(termsOutdated('2999-01', own), false, 'a later month: a stale build does not ask')
 })
 
 test('a theme replaces only the tokens it names, derives the hover and pressed shades, and is built into the CSS', () => {

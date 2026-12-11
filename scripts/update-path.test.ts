@@ -4,8 +4,9 @@ import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
+import { DEFAULT_OPERATOR } from '../frontend/src/operatorFacts.ts';
 import { diagnose } from './doctor.ts';
-import { divergedOutsideSurface, planUpgrade, sensitiveChanges, type UpgradeState } from './upgrade.ts';
+import { divergedOutsideSurface, planUpgrade, SURFACE, sensitiveChanges, type UpgradeState } from './upgrade.ts';
 import { isTemplateUrl } from './upstream.ts';
 
 const state = (over: Partial<UpgradeState> = {}): UpgradeState => ({
@@ -53,7 +54,7 @@ test('doctor fails only on an old Node or a bad instance config, and advises on 
   const ok = {
     nodeVersion: '22.18.0',
     env: { VITE_SUPABASE_URL: 'https://x.supabase.co', VITE_SUPABASE_ANON_KEY: 'anon-secret', VITE_SUPPORT_EMAIL: 'a@b.co', DATABASE_URL: 'postgres://u:pw@h/db', COACH_API_KEY: 'sk-secret' },
-    instance: { brand: 'Spotter', source: 'template example' as const },
+    instance: { brand: 'Spotter', operator: DEFAULT_OPERATOR, source: 'template example' as const, icons: 'example' as const },
     remotes: ['origin', 'upstream'],
   };
   const clean = diagnose(ok);
@@ -72,6 +73,16 @@ test('doctor fails only on an old Node or a bad instance config, and advises on 
   const keyLevel = (env: Record<string, string>) => diagnose({ ...ok, env: { ...ok.env, COACH_API_KEY: '', ...env } }).find((c) => c.name === 'COACH_API_KEY')?.level;
   assert.equal(keyLevel({ COACH_API_KEY: 'k' }), 'ok');
   assert.equal(keyLevel({ COACH_API_KEY: 'k', COACH_PROVIDER: 'openai-compatible' }), 'ok');
+  // Another provider while the notice still names the template's model company is a failure that names the key to set.
+  const noticeCheck = (operator = DEFAULT_OPERATOR) =>
+    diagnose({ ...ok, env: { ...ok.env, COACH_PROVIDER: 'openai-compatible' }, instance: { ...ok.instance, operator } }).find((c) => c.name === 'operator.model.company');
+  assert.equal(noticeCheck()?.level, 'fail');
+  assert.equal(noticeCheck({ ...DEFAULT_OPERATOR, model: { company: 'Mistral AI', product: '' } }), undefined);
+  // A deployment (its own config) with no logo and no ready-made icons is told it shows the template's example logo.
+  const iconsCheck = (icons: 'example' | 'logo' | 'prebuilt') => diagnose({ ...ok, instance: { ...ok.instance, source: 'own file', icons } }).find((c) => c.name === 'icons');
+  assert.equal(iconsCheck('example')?.level, 'warn');
+  assert.match(iconsCheck('example')?.detail ?? '', /instance\/logo\.svg.*instance\/icons\//);
+  assert.equal(iconsCheck('prebuilt')?.level, 'ok');
   // COACH_BLOCK_WEEKS is checked only when set, and its value is never printed.
   const weeksCheck = (value: string) => diagnose({ ...ok, env: { ...ok.env, COACH_BLOCK_WEEKS: value } }).find((c) => c.name === 'COACH_BLOCK_WEEKS');
   assert.equal(weeksCheck('')?.level, undefined, 'empty is the default and needs no check');
@@ -100,12 +111,34 @@ test('files that run with your credentials are flagged for a read before the mer
 
 test('a file both sides changed outside the customization surface is warned about as a likely conflict; the surface never is', () => {
   const both = divergedOutsideSurface(
-    ['frontend/src/App.tsx', 'instance/spotter.config.json', 'frontend/public/icon-192x192.png', 'README.md'],
-    ['frontend/src/App.tsx', 'instance/spotter.config.json', 'frontend/public/icon-192x192.png', 'CHANGELOG.md'],
+    ['frontend/src/App.tsx', 'instance/spotter.config.json', 'frontend/index.html', 'README.md'],
+    ['frontend/src/App.tsx', 'instance/spotter.config.json', 'frontend/index.html', 'CHANGELOG.md'],
   );
-  // The icons are tracked by the template, so they can conflict; instance/ is not tracked, so it cannot.
-  assert.deepEqual(both, ['frontend/src/App.tsx', 'frontend/public/icon-192x192.png']);
+  // A tracked file can conflict; instance/ is not tracked by the template, so it cannot.
+  assert.deepEqual(both, ['frontend/src/App.tsx', 'frontend/index.html']);
   assert.match(planUpgrade(state({ divergedFiles: both })).lines.join('\n'), /outside the customization surface.*App\.tsx/);
+});
+
+test('the surface the upgrade tool exempts and the "Yours" table of docs/customization-surface.md name the same paths', () => {
+  const doc = readFileSync(join(import.meta.dirname, '..', 'docs', 'customization-surface.md'), 'utf8');
+  const section = /^## Yours\b[^\n]*\n([\s\S]*?)(?=^## )/m.exec(doc)?.[1] ?? '';
+  // The first cell of each table row; a path is a backticked word with a slash or a leading dot.
+  const paths = section
+    .split('\n')
+    .filter((line) => line.startsWith('|'))
+    .flatMap((line) => [...(line.split('|')[1] ?? '').matchAll(/`([^`\s]+)`/g)].map((m) => String(m[1])))
+    .filter((word) => word.includes('/') || word.startsWith('.'));
+  assert.ok(paths.length > 0, 'the "Yours" section lists paths in a table');
+  for (const path of paths)
+    assert.ok(
+      SURFACE.some((pattern) => pattern.test(path)),
+      `${path} is documented as yours, but SURFACE in scripts/upgrade.ts does not exempt it`,
+    );
+  for (const pattern of SURFACE)
+    assert.ok(
+      paths.some((path) => pattern.test(path)),
+      `SURFACE exempts ${pattern}, but the "Yours" table names no such path`,
+    );
 });
 
 // The one-time bridge and the git parsing, against two real repositories in a temporary folder.

@@ -1,13 +1,14 @@
 /**
  * `npm run customize`: a local page to set this deployment's name, colours and logo without editing JSON.
  *
- * It listens on 127.0.0.1 only, writes `instance/spotter.config.json` and `instance/logo.svg`, and renders the icon set
- * into `frontend/public/` (the same code as `npm run icons`). It never touches a database or the network. Every value goes
- * through the build's own checks (`parseBrand`, `parseTheme`, `checkLogo`), so what the page accepts is what the build accepts.
+ * It listens on 127.0.0.1 only and writes `instance/spotter.config.json` and `instance/logo.svg`; the next build or dev
+ * server start renders the icon set from them (`scripts/icons.ts`). It never touches a database or the network. Every value goes
+ * through the build's own checks (`parseBrand`, `parseTheme`, `checkLogo`, a trial render), so what the page accepts is what the
+ * build accepts. An `operator` object already in the config is kept as it is: the page does not edit it (instance/README.md).
  * The page is a development tool: it is not part of the app and nothing of it reaches the bundle.
  */
 import { randomBytes, timingSafeEqual } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { parseBrand } from '../frontend/brand-config.ts';
 import { DEFAULT_ACCENT, DEFAULT_APP_BG, LIGHT_APP_BG, type Mode, parseTheme } from '../frontend/theme-config.ts';
@@ -27,7 +28,6 @@ export interface Customization {
 
 export interface Dirs {
   instance: URL;
-  publicDir: URL;
 }
 
 const MAX_BODY_BYTES = 300_000;
@@ -35,8 +35,26 @@ const CONFIG = 'spotter.config.json';
 const LOGO = 'logo.svg';
 const EXAMPLE_LOGO = 'logo.example.svg';
 
-/** Checks a submission exactly as the build would and returns the config to write; throws a message that names the field. */
-export function configFrom(input: Customization): Record<string, unknown> {
+/**
+ * The `operator` object of the deployment's saved config, untouched (the build checks it); undefined when there is no file or no such
+ * section. A file that is there but cannot be parsed stops the save: writing over it would silently drop whatever `operator` it held.
+ */
+function savedOperator(dirs: Dirs): unknown {
+  const own = new URL(CONFIG, dirs.instance);
+  if (!existsSync(own)) return undefined;
+  let raw: unknown;
+  try {
+    raw = JSON.parse(readFileSync(own, 'utf8'));
+  } catch (error) {
+    throw new Error(`instance/${CONFIG} is not valid JSON (${(error as Error).message}), so its operator section cannot be kept: fix or delete the file, then save again`);
+  }
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw))
+    throw new Error(`instance/${CONFIG} does not hold a JSON object, so its operator section cannot be kept: fix or delete the file, then save again`);
+  return (raw as Record<string, unknown>).operator;
+}
+
+/** Checks a submission exactly as the build would and returns the config to write (with `operator`, the section the page does not edit, carried over); throws a message that names the field. */
+export function configFrom(input: Customization, operator?: unknown): Record<string, unknown> {
   const theme: Record<string, string> = {};
   if (input.mode === 'light') theme.mode = 'light';
   if (input.accent.toLowerCase() !== DEFAULT_ACCENT) theme.accent = input.accent;
@@ -45,6 +63,7 @@ export function configFrom(input: Customization): Record<string, unknown> {
     $schema: './spotter.config.schema.json',
     brand: { name: input.name, shortName: input.shortName },
     ...(Object.keys(theme).length > 0 ? { theme } : {}),
+    ...(operator !== undefined ? { operator } : {}),
   };
   parseBrand(config);
   parseTheme(config.theme);
@@ -59,21 +78,19 @@ function currentLogo(dirs: Dirs, fresh: string | undefined): string {
   return checkLogo(readFileSync(existsSync(own) ? own : new URL(EXAMPLE_LOGO, dirs.instance), 'utf8'));
 }
 
-/** Everything a save does short of writing: the checks, the logo to use and the rendered icons. Both routes run it, so "Looks good" means a save will work. */
-export function prepare(input: Customization, dirs: Dirs): { config: Record<string, unknown>; icons: Map<string, Buffer> } {
-  const config = configFrom(input);
-  const icons = renderIcons(currentLogo(dirs, input.logo), (config.theme as { accent?: string } | undefined)?.accent ?? DEFAULT_ACCENT);
-  return { config, icons };
+/** Everything a save does short of writing: the checks and a trial render of the icons, so a logo the build could not draw is refused here. Both routes run it, so "Looks good" means a save will work. */
+export function prepare(input: Customization, dirs: Dirs): Record<string, unknown> {
+  const config = configFrom(input, savedOperator(dirs));
+  renderIcons(currentLogo(dirs, input.logo), (config.theme as { accent?: string } | undefined)?.accent ?? DEFAULT_ACCENT);
+  return config;
 }
 
-/** Validates and renders first (nothing is written when that fails), then writes the logo and the icons, and the config last so a half-finished save never leaves a config the icons do not match. */
+/** Validates and renders first (nothing is written when that fails), then writes the logo and the config. The icons are not written here: the build and the dev server render them from these two files. */
 export function save(input: Customization, dirs: Dirs): string[] {
-  const { config, icons } = prepare(input, dirs);
-  mkdirSync(dirs.publicDir, { recursive: true });
+  const config = prepare(input, dirs);
   if (input.logo !== undefined) writeFileSync(new URL(LOGO, dirs.instance), input.logo);
-  for (const [name, data] of icons) writeFileSync(new URL(name, dirs.publicDir), data);
   writeFileSync(new URL(CONFIG, dirs.instance), `${JSON.stringify(config, null, 2)}\n`);
-  return [CONFIG, ...(input.logo !== undefined ? [LOGO] : []), `${icons.size} icons`];
+  return [CONFIG, ...(input.logo !== undefined ? [LOGO] : [])];
 }
 
 /**
@@ -180,7 +197,7 @@ export function createCustomizeServer(dirs: Dirs, token: string = randomBytes(24
 }
 
 function main(): void {
-  const dirs: Dirs = { instance: new URL('../instance/', import.meta.url), publicDir: new URL('../frontend/public/', import.meta.url) };
+  const dirs: Dirs = { instance: new URL('../instance/', import.meta.url) };
   const portArg = process.argv.indexOf('--port');
   const port = portArg > -1 ? Number(process.argv[portArg + 1]) : 0;
   const { server } = createCustomizeServer(dirs);

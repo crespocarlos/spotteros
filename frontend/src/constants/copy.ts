@@ -6,11 +6,38 @@ import { brand } from '../brand.ts'
 export const DISCLAIMER = `${brand.name} gives general training guidance, not medical advice. If you have an injury or a health condition, check with a doctor or physio before you start.`
 
 /**
- * The version of the privacy notice and the disclaimer a person accepts. Change it when the text
- * changes in a way people must see again: everyone is asked once more (the server keeps the version
- * each person accepted, `accept_terms`).
+ * The version of the template's own notice text and disclaimer. Change it when the text changes in a way
+ * people must see again, or when a default operator fact changes: everyone is asked once more (the server
+ * keeps the version each person accepted, `accept_terms`). A month, `YYYY-MM`.
  */
-export const TERMS_VERSION = '2026-12'
+const TEMPLATE_TERMS_VERSION = '2026-12'
+
+/**
+ * The version a build asks people to accept: the template's month, plus `.<digest>` when the deployment's
+ * operator facts differ from the template's (the digest names those facts, frontend/operator-config.ts).
+ */
+export const termsVersionFor = (factsDigest: string): string =>
+  factsDigest ? `${TEMPLATE_TERMS_VERSION}.${factsDigest}` : TEMPLATE_TERMS_VERSION
+
+// Injected by Vite (`define` in vite.config.ts) from the instance config; absent under node:test and Vitest.
+declare const __NOTICE_DIGEST__: string | undefined
+
+/** The version a person accepts in this build. */
+export const TERMS_VERSION = termsVersionFor(
+  typeof __NOTICE_DIGEST__ === 'undefined' ? '' : __NOTICE_DIGEST__,
+)
+
+const MONTH = 7 // the length of `YYYY-MM`
+
+/**
+ * Whether a person must accept `current`. Yes when they accepted nothing, an earlier month, or the same month
+ * with other facts (any difference: a digest has no order). No when the stored month is LATER: that is a newer
+ * build's acceptance seen by a stale one, and the server would refuse to go back (`older_version`).
+ */
+export const termsOutdated = (stored: string | undefined, current: string): boolean =>
+  !stored ||
+  stored.slice(0, MONTH) < current.slice(0, MONTH) ||
+  (stored.slice(0, MONTH) === current.slice(0, MONTH) && stored !== current)
 
 /** What the gate says the first time it appears for someone who was already using the app and never accepted any version. */
 export const TERMS_ADDED_INTRO =
@@ -29,19 +56,3 @@ export const COACH_DISCLAIMER = 'General training guidance, not medical advice.'
 /** What the waiting screen says about how long the first block takes. */
 export const HOLDING_USUAL_WAIT =
   'Blocks are built once a day, in the morning (UTC), so your first one is usually ready within a day.'
-
-/**
- * What happens to a deleted person's data in backups. ONE sentence, used by the privacy notice, the
- * delete sheet and the checklist in docs/privacy-review.md (a test checks all three). The owner's weekly
- * encrypted backup (`backup.yml`) is kept 30 days; the restore drill that proves it can be restored is still
- * pending (docs/privacy-review.md, "Pending edit").
- */
-export const DELETION_RETENTION =
-  "Supabase keeps its own backups of the database, and the owner keeps an encrypted weekly backup for 30 days; copies of deleted data may remain there for a limited time set by Supabase's plan and, in the owner's backup, for up to 30 days."
-
-/**
- * The company that sends the sign-in email, when the project uses its own SMTP server (Supabase
- * Authentication, Emails, SMTP settings). Empty by default: then the notice says nothing about it. Set
- * it to the provider's name (for example "Resend") when custom SMTP is on.
- */
-export const MAIL_PROVIDER = ''

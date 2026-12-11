@@ -37,7 +37,7 @@ export const PAGE = `<!doctype html>
 <body>
 <main>
   <h1>Customize your deployment</h1>
-  <p class="lead">Saving writes <code>instance/spotter.config.json</code>, <code>instance/logo.svg</code> and the home-screen icons. Rebuild or restart <code>npm run dev</code> to see it in the app. This page only runs on this computer.</p>
+  <p class="lead">Saving writes <code>instance/spotter.config.json</code> and <code>instance/logo.svg</code>. Rebuild or restart <code>npm run dev</code> to see it in the app: the icons are made from the logo then. This page only runs on this computer.</p>
 
   <fieldset>
     <legend>Name</legend>
@@ -158,7 +158,7 @@ export const PAGE = `<!doctype html>
     $("save").disabled = true;
     say("Saving...");
     post("/save").then(function (r) {
-      if (r.ok) { say("Saved: " + r.wrote.join(", ") + ". Commit them with git add -f instance/spotter.config.json instance/logo.svg frontend/public.", "good"); state.newLogo = undefined; }
+      if (r.ok) { say("Saved: " + r.wrote.join(", ") + ". Commit them with git add -f instance/spotter.config.json instance/logo.svg.", "good"); state.newLogo = undefined; }
       else { say(r.error, "bad"); }
     }).catch(function (e) { say("Could not save: " + e.message, "bad"); });
   });

@@ -12,25 +12,41 @@ const EXAMPLE_INSTANCE = new URL('../instance/', import.meta.url);
 const GOOD: Customization = { name: 'Atlas', shortName: 'Atlas', accent: '#0f766e', appBg: '#0a0f0e' };
 const LOGO = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="10" height="10" fill="#fff"/></svg>';
 
-/** A scratch instance folder (a copy of the template's example files) and an empty icon folder. */
+/** A scratch instance folder (a copy of the template's example files). */
 function scratch(): Dirs {
   const root = mkdtempSync(join(tmpdir(), 'customize-'));
   cpSync(new URL('spotter.config.example.json', EXAMPLE_INSTANCE), join(root, 'spotter.config.example.json'));
   cpSync(new URL('logo.example.svg', EXAMPLE_INSTANCE), join(root, 'logo.example.svg'));
-  return { instance: pathToFileURL(`${root}/`), publicDir: pathToFileURL(`${root}/public/`) };
+  return { instance: pathToFileURL(`${root}/`) };
 }
 
-test('a good submission writes the config, the logo and the icons, and the page reads them back', () => {
+test('a good submission writes the config and the logo, and the page reads them back', () => {
   const dirs = scratch();
   const wrote = save({ ...GOOD, logo: LOGO }, dirs);
-  assert.deepEqual(wrote.slice(0, 2), ['spotter.config.json', 'logo.svg']);
-  assert.match(wrote[2] ?? '', /icons$/);
+  assert.deepEqual(wrote, ['spotter.config.json', 'logo.svg']);
   const config = JSON.parse(readFileSync(new URL('spotter.config.json', dirs.instance), 'utf8'));
   assert.deepEqual(config.brand, { name: 'Atlas', shortName: 'Atlas' });
   assert.deepEqual(config.theme, { accent: '#0f766e', appBg: '#0a0f0e' });
   assert.equal(readFileSync(new URL('logo.svg', dirs.instance), 'utf8'), LOGO);
-  assert.ok(existsSync(new URL('icon-512x512.png', dirs.publicDir)));
   assert.deepEqual({ ...current(dirs), logo: undefined }, { ...GOOD, mode: 'dark', logo: undefined });
+});
+
+test('saving keeps the operator section the page does not edit', () => {
+  const dirs = scratch();
+  const operator = { hosting: 'Cloudflare', backups: { enabled: false } };
+  writeFileSync(new URL('spotter.config.json', dirs.instance), JSON.stringify({ brand: { name: 'Old', shortName: 'Old' }, operator }));
+  save(GOOD, dirs);
+  const config = JSON.parse(readFileSync(new URL('spotter.config.json', dirs.instance), 'utf8'));
+  assert.equal(config.brand.name, 'Atlas');
+  assert.deepEqual(config.operator, operator);
+});
+
+test('a saved config that cannot be parsed is not written over: the save is refused until it is fixed or deleted', () => {
+  const dirs = scratch();
+  const broken = '{ "brand": { "name": "Old" }, "operator": { "hosting": "Cloudflare" ';
+  writeFileSync(new URL('spotter.config.json', dirs.instance), broken);
+  assert.throws(() => save(GOOD, dirs), /not valid JSON.*fix or delete the file/);
+  assert.equal(readFileSync(new URL('spotter.config.json', dirs.instance), 'utf8'), broken);
 });
 
 test('the light theme is saved as mode "light", its own standard background is left out, and a dark background is refused with it', () => {
@@ -79,7 +95,6 @@ test('what the build would refuse is refused before anything is written', () => 
   ];
   for (const [change, message] of bad) assert.throws(() => save({ ...GOOD, ...change }, dirs), message);
   assert.equal(existsSync(new URL('spotter.config.json', dirs.instance)), false, 'nothing was written');
-  assert.equal(existsSync(new URL('public/', dirs.instance)), false, 'no icons either');
 });
 
 test('the server only answers this computer, with the token, and saves through the same checks', async () => {

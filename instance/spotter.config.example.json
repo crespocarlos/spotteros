@@ -3,5 +3,13 @@
   "brand": {
     "name": "Spotter",
     "shortName": "Spotter"
+  },
+  "operator": {
+    "description": "a small, invite-only training app run by one person for friends",
+    "model": { "company": "Anthropic", "product": "Claude" },
+    "hosting": "Netlify",
+    "database": "Supabase",
+    "mailProvider": "",
+    "backups": { "enabled": true, "retentionDays": 30 }
   }
 }

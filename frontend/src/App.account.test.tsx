@@ -3,13 +3,9 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/preact
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { App } from './App'
 import type { AuthData } from './auth'
-import {
-  DELETION_RETENTION,
-  TERMS_ADDED_INTRO,
-  TERMS_RETURNING_INTRO,
-  TERMS_VERSION,
-} from './constants/copy'
+import { TERMS_ADDED_INTRO, TERMS_RETURNING_INTRO, TERMS_VERSION } from './constants/copy'
 import { resetEntries } from './nav'
+import { DELETION_RETENTION } from './operator'
 import { resetSheets } from './sheets'
 import { type FakeHistory, installFakeHistory, settle } from './testing/fakeHistory'
 import type { Schedule } from './types'
