@@ -115,7 +115,17 @@ export const WORKFLOW_NEEDS: Record<string, WorkflowNeeds> = {
     title: 'Generate Training Blocks',
     secrets: ['COACH_API_KEY', 'DATABASE_URL'],
     optionalSecrets: ['DATABASE_CA'],
-    optionalVariables: ['COACH_BASE_URL', 'COACH_BLOCK_WEEKS', 'COACH_FALLBACK_ONLY', 'COACH_MAX_USERS_PER_RUN', 'COACH_MODEL', 'COACH_PROVIDER', 'COACH_TIME_BUDGET_MINUTES', 'ENABLE_SCHEDULED'],
+    optionalVariables: [
+      'COACH_BASE_URL',
+      'COACH_BLOCK_WEEKS',
+      'COACH_FALLBACK_ONLY',
+      'COACH_FIRST_BLOCK_RUN',
+      'COACH_MAX_USERS_PER_RUN',
+      'COACH_MODEL',
+      'COACH_PROVIDER',
+      'COACH_TIME_BUDGET_MINUTES',
+      'ENABLE_SCHEDULED',
+    ],
     // The no-key mode: with COACH_FALLBACK_ONLY=true every block comes from the deterministic planner (docs/self-hosting.md).
     waivedBy: { variable: 'COACH_FALLBACK_ONLY', secrets: ['COACH_API_KEY'] },
   },

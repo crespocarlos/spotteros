@@ -9,12 +9,13 @@
  * could not run" (no checkout, no Node that runs .ts, a crash) and falls back to a plain `gh` issue of its own.
  *
  * Environment: RUN_OUTCOME (the generator step's outcome), PERSON, DRY_RUN, ENRICH_ONLY (the dispatch inputs),
- * GITHUB_STEP_SUMMARY, GITHUB_SERVER_URL, GITHUB_REPOSITORY, GITHUB_RUN_ID; `gh` reads GH_TOKEN and GH_REPO.
+ * NEW_ONLY ('true' for the frequent new-people schedule), GITHUB_STEP_SUMMARY, GITHUB_SERVER_URL, GITHUB_REPOSITORY,
+ * GITHUB_RUN_ID; `gh` reads GH_TOKEN and GH_REPO.
  *
  * Rules:
  *  - a missing or unreadable alert file after a generator that did not succeed is itself an alert (`nofile`);
- *  - a full, real run (no person, no dry run, not enrich-only) opens, edits and closes the issue; a manual run never
- *    edits or closes it, it may only comment "manual run:" on an open one;
+ *  - a full, real run (no person, no dry run, not enrich-only, not new-only) opens, edits and closes the issue; any
+ *    other run (called manual here) never edits or closes it, it may only comment "manual run:" on an open one;
  *  - every edit stamps `<!-- last-alert:<ISO> -->`; when the SET of reasons changes, a comment follows the edit
  *    (GitHub notifies for a comment, not for an edit), only once the edit landed;
  *  - the issue closes after a full run that succeeded and whose own report says alert:false, once the last alert is
@@ -41,7 +42,7 @@ export interface StepInput {
   /** The alert file's text; null when it is missing or empty. */
   alertFile: string | null;
   runOutcome: string;
-  /** A dry, one-person or enrich-only run. */
+  /** A dry, one-person, enrich-only or new-only run. */
   manual: boolean;
   runUrl: string;
   runbookUrl: string;
@@ -173,7 +174,10 @@ export function fileAlert(input: StepInput, gh: GhRun): StepResult {
 
   if (input.manual) {
     if (!issue) return { exitCode: 0, summary: '', log: ['manual run: an alert, and no open issue to comment on'] };
-    const said = gh(['issue', 'comment', String(issue.number), '--body-file', '-'], `manual run: a dry or one-person run found this (it does not change the issue above).\n\n${alert.body}\n`);
+    const said = gh(
+      ['issue', 'comment', String(issue.number), '--body-file', '-'],
+      `manual run: a dry, one-person, enrich-only or new-people-only run found this (it does not change the issue above).\n\n${alert.body}\n`,
+    );
     return said.ok ? { exitCode: 0, summary: '', log: [`commented on #${issue.number} (manual run)`] } : notFiled(alert, said.message);
   }
 
@@ -233,7 +237,7 @@ function main(): void {
     {
       alertFile: readText(path),
       runOutcome: env.RUN_OUTCOME ?? '',
-      manual: Boolean(env.PERSON) || env.DRY_RUN === 'true' || env.ENRICH_ONLY === 'true',
+      manual: Boolean(env.PERSON) || env.DRY_RUN === 'true' || env.ENRICH_ONLY === 'true' || env.NEW_ONLY === 'true',
       runUrl: `${site}/actions/runs/${env.GITHUB_RUN_ID ?? ''}`,
       runbookUrl: `${site}/blob/main/docs/runbooks/model-down.md`,
       now: new Date(),
