@@ -86,7 +86,7 @@ export interface Plan {
 export type PlanResult = ({ ok: true } & Plan) | { ok: false; errors: string[] };
 
 export const ENV_NAMES = ['VITE_SUPABASE_URL', 'VITE_SUPABASE_ANON_KEY', 'DATABASE_URL', 'DATABASE_URL_DIRECT', 'VITE_SUPPORT_EMAIL', 'VITE_OTP_LENGTH', 'COACH_API_KEY'] as const;
-export const REQUIRED: readonly EnvName[] = ['VITE_SUPABASE_URL', 'VITE_SUPABASE_ANON_KEY', 'DATABASE_URL', 'DATABASE_URL_DIRECT'];
+const REQUIRED: readonly EnvName[] = ['VITE_SUPABASE_URL', 'VITE_SUPABASE_ANON_KEY', 'DATABASE_URL', 'DATABASE_URL_DIRECT'];
 /** Never echoed while typed and never printed. */
 export const SECRET: readonly EnvName[] = ['DATABASE_URL', 'DATABASE_URL_DIRECT', 'COACH_API_KEY'];
 export const CONFIG_PATH = 'instance/spotter.config.json';

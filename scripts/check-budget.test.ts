@@ -55,7 +55,7 @@ test('measure sizes a fixture dist and violations apply the limits', () => {
     writeFileSync(join(dist, 'assets/preact-B.js'), 'b'.repeat(1000));
     writeFileSync(join(dist, SUPABASE), CLIENT);
     writeFileSync(join(dist, 'assets/index-D.css'), 'd'.repeat(500));
-    const m = measure(dist, []);
+    const m = measure(dist, [], []);
     assert.equal(m.precacheBytes, HTML.length + 100 + 1000 * 2 + CLIENT.length + 500 + 200);
     assert.deepEqual(m.missingFromPrecache, []);
     assert.deepEqual(
@@ -76,7 +76,7 @@ test('measure sizes a fixture dist and violations apply the limits', () => {
     assert.equal(violations({ ...m, precacheBytes: 400 * 1024 + 1 }).length, 1);
     assert.equal(violations({ ...m, precacheBytes: 400 * 1024 }).length, 0);
     rmSync(join(dist, 'favicon.ico'));
-    assert.throws(() => measure(dist, []), /favicon\.ico is listed but missing/);
+    assert.throws(() => measure(dist, [], []), /favicon\.ico is listed but missing/);
   } finally {
     rmSync(dist, { recursive: true, force: true });
   }
@@ -91,15 +91,15 @@ test('a build without the Supabase client (no VITE_SUPABASE_* at build time) fai
     for (const f of ['manifest.webmanifest', 'favicon.ico', 'assets/index-A.js', 'assets/preact-B.js', 'assets/index-D.css']) writeFileSync(join(dist, f), contentOf(f));
     // What such a build keeps in the chunk: about 1 kB of auth helpers, no client.
     writeFileSync(join(dist, SUPABASE), 'const helpers=1;'.repeat(64));
-    const m = measure(dist, []);
+    const m = measure(dist, [], []);
     assert.deepEqual(violations(m).length, 1);
     assert.match(violations(m)[0] ?? '', /no Supabase client in the initial JS.*VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY/);
     // No Supabase chunk among the initial scripts fails the same way, even with a full client on disk.
     writeFileSync(join(dist, SUPABASE), CLIENT);
     writeFileSync(join(dist, 'index.html'), HTML.replace(`<link rel="modulepreload" crossorigin href="/${SUPABASE}">\n`, ''));
-    assert.match(violations(measure(dist, [])).join('\n'), /no Supabase client/);
+    assert.match(violations(measure(dist, [], [])).join('\n'), /no Supabase client/);
     writeFileSync(join(dist, 'index.html'), HTML);
-    assert.deepEqual(violations(measure(dist, [])), []);
+    assert.deepEqual(violations(measure(dist, [], [])), []);
   } finally {
     rmSync(dist, { recursive: true, force: true });
   }
@@ -118,10 +118,10 @@ test('a shell file missing from the precache is a violation; a lazy chunk being 
     writeFileSync(join(dist, 'assets/OnboardingForm-E.js'), 'o');
     for (const f of ['manifest.webmanifest', 'favicon.ico', 'assets/index-A.js', 'assets/preact-B.js', 'assets/supabase-C.js', 'assets/index-D.css']) writeFileSync(join(dist, f), contentOf(f));
     writeFileSync(join(dist, 'sw.js'), SW);
-    assert.deepEqual(violations(measure(dist, [])), []);
+    assert.deepEqual(violations(measure(dist, [], ['OnboardingForm'])), []);
     // The service worker forgets the stylesheet and the page itself.
     writeFileSync(join(dist, 'sw.js'), SW.replace('{url:"assets/index-D.css",revision:null},', '').replace('{url:"index.html",revision:"h"},', ''));
-    const m = measure(dist, []);
+    const m = measure(dist, [], ['OnboardingForm']);
     assert.deepEqual(m.missingFromPrecache, ['index.html', 'assets/index-D.css']);
     assert.match(violations(m)[0] ?? '', /cannot open offline: index\.html, assets\/index-D\.css/);
   } finally {
@@ -146,10 +146,27 @@ test('measure reports a built script that is neither precached nor lazy, and vio
     for (const f of ['manifest.webmanifest', 'favicon.ico', 'assets/index-A.js', 'assets/preact-B.js', 'assets/supabase-C.js', 'assets/index-D.css']) writeFileSync(join(dist, f), contentOf(f));
     writeFileSync(join(dist, 'assets/StatsBody-zz.js'), 'lazy');
     writeFileSync(join(dist, 'assets/mystery-q1.js'), 'surprise');
-    const m = measure(dist, []);
+    const m = measure(dist, [], ['StatsBody']);
     assert.deepEqual(m.unclassifiedChunks, ['assets/mystery-q1.js']);
     assert.match(violations(m).join('\n'), /neither precached nor listed.*mystery-q1/);
     assert.deepEqual(violations({ ...m, unclassifiedChunks: [] }), []);
+  } finally {
+    rmSync(dist, { recursive: true, force: true });
+  }
+});
+
+test('a listed name with no built chunk is a violation, unless only some builds emit it', () => {
+  const dist = mkdtempSync(join(tmpdir(), 'budget-unbuilt-'));
+  try {
+    mkdirSync(join(dist, 'assets'));
+    writeFileSync(join(dist, 'index.html'), HTML);
+    writeFileSync(join(dist, 'sw.js'), SW);
+    for (const f of ['manifest.webmanifest', 'favicon.ico', 'assets/index-A.js', 'assets/preact-B.js', 'assets/supabase-C.js', 'assets/index-D.css']) writeFileSync(join(dist, f), contentOf(f));
+    writeFileSync(join(dist, 'assets/StatsBody-zz.js'), 'lazy');
+    // StatsBody-zz.js does not cover the longer name `StatsBodyOld`; `googleSignIn` is built only with a Google client id.
+    const m = measure(dist, [], ['StatsBody', 'StatsBodyOld', 'googleSignIn']);
+    assert.deepEqual(m.unbuiltNames, ['StatsBodyOld']);
+    assert.match(violations(m).join('\n'), /match no built chunk.*StatsBodyOld/);
   } finally {
     rmSync(dist, { recursive: true, force: true });
   }
@@ -190,9 +207,9 @@ test('measure fails the build when a workout chunk falls out of the precache', (
     for (const f of ['manifest.webmanifest', 'favicon.ico', 'assets/index-A.js', 'assets/preact-B.js', 'assets/supabase-C.js', 'assets/index-D.css', 'assets/Crash-E.js'])
       writeFileSync(join(dist, f), contentOf(f));
     writeFileSync(join(dist, 'sw.js'), SW.replace('{url:"favicon.ico"', '{url:"assets/Crash-E.js",revision:null},{url:"favicon.ico"'));
-    assert.deepEqual(violations(measure(dist, ['Crash'])), []);
+    assert.deepEqual(violations(measure(dist, ['Crash'], ['Crash'])), []);
     writeFileSync(join(dist, 'sw.js'), SW);
-    const m = measure(dist, ['Crash']);
+    const m = measure(dist, ['Crash'], ['Crash']);
     assert.deepEqual(m.offlineNotPrecached, ['Crash']);
     assert.match(violations(m).join('\n'), /offline-chunks\.json not loadable from the precache.*Crash/);
   } finally {

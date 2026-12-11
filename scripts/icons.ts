@@ -74,7 +74,7 @@ export function onBackground(logo: string, background: string, scale: number): s
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000"><rect width="1000" height="1000" fill="${background}"/><svg x="${inset}" y="${inset}" width="${size}" height="${size}">${nestable(logo)}</svg></svg>`;
 }
 
-export function png(svg: string, size: number): Buffer {
+function png(svg: string, size: number): Buffer {
   return new Resvg(svg, { fitTo: { mode: 'width', value: size } }).render().asPng();
 }
 
