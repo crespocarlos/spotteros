@@ -14,6 +14,9 @@ export const setDayZone = (tz: string | null | undefined): void => {
   zone = tz || undefined
 }
 
+/** The zone set by `setDayZone`; undefined means the device's own. */
+export const dayZone = (): string | undefined => zone
+
 const formatter = (tz: string | undefined): Intl.DateTimeFormat => {
   const key = tz ?? ''
   let f = formatters.get(key)

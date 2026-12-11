@@ -139,6 +139,7 @@ export const PlanView = ({
                           mode,
                           onSignOut: onLogout,
                           onFailure: d.handleFailure,
+                          onImported: () => void d.fetchLog(),
                         }),
                       onExcluded: () =>
                         openSheet('excludedExercises', { onFailure: d.handleFailure }),

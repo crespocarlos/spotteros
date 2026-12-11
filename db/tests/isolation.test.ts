@@ -234,6 +234,8 @@ test('every function in public: anon is refused (except reserve_invite, which ru
     'rate_exercise',
     'exclude_exercise',
     'include_exercise',
+    'import_sessions',
+    'remove_imported_sessions',
     'swap_exercise',
     'unswap_exercise',
     'is_admin',
