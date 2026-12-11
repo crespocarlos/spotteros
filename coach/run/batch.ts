@@ -215,6 +215,10 @@ export async function runBatch(db: Db, args: BatchOptions): Promise<Summary> {
       else summary.failed.push({ person, reason: messageOf(error) });
     }
   }
+  // A schedule enrichment left alone is replaced by the block saved (or, in a dry run, that would be saved) for the
+  // same person: nothing is left to alert about.
+  const replaced = new Set(summary.saved.map((s) => s.person));
+  summary.enrichSkipped = summary.enrichSkipped.filter((e) => !replaced.has(e.person));
   return summary;
 }
 

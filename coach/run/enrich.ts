@@ -7,7 +7,7 @@ import type { SwapContext } from '../select/swapOptions.ts';
 import { optionsForSlot } from '../select/swapOptions.ts';
 import type { BankEntry, Db, Phase, Role } from '../types.ts';
 import { loadProfile } from './run.ts';
-import { optionExercise } from './schedule.ts';
+import { optionExercise, titleNumber } from './schedule.ts';
 
 // A schedule saved before the coach wrote slots (a legacy "Workout N", or a coach block from before migration 013)
 // has no `block_id`, no `day_index`/`slot_index` and no `swapOptions`, so the app can neither swap nor, for an
@@ -182,8 +182,8 @@ export async function enrichForUser(
   }
   if (!isRec(content) || !needsEnrichment(content)) return { status: 'unchanged' };
   const title = typeof content.title === 'string' ? content.title : '';
-  const number = /^Workout (\d+)$/.exec(title.trim())?.[1];
-  if (!number) return { status: 'refused', reason: `the title "${title}" names no block number` };
+  const number = titleNumber(title);
+  if (number === null) return { status: 'refused', reason: `the title "${title}" names no block number` };
   const { from_date: fromDate, to_date: toDate } = content;
   if (typeof fromDate !== 'string' || typeof toDate !== 'string') return { status: 'refused', reason: 'the saved schedule has no dates' };
 
@@ -194,7 +194,7 @@ export async function enrichForUser(
     .flat()
     .filter((e) => idOf(e, bank) === null)
     .map((e) => String(e.name ?? ''));
-  const found = await db.query('SELECT id::int AS id, phase FROM blocks WHERE user_id = $1 AND number = $2', [userId, Number(number)]);
+  const found = await db.query('SELECT id::int AS id, phase FROM blocks WHERE user_id = $1 AND number = $2', [userId, number]);
   const row = found.rows[0];
   const storedBlockId = typeof content.block_id === 'number' ? content.block_id : null;
   let blockId: number | null = null;
@@ -239,7 +239,7 @@ export async function enrichForUser(
       await c.query("UPDATE blocks SET status = 'archived' WHERE user_id = $1 AND status = 'active'", [userId]);
       const header = await c.query("INSERT INTO blocks (user_id, number, phase, from_date, to_date, status, source) VALUES ($1, $2, 'volume', $3, $4, 'active', 'legacy') RETURNING id::int AS id", [
         userId,
-        Number(number),
+        number,
         fromDate,
         toDate,
       ]);

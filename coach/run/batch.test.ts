@@ -274,9 +274,15 @@ test('a due person with no blocks and a live Workout 22: legacy block 22 is reco
   await seedPerson(db, { name: 'carried', userId: id(1), profile: LEGACY_PROFILE, legacy: false });
   const legacy = { ...legacySchedule(), title: 'Workout 22', from_date: '2026-11-01', to_date: '2026-11-30' };
   await db.query('INSERT INTO schedules (user_id, content, from_date, to_date) VALUES ($1, $2, $3, $4)', [id(1), JSON.stringify(legacy), legacy.from_date, legacy.to_date]);
+  // Due too, with a schedule enrichment refuses (no dates): the block saved for them replaces it, so no alert.
+  await seedPerson(db, { name: 'undated', userId: id(2), profile: LEGACY_PROFILE, legacy: false });
+  const { from_date: _from, to_date: _to, ...undated } = legacy;
+  await db.query('INSERT INTO schedules (user_id, content, from_date, to_date) VALUES ($1, $2, $3, $4)', [id(2), JSON.stringify(undated), legacy.from_date, legacy.to_date]);
+  assert.deepEqual((await runBatch(db, { ...base, dryRun: true })).enrichSkipped, [], 'a dry run lists the would-be-saved block the same way');
   const summary = await runBatch(db, base);
+  assert.deepEqual(summary.enrichSkipped, []);
   assert.deepEqual(
-    summary.saved.map((s) => [s.person, s.blockNumber, s.title]),
+    summary.saved.filter((s) => s.person === personOf('carried')).map((s) => [s.person, s.blockNumber, s.title]),
     [[personOf('carried'), 23, 'Workout 23']],
   );
   assert.deepEqual((await db.query('SELECT number, status, source FROM blocks WHERE user_id = $1 ORDER BY number', [id(1)])).rows, [

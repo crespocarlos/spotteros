@@ -20,6 +20,7 @@ import { ratingsUsed, withRatings } from '../select/ratingsUsed.ts';
 import { prepareSkeleton } from '../select/repair.ts';
 import type { SwapContext } from '../select/swapOptions.ts';
 import type { AdaptResult, BankEntry, Db, Plan, Profile, Skeleton, Violation, Warning } from '../types.ts';
+import { titleNumber } from './schedule.ts';
 
 /** How a plan was chosen, in one shape for a model run and a fallback-only run. */
 interface RunResult {
@@ -114,7 +115,7 @@ function liveNumber(content: unknown): number {
     return 0; // not JSON: it names no number (enrichment reports such a schedule)
   }
   const title = typeof parsed === 'object' && parsed !== null ? (parsed as { title?: unknown }).title : undefined;
-  return typeof title === 'string' ? Number(/^Workout (\d+)$/.exec(title.trim())?.[1] ?? 0) : 0;
+  return typeof title === 'string' ? (titleNumber(title) ?? 0) : 0;
 }
 
 /**
