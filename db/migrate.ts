@@ -9,7 +9,7 @@
  *   - a database with all of them recorded gets the baseline's `_migrations` row only: its SQL is not run,
  *     the schema is already there;
  *   - a database with some but not all of them is refused before anything is applied: it must first take
- *     the last template release that still ships those files, whose build applies the missing ones.
+ *     template release v0.3.0, the last that ships those files, whose build applies the missing ones.
  * Later migrations apply as usual on top of either.
  *
  * Usage:
@@ -77,7 +77,7 @@ async function recordBaselineIfReplaced(db: Db, done: ReadonlySet<string>, log: 
     const missing = REPLACED_BY_BASELINE.filter((name) => !done.has(name));
     throw new Error(
       `this database applied ${recorded.length} of the ${REPLACED_BY_BASELINE.length} migrations that ${BASELINE} replaces; missing: ${missing.join(', ')}. ` +
-        'Nothing was applied. Take the last template release that still ships those files first and deploy it (its build applies them), then take this update again: docs/runbooks/migrations.md, "The schema baseline".',
+        'Nothing was applied. Merge the template tag v0.3.0 (the last release with those files) and deploy it first (its build applies them), then take this update again: docs/runbooks/migrations.md, "The schema baseline".',
     );
   }
   return db.tx(async (c) => {

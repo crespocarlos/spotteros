@@ -1,11 +1,15 @@
 import { createDb } from '../../lib/db/client.ts';
 import { loadLocalEnv } from '../../lib/env/load-env.ts';
 import { resolveUser, shortId } from '../../lib/identity/resolve.ts';
+import { loadCases } from '../evals/cases.ts';
+import { planCase } from '../evals/generate.ts';
 import { defaultModelOf, modelSetupProblem, providerOf } from '../model/provider.ts';
 import { buildForUser } from '../run/run.ts';
 import type { Db, Plan, Skeleton } from '../types.ts';
 
-const USAGE = 'usage: generate --user <id|id-prefix|email> [--fallback-only] [--model <id>]';
+const USAGE = `usage: generate --user <id|id-prefix|email> [--fallback-only] [--model <id>]
+       generate --fallback-only --profile <eval profile>   (no database, no key)
+       generate --profile list`;
 
 function fail(message: string): never {
   console.error(`${message}\n${USAGE}`);
@@ -13,20 +17,41 @@ function fail(message: string): never {
 }
 const say = (message: string) => console.error(message);
 
-function parseArgs(argv: string[]): { user: string; fallbackOnly: boolean; model: string } {
+interface Args {
+  user: string;
+  profile: string;
+  fallbackOnly: boolean;
+  /** Null when `--model` was not given: the default depends on `COACH_PROVIDER`, read only on the `--user` path. */
+  model: string | null;
+}
+
+function parseArgs(argv: string[]): Args {
   let user = '';
+  let profile = '';
   let fallbackOnly = false;
-  let model = defaultModelOf(process.env);
+  let model: string | null = null;
+  // A flag value that is missing or is another flag is an error, as in coach:eval and coach:run.
+  const need = (i: number, flag: string): string => {
+    const v = argv[i + 1];
+    if (v === undefined || v === '' || v.startsWith('--')) fail(`${flag} needs a value`);
+    return v;
+  };
   for (let i = 0; i < argv.length; i++) {
-    const arg = argv[i];
+    const arg = argv[i] as string;
     if (arg === '--fallback-only') fallbackOnly = true;
-    else if (arg === '--user') user = argv[++i] ?? '';
-    else if (arg === '--model') model = argv[++i] ?? '';
+    else if (arg === '--user') user = need(i++, arg);
+    else if (arg === '--profile') profile = need(i++, arg);
+    else if (arg === '--model') model = need(i++, arg);
     else fail(`unknown argument: ${arg}`);
   }
+  if (profile) {
+    if (user) fail('--profile and --user cannot go together');
+    // A model run on an eval profile would spend money; `npm run coach:eval -- --judge` is the guarded way to do that.
+    if (!fallbackOnly && profile !== 'list') fail('--profile needs --fallback-only: a profile plan uses no model (to try a model, use coach:eval --judge)');
+    return { user, profile, fallbackOnly, model };
+  }
   if (!user) fail('--user is required');
-  if (!model && !fallbackOnly) fail('--model needs an id (or set COACH_MODEL)');
-  return { user, fallbackOnly, model };
+  return { user, profile, fallbackOnly, model };
 }
 
 /** The plan as a reader wants it: per day, each slot with the exercise chosen. */
@@ -44,14 +69,62 @@ function describePlan(skeleton: Skeleton, plan: Plan, names: Map<string, string>
   }));
 }
 
+/** A plan for one eval profile (`coach/evals/profiles/`) from the deterministic planner, the path `coach:eval` scores; never opens a database. */
+function runProfile(name: string): void {
+  const cases = loadCases();
+  const c = cases.find((x) => x.name === name);
+  if (name === 'list') {
+    console.log(cases.map((x) => x.name).join('\n'));
+    return;
+  }
+  if (!c) {
+    console.error([`no eval profile named ${name}; available:`, ...cases.map((x) => `  ${x.name}`)].join('\n'));
+    process.exit(1);
+  }
+  // The eval's own block (four weeks, whatever COACH_BLOCK_WEEKS says), so this prints exactly the plan coach:eval scores.
+  const { generated: g, fallback } = planCase(c);
+  say(`eval profile ${c.name}: block ${c.blockNumber}, phase ${c.phase}, ${g.history.length} past blocks`);
+  say('fallback only: no model call');
+  const names = new Map(g.bank.map((e) => [e.id, e.name]));
+  const { warnings, unreachable } = fallback;
+  console.log(
+    JSON.stringify(
+      {
+        profile: c.name,
+        description: c.description,
+        blockNumber: c.blockNumber,
+        phase: c.phase,
+        adjustments: g.adjustments,
+        mode: 'fallback-only',
+        fallbackUsed: true,
+        fallbackReason: 'requested with --fallback-only',
+        warnings,
+        unreachable,
+        days: describePlan(g.skeleton, g.plan, names),
+        plan: g.plan,
+      },
+      null,
+      2,
+    ),
+  );
+}
+
 async function main(): Promise<void> {
   loadLocalEnv();
+  const args = parseArgs(process.argv.slice(2));
+  // Before the provider check: a profile plan uses no model, so a bad COACH_PROVIDER must not stop it.
+  if (args.profile) {
+    runProfile(args.profile);
+    return;
+  }
   try {
     providerOf(process.env);
   } catch (error) {
     fail((error as Error).message);
   }
-  const { user, fallbackOnly, model } = parseArgs(process.argv.slice(2));
+  const { user, fallbackOnly } = args;
+  const model = args.model ?? defaultModelOf(process.env);
+  if (!model && !fallbackOnly) fail('--model needs an id (or set COACH_MODEL)');
   const url = process.env.DATABASE_URL;
   if (!url) fail('DATABASE_URL is required');
   const setupProblem = fallbackOnly ? null : modelSetupProblem(process.env, model);

@@ -33,6 +33,8 @@ node db/gen-guidance-migration.ts --next    # after editing a `guidance` in data
 npm run coach:run -- --user <id|prefix|email> [--fallback-only] [--model <id>] [--dry-run]   # one person, due or not
 npm run coach:run -- --all-expired [--dry-run]       # what the Action runs; --summary-file/--alert-file <path>
 npm run coach:generate -- --user <id|prefix|email> [--fallback-only] [--model <id>]   # prints a plan, writes nothing
+npm run coach:generate -- --fallback-only --profile <eval profile>   # the plan coach:eval scores for that profile: no database, no key
+npm run coach:generate -- --profile list                             # the eval profile names
 npm run coach:eval                  # offline plan-quality eval, no key, no database
 npm run coach:eval -- --judge [--yes-spend --max-usd 2]   # spends money: prints an estimate, runs only with --yes-spend and a key in the shell
 
