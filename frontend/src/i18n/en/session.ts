@@ -59,7 +59,7 @@ export const platesClosestBar = (total: string) => `Closest: ${total} · bar onl
 
 export const draft =
   'Written by the app, not yet checked by a coach. Stop and ask someone in the gym if you are unsure.'
-export const loading = 'Loading how to…'
+export const guidanceLoading = 'Loading how to…'
 /** One line about why the full text is missing, above the cues that stand in for it. */
 export const unavailable = {
   offline: 'The full how-to needs a connection the first time. Showing the cues for now.',

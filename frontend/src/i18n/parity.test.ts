@@ -34,19 +34,21 @@ type ElevenMonths = readonly [
 ]
 
 // `ParityCheck` itself: a translation that leaves a message out, adds one, changes a signature or the length of a
-// list does not compile. The first is the control: a copy of English compiles. Exported, so an unused type cannot
-// be the error each `@ts-expect-error` meets.
-export type CopyPasses = ParityCheck<App, App>
+// list does not compile. The first is the control: a copy of English compiles. `Cases` reads each one, so an unused
+// type cannot be the error a `@ts-expect-error` meets.
+type CopyPasses = ParityCheck<App, App>
 // @ts-expect-error a missing message
-export type MissingFails = ParityCheck<Account, Omit<Account, 'termsTitle'>>
+type MissingFails = ParityCheck<Account, Omit<Account, 'termsTitle'>>
 // @ts-expect-error an extra message
-export type ExtraFails = ParityCheck<Account, Account & { extra: string }>
+type ExtraFails = ParityCheck<Account, Account & { extra: string }>
 // @ts-expect-error a message with other parameter types
-export type OtherTypesFail = ParityCheck<App, With<App, 'daysAgo', (days: string) => string>>
+type OtherTypesFail = ParityCheck<App, With<App, 'daysAgo', (days: string) => string>>
 // @ts-expect-error a message that drops a parameter
-export type FewerFails = ParityCheck<App, With<App, 'monthDay', (month: string) => string>>
+type FewerFails = ParityCheck<App, With<App, 'monthDay', (month: string) => string>>
 // @ts-expect-error a list with eleven months
-export type ShortListFails = ParityCheck<App, With<App, 'months', ElevenMonths>>
+type ShortListFails = ParityCheck<App, With<App, 'months', ElevenMonths>>
+type Cases = [CopyPasses, MissingFails, ExtraFails, OtherTypesFail, FewerFails, ShortListFails]
+void (null as unknown as Cases)
 
 const DIR = new URL('./', import.meta.url)
 // The template's default name (brand.ts), which a dictionary must never write.
@@ -105,12 +107,54 @@ const areaFiles = (language: string): string[] =>
     .map((name) => name.replace(/\.ts$/, ''))
     .sort()
 
+const PARITY_EXPORT = 'export type Parity = ParityCheck<typeof en, typeof self>'
+// Any `@ts-` directive (`@ts-expect-error`, `@ts-ignore`, `@ts-nocheck`) could silence the parity line.
+const TS_DIRECTIVE = /@ts-[a-z]/
+
 /** The lines a translated area file needs so that `tsc` checks it against English (docs/i18n.md). */
 const parityLines = (area: string): string[] => [
   `import type * as en from '../en/${area}.ts'`,
   `import type * as self from './${area}.ts'`,
-  'export type Parity = ParityCheck<typeof en, typeof self>',
+  PARITY_EXPORT,
 ]
+
+const escapeRegExp = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+
+/**
+ * Why `tsc` would not check a translated file against English: a parity line missing as a whole line (commented
+ * out, say), the `Parity` export not the file's last line (a block comment around it ends after it), or a `@ts-`
+ * directive anywhere in the file.
+ */
+function parityIssues(source: string, area: string): string[] {
+  const issues = parityLines(area)
+    .filter((line) => !new RegExp(`^${escapeRegExp(line)}$`, 'm').test(source))
+    .map((line) => `needs the line \`${line}\``)
+  if (source.trimEnd().split('\n').at(-1) !== PARITY_EXPORT) {
+    issues.push(`must end with \`${PARITY_EXPORT}\``)
+  }
+  if (TS_DIRECTIVE.test(source))
+    issues.push('has a `@ts-` directive, which could silence its parity line')
+  return issues
+}
+
+test('a parity line that is commented out or silenced does not count', () => {
+  const good = `export const title = 'Title'\n\n${parityLines('auth').join('\n')}\n`
+  assert.deepEqual(parityIssues(good, 'auth'), [], 'the control: a well-formed file')
+  const silenced = {
+    'commented out': good.replace(PARITY_EXPORT, `// ${PARITY_EXPORT}`),
+    'in a block comment': good.replace(PARITY_EXPORT, `/*\n${PARITY_EXPORT}\n*/`),
+    '@ts-expect-error above it': good.replace(
+      PARITY_EXPORT,
+      `// @ts-expect-error\n${PARITY_EXPORT}`,
+    ),
+    '@ts-ignore above it': good.replace(PARITY_EXPORT, `// @ts-ignore\n${PARITY_EXPORT}`),
+    '@ts-expect-error elsewhere': `// @ts-expect-error\n${good}`,
+    'another area': good.replace("'../en/auth.ts'", "'../en/app.ts'"),
+  }
+  for (const [name, source] of Object.entries(silenced)) {
+    assert.notDeepEqual(parityIssues(source, 'auth'), [], name)
+  }
+})
 
 /** Every problem in `value`, named by its path: an empty text, a function that throws or returns no text. */
 function problems(value: unknown, path: string): string[] {
@@ -142,9 +186,7 @@ for (const language of LANGUAGES) {
       const file = `${language}/${area}.ts`
       const source = readFileSync(new URL(file, DIR), 'utf8')
       if (language !== 'en') {
-        for (const line of parityLines(area)) {
-          assert.ok(source.includes(line), `${file} needs \`${line}\` (docs/i18n.md)`)
-        }
+        assert.deepEqual(parityIssues(source, area), [], `${file}: its parity line (docs/i18n.md)`)
       }
       const messages: unknown = await import(new URL(file, DIR).href)
       assert.deepEqual(problems(messages, area), [], file)

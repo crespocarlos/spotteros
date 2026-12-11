@@ -288,7 +288,7 @@ export const GuidanceSheet = ({
         <Full exercise={exercise} g={g} all={all} />
       ) : loading ? (
         <div role="status" class="mt-3">
-          <p class="text-sm text-text-secondary">{session.loading}</p>
+          <p class="text-sm text-text-secondary">{session.guidanceLoading}</p>
           <div class="mt-2 h-24 animate-pulse rounded-control bg-surface-2" />
         </div>
       ) : (
