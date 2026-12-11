@@ -1,18 +1,21 @@
 import type { JSX } from 'preact'
-import {
-  PLAN_OVERDUE_SUPPORT_SUBJECT,
-  PLAN_OVERDUE_TITLE,
-  planOverdueBody,
-} from '../constants/copy'
 import { Card } from '../ui/Card'
 import { relativeDay } from '../utils/dates'
 import { supportHref } from '../utils/support'
 
-export interface PlanOverdueBodyProps {
+interface PlanOverdueBodyProps {
   /** The last day of the block on screen (`to_date`). */
   toDate: string
   today: string
 }
+
+// Kept here, not in constants/copy.ts (words shared by several screens): one screen uses them, and
+// this chunk is lazy, so they stay out of the entry.
+const PLAN_OVERDUE_TITLE = 'Your next block is late'
+/** `ago` is a plain-words time (`relativeDay`): "3 days ago". */
+const planOverdueBody = (ago: string): string =>
+  `Your block ended ${ago} and the next one has not arrived yet. You can keep training: the workouts of this block repeat until the new one is ready.`
+const PLAN_OVERDUE_SUPPORT_SUBJECT = 'My next block is late'
 
 /** The calm card that says the next block is late: training goes on, support is one tap away. */
 export const PlanOverdueBody = ({ toDate, today }: PlanOverdueBodyProps): JSX.Element => {

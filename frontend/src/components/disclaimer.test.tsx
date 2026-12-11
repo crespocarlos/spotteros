@@ -26,7 +26,13 @@ const schedule: Schedule = {
 describe('the disclaimer beside the coach notes', () => {
   it('Plan note, what-changed card (Today) and the day brief each carry it', () => {
     render(
-      <PlanTab schedule={schedule} activeDay={null} startDisabled={false} onStartDay={() => {}} />,
+      <PlanTab
+        schedule={schedule}
+        activeDay={null}
+        startDisabled={false}
+        nextBlockLate={false}
+        onStartDay={() => {}}
+      />,
     )
     expect(screen.getByText(COACH_DISCLAIMER)).toBeTruthy()
     cleanup()
@@ -39,7 +45,15 @@ describe('the disclaimer beside the coach notes', () => {
 
   it('a plan with no coach note shows no stray disclaimer', () => {
     const { coach_note: _drop, ...bare } = schedule
-    render(<PlanTab schedule={bare} activeDay={null} startDisabled={false} onStartDay={() => {}} />)
+    render(
+      <PlanTab
+        schedule={bare}
+        activeDay={null}
+        startDisabled={false}
+        nextBlockLate={false}
+        onStartDay={() => {}}
+      />,
+    )
     expect(screen.queryByText(COACH_DISCLAIMER)).toBeNull()
   })
 })

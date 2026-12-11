@@ -61,6 +61,8 @@ export interface AppData {
   schedule: Schedule | null
   /** False while the plan on screen is the saved copy and the server has not answered yet. */
   planConfirmed: boolean
+  /** True only when the latest schedule answer came from the server, not the device copy served offline. */
+  scheduleFromServer: boolean
   scheduleFetchError: boolean
   scheduleNotFound: boolean
   storageKey: string
@@ -124,6 +126,7 @@ export const useAppData = (
   // Whose plan `rawSchedule` is. The device's own saved plan until the sign-in says otherwise.
   const [scheduleOwner, setScheduleOwner] = useState<string | null>(cached?.owner ?? null)
   const [scheduleAnswered, setScheduleAnswered] = useState(false)
+  const [scheduleFromServer, setScheduleFromServer] = useState(false)
   const [hadStoredSession] = useState(storedSessionExists)
   // Derived on every render, never in an effect after paint: another person's plan is not drawn,
   // not even for one frame, and no saved plan is drawn when there is no session to confirm.
@@ -316,6 +319,7 @@ export const useAppData = (
   useEffect(() => {
     if (!isAuthenticated || userId === null) return
     void scheduleRetry
+    setScheduleFromServer(false)
     setScheduleFetchError(false)
     setScheduleNotFound(false)
     let active = true
@@ -326,11 +330,13 @@ export const useAppData = (
       setScheduleAnswered(true)
       if (!res.ok) {
         scheduleFresh.current = false
+        setScheduleFromServer(false)
         if (res.error.kind === 'not_found') setScheduleNotFound(true)
         else if (!handleFailure(res.error)) setScheduleFetchError(true)
         return
       }
       scheduleFresh.current = !res.data.fromCache
+      setScheduleFromServer(!res.data.fromCache)
       if (res.data.swapsFailed) setSwapsFailed((n) => n + 1)
       const next = res.data.schedule
       setScheduleOwner(userId)
@@ -413,6 +419,7 @@ export const useAppData = (
     preferencesFetchError,
     schedule,
     planConfirmed,
+    scheduleFromServer,
     scheduleFetchError,
     scheduleNotFound,
     storageKey,

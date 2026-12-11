@@ -11,7 +11,12 @@ Three tabs, one Settings sheet and one privacy page, all on hash routes. The rou
 | `#/progress` | A summary, then History, Charts and Exercises behind a sticky tab bar |
 | `#/privacy` | Privacy notice and medical disclaimer. Public: it opens signed out |
 
-Today and Plan carry one more card, above the rest, when the block ended 2 or more days ago and no new one has arrived: "Your next block is late", with "Email support" when a support address is set (`components/PlanOverdueNotice.tsx`, rule in `stats/planOverdue.ts`). It shows only once the server has answered and not during a workout. The workouts of the ended block stay on Today and can still be started; on the last day of a block and the day after, nothing is shown on Today and Plan says "This block has ended, a new one is on its way".
+The end of a block on Today and Plan:
+
+- On its last day the block is still running: Plan says "Day N of N".
+- From the day after, Plan says "This block has ended" and "A new one is on its way"; Today shows nothing new.
+- From 2 days after the last day (`stats/planOverdue.ts`), when no new block has arrived, Today carries one more card above the rest: "Your next block is late", with "Email support" when a support address is set (`components/PlanOverdueBody.tsx`). Plan's line under "This block has ended" becomes "The next one is late: see Today". Both need a schedule the server just gave (not the device copy served offline), and neither shows during a workout or before sign-in is confirmed.
+- Throughout, the workouts of the ended block stay on Today and can still be started.
 
 Not routes, because they must not survive a reload as a place:
 

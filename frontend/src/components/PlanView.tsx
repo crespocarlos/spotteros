@@ -6,6 +6,7 @@ import type { useAppData } from '../hooks/useAppData'
 import type { useRest } from '../hooks/useRest'
 import type { Route } from '../hooks/useRoute'
 import { openSheet } from '../sheets'
+import { planOverdue } from '../stats/planOverdue'
 import { planStreak } from '../stats/weeks'
 import type { Schedule } from '../types'
 import { Button } from '../ui/Button'
@@ -13,7 +14,6 @@ import { localToday } from '../utils/dates'
 import { lazyComponent } from '../utils/lazyComponent'
 import { parseRestSeconds } from '../utils/parseRestSeconds'
 import { warmSets } from './ExerciseCard'
-import { PlanOverdueNotice } from './PlanOverdueNotice'
 import { PlanTab } from './PlanTab'
 import { PrivacyPage } from './PrivacyPage'
 import { ProgressTab } from './ProgressTab'
@@ -45,6 +45,14 @@ const AdminPage = lazyComponent(
   () => <p class="text-sm text-text-muted">Loading…</p>,
 )
 
+// The late-block card is a chunk of its own: the entry is at its budget and most people never see
+// it. A failed load shows nothing: the card is advice, training goes on without it.
+const PlanOverdueCard = lazyComponent(
+  () => import('./PlanOverdueBody').then((m) => m.PlanOverdueBody),
+  () => null,
+  { Error: () => null },
+)
+
 type TabRoute = Exclude<Route, 'privacy' | 'admin'>
 const ROUTE_NAMES: Record<TabRoute, string> = { today: 'Today', plan: 'Plan', progress: 'Progress' }
 
@@ -68,6 +76,14 @@ export const PlanView = ({
   const refreshError =
     d.sessionsFetchError || d.scheduleFetchError || (d.enrollmentFetchError && !readOnly)
   const sessionCount = d.sessions.length
+  const today = localToday()
+  // Only on a schedule the server just gave (a device copy served offline may be older than the
+  // live block), never on the read-only copy before sign-in, and not during a workout.
+  const nextBlockLate =
+    d.scheduleFromServer &&
+    !readOnly &&
+    startedAt === null &&
+    planOverdue(schedule, today) === 'overdue'
   const streak = useMemo(
     () => planStreak(d.sessions, schedule, localToday()),
     [d.sessions, schedule],
@@ -163,12 +179,9 @@ export const PlanView = ({
                   </button>
                 </div>
               )}
-              {/* Only once the server has answered (a saved copy may be older than the block it holds)
-                  and not during a workout. */}
-              {(route === 'today' || route === 'plan') &&
-                d.planConfirmed &&
-                !readOnly &&
-                startedAt === null && <PlanOverdueNotice toDate={schedule.to_date} />}
+              {route === 'today' && nextBlockLate && (
+                <PlanOverdueCard toDate={schedule.to_date} today={today} />
+              )}
               {route === 'today' && (
                 <TodayTab
                   schedule={schedule}
@@ -204,6 +217,7 @@ export const PlanView = ({
                   schedule={schedule}
                   activeDay={activeDay}
                   startDisabled={!d.planConfirmed}
+                  nextBlockLate={nextBlockLate}
                   onStartDay={(idx) => {
                     start(idx)
                     setRoute('today')

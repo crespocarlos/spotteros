@@ -9,6 +9,8 @@ interface PlanTabProps {
   schedule: Schedule
   activeDay: number | null
   startDisabled: boolean
+  /** The next block is late (`stats/planOverdue`): Today carries the card, so the ended headline points there. */
+  nextBlockLate: boolean
   /** "Start this day instead": begin that day's workout now. */
   onStartDay: (idx: number) => void
 }
@@ -31,9 +33,16 @@ const buildUpCopy = (weeks: number): string =>
 const columnsFor = (weeks: number): string =>
   weeks <= 2 ? 'grid-cols-2' : weeks === 3 ? 'grid-cols-3' : 'grid-cols-4'
 
-const headline = (p: ReturnType<typeof blockProgress>): { main: string; sub: string } => {
+const headline = (
+  p: ReturnType<typeof blockProgress>,
+  late: boolean,
+): { main: string; sub: string } => {
   if (p.state === 'upcoming') return { main: 'Starts soon', sub: `${p.totalDays} days` }
-  if (p.state === 'ended') return { main: 'This block has ended', sub: 'A new one is on its way' }
+  if (p.state === 'ended')
+    return {
+      main: 'This block has ended',
+      sub: late ? 'The next one is late: see Today' : 'A new one is on its way',
+    }
   return {
     main: `Day ${p.dayNumber} of ${p.totalDays}`,
     sub: p.daysLeft === 1 ? '1 day left' : `${p.daysLeft} days left`,
@@ -45,10 +54,11 @@ export const PlanTab = ({
   schedule,
   activeDay,
   startDisabled,
+  nextBlockLate,
   onStartDay,
 }: PlanTabProps): JSX.Element => {
   const progress = blockProgress(schedule.from_date, schedule.to_date, localToday())
-  const { main, sub } = headline(progress)
+  const { main, sub } = headline(progress, nextBlockLate)
   const weeks = blockWeekCount(progress.totalDays)
   return (
     <>
