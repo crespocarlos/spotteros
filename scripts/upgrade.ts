@@ -16,8 +16,8 @@
  * `upstream` remote (`npm run upstream:link`).
  *
  * A repository made with GitHub's "Use this template", or from a history-free export of the template, has no
- * common ancestor with it, and a plain merge would conflict on every file. `--bridge` records the target as already
- * merged and keeps every file of yours as it is (`git merge -s ours`), so that later merges only bring what the
+ * common ancestor with it, and a plain merge would conflict on every file. `--bridge` records the template's `main` (what
+ * "Use this template" copies; `--to <tag>` when you created the repository from that release) as already merged and keeps every file of yours as it is (`git merge -s ours`), so that later merges only bring what the
  * template changed afterwards. Run it right after you create the repository, or after you have brought your tree
  * level with the template by hand: whatever the template has and you lack at that moment is not merged later.
  */
@@ -178,8 +178,11 @@ function requiredActions(sections: ChangelogSection[], seen: string[]): string[]
 
 // ---- What the merge runs, where, with which secret ----
 
-/** Files nothing runs or feeds to the model: the docs. Checked first. */
-const NOT_RUN = [/^docs\//, /^[^/]+\.md$/, /^\.github\/[^/]+\.md$/, /^instance\/README\.md$/, /^LICENSE$/, /^\.gitignore$/, /^\.env\.example$/];
+/** Instructions a coding agent follows, with your shell and env files: never docs. */
+const AGENT = [/^(AGENTS|CLAUDE)\.md$/, /^\.github\/.*instructions[^/]*\.md$/, /^\.github\/instructions\//, /^\.cursor\//, /^\.claude\//];
+
+/** Files nothing runs or feeds to a model or an agent: the docs. Checked first. */
+const NOT_RUN = [/^docs\//, /^(?!(AGENTS|CLAUDE)\.md$)[^/]+\.md$/, /^\.github\/(?![^/]*instructions)[^/]+\.md$/, /^instance\/README\.md$/, /^LICENSE$/, /^\.env\.example$/];
 
 /**
  * Where the template's code runs with something secret. Every group can read a secret or a person's data: there is no
@@ -187,6 +190,8 @@ const NOT_RUN = [/^docs\//, /^[^/]+\.md$/, /^\.github\/[^/]+\.md$/, /^instance\/
  * names is "unclassified", never assumed safe.
  */
 const EXPOSURE: { runs: string; patterns: RegExp[] }[] = [
+  { runs: 'your coding agent, with your shell and env files: the instructions it follows', patterns: AGENT },
+  { runs: 'what git tracks: .gitignore keeps your env files and instance files out of commits', patterns: [/^\.gitignore$/] },
   {
     runs: 'npm ci and npm run (dependency install scripts, the prepare hook, the package scripts and the tool configs they load) on your machine with your shell and env files, in GitHub Actions and in the Netlify build',
     patterns: [/^(frontend\/)?package(-lock)?\.json$/, /^\.husky\//, /^\.npmrc$/, /^\.nvmrc$/, /^tsconfig[^/]*\.json$/, /^biome\.jsonc?$/, /^knip\.jsonc?$/, /^playwright\.config\.ts$/, /^e2e\//],
@@ -260,7 +265,7 @@ export function planUpgrade(state: UpgradeState): UpgradePlan {
   if (!state.related) {
     lines.push('this repository shares no history with the template (made with "Use this template", or from a history-free export).');
     lines.push(
-      `a plain merge would conflict on every file. First time: npm run upgrade -- --bridge (it records ${state.target} as merged, lists what it would skip and asks for --yes; read the header of scripts/upgrade.ts).`,
+      `a plain merge would conflict on every file. First time: npm run upgrade -- --bridge (it records the template's main as merged, or with --to <tag> the release you created this repository from; it lists what it would skip and asks for --yes; read the header of scripts/upgrade.ts).`,
     );
     lines.push('already bridged before? Then the template rewrote its history. Do NOT bridge again: that would skip every change in the rewrite. Read `git log upstream/main` and merge by hand.');
     return { blockers, lines, required };
@@ -372,7 +377,7 @@ function versionOf(target: string, releaseTags: string[]): string | null {
   return after === 0 ? latest : `${latest}-${after}-g${git(['rev-parse', '--short', MAIN])}`;
 }
 
-function gather(to: string | null): { state: UpgradeState; releaseTags: string[] } {
+function gather(to: string | null, bridge: boolean): { state: UpgradeState; releaseTags: string[] } {
   let hasUpstream: boolean;
   let branchName: string;
   let dirty: boolean;
@@ -415,7 +420,8 @@ function gather(to: string | null): { state: UpgradeState; releaseTags: string[]
   const releaseTags = releaseTagsIn(MAIN);
   state.from = currentVersion(releaseTags);
   if (to === null) {
-    state.target = latestTag(releaseTags) ?? MAIN;
+    // A repository made with "Use this template" holds the template's main, not its latest tag: a bridge records main.
+    state.target = bridge ? MAIN : (latestTag(releaseTags) ?? MAIN);
     const older = state.target === MAIN ? null : olderThanCurrent(state.target, state.from);
     if (older) state.targetError = `${older}. No newer release yet: wait for one, or follow main with --to main`;
   } else if (to !== 'main') {
@@ -425,7 +431,7 @@ function gather(to: string | null): { state: UpgradeState; releaseTags: string[]
   if (state.targetError) return { state, releaseTags };
   const target = refOf(state.target);
   const changelog = gitOrNull(['show', `${target}:CHANGELOG.md`]);
-  state.sections = changelog === null ? null : sectionsBetween(changelogSections(changelog), state.from, target === MAIN ? null : target);
+  state.sections = changelog === null ? null : sectionsBetween(changelogSections(changelog), state.from, state.target === MAIN ? null : state.target);
   // Taking a template that ships the baseline (by merge or by bridge) deletes the files it replaced: this branch must have them all first.
   const mine = migrationsAt('HEAD');
   if (migrationsAt(target).has(BASELINE) && !mine.has(BASELINE)) {
@@ -510,7 +516,7 @@ function main(): void {
   const apply = argv.includes('--apply');
   const bridge = argv.includes('--bridge');
   const toArg = toArgument(argv);
-  const { state, releaseTags } = gather(toArg);
+  const { state, releaseTags } = gather(toArg, bridge);
   const plan = planUpgrade(state);
   for (const blocker of plan.blockers) console.error(`error: ${blocker}`);
   if (plan.blockers.length > 0) process.exit(1);

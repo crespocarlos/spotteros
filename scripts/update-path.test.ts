@@ -131,6 +131,11 @@ test('every changed file is named under where it runs and with what, before the 
     ['coach/model/prompts/system.md', /COACH_API_KEY/],
     ['docs/coach.md', /^docs$/],
     ['README.md', /^docs$/],
+    ['AGENTS.md', /coding agent/],
+    ['.github/copilot-instructions.md', /coding agent/],
+    ['.claude/settings.json', /coding agent/],
+    ['.github/pull_request_template.md', /^docs$/],
+    ['.gitignore', /env files .*out of commits/],
     ['.python-version', /^unclassified$/],
     ['tools/new.sh', /^unclassified$/],
   ] as const)
@@ -316,7 +321,9 @@ function withTaggedTemplate(fn: (mine: string, template: string) => void, record
     let changelog = '';
     for (const [tag, notes] of RELEASES) {
       changelog = `## ${tag} (2026-12-11): release\n\n${notes}\n\n${changelog}`;
-      writeFileSync(join(template, 'CHANGELOG.md'), `# Changelog\n\n${changelog}`);
+      // v1.1.0 was tagged with an "Unreleased" section left in: a tag target never shows it nor stops on it.
+      const unreleased = tag === 'v1.1.0' ? '## Unreleased\n\n- Required action: never shown for a tag.\n\n' : '';
+      writeFileSync(join(template, 'CHANGELOG.md'), `# Changelog\n\n${unreleased}${changelog}`);
       writeFileSync(join(template, `${tag}.txt`), `${tag}\n`);
       commit(template, tag);
       git(template, 'tag', '-a', tag, '-m', tag);
@@ -431,4 +438,24 @@ test('a first upgrade with no recorded version counts from the template releases
     assert.equal(git(mine, 'status', '--porcelain'), '');
     assert.match(upgrade(mine, '--to', 'v1.1.0').out, /you are on v1\.0\.0\)/);
   }, false);
+});
+
+test('a bridge records the template main that "Use this template" copied, or with --to the release the repository was made from', () => {
+  withTaggedTemplate((mine, template) => {
+    for (const [args, merged, version] of [
+      [[], 'upstream/main', /^v1\.2\.0-1-g[0-9a-f]+$/],
+      [['--to', 'v1.1.0'], 'upstream-tags/v1.1.0', /^v1\.1\.0$/],
+    ] as const) {
+      const copy = join(mine, '..', `copy-${args.length}`);
+      mkdirSync(copy);
+      git(copy, 'init', '-q', '-b', 'main');
+      writeFileSync(join(copy, 'own.txt'), 'mine\n');
+      commit(copy, 'own');
+      git(copy, 'remote', 'add', 'upstream', template);
+      const result = upgrade(copy, ...args, '--bridge', '--yes');
+      assert.equal(result.code, 0, `${args.join(' ')}: ${result.out}`);
+      assert.equal(git(copy, 'rev-parse', 'HEAD^2'), git(copy, 'rev-parse', `${merged}^{commit}`), args.join(' '));
+      assert.match(git(copy, 'show', 'HEAD:instance/template-version'), version, args.join(' '));
+    }
+  });
 });
