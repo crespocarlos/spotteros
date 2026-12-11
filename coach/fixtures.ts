@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import equipmentList from '../data/equipment.json' with { type: 'json' };
+import { loadEquipment } from '../lib/catalog/load.ts';
 import { loadBank } from './bank.ts';
 import { bandsFor } from './config.ts';
 import type { ToolInput } from './model/schema.ts';
@@ -18,7 +18,7 @@ export function must<T>(value: T | null | undefined, what: string): T {
 }
 
 /** Every equipment key the app knows. */
-const ALL_EQUIPMENT: string[] = (equipmentList as { key: string }[]).map((e) => e.key);
+const ALL_EQUIPMENT: string[] = loadEquipment().map((e) => e.key);
 
 const base = { experience: 'intermediate', goal: 'powerbuilding', days_min: 3, days_max: 3, session_minutes: 60 } as const;
 

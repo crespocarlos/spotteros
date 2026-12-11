@@ -1,12 +1,13 @@
 /**
  * The training profile as the coach reads it: the typed `preferences` columns turned
  * into the profile object. Writing and validating a profile is `save_profile()` in Postgres
- * (db/migrations/000_schema_v1.sql), not JavaScript. Valid equipment keys come from data/equipment.json.
+ * (db/migrations/000_schema_v1.sql), not JavaScript. Valid equipment keys come from the equipment list
+ * (data/equipment.json with instance/equipment.json applied, lib/catalog/load.ts).
  */
 
-import equipment from '../../data/equipment.json' with { type: 'json' };
+import { loadEquipment } from '../catalog/load.ts';
 
-const EQUIPMENT_KEYS: string[] = equipment.map((e) => e.key);
+const EQUIPMENT_KEYS: string[] = loadEquipment().map((e) => e.key);
 
 /** The profile the coach and the tests read: every field is null when the column is unset. */
 interface ProfileRecord {

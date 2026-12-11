@@ -19,9 +19,11 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { blockWeeks, MAX_BLOCK_WEEKS, MIN_BLOCK_WEEKS } from '../coach/config.ts';
+import { catalogSyncProblems } from '../db/catalog-sync.ts';
 import { loadInstance } from '../frontend/brand-config.ts';
 import { DEFAULT_OPERATOR, type Operator } from '../frontend/src/operatorFacts.ts';
 import { loadLocalEnv } from '../lib/env/load-env.ts';
+import { loadValidBank } from './exercises/validate.ts';
 import { type IconSource, iconSource } from './icons.ts';
 import { loadUpgradeNotes, NOTES_FILE, type UpgradeNote, type Where } from './upgrade-notes.ts';
 import { githubRepo, UPSTREAM_REMOTE } from './upstream.ts';
@@ -58,6 +60,8 @@ export interface DoctorInput {
   github: GitHubFacts | { skipped: string };
   /** The template's upgrade notes (scripts/upgrade-notes.json), or why they could not be read. */
   notes: UpgradeNote[] | { error: string };
+  /** The catalog syncs still to write (`catalogSyncProblems`), or the error of a broken overlay; not checked when absent. */
+  catalog?: { problems: string[] } | { error: string };
 }
 
 export type GhResult = { ok: true; json: unknown } | { ok: false; status?: number; message: string };
@@ -404,6 +408,14 @@ export function diagnose(input: DoctorInput): Check[] {
     });
   }
 
+  // The deployment's equipment and guidance syncs (db/catalog-sync.ts): `npm run migrate` refuses while one is still to
+  // write, so the next deploy would fail. A warning here, so the strict gate fails; a broken overlay fails outright.
+  if (input.catalog !== undefined) {
+    if ('error' in input.catalog) checks.push({ level: 'fail', name: 'catalog', detail: `${input.catalog.error} (the build and the coach stop on the same error)` });
+    else if (input.catalog.problems.length > 0) checks.push({ level: 'warn', name: 'catalog', detail: `${input.catalog.problems.join('; ')}: until then npm run migrate, and so the deploy, refuses` });
+    else checks.push({ level: 'ok', name: 'catalog', detail: 'the equipment and guidance syncs match data/ with the overlays of instance/' });
+  }
+
   // Without a loaded config the backup is checked: the template's default promises one.
   const backupsEnabled = 'error' in input.instance || input.instance.operator.backups.enabled;
   checks.push(...diagnoseGitHub(input.github, backupsEnabled));
@@ -470,6 +482,16 @@ function gatherNotes(): DoctorInput['notes'] {
   }
 }
 
+/** The overlays checked as the build checks them, then the syncs still to write; or the message of the first error. */
+function gatherCatalog(): NonNullable<DoctorInput['catalog']> {
+  try {
+    loadValidBank();
+    return { problems: catalogSyncProblems() };
+  } catch (error) {
+    return { error: (error as Error).message };
+  }
+}
+
 function gatherRemotes(): string[] | null {
   try {
     return execFileSync('git', ['remote'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })
@@ -516,6 +538,7 @@ function main(): void {
     remotes: gatherRemotes(),
     github: readGitHub(gatherOrigin(), ghApi),
     notes: gatherNotes(),
+    catalog: gatherCatalog(),
   });
   const mark: Record<Level, string> = { ok: 'ok  ', info: 'info', warn: 'warn', fail: 'FAIL' };
   for (const check of checks) console.log(`${mark[check.level]}  ${check.name}: ${check.detail}`);

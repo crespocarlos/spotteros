@@ -26,8 +26,8 @@ npm run validate:exercises
 
 # Database (these write: only against the database you mean to change; production needs --prod)
 npm run migrate [-- --prod --yes]   # pending migrations (DATABASE_URL_DIRECT, else DATABASE_URL); prints host and plan; a non-local host needs --yes
-node db/gen-equipment-migration.ts --next   # after editing data/equipment.json
-node db/gen-guidance-migration.ts --next    # after editing a `guidance` in data/exercises.json
+node db/gen-equipment-migration.ts --next   # after editing data/equipment.json (or instance/equipment.json: writes into instance/migrations/)
+node db/gen-guidance-migration.ts --next    # after editing a `guidance` in data/exercises.json (or instance/exercises.json: likewise)
 
 # Coach (COACH_API_KEY + DATABASE_URL, or --fallback-only for no key)
 npm run coach:run -- --user <id|prefix|email> [--fallback-only] [--model <id>] [--dry-run]   # one person, due or not
@@ -104,7 +104,12 @@ Locally these live in `.env.local` (development) or `.env.production` (read with
 
 ## Invariants
 
-- `data/exercises.json` is the source of truth for the coach, the guidance table and the generated ids. `data/coach-bands.json` is read by `coach/config.ts` and the Progress charts (`frontend/src/stats/bands.test.ts` keeps them equal). `data/equipment.json` mirrors `frontend/src/constants/equipment.ts`.
+- `data/exercises.json` and `data/equipment.json`, with a deployment's overlays `instance/exercises.json` and `instance/equipment.json`, are the source of truth for the coach, the validator, the guidance and equipment tables and the first-run form. An overlay adds entries, or overrides fields of a template entry by id (exercises) or key (equipment); the allowed fields are listed in [instance/README.md](instance/README.md#your-own-exercises-and-equipment).
+  - Runtime and script code reads them only through `lib/catalog/load.ts` (`loadBank`, `loadEquipment`). Coach code reads the bank through `coach/bank.ts` `loadBank`, which validates it (`loadValidBank`); so does the build.
+  - Pass `null` for anything the template ships: generated files (`exercise-ids.json`), the `db/migrations/` syncs, snapshots. Keep the merged default for what serves the deployment.
+  - The exceptions: tests that check template facts may import the template files, and `constants/equipment.ts` imports `data/equipment.json`, which the `instance-equipment` plugin in `vite.config.ts` replaces with the merged list at build time.
+  - With an overlay, the gen scripts write their syncs into `instance/migrations/`. `npm run migrate` refuses while one is still to write (`db/catalog-sync.ts`), so the deploy fails before publishing; `npm run doctor` warns ([docs/runbooks/migrations.md](docs/runbooks/migrations.md#your-own-migrations)).
+- `data/coach-bands.json` is read by `coach/config.ts` and the Progress charts (`frontend/src/stats/bands.test.ts` keeps them equal).
 - Migrations: never edit an applied one; every one is expand-only. `000_schema_v1.sql` is the baseline that replaced `001` to `018` (`REPLACED_BY_BASELINE` in `db/migrate.ts`); new files start at `019`. `allowed_users.id` (uuid) is the identity every CLI, log and alert uses (`lib/identity/resolve.ts`).
 - `frontend/src/App.tsx` stays at most 300 lines: it composes hooks and screens.
 - `frontend/src/nav.ts` is the only `popstate`/`hashchange` listener.
@@ -171,6 +176,6 @@ Tests:
   - **Baseline:** `000_schema_v1.sql` holds the schema of the 18 files it replaced. A database that applied all of them gets its `_migrations` row without running it; one with only some is refused ([docs/runbooks/migrations.md](docs/runbooks/migrations.md)). The gen scripts never reuse `001` to `018`.
   - **Expand-only:** a migration may not `DROP`, `RENAME`, change a column type or add `NOT NULL` without a default unless it carries `-- approved-destructive: <reason>` (`db/tests/expand-only.test.ts`), because the build migrates before the frontend deploys.
   - `npm run gen:types` regenerates `lib/db/types.ts` after a schema change.
-  - **A deployment's own migration** goes in `instance/migrations/NNN_description.sql`, never `db/migrations/`: applied after every template one, recorded as `instance/NNN_...` (`db/migration-files.ts`). The runner refuses two files with one number in a folder, or a `.sql` not named `NNN_description.sql`, before applying anything; `npm run upgrade` runs the same checks on the post-merge folder. Its grants, policies and functions go in `instance/rls-expected.json` (add-only: never a template table or function), not `EXPECTED`. `migrate()` and `makeScratchDb` apply instance migrations only with `instanceDir`: `main()` passes it, the inventory, expand-only and smoke tests opt in, so the template's tests and `gen:types` stay template-only.
+  - **A deployment's own migration** goes in `instance/migrations/NNN_description.sql`, never `db/migrations/`: applied after every template one, recorded as `instance/NNN_...` (`db/migration-files.ts`). The runner refuses two files with one number in a folder, or a `.sql` not named `NNN_description.sql`, before applying anything; `npm run upgrade` runs the same checks on the post-merge folder. Its grants, policies and functions go in `instance/rls-expected.json` (add-only: never a template table or function), not `EXPECTED`. `migrate()` and `makeScratchDb` apply instance migrations only with `instanceDir`: `main()` passes it, the inventory, expand-only, smoke, guidance and profile tests opt in (the last two compare the tables with the merged catalog), so the template's other tests and `gen:types` stay template-only.
   - `MIGRATIONS_DIR=<dir> node db/migrate.ts` applies another directory alone (no instance migrations).
   - `preferences_json` is kept for rollback and no longer written or read.

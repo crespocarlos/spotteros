@@ -31,6 +31,20 @@ const fakeGh = (answers: Record<string, GhResult>): GhApi & { calls: string[]; a
 };
 const byName = (checks: Check[], name: string): Check | undefined => checks.find((c) => c.name === name);
 
+test('doctor warns while a catalog sync of instance/migrations/ is still to write (strict fails), and fails on a broken overlay', () => {
+  const cases: [DoctorInput['catalog'], Check['level'] | undefined, RegExp][] = [
+    [undefined, undefined, /^$/],
+    [{ problems: [] }, 'ok', /syncs match/],
+    [{ problems: ['run node db/gen-equipment-migration.ts --next'] }, 'warn', /gen-equipment-migration\.ts --next: until then npm run migrate, and so the deploy, refuses/],
+    [{ error: 'instance/exercises.json: override "x": no template entry has this id' }, 'fail', /no template entry.*the build and the coach stop/],
+  ];
+  for (const [catalog, level, detail] of cases) {
+    const check = byName(diagnose(catalog === undefined ? base : { ...base, catalog }), 'catalog');
+    assert.equal(check?.level, level);
+    assert.match(check?.detail ?? '', detail);
+  }
+});
+
 test('doctor stops on a theme the build rejects, with the build message, the ratio, the floor and the nearest passing colour', () => {
   const path = mkdtempSync(join(tmpdir(), 'doctor-'));
   try {

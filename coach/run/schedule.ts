@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { loadEquipment } from '../../lib/catalog/load.ts';
 import type { LoggingKind } from '../../lib/logging/kind.ts';
 import { loggingKind } from '../../lib/logging/kind.ts';
 import { SCHEDULE_VERSION } from '../../lib/schedule/version.ts';
@@ -80,10 +80,9 @@ interface AdaptationReason {
   text: string;
 }
 
-/** Equipment key to display label, from `data/equipment.json`. */
+/** Equipment key to display label, from the equipment list (`data/equipment.json` with `instance/equipment.json` applied). */
 export function loadEquipmentLabels(): Record<string, string> {
-  const items = JSON.parse(readFileSync(new URL('../../data/equipment.json', import.meta.url), 'utf8')) as { key: string; label: string }[];
-  return Object.fromEntries(items.map((i) => [i.key, i.label]));
+  return Object.fromEntries(loadEquipment().map((i) => [i.key, i.label]));
 }
 
 /** `4 / 6 to 8`, or `4 / 8` when the range is one number; `3 / 20 to 40 seconds` for a hold. */

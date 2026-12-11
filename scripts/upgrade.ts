@@ -24,10 +24,11 @@
  * level with the template by hand: whatever the template has and you lack at that moment is not merged later.
  */
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { BASELINE, REPLACED_BY_BASELINE } from '../db/baseline.ts';
-import { nameProblems, SQL_FILE } from '../db/migration-files.ts';
+import { CATALOG_SYNCS, type CatalogSync, INSTANCE_DIR, instanceMode, lastMatching, nameProblems, SQL_FILE } from '../db/migration-files.ts';
+import { INSTANCE_ROOT, mergeOverlay, overlayExists } from '../lib/catalog/load.ts';
 import { describeNote, NOTES_FILE, parseUpgradeNotesText, type UpgradeNote } from './upgrade-notes.ts';
 import { UPSTREAM_REMOTE } from './upstream.ts';
 
@@ -65,6 +66,8 @@ export interface UpgradeState {
   behind: number;
   /** Migration files the merge would add. */
   newMigrations: string[];
+  /** What the deployment's overlays would break against the target's `data/` lists (`overlayProblems`), each with its fix. */
+  overlayProblems: string[];
   /** Files in `db/migrations/` that the merge would change or remove but this repository already has (an applied migration must never change). */
   changedMigrations: string[];
   /** What the runner would refuse in `db/migrations/` after the merge, each with its fix (`postMergeMigrationProblems`). */
@@ -91,6 +94,8 @@ export const SURFACE = [
   /^instance\/template-version$/,
   /^instance\/migrations\//,
   /^instance\/rls-expected\.json$/,
+  /^instance\/exercises\.json$/,
+  /^instance\/equipment\.json$/,
   /^docs\/drafts\//,
   /^\.env\.local$/,
   /^\.env\.production$/,
@@ -103,10 +108,72 @@ export function divergedOutsideSurface(ours: string[], theirs: string[]): string
 }
 
 /** The generated syncs: a deployment's copy is deleted and regenerated after the merge, never moved. */
-const GENERATED: [RegExp, string][] = [
-  [/_(guidance_sync|exercise_guidance)\.sql$/, 'node db/gen-guidance-migration.ts --next'],
-  [/_equipment_catalog\.sql$/, 'node db/gen-equipment-migration.ts --next'],
-];
+const GENERATED: [RegExp, string][] = (['guidance', 'equipment'] as const).map((kind) => [CATALOG_SYNCS[kind].file, CATALOG_SYNCS[kind].command]);
+
+/** How a deployment keeps a catalog: a sync of its own in `instance/migrations/`, an overlay with no sync yet, or neither. */
+export type CatalogMode = 'own-sync' | 'overlay' | null;
+
+/** The mode of each catalog in this checkout. */
+const catalogModes = (): Record<CatalogSync, CatalogMode> => {
+  const mode = (kind: CatalogSync): CatalogMode => (lastMatching(INSTANCE_DIR, CATALOG_SYNCS[kind].file) !== null ? 'own-sync' : instanceMode(kind) ? 'overlay' : null);
+  return { equipment: mode('equipment'), guidance: mode('guidance') };
+};
+
+/**
+ * The reminder when the merge brings a template sync of a catalog this deployment overlays. With a sync of its own the
+ * template's runs after it on its database, so a new one is due before the deploy (`npm run migrate` refuses until
+ * then). With an overlay and no sync yet, one is due only if the overlay changes that table. Null when none applies.
+ */
+export function catalogReminder(incoming: readonly string[], modes: Readonly<Record<CatalogSync, CatalogMode>>): string | null {
+  const brought = (['equipment', 'guidance'] as const).filter((kind) => modes[kind] !== null && incoming.some((file) => CATALOG_SYNCS[kind].file.test(file)));
+  if (brought.length === 0) return null;
+  const run = (kinds: readonly CatalogSync[]): string => kinds.map((kind) => CATALOG_SYNCS[kind].command).join(' and ');
+  const due = brought.filter((kind) => modes[kind] === 'own-sync');
+  const maybe = brought.filter((kind) => modes[kind] === 'overlay');
+  const parts = [
+    ...(due.length > 0
+      ? [
+          `the template brings a ${due.join(' and ')} sync that runs after yours on your database: after the merge run ${run(due)} and commit what it writes in instance/migrations/, then deploy (npm run migrate refuses until then)`,
+        ]
+      : []),
+    ...(maybe.length > 0
+      ? [
+          `the template brings a ${maybe.join(' and ')} sync and you overlay that list: after the merge run ${run(maybe)} and commit any file it writes (it writes one only when your overlay changes the table)`,
+        ]
+      : []),
+  ];
+  return `${parts.join('; ')}; docs/runbooks/migrations.md, "Your own migrations"`;
+}
+
+/** The fix for one overlay problem the target's lists would cause. */
+const overlayFix = (problem: string): string =>
+  / is a template entry/.test(problem)
+    ? 'the template now ships this id or key: give your entry another one, or, if it is the same exercise or item, move your fields under "override" (history logged under an id stays with that id)'
+    : /no template entry has this/.test(problem)
+      ? 'the template removed or renamed it: drop that override, or keep the entry under "add" with an id or key of your own'
+      : 'fix the overlay (instance/README.md, "Your own exercises and equipment")';
+
+/**
+ * What a deployment's overlay (`overlay`, parsed; undefined when it has none) would break against the template's list at
+ * the target (`templateText`, the file there; null when the target has none): each problem of the loader's merge with
+ * its fix. After such a merge the build, `npm run migrate`, doctor and the coach would all stop on it.
+ */
+export function overlayProblems(name: 'exercises.json' | 'equipment.json', templateText: string | null, overlay: unknown): string[] {
+  if (templateText === null || overlay === undefined) return [];
+  let template: unknown;
+  try {
+    template = JSON.parse(templateText);
+  } catch (error) {
+    return [`data/${name} at the target does not parse (${(error as Error).message}): check the release before merging`];
+  }
+  if (!Array.isArray(template)) return [];
+  try {
+    mergeOverlay(name, template, overlay);
+    return [];
+  } catch (error) {
+    return (error as Error).message.split('\n').map((problem) => `${problem}, against data/${name} of the target: ${overlayFix(problem)}`);
+  }
+}
 
 /**
  * How to take a file of this branch out of the template's way. A generated file that has the template's name (`sameName`)
@@ -273,7 +340,10 @@ const NOT_RUN = [/^docs\//, /^[^/]+\.md$/, /^\.github\/[^/]+\.md$/, /^instance\/
  */
 const EXPOSURE: { runs: string; patterns: RegExp[]; cap?: number }[] = [
   { runs: 'your coding agent, with your shell and env files: the instructions it follows', patterns: AGENT },
-  { runs: 'what git tracks: .gitignore keeps your env files and instance files out of commits', patterns: [/^\.gitignore$/] },
+  {
+    runs: 'what git tracks and how: .gitignore keeps your env files and instance files out of commits, .gitattributes sets line endings',
+    patterns: [/^\.gitignore$/, /^\.gitattributes$/],
+  },
   {
     runs: 'npm ci and npm run (dependency install scripts, the prepare hook, the package scripts and the tool configs they load) on your machine with your shell and env files, in GitHub Actions and in the Netlify build',
     patterns: [
@@ -366,6 +436,10 @@ export function planUpgrade(state: UpgradeState): UpgradePlan {
   }
   if (state.migrationProblems.length > 0) {
     blockers.push(...state.migrationProblems.map((p) => `after the merge every build would refuse db/migrations/: ${p} (docs/runbooks/migrations.md, "Your own migrations")`));
+    return { blockers, lines, required };
+  }
+  if (state.overlayProblems.length > 0) {
+    blockers.push(...state.overlayProblems.map((p) => `after the merge the build, npm run migrate and the coach would refuse your overlay: ${p}. Fix it, commit, then run this again`));
     return { blockers, lines, required };
   }
   if (!state.related) {
@@ -514,6 +588,7 @@ function gather(to: string | null, bridge: boolean): { state: UpgradeState; rele
     related: true,
     behind: 0,
     newMigrations: [],
+    overlayProblems: [],
     changedMigrations: [],
     migrationProblems: [],
     missingReplacedMigrations: [],
@@ -558,6 +633,18 @@ function gather(to: string | null, bridge: boolean): { state: UpgradeState; rele
   const upTo = state.target === MAIN ? null : state.target;
   state.sections = changelog === null ? null : sectionsBetween(changelogSections(changelog), state.from, upTo);
   state.notes = notesBetween(gitOrNull(['show', `${target}:${NOTES_FILE}`]), state.from, upTo);
+  // The deployment's overlays (working tree) against the target's lists: a clean merge can still leave them refused.
+  for (const name of ['exercises.json', 'equipment.json'] as const) {
+    if (!overlayExists(name)) continue;
+    let overlay: unknown;
+    try {
+      overlay = JSON.parse(readFileSync(join(INSTANCE_ROOT, name), 'utf8'));
+    } catch (error) {
+      state.overlayProblems.push(`instance/${name} is not valid JSON (${(error as Error).message})`);
+      continue;
+    }
+    state.overlayProblems.push(...overlayProblems(name, gitOrNull(['show', `${target}:data/${name}`]), overlay));
+  }
   // Taking a template that ships the baseline (by merge or by bridge) deletes the files it replaced: this branch must have them all first.
   const mine = migrationsAt('HEAD');
   if (migrationsAt(target).has(BASELINE) && !mine.has(BASELINE)) {
@@ -684,6 +771,8 @@ function main(): void {
   }
   for (const line of plan.lines) console.log(line);
   if (!state.related || state.behind === 0) return;
+  const reminder = catalogReminder(state.newMigrations, catalogModes());
+  if (reminder) console.log(`note: ${reminder}`);
   const ack = plan.required.length > 0 ? ' --ack-required' : '';
   // The next command names the target previewed, so a release published in between is not merged unread.
   const pin = ` --to ${toArg ?? (label === MAIN ? 'main' : label)}`;
@@ -702,6 +791,7 @@ function main(): void {
   const version = versionOf(label, releaseTags);
   merge([...message, target], version);
   console.log(`merged${version ? `; ${VERSION_FILE} is now ${version}` : ''}. next: npm ci && npm run doctor && npm test, then push; your build applies any new migrations.`);
+  if (reminder) console.log(`next, before the deploy: ${reminder}`);
 }
 
 if (import.meta.main) main();
