@@ -55,7 +55,10 @@ const authUser = () => ({
   created_at: '2026-01-01T00:00:00Z',
 })
 
-/** What `sb-<ref>-auth-token` holds: a session that expires in a day, so the client never needs to refresh. */
+/**
+ * What `sb-<ref>-auth-token` holds: a session that expires in a day. A test never runs that long; a client that
+ * refreshes (`/auth/v1/token`, as a demo left open past a day does) gets a new one.
+ */
 export const sessionJson = (): Record<string, unknown> => {
   const expiresAt = Math.floor(Date.now() / 1000) + 24 * 3600
   return {

@@ -6,15 +6,17 @@ import { addDays } from '../../coach/dates.ts'
 import { loadCases } from '../../coach/evals/cases.ts'
 import { planCase } from '../../coach/evals/generate.ts'
 import { contentVersion, guidanceRows } from '../../db/gen-guidance-migration.ts'
-import {
-  E2E_USER,
-  type SessionDb,
-  type SetDb,
-  TERMS_VERSION,
-  type World,
-} from '../../e2e/support/fixtures.ts'
+import { E2E_USER, type SessionDb, type SetDb, type World } from '../../e2e/support/fixtures.ts'
 import { loadBank } from '../../lib/catalog/load.ts'
+import { loadOperator } from '../brand-config.ts'
+import { noticeDigest } from '../operator-config.ts'
+import { termsVersionFor } from '../src/constants/copy.ts'
 import type { Exercise, Schedule } from '../src/types.ts'
+
+/** The version the demo build asks people to accept: Google sign-in is off in the demo (no `VITE_GOOGLE_CLIENT_ID`). */
+const TERMS_VERSION = termsVersionFor(
+  noticeDigest(loadOperator(new URL('../../instance/', import.meta.url)).facts, false),
+)
 
 /** The eval profile (`coach/evals/profiles/`) the demo block is planned for: four gym days. */
 const DEMO_PROFILE = 'intermediate-hypertrophy-4d-gym-intensity'

@@ -11,7 +11,7 @@ import {
 } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { fileURLToPath } from 'node:url'
-import { createServer as createViteServer, type Plugin } from 'vite'
+import { createServer as createViteServer, type Plugin, type ViteDevServer } from 'vite'
 import { FakeSupabase, sessionJson } from '../../e2e/support/fakeSupabase.ts'
 import { E2E_USER } from '../../e2e/support/fixtures.ts'
 import { storageKeyFor } from '../src/supabase.ts'
@@ -92,40 +92,62 @@ export const startDemo = async ({ port = DEFAULT_PORT } = {}): Promise<Demo> => 
     server.once('error', reject)
     server.listen(port, HOST, resolve)
   })
+  const stopServer = async (): Promise<void> => {
+    server.closeAllConnections()
+    await new Promise<void>((resolve) => server.close(() => resolve()))
+  }
   const origin = `http://${HOST}:${(server.address() as AddressInfo).port}`
-  demoEnv(origin)
-  const vite = await createViteServer({
-    configFile: fileURLToPath(new URL('../vite.config.ts', import.meta.url)),
-    root: FRONTEND_DIR,
-    // No env file at all: the two settings above are everything the app needs.
-    envDir: false,
-    mode: 'development',
-    appType: 'spa',
-    clearScreen: false,
-    logLevel: 'warn',
-    server: { middlewareMode: true, hmr: { server } },
-    plugins: [seedPlugin(String(Date.now()), origin)],
-  })
+  let vite: ViteDevServer
+  try {
+    demoEnv(origin)
+    vite = await createViteServer({
+      configFile: fileURLToPath(new URL('../vite.config.ts', import.meta.url)),
+      root: FRONTEND_DIR,
+      // No env file at all: the two settings above are everything the app needs.
+      envDir: false,
+      mode: 'development',
+      appType: 'spa',
+      clearScreen: false,
+      logLevel: 'warn',
+      server: { middlewareMode: true, hmr: { server } },
+      plugins: [seedPlugin(String(Date.now()), origin)],
+    })
+  } catch (error) {
+    // A listening server would keep the process (and a test) alive: close it, then fail.
+    await stopServer()
+    throw error
+  }
   app = vite.middlewares
   return {
     url: `${origin}/`,
     fake,
     close: async () => {
       await vite.close()
-      server.closeAllConnections()
-      await new Promise<void>((resolve) => server.close(() => resolve()))
+      await stopServer()
     },
   }
 }
 
+const USAGE = 'usage: npm run demo [-- --port <n>]'
+
+/** The port of `--port <n>` or `--port=<n>`; any other argument stops with the usage line. */
 const portArg = (argv: readonly string[]): number => {
-  const i = argv.indexOf('--port')
-  if (i === -1) return DEFAULT_PORT
-  const port = Number(argv[i + 1])
-  if (!Number.isInteger(port) || port < 0 || port > 65535) {
-    console.error('usage: npm run demo [-- --port <n>]')
+  const refuse = (): never => {
+    console.error(USAGE)
     process.exit(1)
   }
+  let raw: string | undefined
+  for (let i = 0; i < argv.length; i += 1) {
+    const arg = argv[i] as string
+    if (arg === '--port') {
+      raw = argv[i + 1]
+      i += 1
+    } else if (arg.startsWith('--port=')) raw = arg.slice('--port='.length)
+    else refuse()
+  }
+  if (raw === undefined) return argv.length === 0 ? DEFAULT_PORT : refuse()
+  const port = Number(raw)
+  if (raw === '' || !Number.isInteger(port) || port < 0 || port > 65535) refuse()
   return port
 }
 
