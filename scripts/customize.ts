@@ -10,7 +10,7 @@
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
-import { parseBrand } from '../frontend/brand-config.ts';
+import { buildInstanceConfig, parseBrand, type SavedSections, savedSections } from '../frontend/brand-config.ts';
 import { DEFAULT_ACCENT, DEFAULT_APP_BG, LIGHT_APP_BG, type Mode, parseTheme } from '../frontend/theme-config.ts';
 import { PAGE } from './customize-page.ts';
 import { checkLogo, renderIcons } from './icons.ts';
@@ -35,38 +35,22 @@ const CONFIG = 'spotter.config.json';
 const LOGO = 'logo.svg';
 const EXAMPLE_LOGO = 'logo.example.svg';
 
-/**
- * The `operator` object of the deployment's saved config, untouched (the build checks it); undefined when there is no file or no such
- * section. A file that is there but cannot be parsed stops the save: writing over it would silently drop whatever `operator` it held.
- */
-function savedOperator(dirs: Dirs): unknown {
+/** The sections of the deployment's saved config; none when there is no file. A file that cannot be parsed stops the save (`savedSections`). */
+function saved(dirs: Dirs): SavedSections {
   const own = new URL(CONFIG, dirs.instance);
-  if (!existsSync(own)) return undefined;
-  let raw: unknown;
-  try {
-    raw = JSON.parse(readFileSync(own, 'utf8'));
-  } catch (error) {
-    throw new Error(`instance/${CONFIG} is not valid JSON (${(error as Error).message}), so its operator section cannot be kept: fix or delete the file, then save again`);
-  }
-  if (typeof raw !== 'object' || raw === null || Array.isArray(raw))
-    throw new Error(`instance/${CONFIG} does not hold a JSON object, so its operator section cannot be kept: fix or delete the file, then save again`);
-  return (raw as Record<string, unknown>).operator;
+  return existsSync(own) ? savedSections(readFileSync(own, 'utf8'), `instance/${CONFIG}`) : {};
 }
 
-/** Checks a submission exactly as the build would and returns the config to write (with `operator`, the section the page does not edit, carried over); throws a message that names the field. */
-export function configFrom(input: Customization, operator?: unknown): Record<string, unknown> {
+/**
+ * Checks a submission exactly as the build would and returns the config to write: the theme rebuilt from the form, the saved `operator`
+ * (the section the page does not edit) carried over. Throws a message that names the field.
+ */
+export function configFrom(input: Customization, sections: SavedSections = {}): Record<string, unknown> {
   const theme: Record<string, string> = {};
   if (input.mode === 'light') theme.mode = 'light';
   if (input.accent.toLowerCase() !== DEFAULT_ACCENT) theme.accent = input.accent;
   if (input.appBg.toLowerCase() !== (input.mode === 'light' ? LIGHT_APP_BG : DEFAULT_APP_BG)) theme.appBg = input.appBg;
-  const config: Record<string, unknown> = {
-    $schema: './spotter.config.schema.json',
-    brand: { name: input.name, shortName: input.shortName },
-    ...(Object.keys(theme).length > 0 ? { theme } : {}),
-    ...(operator !== undefined ? { operator } : {}),
-  };
-  parseBrand(config);
-  parseTheme(config.theme);
+  const config = buildInstanceConfig({ name: input.name, shortName: input.shortName }, sections, theme);
   if (input.logo !== undefined) checkLogo(input.logo);
   return config;
 }
@@ -80,7 +64,7 @@ function currentLogo(dirs: Dirs, fresh: string | undefined): string {
 
 /** Everything a save does short of writing: the checks and a trial render of the icons, so a logo the build could not draw is refused here. Both routes run it, so "Looks good" means a save will work. */
 export function prepare(input: Customization, dirs: Dirs): Record<string, unknown> {
-  const config = configFrom(input, savedOperator(dirs));
+  const config = configFrom(input, saved(dirs));
   renderIcons(currentLogo(dirs, input.logo), (config.theme as { accent?: string } | undefined)?.accent ?? DEFAULT_ACCENT);
   return config;
 }
