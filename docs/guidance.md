@@ -35,4 +35,4 @@ A person who watched the video records it in `verified_by` and `verified_at`. Ne
 
 ## Content Security Policy
 
-`netlify.toml` needs `frame-src https://www.youtube-nocookie.com` for the embed and nothing else for this feature ([runbooks/csp.md](runbooks/csp.md)). `scripts/exercises/csp-embed.test.ts` and `lib/headers.test.ts` fail if it goes missing. Check a video embed in the post-deploy list.
+`netlify.toml` needs `frame-src https://www.youtube-nocookie.com` for the embed and nothing else for this feature ([runbooks/csp.md](runbooks/csp.md)). `lib/headers.test.ts` fails if it goes missing. Check a video embed in the post-deploy list.
