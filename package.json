@@ -8,6 +8,7 @@
     "licenses": "node scripts/licenses.ts",
     "icons": "node scripts/icons.ts",
     "customize": "node scripts/customize.ts",
+    "setup": "node scripts/setup.ts",
     "doctor": "node scripts/doctor.ts",
     "upstream:link": "node scripts/upstream.ts",
     "upgrade": "node scripts/upgrade.ts",
