@@ -7,7 +7,7 @@
 
 A working example of an LLM planner with deterministic guardrails, inside a self-hosted fitness PWA you can rebrand and run for a small group.
 
-The coach writes a new training block (4 weeks by default, `COACH_BLOCK_WEEKS`) from each person's history, preferences and session feedback. Code owns every number: sets, reps, rest, volume bands, the phase and the time budget. The model only chooses exercises from a curated bank. Validators reject a plan that breaks a rule, a fallback planner produces a valid block when the model fails or no key is set, and an offline eval measures plan quality with no key or database ([docs/coach.md](docs/coach.md), [docs/coach-quality.md](docs/coach-quality.md)).
+The coach writes a new training block (4 weeks by default, `COACH_BLOCK_WEEKS`) from each person's history, preferences and session feedback. Code owns every number: sets, reps, rest, volume bands, the phase and the time budget. The model chooses one exercise per slot from a short list of candidates in a curated bank, and writes the day briefs and the block note. Validators reject a plan that breaks a hard rule, a deterministic fallback plans the block when the model fails or no key is set, and an offline eval measures plan quality with no key or database ([docs/coach.md](docs/coach.md), [docs/coach-quality.md](docs/coach-quality.md)).
 
 You host your own copy: your Supabase project, your Netlify site, your model API key. It is built for a handful of people the operator knows, not for a public service.
 
