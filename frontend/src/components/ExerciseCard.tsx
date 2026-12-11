@@ -33,6 +33,7 @@ import {
   prescriptionSpoken,
   restLabel,
 } from '../utils/prescription'
+import type { LoadSuggestion } from '../utils/progression'
 import { pure } from '../utils/pure'
 import { swipeConfirm, swipeUndo } from '../utils/setActions'
 import { chipLabel, controlKey, setCount, spokenControl } from '../utils/setEntries'
@@ -60,6 +61,8 @@ export interface SetsConfig {
   rowKey: string
   /** Last time's sets for this exercise, when there is a history. */
   last: readonly SetRow[] | undefined
+  /** The suggested weight (`utils/progression.ts`): the controls start at it, the pill says why. */
+  suggestion?: LoadSuggestion | undefined
   /** A set was confirmed or undone. */
   onSetDone: (change: SetChange) => void
   /** A swipe confirmed this many sets (the caller offers Undo). */
@@ -118,6 +121,7 @@ const swipeHandler = ({
       setsStore.get(controlKey(sets.rowKey))[0],
       exercise,
       sets.last,
+      sets.suggestion,
     )
     const confirmed = swipeConfirm(sets.rowKey, setCount(exercise), kind, ctl)
     onToggle()
@@ -256,34 +260,48 @@ const MetaLine = ({
   </span>
 )
 
-/** The small value pill: what the next set will use. 28 px drawn in a 44 px hit area; it opens the editor sheet. */
+/**
+ * The small value pill: what the next set will use. 28 px drawn in a 44 px hit area; it opens the editor
+ * sheet. While it shows the suggested weight and reps, the reason sits on its own line under it.
+ */
 const ValuePill = ({ exercise, sets }: { exercise: Exercise; sets: SetsConfig }): JSX.Element => {
-  const { kind, ctl } = useControl(sets.storageKey, sets.rowKey, exercise, sets.last)
+  const { suggestion } = sets
+  const { kind, ctl } = useControl(sets.storageKey, sets.rowKey, exercise, sets.last, suggestion)
   const unit = useWeightUnit()
+  const matches = suggestion && ctl.weight === suggestion.weightKg && ctl.reps === suggestion.reps
+  const reason = matches ? suggestion.reason : null
   return (
-    <button
-      type="button"
-      aria-haspopup="dialog"
-      aria-label={`Weight and reps for ${exercise.name}: ${spokenControl(kind, ctl, unit)}`}
-      data-pill
-      onPointerDown={() => void import('./SetEditorSheet').catch(() => {})}
-      onClick={() =>
-        openSheet('setEditor', {
-          exercise,
-          storageKey: sets.storageKey,
-          rowKey: sets.rowKey,
-          last: sets.last,
-        })
-      }
-      class="ml-auto flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-control focus-visible:ring-2 focus-visible:ring-accent-hover"
-    >
-      <span
-        aria-hidden="true"
-        class="whitespace-nowrap rounded-pill bg-surface px-3 py-1 text-card-title font-semibold tabular-nums text-accent-hover transition-colors duration-(--duration-fast) ease-out"
+    <>
+      <button
+        type="button"
+        aria-haspopup="dialog"
+        aria-label={`Weight and reps for ${exercise.name}: ${spokenControl(kind, ctl, unit)}`}
+        data-pill
+        onPointerDown={() => void import('./SetEditorSheet').catch(() => {})}
+        onClick={() =>
+          openSheet('setEditor', {
+            exercise,
+            storageKey: sets.storageKey,
+            rowKey: sets.rowKey,
+            last: sets.last,
+            suggestion,
+          })
+        }
+        class="ml-auto flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-control focus-visible:ring-2 focus-visible:ring-accent-hover"
       >
-        {chipLabel(kind, ctl, unit)}
-      </span>
-    </button>
+        <span
+          aria-hidden="true"
+          class="whitespace-nowrap rounded-pill bg-surface px-3 py-1 text-card-title font-semibold tabular-nums text-accent-hover transition-colors duration-(--duration-fast) ease-out"
+        >
+          {chipLabel(kind, ctl, unit)}
+        </span>
+      </button>
+      {reason && (
+        <span data-suggestion class="w-full text-right text-caption text-text-secondary">
+          {reason}
+        </span>
+      )}
+    </>
   )
 }
 
@@ -422,6 +440,7 @@ const ExerciseCardRow = ({
                 rowKey={sets.rowKey}
                 exercise={exercise}
                 last={sets.last}
+                suggestion={sets.suggestion}
                 onSetDone={sets.onSetDone}
               />
               {/* Feedback and the pill share a line; on a narrow screen with a heavy load the pill wraps under, right-aligned. */}

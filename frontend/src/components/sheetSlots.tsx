@@ -76,12 +76,13 @@ const SLOTS = {
     render: (props, close) => <ExerciseOptions {...props} onClose={close} />,
   },
   setEditor: {
-    render: ({ exercise, storageKey, rowKey, last }, close) => (
+    render: ({ exercise, storageKey, rowKey, last, suggestion }, close) => (
       <SetEditor
         exercise={exercise}
         storageKey={storageKey}
         rowKey={rowKey}
         last={last}
+        suggestion={suggestion}
         onClose={close}
       />
     ),

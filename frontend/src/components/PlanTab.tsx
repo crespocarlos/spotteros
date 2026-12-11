@@ -15,6 +15,8 @@ interface PlanTabProps {
   startDisabled: boolean
   /** The next block is late (`stats/planOverdue`): Today carries the card, so the ended headline points there. */
   nextBlockLate: boolean
+  /** The day the week line reads (`useAppData`'s `weekDay`), so it matches Today; the headline stays on today. */
+  weekDay: string
   /** "Start this day instead": begin that day's workout now. */
   onStartDay: (idx: number) => void
   /** "Ask for a new block": opens the request sheet. Absent: no button. */
@@ -88,6 +90,7 @@ export const PlanTab = ({
   activeDay,
   startDisabled,
   nextBlockLate,
+  weekDay,
   onStartDay,
   onNewBlock,
   onCoachInputs,
@@ -97,7 +100,7 @@ export const PlanTab = ({
   const { main, sub } = headline(progress, nextBlockLate)
   const weeks = blockWeekCount(progress.totalDays)
   const lighter = deloadWeeks(schedule, weeks)
-  const thisWeek = blockWeek(schedule, today)
+  const thisWeek = blockWeek(schedule, weekDay)
   const hasNote = coachLines(schedule).length > 0
   return (
     <>

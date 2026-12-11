@@ -4,6 +4,7 @@ import { useControl, useSetsRow } from '../hooks/useSetsRow'
 import { useWeightUnit } from '../hooks/useWeightUnit'
 import type { Exercise, SetRow } from '../types'
 import { Icon } from '../ui/Icon'
+import type { LoadSuggestion } from '../utils/progression'
 import { type ClearedSet, toggleSet } from '../utils/setActions'
 import { setCount, spokenControl } from '../utils/setEntries'
 
@@ -19,6 +20,8 @@ interface SetCirclesProps {
   rowKey: string
   exercise: Exercise
   last: readonly SetRow[] | undefined
+  /** The suggested weight: a set confirmed before the controls are touched uses it. */
+  suggestion?: LoadSuggestion | undefined
   /** A set was confirmed, or a confirmed set and the sets after it were undone. */
   onSetDone: (change: SetChange) => void
 }
@@ -39,10 +42,11 @@ export const SetCircles = ({
   rowKey,
   exercise,
   last,
+  suggestion,
   onSetDone,
 }: SetCirclesProps): JSX.Element => {
   const row = useSetsRow(storageKey, rowKey)
-  const { kind, ctl } = useControl(storageKey, rowKey, exercise, last)
+  const { kind, ctl } = useControl(storageKey, rowKey, exercise, last, suggestion)
   const unit = useWeightUnit()
   const count = setCount(exercise)
   const [nudge, setNudge] = useState<{ index: number; at: number } | null>(null)

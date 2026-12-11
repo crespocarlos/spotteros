@@ -351,6 +351,8 @@ interface GuidanceResult {
 
 /** `last_sets` answers for at most this many keys. */
 const MAX_LAST_SETS_KEYS = 100
+/** Rows per key `loadRecentSets` reads: a few workouts of a few sets each. */
+const RECENT_ROWS_PER_KEY = 30
 
 export function createData(getClient: () => DataClient, storage: StorageLike | null) {
   const readStorage = (key: string): string | null => {
@@ -655,6 +657,33 @@ export function createData(getClient: () => DataClient, storage: StorageLike | n
     return ok(out)
   }
 
+  /**
+   * The latest sets of these exercises, newest session first, at most 30 rows per key (one request
+   * per key, together): what the suggested weight looks back over after a deload
+   * (`utils/progression.ts`). The first failure is returned.
+   */
+  const loadRecentSets = async (keys: readonly string[]): Promise<Result<SetRow[]>> => {
+    const asked = [...new Set(keys.filter((k) => k !== ''))].slice(0, MAX_LAST_SETS_KEYS)
+    const answers = await Promise.all(
+      asked.map((key) =>
+        attempt<SetDbRow[]>((c) =>
+          c
+            .from('session_sets')
+            .select('exercise_key, session_id, set_index, weight_kg, reps, seconds, rpe')
+            .eq('exercise_key', key)
+            .order('session_id', { ascending: false })
+            .limit(RECENT_ROWS_PER_KEY),
+        ),
+      ),
+    )
+    const rows: SetRow[] = []
+    for (const res of answers) {
+      if (!res.ok) return res
+      rows.push(...(res.data ?? []).map(toSetRow))
+    }
+    return ok(rows)
+  }
+
   /** Every set of one session, in exercise and set order. */
   const loadSets = async (sessionId: number): Promise<Result<SetRow[]>> => {
     if (!Number.isInteger(sessionId) || sessionId < 1) return fail('not_found')
@@ -827,6 +856,7 @@ export function createData(getClient: () => DataClient, storage: StorageLike | n
     loadSessions,
     logSession,
     loadLastSets,
+    loadRecentSets,
     loadSets,
     loadAllSets,
     rateSession,

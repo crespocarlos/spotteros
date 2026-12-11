@@ -2,6 +2,7 @@ import type { JSX } from 'preact'
 import { SHEET_TITLE_ID } from '../sheets'
 import type { Exercise, SetRow } from '../types'
 import { Button } from '../ui/Button'
+import type { LoadSuggestion } from '../utils/progression'
 import { SetsPanel } from './SetsPanel'
 
 interface SetEditorSheetProps {
@@ -9,6 +10,7 @@ interface SetEditorSheetProps {
   storageKey: string
   rowKey: string
   last: readonly SetRow[] | undefined
+  suggestion?: LoadSuggestion | undefined
   onClose: () => void
 }
 
@@ -22,13 +24,20 @@ export const SetEditorSheet = ({
   storageKey,
   rowKey,
   last,
+  suggestion,
   onClose,
 }: SetEditorSheetProps): JSX.Element => (
   <>
     <h2 id={SHEET_TITLE_ID} class="mb-3 text-center text-base font-semibold text-text-primary">
       {exercise.name}
     </h2>
-    <SetsPanel storageKey={storageKey} rowKey={rowKey} exercise={exercise} last={last} />
+    <SetsPanel
+      storageKey={storageKey}
+      rowKey={rowKey}
+      exercise={exercise}
+      last={last}
+      suggestion={suggestion}
+    />
     <p class="mt-2 text-caption text-text-muted">
       These numbers are used for the sets you have not confirmed yet.
     </p>

@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/preact'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { Schedule } from '../types'
+import { localToday } from '../utils/dates'
 import { TodayTab } from './TodayTab'
 import { WhatChangedCard } from './WhatChangedCard'
 
@@ -78,6 +79,7 @@ describe('the what-changed card', () => {
         log={{}}
         logLastDone={{}}
         storageKey="k"
+        weekDay={localToday()}
         planConfirmed
         activeDay={null}
         saving={false}

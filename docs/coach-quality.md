@@ -40,7 +40,7 @@ The volume drop against earlier runs is deliberate: caps on sets per exercise, n
 - Selection ranks by novelty, rating and recency, then a seeded draw. `fatigue` and `unilateral` in the bank are read only for beginner and returning mains.
 - `experience` scales the volume bands only. Sets per exercise, rep ranges and exercise choice are the same for a beginner and an advanced lifter.
 - `NOVELTY_MIN` applies to everyone. Rotating most slots every block interrupts a beginner's practice of the main lifts. The product treats variety as a goal.
-- The coach computes no progression across weeks. The schedule carries the week-1 prescription and `week_plan`; the app scales the sets of a lighter week from it, and nothing raises them across build weeks.
+- The coach computes no progression across weeks. The schedule carries the week-1 prescription and `week_plan`; the app scales the sets of a lighter week from it, and nothing raises them across build weeks. The load does progress, in the app: the suggested weight (`frontend/src/utils/progression.ts`) applies double progression to last time's sets and the deload week's `load_multiplier` ([ux/card-variants.md](ux/card-variants.md), "Suggested weight"). It sees one workout per exercise, so a miss keeps the weight and never lowers it; the coach's stalled list (`stalledExercises`) stays the answer to a lift that stops moving.
 - The injury table is only as good as the bank's `contra` tags ([coach.md](coach.md) "Choosing exercises").
 - The deterministic fallback writes no briefs or note, cannot read free text, ignores favourites beyond ranking and breaks ties by a seeded draw. Those are the model's real contribution, so the prompt spends its words there.
 
