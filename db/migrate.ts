@@ -32,8 +32,8 @@ import type { Db } from '../lib/db/client.ts';
 import { createDb, dbHost, isLocalUrl } from '../lib/db/client.ts';
 import { loadLocalEnv } from '../lib/env/load-env.ts';
 import { BASELINE, REPLACED_BY_BASELINE } from './baseline.ts';
-import type { MigrationFile } from './migration-files.ts';
-import { DEFAULT_DIR, INSTANCE_DIR, plannedMigrations } from './migration-files.ts';
+import type { MigrationFile, NameProblem } from './migration-files.ts';
+import { DEFAULT_DIR, INSTANCE_DIR, migrationPlan, nameRefusal } from './migration-files.ts';
 
 /** Where the migrations come from: `dir`, then `instanceDir` when given. Only the command (`main`) passes instance/migrations/. */
 interface Sources {
@@ -87,7 +87,8 @@ async function recordBaselineIfReplaced(db: Db, done: ReadonlySet<string>, log: 
  */
 async function migrate(db: Db, { dir = DEFAULT_DIR, instanceDir, log = () => {} }: Sources & { log?: (message: string) => void } = {}): Promise<string[]> {
   // Read and check the files before writing anything, even the _migrations table.
-  const files = plannedMigrations(dir, instanceDir ?? null);
+  const { files, problems } = migrationPlan(dir, instanceDir ?? null);
+  if (problems.length > 0) checkNames(problems, await recorded(db), log);
   // _migrations is public too, so it gets the same lock-down as the app's tables.
   await db.tx(async (c) => {
     await c.query('SELECT pg_advisory_xact_lock($1)', [LOCK_KEY]);
@@ -143,12 +144,29 @@ async function migrate(db: Db, { dir = DEFAULT_DIR, instanceDir, log = () => {} 
 }
 
 /** The migrations that `_migrations` does not record, in order, and what it does record. Only reads: a database never migrated has no table yet. */
-async function pendingMigrations(db: Db, sources: Sources): Promise<{ pending: MigrationFile[]; done: Set<string> }> {
-  const files = plannedMigrations(sources.dir ?? DEFAULT_DIR, sources.instanceDir ?? null);
+async function pendingMigrations(db: Db, sources: Sources, log: (message: string) => void): Promise<{ pending: MigrationFile[]; done: Set<string> }> {
+  const { files, problems } = migrationPlan(sources.dir ?? DEFAULT_DIR, sources.instanceDir ?? null);
+  const done = await recorded(db);
+  checkNames(problems, done, log);
+  return { pending: files.filter((f) => !done.has(f.name)), done };
+}
+
+/** What `_migrations` records. Only reads: a database never migrated has no table yet. */
+async function recorded(db: Db): Promise<Set<string>> {
   const table = await db.query("SELECT to_regclass('public._migrations') IS NOT NULL AS present");
   const done = new Set<string>();
   if (table.rows[0]?.present === true) for (const r of (await db.query('SELECT name FROM _migrations')).rows) done.add(String(r.name));
-  return { pending: files.filter((f) => !done.has(f.name)), done };
+  return done;
+}
+
+/**
+ * Refuses a name problem with a file this database has not applied. One whose files are all applied (a duplicate that
+ * reached production before this check) only warns: refusing it would stop every build with nothing left to run.
+ */
+function checkNames(problems: readonly NameProblem[], done: ReadonlySet<string>, log: (message: string) => void): void {
+  const blocking = problems.filter((p) => p.names.some((name) => !done.has(name)));
+  if (blocking.length > 0) throw nameRefusal(blocking, ' Nothing was applied.');
+  for (const p of problems) log(`  warning: ${p.message}; all of them are already applied, so they stay as they are`);
 }
 
 /**
@@ -158,7 +176,7 @@ async function pendingMigrations(db: Db, sources: Sources): Promise<{ pending: M
  */
 async function runMigrations(db: Db, { url, yes, dir = DEFAULT_DIR, instanceDir, log = () => {} }: Sources & { url: string; yes: boolean; log?: (message: string) => void }): Promise<number> {
   log(`database: ${dbHost(url)}`);
-  const { pending, done } = await pendingMigrations(db, { dir, instanceDir });
+  const { pending, done } = await pendingMigrations(db, { dir, instanceDir }, log);
   if (pending.length === 0) {
     log('Nothing to migrate.');
     return 0;

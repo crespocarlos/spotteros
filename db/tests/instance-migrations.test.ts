@@ -83,21 +83,46 @@ const REFUSED: { name: string; dir: Record<string, string>; instance: Record<str
     name: 'two template files with the same number (a merge of the next template migration next to your own)',
     dir: { '019_a.sql': 'create table a (id int);', '020_theirs.sql': 'create table theirs (id int);', '020_mine.sql': 'create table mine (id int);' },
     instance: {},
-    error: /2 files numbered 020: 020_mine\.sql, 020_theirs\.sql\. Nothing was applied/,
+    error: /2 files numbered 020: 020_mine\.sql, 020_theirs\.sql \(move yours to instance\/migrations\/.*\)\. Nothing was applied\./,
   },
   {
     name: 'two instance files with the same number',
     dir: { '019_a.sql': 'create table a (id int);' },
     instance: { '001_x.sql': 'create table x (id int);', '001_y.sql': 'create table y (id int);' },
-    error: /2 files numbered 001: 001_x\.sql, 001_y\.sql/,
+    error: /2 files numbered 001: 001_x\.sql, 001_y\.sql \(renumber one\)\. Nothing was applied\./,
   },
   {
     name: 'a .sql file not named NNN_description.sql',
     dir: { '019_a.sql': 'create table a (id int);', 'add_table.sql': 'create table c (id int);', '21_short.sql': 'create table d (id int);', '022_upper.SQL': 'create table e (id int);' },
     instance: {},
-    error: /not named NNN_description\.sql: 022_upper\.SQL, 21_short\.sql, add_table\.sql/,
+    error: /022_upper\.SQL is not named NNN_description\.sql.*21_short\.sql is not named.*add_table\.sql is not named/,
   },
 ];
+
+test('a duplicate whose files are all applied only warns; one with a pending file is refused', async () => {
+  const dir = folder({ '020_mine.sql': 'create table mine (id int);', '020_theirs.sql': 'create table theirs (id int);' });
+  const cases: { name: string; applied: string[]; refused: boolean }[] = [
+    { name: 'both 020 files applied', applied: ['020_mine.sql', '020_theirs.sql'], refused: false },
+    { name: 'one 020 file pending', applied: ['020_mine.sql'], refused: true },
+  ];
+  for (const { name, applied, refused } of cases) {
+    const db = await emptyDb();
+    try {
+      for (const file of applied) await db.query('insert into _migrations (name, applied_at) values ($1, $2)', [file, '2026-01-01']);
+      const lines: string[] = [];
+      if (refused) await assert.rejects(migrate(db, { dir }), /2 files numbered 020.*Nothing was applied/, name);
+      else assert.deepEqual(await migrate(db, { dir, log: (m) => lines.push(m) }), [], name);
+      assert.equal(
+        lines.some((l) => /warning: .*2 files numbered 020.*already applied/.test(l)),
+        !refused,
+        name,
+      );
+      assert.deepEqual(await tables(db), [], name);
+    } finally {
+      await db.close();
+    }
+  }
+});
 
 for (const { name, dir, instance, error } of REFUSED) {
   test(`refused before anything is applied: ${name}`, async () => {

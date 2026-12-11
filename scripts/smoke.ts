@@ -21,7 +21,7 @@
  * Docs: docs/runbooks/smoke.md.
  */
 import { createdTables, DEFAULT_DIR, INSTANCE_DIR } from '../db/migration-files.ts';
-import { EXPECTED, type Expected, instanceContract } from '../db/tests/inventory-lib.ts';
+import { type Expected, instanceContract } from '../db/tests/inventory-lib.ts';
 
 /** Answers that mean "refused": not allowed. PostgREST also words it as code 42501 in the body. */
 const REFUSED = new Set([401, 403]);
@@ -100,7 +100,7 @@ export interface SmokeOptions {
   fetch?: Fetch;
   tables?: string[];
   functions?: string[];
-  /** Tables that must be in the schema cache (the contract); a 404 on one of them fails. Default: the tables of `EXPECTED.columns`. */
+  /** Tables that must be in the schema cache (the contract); a 404 on one of them fails. Default: the tables of `EXPECTED.columns` and of the `columns` of instance/rls-expected.json. */
   mustExist?: string[];
   args?: Record<string, Record<string, unknown>>;
 }
@@ -121,7 +121,7 @@ export async function runSmoke({
   fetch: f = fetch,
   tables = tablesFromMigrations(),
   functions = callableFunctions(),
-  mustExist = Object.keys(EXPECTED.columns),
+  mustExist = Object.keys(instanceContract().expected.columns),
   args = { ...RPC_ARGS, ...instanceContract().rpcArgs },
 }: SmokeOptions): Promise<Check[]> {
   const base = projectUrl(url);
@@ -138,7 +138,8 @@ export async function runSmoke({
     refused(`anon cannot read ${table}`, await call(f, `${base}/rest/v1/${encodeURIComponent(table)}?select=*&limit=1`, anonKey), missing);
   }
   for (const name of functions) {
-    const missing = `no function ${name} matched the arguments (HTTP 404, PGRST202): 404 is not a refusal here; fix RPC_ARGS in scripts/smoke.ts or the function is gone`;
+    const where = Object.hasOwn(RPC_ARGS, name) ? 'RPC_ARGS in scripts/smoke.ts' : '"rpcArgs" in instance/rls-expected.json';
+    const missing = `no function ${name} matched the arguments (HTTP 404, PGRST202): 404 is not a refusal here; fix ${where} or the function is gone`;
     refused(`anon cannot call ${name}()`, await call(f, `${base}/rest/v1/rpc/${encodeURIComponent(name)}`, anonKey, { method: 'POST', body: JSON.stringify(args[name] ?? {}) }), missing);
   }
 

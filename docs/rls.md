@@ -10,7 +10,7 @@ The Data API serves `public` and the anon key is public, so safety rests on thes
 - Every `SECURITY DEFINER` function fixes `search_path = ''` and has `EXECUTE` revoked from `public` and `anon`, except that one.
 - `supabase_auth_admin`, the role Supabase Auth runs its hooks as, may execute only `hook_before_user_created(event)` (`EXPECTED.authAdminFunctions`).
 
-`db/tests/inventory-lib.ts` reads the catalogs; its `EXPECTED` is the contract. A migration that adds a table, grant or function without updating it fails the suite. The policies and grants themselves are in `db/migrations/`.
+`db/tests/inventory-lib.ts` reads the catalogs; its `EXPECTED`, plus a deployment's own `instance/rls-expected.json` (add-only: never a template table or function), is the contract. A migration that adds a table, grant or function without updating it fails the suite. The policies and grants themselves are in `db/migrations/` and a deployment's `instance/migrations/` ([runbooks/migrations.md](runbooks/migrations.md#your-own-migrations)).
 
 ## Access by table
 

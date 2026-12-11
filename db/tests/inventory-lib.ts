@@ -10,7 +10,7 @@
 
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { createdTables, DEFAULT_DIR } from '../migration-files.ts';
+import { createdFunctions, createdTables, DEFAULT_DIR } from '../migration-files.ts';
 import type { Row, ScratchDb } from '../testing/scratch.ts';
 
 export interface Expected {
@@ -140,11 +140,14 @@ function instanceContract(path: string = INSTANCE_EXPECTED): InstanceContract {
   if (!isObject(rpcArgs) || !Object.values(rpcArgs).every(isObject)) refuse('rpcArgs must be an object of objects');
 
   const templateTables = new Set([...createdTables([DEFAULT_DIR]), ...Object.keys(EXPECTED.columns), ...[...EXPECTED.policies, ...EXPECTED.tableGrants].map((e) => e.split(':')[0])]);
-  const templateFunctions = new Set(FUNCTION_KEYS.flatMap((k) => EXPECTED[k]));
+  // By name, so an overload of a template function (enrollment(text)) is refused too.
+  const fnName = (sig: string): string => sig.split('(')[0]?.trim() ?? sig;
+  const templateFunctions = new Set([...createdFunctions([DEFAULT_DIR]), ...FUNCTION_KEYS.flatMap((k) => EXPECTED[k].map(fnName))]);
   const widened = [
     ...Object.keys(columns).filter((t) => templateTables.has(t)),
     ...[...lists.policies, ...lists.tableGrants].filter((e) => templateTables.has(e.split(':')[0] ?? '')),
-    ...FUNCTION_KEYS.flatMap((k) => lists[k]).filter((f) => templateFunctions.has(f)),
+    ...FUNCTION_KEYS.flatMap((k) => lists[k]).filter((f) => templateFunctions.has(fnName(f))),
+    ...Object.keys(rpcArgs).filter((f) => templateFunctions.has(f)),
   ];
   if (widened.length > 0) refuse(`${widened.join(', ')}: a template table or function is the template's contract; list only your own`);
   return {
