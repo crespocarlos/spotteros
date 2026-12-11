@@ -25,3 +25,6 @@ instance/icons/
 e2e/screenshots/
 e2e/report/
 e2e/results/
+# The Supabase CLI's own state beside the local e2e config (`supabase start --workdir e2e/local-supabase`)
+e2e/local-supabase/supabase/.branches/
+e2e/local-supabase/supabase/.temp/

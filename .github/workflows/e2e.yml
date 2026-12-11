@@ -1,7 +1,8 @@
 name: E2E (phones)
 
-# Manual only: the phone browser tests of docs/e2e.md on GitHub's runner. Not a required check. No secrets: the
-# app is built with dummy settings and every request is answered by the tests' own fake backend.
+# Manual only: every project of the phone browser tests (docs/e2e.md), WebKit included, on GitHub's runner; CI
+# runs one of them, small-android, on every pull request. No secrets: the app is built with dummy settings and
+# every request is answered by the tests' own fake backend.
 on:
   workflow_dispatch:
 
