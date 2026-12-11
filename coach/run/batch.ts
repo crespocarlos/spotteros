@@ -4,7 +4,7 @@ import { loadBank } from '../bank.ts';
 import { DEFAULT_MAX_USERS_PER_RUN, PERSON_RESERVE_MS } from '../config.ts';
 import { addDays, todayIn } from '../dates.ts';
 import type { DuePerson } from '../history/due.ts';
-import { dueUsers, newUsers } from '../history/due.ts';
+import { dueUsers, NEW_PROFILE_WINDOW_HOURS, newUsers } from '../history/due.ts';
 import type { GenerateResult } from '../model/generate.ts';
 import type { ModelClient } from '../model/llm.ts';
 import { dollars, priceOf } from '../model/prices.ts';
@@ -204,6 +204,11 @@ export async function runBatch(db: Db, args: BatchOptions): Promise<Summary> {
   const dueList = ids.map(shortId).join(', ');
   const limit = args.maxUsers ?? DEFAULT_MAX_USERS_PER_RUN;
   const everyone = !args.enrichOnly && (args.allExpired || args.newOnly === true);
+  if (everyone && ids.length > limit && args.newOnly) {
+    throw new RunLimitError(
+      `${ids.length} people finished onboarding in the last ${NEW_PROFILE_WINDOW_HOURS} hours and have no block, above COACH_MAX_USERS_PER_RUN=${limit}: nothing was built. If that many new people are expected, run again with a higher limit or leave them to the daily run; otherwise find out who enrolled them (waiting: ${dueList})`,
+    );
+  }
   if (everyone && ids.length > limit) {
     throw new RunLimitError(
       `${ids.length} people are due, above COACH_MAX_USERS_PER_RUN=${limit}: nothing was built. If that many blocks are expected, run again with a higher limit; otherwise find out why so many schedules ended (due: ${dueList})`,

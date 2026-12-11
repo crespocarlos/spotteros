@@ -7,11 +7,13 @@ name: Generate Training Blocks
 on:
   schedule:
     - cron: "0 8 * * *" # daily at 8am UTC — only generates for users with expired/expiring schedules
-    # Every 30 minutes, the first block of a person who just finished onboarding (`coach:run --new-only`). With nobody
-    # new it is one query and exits in seconds. It skips 07:00 to 08:59 UTC: the daily run serves new people too, and a
-    # run still pending at 08:00 behind this one would be replaced (cancelled) by the next one in the concurrency group
-    # below. Moving the daily cron means moving the hole here, and the NEW_ONLY expression of the job must name this
-    # exact string.
+    # Every 30 minutes, the first block of a person who just finished onboarding (`coach:run --new-only`). Off unless the
+    # repository variable COACH_FIRST_BLOCK_RUN is 'true' too: each run bills about a minute, about 1,320 a month, most
+    # of GitHub Free's allowance on a private repository (docs/coach.md, "First block"); the job `if` skips it, and a
+    # skipped job bills nothing. With nobody new it is one query and exits in seconds. It skips 07:00 to 08:59 UTC: the
+    # daily run serves new people too, and a run still pending at 08:00 behind this one would be replaced (cancelled) by
+    # the next one in the concurrency group below. Moving the daily cron means moving the hole here, and the job's `if`
+    # and NEW_ONLY expression must name this exact string.
     - cron: "10,40 0-6,9-23 * * *"
   workflow_dispatch: # allow manual trigger from GitHub UI
     inputs:
@@ -39,7 +41,7 @@ jobs:
     runs-on: ubuntu-latest
     # Larger than the generator step's own 30: when that step times out, the summary and issue steps still run.
     timeout-minutes: 45
-    if: github.event_name != 'schedule' || vars.ENABLE_SCHEDULED == 'true'
+    if: (github.event_name != 'schedule' || vars.ENABLE_SCHEDULED == 'true') && (github.event.schedule != '10,40 0-6,9-23 * * *' || vars.COACH_FIRST_BLOCK_RUN == 'true')
     env:
       # 'true' on the frequent schedule only: the run builds first blocks only, and its alert may only comment on an open issue.
       NEW_ONLY: ${{ github.event.schedule == '10,40 0-6,9-23 * * *' }}
@@ -56,6 +58,8 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .nvmrc
+          # The npm download cache, keyed on package-lock.json; `npm ci` still checks every package against the lockfile's hashes.
+          cache: npm
 
       - name: Install dependencies
         run: npm ci

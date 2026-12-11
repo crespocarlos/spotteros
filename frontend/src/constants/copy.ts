@@ -68,7 +68,7 @@ export const SCREENING_ACK = 'I understand, and I will check with a doctor first
 export const COACH_DISCLAIMER = 'General training guidance, not medical advice.'
 
 /**
- * What the waiting screen says about how long the first block takes: the new-only run of generate-workout.yml every
- * 30 minutes, plus GitHub's schedule delay and the daily run's hour (docs/coach.md, "Block automation").
+ * What the waiting screen says about how long the first block takes. True with and without the optional
+ * first-block run (COACH_FIRST_BLOCK_RUN, docs/coach.md "First block"): the build cannot know which is on.
  */
-export const HOLDING_USUAL_WAIT = 'Your first block is usually ready within an hour.'
+export const HOLDING_USUAL_WAIT = 'Your first block usually arrives within a day.'

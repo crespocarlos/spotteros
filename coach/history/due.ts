@@ -15,7 +15,7 @@ export interface DuePerson {
  * How long after a profile is saved the frequent new-people run (`newUsers`) keeps trying to build a first block.
  * Past it, only the daily run tries again, and alerts: a failure that repeats would cost model calls on every frequent run.
  */
-const NEW_PROFILE_WINDOW_HOURS = 3;
+export const NEW_PROFILE_WINDOW_HOURS = 3;
 const MS_PER_HOUR = 3_600_000;
 
 /** No end date first, then the earlier end date; the sort is stable, so equals keep their id order. */

@@ -134,13 +134,19 @@ test('the block generator step outlasts the longest time budget the run accepts,
   assert.ok(minutes > MAX_TIME_BUDGET_MINUTES, `step timeout-minutes (${minutes}) must be above MAX_TIME_BUDGET_MINUTES (${MAX_TIME_BUDGET_MINUTES}, coach/config.ts)`);
 });
 
-test('the block run has a daily schedule and a frequent one, and only the frequent one sets NEW_ONLY (a typo would make it a full run every half hour)', () => {
+test('the block run has a daily schedule and a frequent one; only the frequent one sets NEW_ONLY (a typo would make it a full run every half hour) and it runs only with COACH_FIRST_BLOCK_RUN', () => {
   const w = code('generate-workout.yml');
   const crons = [...w.matchAll(/^ {4}- cron: "([^"]+)"/gm)].map((m) => String(m[1]));
   assert.equal(crons.length, 2, 'the daily run and the new-only run');
+  // The daily cron fires once a day: one minute, one hour, every day.
+  const daily = crons.filter((c) => /^\d+ \d+ \* \* \*$/.test(c));
+  assert.equal(daily.length, 1, `one daily schedule (${crons.join(', ')})`);
+  const frequent = crons.find((c) => c !== daily[0]);
   const named = /^ {6}NEW_ONLY: \$\{\{ github\.event\.schedule == '([^']+)' \}\}/m.exec(w)?.[1];
-  assert.ok(named && crons.includes(named), `NEW_ONLY must name one of the schedules (${crons.join(', ')})`);
+  assert.equal(named, frequent, 'NEW_ONLY names the frequent schedule, never the daily one');
   assert.match(w, /^ {10}elif \[ "\$NEW_ONLY" = "true" \]; then\n {12}args\+=\(--new-only\)$/m);
+  const cond = /^ {4}if:\s*(.+)$/m.exec(jobsOf(w)[0] ?? '')?.[1] ?? '';
+  assert.ok(cond.endsWith(` && (github.event.schedule != '${frequent}' || vars.COACH_FIRST_BLOCK_RUN == 'true')`), `the job if gates the frequent schedule on COACH_FIRST_BLOCK_RUN: ${cond}`);
 });
 
 test("the block run's alert step runs whatever the generator did, hands its outcome and the alert file to scripts/ci/coach-alert.ts, and files with gh alone when the script cannot run", () => {
