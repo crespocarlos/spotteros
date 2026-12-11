@@ -52,6 +52,18 @@ const MAX_WEEK_NUMBER = 52
 const isWeeks = (v: unknown): boolean =>
   Array.isArray(v) &&
   v.every((w) => Number.isInteger(w) && (w as number) >= 1 && (w as number) <= MAX_WEEK_NUMBER)
+const isMultiplier = (v: unknown): boolean => isNumber(v) && (v as number) > 0
+/** Every entry whole, or the plan is dropped: a block without one shows the saved prescription. */
+const isWeekPlan = (v: unknown): boolean =>
+  Array.isArray(v) &&
+  v.every(
+    (w) =>
+      isRec(w) &&
+      isWeeks([w.week]) &&
+      (w.kind === 'build' || w.kind === 'deload') &&
+      isMultiplier(w.sets_multiplier) &&
+      isMultiplier(w.load_multiplier),
+  )
 
 function repairExercise(ex: Rec, repairs: string[]): Rec {
   const out: Rec = { ...ex }
@@ -117,6 +129,7 @@ export function parseSchedule(value: unknown): ParsedSchedule {
   keep(out, 'block_id', isNumber, repairs)
   keep(out, 'adaptations', isAdaptations, repairs)
   keep(out, 'deload_weeks', isWeeks, repairs)
+  keep(out, 'week_plan', isWeekPlan, repairs)
   keep(out, 'schema_version', (v) => Number.isInteger(v) && (v as number) >= 0, repairs)
   out.days = (out.days as Rec[]).map((d, i) => repairDay(d, i, repairs))
   if (repairs.length > 0) warnOnce([...new Set(repairs)].sort().join(', '))

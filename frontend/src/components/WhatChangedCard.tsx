@@ -6,6 +6,7 @@ import { Button } from '../ui/Button'
 import { Card } from '../ui/Card'
 import { blockLabel } from '../utils/blockLabel'
 import { changesSeen, markChangesSeen } from '../utils/blockSeen'
+import { coachReasons } from '../utils/coachLines'
 import { blockProgress, localToday } from '../utils/dates'
 
 /** A block counts as just started for this many days: later, the reasons are history. */
@@ -19,7 +20,7 @@ interface WhatChangedCardProps {
 
 /**
  * At the start of a block: what the coach changed after the last one and why, in the words it
- * stored with the block (`schedule.adaptations`). It shows only when the block has reasons and is
+ * stored with the block (`coachReasons`: `schedule.adaptations`). It shows only when the block has reasons and is
  * under two weeks old, and goes for good once dismissed.
  */
 export const WhatChangedCard = ({
@@ -27,7 +28,7 @@ export const WhatChangedCard = ({
   readOnly,
 }: WhatChangedCardProps): JSX.Element | null => {
   const [dismissed, setDismissed] = useState(() => changesSeen(schedule.title))
-  const reasons = schedule.adaptations ?? []
+  const reasons = coachReasons(schedule)
   const started = blockProgress(schedule.from_date, schedule.to_date, localToday()).dayNumber
   if (readOnly || dismissed || reasons.length === 0 || started > FRESH_DAYS) return null
   return (

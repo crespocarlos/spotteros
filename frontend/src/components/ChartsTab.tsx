@@ -26,7 +26,8 @@ import {
 import { weeklyTarget } from '../stats/weeks'
 import type { Schedule, SessionRow } from '../types'
 import { Button } from '../ui/Button'
-import { localToday } from '../utils/dates'
+import { blockWeekCount, daysBetween, localToday } from '../utils/dates'
+import { deloadWeeks } from '../utils/weekPlan'
 
 interface ChartsTabProps {
   sessions: SessionRow[]
@@ -103,17 +104,18 @@ export function ChartsTab({
   const sets = history.status === 'ready' ? history.sets : []
   const workoutsWithSets = useMemo(() => new Set(sets.map((s) => s.session_id)).size, [sets])
   const unit = useWeightUnit()
-  const volume = useMemo(
-    () =>
-      weeklyVolume(
-        sets,
-        sessions,
-        today,
-        deloadRange(schedule.from_date, schedule.deload_weeks, schedule.to_date),
-        { unit },
-      ),
-    [sets, sessions, today, schedule.from_date, schedule.to_date, schedule.deload_weeks, unit],
-  )
+  const volume = useMemo(() => {
+    // The same deload weeks as Today and Plan (`utils/weekPlan.ts`).
+    const weeks = blockWeekCount(daysBetween(schedule.from_date, schedule.to_date) + 1)
+    const lighter = deloadWeeks(schedule, weeks)
+    return weeklyVolume(
+      sets,
+      sessions,
+      today,
+      deloadRange(schedule.from_date, lighter, schedule.to_date),
+      { unit },
+    )
+  }, [sets, sessions, today, schedule, unit])
 
   if (sessions.length === 0) {
     return (
