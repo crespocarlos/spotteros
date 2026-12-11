@@ -13,14 +13,17 @@ import { i18nLanguage } from './i18n-language'
 import { noticeDigest } from './operator-config'
 import { googleClientId } from './src/googleClientId'
 import { applyTheme, tokenOverrides } from './theme-config'
+import { SUPABASE_CHUNK } from './vendor-chunks'
 
 // Vendor chunks: the framework and the Supabase auth and data clients. A named chunk keeps them
 // cacheable across app releases. `workbox-window` (the service worker registration loads it with a
-// dynamic import) gets a stable name so `lazy-chunks.json` can list it.
+// dynamic import) gets a stable name so `lazy-chunks.json` can list it. `scripts/check-budget.ts` measures
+// the Supabase chunk (its name is `vendor-chunks.ts`): a build without VITE_SUPABASE_* keeps only helpers in it
+// (no client) and is refused.
 const vendorChunk = (id: string): string | undefined => {
   if (!id.includes('node_modules')) return undefined
   if (/node_modules\/(preact|@preact)\//.test(id)) return 'preact'
-  if (/node_modules\/@supabase\//.test(id)) return 'supabase'
+  if (/node_modules\/@supabase\//.test(id)) return SUPABASE_CHUNK
   if (/node_modules\/workbox-window\//.test(id)) return 'workbox-window'
   return undefined
 }
@@ -37,8 +40,8 @@ const readNames = (file: string): string[] =>
 // precached nor listed there fails the budget check.
 const LAZY_CHUNK_NAMES = readNames('./lazy-chunks.json')
 // The lazy chunks a workout or its error path needs with no connection, on a device that may never have
-// opened them online: the set editor, the how-to and the crash screen; and Plan's coach card, which the
-// entry used to draw offline. They stay out of the entry but are
+// opened them online: the set editor, the how-to and the crash screen; and what the entry used to draw
+// offline (Plan's coach card, sign-in, Settings, the effort rating). They stay out of the entry but are
 // precached; `scripts/check-budget.ts` fails the build when one of them is missing from the precache.
 const OFFLINE_CHUNK_NAMES = readNames('./offline-chunks.json')
 // The rest: not precached, cached when first used.

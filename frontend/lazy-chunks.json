@@ -26,5 +26,10 @@
   "CoachNoteBody",
   "WeightUnitField",
   "NewRecord",
-  "workbox-window"
+  "workbox-window",
+  "AuthGate",
+  "SettingsSheet",
+  "NotEnrolled",
+  "PreferencesHolding",
+  "EffortPrompt"
 ]

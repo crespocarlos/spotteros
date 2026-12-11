@@ -44,8 +44,8 @@ import { type SetChange, SetCircles } from './SetCircles'
 import { SwipeRow } from './SwipeRow'
 
 /**
- * Load the editor sheet, the "How to" sheet and the crash screen ahead of need, and the exercise-id map when
- * online; failures are ignored (the chunk is retried when opened). The three chunks are precached, so this
+ * Load the editor sheet, the "How to" sheet, the crash screen and the effort rating after Done ahead of need, and
+ * the exercise-id map when online; failures are ignored (the chunk is retried when opened). Those chunks are precached, so this
  * works offline too, and once loaded they stay in memory even if another open page switches the app to a new
  * version and its precache replaces this version's files (docs/toolchain.md, "Updates").
  */
@@ -53,6 +53,7 @@ export const warmSets = (): void => {
   void import('./SetEditorSheet').catch(() => {})
   void import('./GuidanceSheet').catch(() => {})
   void import('../screens/Crash').catch(() => {})
+  void import('./EffortPrompt').catch(() => {})
   if (navigator.onLine) void preloadExerciseIds()
 }
 

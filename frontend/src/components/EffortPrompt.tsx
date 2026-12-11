@@ -15,7 +15,7 @@ interface EffortSummary {
   records?: string[]
 }
 
-interface EffortPromptProps {
+export interface EffortPromptProps {
   sessionId: number
   summary: EffortSummary
   onRate: (id: number, effort: number | null) => void

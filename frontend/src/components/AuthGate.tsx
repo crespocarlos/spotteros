@@ -12,7 +12,7 @@ import { logger } from '../logger'
 import { Button } from '../ui/Button'
 import { Field } from '../ui/Field'
 
-interface AuthGateProps {
+export interface AuthGateProps {
   onAuth: (data: AuthData) => void
 }
 
