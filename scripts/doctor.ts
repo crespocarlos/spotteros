@@ -9,8 +9,9 @@
  * It runs the build's own checks on the instance config (`loadInstance`: brand, theme contrast, operator facts).
  * With the GitHub CLI signed in and a GitHub `origin`, it also reads the repository's settings and the NAMES of its
  * Actions secrets and variables (`gh api`, GET only) and compares them with what each workflow needs. The template's
- * upgrade notes (scripts/upgrade-notes.json) name each renamed variable: one still set under its old name, here or on
- * GitHub, and missing under its new one is a warning that names both and the release that renamed it.
+ * upgrade notes (scripts/upgrade-notes.json, checked by upgrade-notes.test.ts) name each renamed and newly required
+ * variable: one still set under its old name and missing under its new one, here or on GitHub, is a warning that names
+ * both and the release that renamed it, and so is a newly required one that is missing.
  *
  * Like the other command-line tools it reads the repository's `.env.local`, or `.env.production` with `--prod`
  * (`SPOTTER_NO_DOTENV=1` skips both), and stops when a plain `.env` is still there.
@@ -116,19 +117,6 @@ export const WORKFLOW_NEEDS: Record<string, WorkflowNeeds> = {
 
 /** The site's build variables: no Netlify CLI is a dependency, so they are listed for a check by hand. */
 const NETLIFY_ENV = ['DATABASE_URL_DIRECT', 'VITE_SUPABASE_URL', 'VITE_SUPABASE_ANON_KEY', 'VITE_GOOGLE_CLIENT_ID', 'VITE_SUPPORT_EMAIL', 'VITE_OTP_LENGTH'];
-/** The coach variables doctor checks locally besides BUILD_ENV and OPERATOR_ENV. */
-const COACH_ENV = ['COACH_API_KEY', 'COACH_PROVIDER', 'COACH_BASE_URL', 'COACH_MODEL', 'COACH_BLOCK_WEEKS'];
-
-/**
- * Every name doctor checks, by place. A name the upgrade notes call newly required, or the new name of a rename, must be
- * one of these (update-path.test.ts), so a note never asks for something no check looks at.
- */
-export const DOCTOR_NAMES: Record<Where, ReadonlySet<string>> = {
-  env: new Set([...BUILD_ENV, ...OPERATOR_ENV].map(([name]) => name).concat(COACH_ENV)),
-  'github-secret': new Set(Object.values(WORKFLOW_NEEDS).flatMap((needs) => [...needs.secrets, ...needs.optionalSecrets])),
-  'github-variable': new Set(Object.values(WORKFLOW_NEEDS).flatMap((needs) => needs.optionalVariables)),
-  netlify: new Set(NETLIFY_ENV),
-};
 const PER_PAGE = 100;
 const GH_TIMEOUT_MS = 15_000;
 /** A remote address with any `user:token@` removed, so a skip reason never prints a credential. */
@@ -238,48 +226,80 @@ function namesAt(where: Where, input: DoctorInput): ((name: string) => boolean) 
   return (name) => all.includes(name);
 }
 
-const PLACE: Record<Exclude<Where, 'netlify'>, { check: string; noun: string; fix: (from: string, to: string) => string }> = {
-  env: { check: 'renamed', noun: 'variable', fix: (from, to) => `rename ${from} to ${to} in your env file (.env.local, .env.production) and your shell profile` },
-  'github-secret': { check: 'github secret', noun: 'secret', fix: (from, to) => `GitHub cannot rename a secret: add ${to} where ${from} is, with the same value, then delete ${from}` },
-  'github-variable': { check: 'github variable', noun: 'variable', fix: (from, to) => `add the repository variable ${to} with the value of ${from}, then delete ${from}` },
+type NoteKind = 'renamed' | 'required' | 'removed';
+
+/** Per place it is read: the check's name for each kind of note, the noun for a name there, and the fix for a rename. */
+const PLACE: Record<Exclude<Where, 'netlify'>, { check: (kind: NoteKind) => string; noun: string; add: string; fix: (from: string, to: string) => string }> = {
+  env: {
+    check: (kind) => kind,
+    noun: 'variable',
+    add: 'set it in your env file (.env.local, .env.production)',
+    fix: (from, to) => `rename ${from} to ${to} in your env file (.env.local, .env.production) and your shell profile`,
+  },
+  'github-secret': {
+    check: () => 'github secret',
+    noun: 'secret',
+    add: 'add it as a repository secret',
+    fix: (from, to) => `GitHub cannot rename a secret: add ${to} where ${from} is, with the same value, then delete ${from}`,
+  },
+  'github-variable': {
+    check: () => 'github variable',
+    noun: 'variable',
+    add: 'add it as a repository variable',
+    fix: (from, to) => `add the repository variable ${to} with the value of ${from}, then delete ${from}`,
+  },
 };
 
 /**
- * The upgrade notes against what is set: a renamed name still set under its old name and missing under the new one is
- * a warning (a failure with --strict); a removed name still set is advice. Newly required names need nothing here:
- * every one is a name doctor's other checks already ask for (DOCTOR_NAMES). Never prints a value.
+ * The upgrade notes against what is set, wherever doctor can read (the env, GitHub through `gh`; never Netlify, see
+ * netlifyAdvice): a renamed name still set under its old name and missing under the new one, and a newly required name
+ * missing, are warnings (failures with --strict); a removed name still set is advice. Never prints a value.
  */
 function diagnoseNotes(input: DoctorInput): Check[] {
-  if ('error' in input.notes) return [{ level: 'warn', name: 'upgrade notes', detail: `${input.notes.error}: renamed variables not checked (read the CHANGELOG)` }];
+  if ('error' in input.notes) return [{ level: 'warn', name: 'upgrade notes', detail: `${input.notes.error}: renamed and required variables not checked (read the CHANGELOG)` }];
   const checks: Check[] = [];
+  /** The places of a note doctor can read, each with its test for a name. */
+  const readable = (where: Where[]) =>
+    where.flatMap((place) => {
+      const has = place === 'netlify' ? null : namesAt(place, input);
+      return place === 'netlify' || has === null ? [] : [{ ...PLACE[place], has }];
+    });
   for (const note of input.notes) {
     for (const { from, to, where } of note.renamed) {
-      for (const place of where) {
-        const has = namesAt(place, input);
-        if (place === 'netlify' || has === null || !has(from) || has(to)) continue;
-        const { check, noun, fix } = PLACE[place];
+      for (const { check, noun, fix, has } of readable(where)) {
+        if (!has(from) || has(to)) continue;
         checks.push({
           level: 'warn',
-          name: `${check} ${to}`,
+          name: `${check('renamed')} ${to}`,
           detail: `missing; you still have the ${noun} ${from} (renamed to ${to} in ${note.version}, ${from} is no longer read): ${fix(from, to)}`,
         });
       }
     }
+    for (const { name, where } of note.required) {
+      for (const { check, noun, add, has } of readable(where)) {
+        if (has(name)) continue;
+        checks.push({ level: 'warn', name: `${check('required')} ${name}`, detail: `missing: a ${noun} required since ${note.version}; ${add} (CHANGELOG.md, ${note.version})` });
+      }
+    }
     for (const { name, where } of note.removed) {
-      for (const place of where) {
-        const has = namesAt(place, input);
-        if (place === 'netlify' || has === null || !has(name)) continue;
-        checks.push({ level: 'info', name: `${PLACE[place].check} ${name}`, detail: `still set, but no longer read since ${note.version}: you can delete it` });
+      for (const { check, has } of readable(where)) {
+        if (!has(name)) continue;
+        checks.push({ level: 'info', name: `${check('removed')} ${name}`, detail: `still set, but no longer read since ${note.version}: you can delete it` });
       }
     }
   }
   return checks;
 }
 
-/** The Netlify advice: the variables to check by hand, and any name the upgrade notes renamed there. */
+/** The Netlify advice: the variables to check by hand, and any name the upgrade notes renamed or require there. */
 function netlifyAdvice(notes: DoctorInput['notes']): Check {
-  const renamed = 'error' in notes ? [] : notes.flatMap((note) => note.renamed.filter((r) => r.where.includes('netlify')).map((r) => `${r.from} is now ${r.to} (${note.version})`));
-  const also = renamed.length > 0 ? `; and that no old name is left: ${renamed.join(', ')}` : '';
+  const there = 'error' in notes ? [] : notes;
+  const renamed = there.flatMap((note) => note.renamed.filter((r) => r.where.includes('netlify')).map((r) => `${r.from} is now ${r.to} (${note.version})`));
+  const required = there.flatMap((note) => note.required.filter((r) => r.where.includes('netlify')).map((r) => `${r.name} (${note.version})`));
+  const also = [
+    ...(required.length > 0 ? [`; that these newly required ones are set: ${required.join(', ')}`] : []),
+    ...(renamed.length > 0 ? [`; and that no old name is left: ${renamed.join(', ')}`] : []),
+  ].join('');
   return { level: 'info', name: 'netlify', detail: `not checked (no Netlify CLI): in Site configuration, Environment variables, check ${NETLIFY_ENV.join(', ')}${also}` };
 }
 

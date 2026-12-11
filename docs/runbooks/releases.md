@@ -19,21 +19,22 @@ Every change to `instance/spotter.config.schema.json`, to [the customization sur
 
 ## The upgrade notes that `npm run doctor` and `npm run upgrade` read
 
-`scripts/upgrade-notes.json` is the machine-readable half of the CHANGELOG, for variables and secrets only. When a change renames a variable or secret, makes a new one required, or stops reading one, add it to the entry of its release (`"Unreleased"` until you cut it), beside the CHANGELOG line, which still carries the "Required action" marker:
+`scripts/upgrade-notes.json` is the machine-readable half of the CHANGELOG, for variables and secrets only. When a change renames a variable or secret, makes a new one required, or stops reading one, add it to the entry of its release (`"Unreleased"` until you cut it), beside the CHANGELOG line, which still carries the "Required action" marker. An illustration (`NEW_SECRET` is made up; the real file holds the rename and the removal):
 
 ```json
 { "notes": [
   { "version": "v0.2.0",
     "renamed":  [{ "from": "ANTHROPIC_API_KEY", "to": "COACH_API_KEY", "where": ["env", "github-secret"] }],
-    "required": [{ "name": "ENABLE_SCHEDULED", "where": ["github-variable"] }],
+    "required": [{ "name": "NEW_SECRET", "where": ["github-secret"] }],
     "removed":  [{ "name": "NETLIFY_SITE_URL", "where": ["env"] }] }
 ] }
 ```
 
 - `where` lists the places it lives: `env` (the env files and shell that the command-line tools read), `github-secret` (a repository or GitHub environment secret), `github-variable`, `netlify`. Names are `UPPER_SNAKE_CASE`, and `renamed`, `required` and `removed` are optional. Any other key or value is refused, with its path, by `scripts/upgrade-notes.ts`.
-- `npm run doctor` warns, naming both names and the release, when a renamed name is set under its old name and missing under the new one, in the env or on GitHub (`--strict` fails). It never reads Netlify, so it adds a Netlify rename to the list of names to check there by hand. A removed name still set is reported as info. A newly required name needs no note-specific check: the new name must already be one that doctor checks (`WORKFLOW_NEEDS`, `BUILD_ENV`, `NETLIFY_ENV` in `scripts/doctor.ts`).
+- `npm run doctor` checks every note itself, in the env and on GitHub (secrets of the repository or its environments, variables). It warns when a renamed name is set under its old name and missing under the new one (naming both and the release), and when a required name is missing (`required NAME`, `github secret NAME`, `github variable NAME`); `--strict` fails on either. A removed name still set is info (`removed NAME`). It never reads Netlify, so a Netlify rename or required name joins the list of names to check there by hand.
+- List as `required` only what a deployment cannot run without from the start: doctor `--strict` is the launch gate, and a name that is meant to be set later (like `ENABLE_SCHEDULED`, set last) would fail it.
 - `npm run upgrade` lists the notes between the deployment's version and the target, read from the target's file. It is advice, not a second stop.
-- `scripts/upgrade-notes.test.ts` fails when an entry's names are missing from its release's CHANGELOG section, or when a required name or the new name of a rename is not one doctor checks in that place.
+- `scripts/upgrade-notes.test.ts` fails when an entry's names are missing from its release's CHANGELOG section.
 
 ## The downstream merge check
 

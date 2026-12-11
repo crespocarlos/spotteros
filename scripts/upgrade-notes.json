@@ -7,10 +7,6 @@
     {
       "version": "v0.2.0",
       "renamed": [{ "from": "ANTHROPIC_API_KEY", "to": "COACH_API_KEY", "where": ["env", "github-secret"] }]
-    },
-    {
-      "version": "v0.1.0",
-      "required": [{ "name": "ENABLE_SCHEDULED", "where": ["github-variable"] }]
     }
   ]
 }

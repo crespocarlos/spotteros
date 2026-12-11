@@ -1,8 +1,8 @@
 /**
  * The machine-readable upgrade notes (`scripts/upgrade-notes.json`): per release, the variables and secrets it renamed,
- * newly required or stopped reading. `npm run doctor` warns about a renamed name still set under its old name, and
- * `npm run upgrade` lists the notes of the releases a merge brings. The CHANGELOG stays the prose record: every entry's
- * names appear in that release's section (update-path.test.ts), so the two cannot drift.
+ * newly required or stopped reading. `npm run doctor` warns about a renamed name still set under its old name and about
+ * a missing required one, and `npm run upgrade` lists the notes of the releases a merge brings. The CHANGELOG stays the
+ * prose record: every entry's names appear in that release's section (upgrade-notes.test.ts), so the two cannot drift.
  *
  * The file is strict: an unknown key, a name that is not UPPER_SNAKE_CASE, an unknown `where` or a repeated version is
  * refused with its path (`notes[1].renamed[0].where`), so a typo fails a test instead of silently checking nothing.

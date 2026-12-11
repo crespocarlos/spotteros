@@ -155,18 +155,68 @@ test('a variable renamed by the upgrade notes and still set under its old name o
   assert.deepEqual(renameChecks({ github: { skipped: 'gh is not installed' } }), []);
 });
 
-test('doctor reads the upgrade notes for removed names and Netlify renames, and warns once when the notes cannot be read', () => {
-  const notes: UpgradeNote[] = [{ version: 'v2.0.0', renamed: [{ from: 'OLD_SITE', to: 'VITE_SUPPORT_EMAIL', where: ['netlify'] }], required: [], removed: [{ name: 'GONE_VAR', where: ['env'] }] }];
-  const checks = diagnose({ ...base, notes, env: { GONE_VAR: 'x' } });
-  assert.equal(byName(checks, 'renamed GONE_VAR')?.level, 'info');
-  assert.match(byName(checks, 'renamed GONE_VAR')?.detail ?? '', /no longer read since v2\.0\.0: you can delete it/);
-  // Netlify is never read: the rename joins the line of what to check there by hand.
-  assert.match(byName(checks, 'netlify')?.detail ?? '', /check .*VITE_OTP_LENGTH; and that no old name is left: OLD_SITE is now VITE_SUPPORT_EMAIL \(v2\.0\.0\)$/);
-  assert.doesNotMatch(byName(diagnose(base), 'netlify')?.detail ?? '', /old name/);
+test('doctor checks the newly required names of the upgrade notes itself, here and on GitHub, and reports removed names apart', () => {
+  const notes: UpgradeNote[] = [
+    {
+      version: 'v2.0.0',
+      renamed: [{ from: 'OLD_SITE', to: 'VITE_SUPPORT_EMAIL', where: ['netlify'] }],
+      required: [
+        { name: 'NEW_LOCAL', where: ['env'] },
+        { name: 'NEW_SECRET', where: ['github-secret'] },
+        { name: 'NEW_FLAG', where: ['github-variable'] },
+        { name: 'NEW_SITE', where: ['netlify'] },
+      ],
+      removed: [{ name: 'GONE_VAR', where: ['env'] }],
+    },
+  ];
+  const github = (secrets: string[], variables: string[]) =>
+    readGitHub(
+      ORIGIN,
+      fakeGh({
+        'repos/someone/their-fit': { ok: true, json: { private: true, has_issues: true } },
+        'repos/someone/their-fit/actions/secrets': list('secrets', secrets),
+        'repos/someone/their-fit/actions/variables': list('variables', variables),
+      }),
+    );
+  const noteChecks = (input: Partial<DoctorInput>) =>
+    diagnose({ ...base, notes, ...input })
+      .filter((c) => /^(required|removed|renamed|github secret|github variable) /.test(c.name))
+      .map((c) => [c.name, c.level]);
+  // [case, input, the note checks: name and level]
+  const rows: [string, Partial<DoctorInput>, [string, string][]][] = [
+    [
+      'all missing, a removed one still set',
+      { env: { GONE_VAR: 'x' }, github: github([], []) },
+      [
+        ['required NEW_LOCAL', 'warn'],
+        ['github secret NEW_SECRET', 'warn'],
+        ['github variable NEW_FLAG', 'warn'],
+        ['removed GONE_VAR', 'info'],
+      ],
+    ],
+    ['all set', { env: { NEW_LOCAL: 'x' }, github: github(['NEW_SECRET'], ['NEW_FLAG']) }, []],
+    ['GitHub unread: only the env is checked', { github: { skipped: 'gh is not installed' } }, [['required NEW_LOCAL', 'warn']]],
+  ];
+  for (const [name, input, expected] of rows) assert.deepEqual(noteChecks(input), expected, name);
+
+  const checks = diagnose({ ...base, notes, env: { GONE_VAR: 'x' }, github: github([], []) });
+  assert.match(byName(checks, 'required NEW_LOCAL')?.detail ?? '', /^missing: a variable required since v2\.0\.0; set it in your env file/);
+  assert.match(byName(checks, 'github secret NEW_SECRET')?.detail ?? '', /required since v2\.0\.0; add it as a repository secret/);
+  assert.match(byName(checks, 'removed GONE_VAR')?.detail ?? '', /no longer read since v2\.0\.0: you can delete it/);
+  // A warning: advice without --strict, a failure with it.
+  const required = checks.filter((c) => c.name === 'required NEW_LOCAL');
+  assert.equal(fails(required, false), false);
+  assert.equal(fails(required, true), true);
+  // Netlify is never read: its required and renamed names join the line of what to check there by hand.
+  assert.match(
+    byName(checks, 'netlify')?.detail ?? '',
+    /check .*VITE_OTP_LENGTH; that these newly required ones are set: NEW_SITE \(v2\.0\.0\); and that no old name is left: OLD_SITE is now VITE_SUPPORT_EMAIL \(v2\.0\.0\)$/,
+  );
+  assert.doesNotMatch(byName(diagnose(base), 'netlify')?.detail ?? '', /old name|newly required/);
 
   const broken = diagnose({ ...base, notes: { error: 'scripts/upgrade-notes.json: not valid JSON' } });
   assert.equal(byName(broken, 'upgrade notes')?.level, 'warn');
-  assert.match(byName(broken, 'upgrade notes')?.detail ?? '', /renamed variables not checked/);
+  assert.match(byName(broken, 'upgrade notes')?.detail ?? '', /renamed and required variables not checked/);
 });
 
 test('doctor finds the repository behind each form of a GitHub origin, and names an unknown one without its credentials', () => {
