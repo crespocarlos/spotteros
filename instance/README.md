@@ -27,6 +27,8 @@ Edit it and rebuild (`npm run build -w frontend`). A wrong value stops the build
 
 The template's `.gitignore` lists `spotter.config.json`, so it is never part of the template and an upgrade never touches it. Keep it in your own repository with `git add -f instance/spotter.config.json`.
 
+`template-version` works the same way: `npm run upgrade -- --apply` writes the template release you merged there and commits it with the merge ([docs/self-hosting.md](../docs/self-hosting.md), "Updating from the template"). Do not edit it.
+
 ## Logo
 
 Put your logo in `instance/logo.svg`. The build and `npm run dev` render the home-screen icons, the iOS touch icons and `favicon.ico` from it into `frontend/.generated/`, which git ignores: there is nothing to run and nothing to commit but the logo. Without your file they use `logo.example.svg`. They render again only when the logo or `theme.accent` changed; `npm run icons` renders at once. Keep the logo in your repository with `git add -f instance/logo.svg`.
