@@ -119,6 +119,20 @@ test('without gh, or signed out, doctor warns that GitHub was not checked and go
   assert.ok(byName(checks, 'netlify'), 'the checks after it still run');
 });
 
+test('Google sign-in is optional: an unset client id is info, never a warning', () => {
+  const cases: [string | undefined, Check['level'], RegExp][] = [
+    ['id.apps.googleusercontent.com', 'ok', /^set: Google sign-in on/],
+    [undefined, 'info', /^Google sign-in off/],
+    ['  ', 'info', /^Google sign-in off/],
+  ];
+  for (const [value, level, detail] of cases) {
+    const env = value === undefined ? {} : { VITE_GOOGLE_CLIENT_ID: value };
+    const check = byName(diagnose({ ...base, env }), 'VITE_GOOGLE_CLIENT_ID');
+    assert.equal(check?.level, level, String(value));
+    assert.match(check?.detail ?? '', detail);
+  }
+});
+
 test('a variable renamed by the upgrade notes and still set under its old name only is a warning (a failure with --strict), here and on GitHub', () => {
   // The template's real notes: ANTHROPIC_API_KEY became COACH_API_KEY in v0.2.0, in the env and as a GitHub secret.
   const notes = loadUpgradeNotes();

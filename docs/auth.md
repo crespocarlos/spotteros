@@ -1,6 +1,10 @@
 # Authentication (Supabase)
 
-People sign in with Google (Google Identity Services in the page, no redirect, so it works in an installed iPhone app) or an emailed code. Both give a Supabase access token. There is no server of our own: the frontend calls Supabase with the token and Postgres decides who the person is and what they see ([rls.md](rls.md)).
+People sign in with an emailed code or, when the deployment offers it, with Google (Google Identity Services in the page, no redirect, so it works in an installed iPhone app). Both give a Supabase access token. There is no server of our own: the frontend calls Supabase with the token and Postgres decides who the person is and what they see ([rls.md](rls.md)).
+
+## Google sign-in is optional
+
+`VITE_GOOGLE_CLIENT_ID` is the switch. Unset (or blank), the build has no Google sign-in: the sign-in screen offers the emailed code alone, no Google script is loaded, the privacy notice leaves Google out, and the terms version carries a digest for that notice (`noticeDigest`, `frontend/operator-config.ts`), so switching Google on or off later asks everyone to accept again. `npm run doctor` reports "Google sign-in off" as info. Set, the button is drawn, and Supabase needs its Google provider on with the same OAuth client ([runbooks/supabase-cutover.md](runbooks/supabase-cutover.md)): the client id alone is the switch because the app cannot read the Supabase provider settings, and with the provider off a Google sign-in fails with "Try again, or use an email code". The Content Security Policy keeps the Google origins either way: a build without Google never uses them.
 
 ## Enrollment binding
 
@@ -19,7 +23,7 @@ People sign in with Google (Google Identity Services in the page, no redirect, s
 
 - `frontend/src/auth.ts` wraps the client from `frontend/src/supabase.ts` and registers it with `frontend/src/data.ts`, the one module every read and write goes through.
 - The client is `@supabase/auth-js` and `@supabase/postgrest-js` behind the `DataClient` type. Sessions live under `sb-<project-ref>-auth-token`.
-- `googleSignIn.ts` sends the SHA-256 of a random nonce to Google and the raw nonce to Supabase.
+- `googleSignIn.ts` (a lazy chunk, left out of a build without Google: `googleSignInOn.ts`) sends the SHA-256 of a random nonce to Google and the raw nonce to Supabase.
 - `utils/userData.ts` clears stored progress and the schedule cache on sign-out and when a different person signs in. The service worker caches no data.
 
 ## Terms, invites, leaving
@@ -31,6 +35,6 @@ People sign in with Google (Google Identity Services in the page, no redirect, s
 
 ## Local development
 
-Put `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` and `VITE_GOOGLE_CLIENT_ID` in `.env.local` (see `.env.example`), run `npm run dev`, and add `http://localhost:5173` to the Google client's authorized origins. Tests: `npm run test:db` (`db/tests/enrollment.test.ts`, with the auth stub), `npm run test:frontend`, `npm run test:ui`.
+Put `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` in `.env.local` (see `.env.example`) and run `npm run dev`. For Google sign-in, also set `VITE_GOOGLE_CLIENT_ID` and add `http://localhost:5173` to the Google client's authorized origins. Tests: `npm run test:db` (`db/tests/enrollment.test.ts`, with the auth stub), `npm run test:frontend`, `npm run test:ui`.
 
 Project setup (providers, SMTP) and the Netlify Identity cutover: [runbooks/supabase-cutover.md](runbooks/supabase-cutover.md).

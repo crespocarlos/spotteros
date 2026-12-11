@@ -10,6 +10,7 @@
   "TermsGate",
   "InviteRedeem",
   "inviteFirst",
+  "googleSignIn",
   "AccountData",
   "operator",
   "accountApi",

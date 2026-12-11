@@ -92,6 +92,6 @@ test('an enrolled person signs in with an email code, accepts the notice, sets u
   await expect(page.getByText('One thing before you start')).toHaveCount(0)
   await expect(page.getByRole('heading', { name: 'Set up your training' })).toHaveCount(0)
 
-  // The Google script is the one request the build makes elsewhere; it is aborted, and the app offers the email code.
-  expect(foreign.filter((host) => host !== 'accounts.google.com')).toEqual([])
+  // No Google client id: no Google script is loaded, and the app makes no request elsewhere.
+  expect(foreign).toEqual([])
 })

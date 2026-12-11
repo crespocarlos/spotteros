@@ -31,6 +31,14 @@ describe('blocked screens', () => {
     fireEvent.click(button)
     expect(onLogout).toHaveBeenCalledTimes(1)
   })
+
+  it('AccountConflict names Google only when the build offers it', () => {
+    vi.stubEnv('VITE_GOOGLE_CLIENT_ID', '')
+    render(<AccountConflict email="a@b.c" onLogout={vi.fn()} />)
+    vi.unstubAllEnvs()
+    expect(screen.getByText('Sign out, then sign in with an email code.')).toBeTruthy()
+    expect(document.body.textContent).not.toContain('Google')
+  })
 })
 
 describe('retry screens', () => {

@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/preact'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { requestEmailCode, verifyEmailCode } from '../auth'
+import { renderGoogleButton } from '../googleSignIn'
 import { AuthGate, codeLength, RESEND_SECONDS } from './AuthGate'
 
 vi.mock('../auth', () => ({
@@ -87,6 +88,22 @@ describe('the sign-in screen', () => {
     render(<AuthGate onAuth={() => {}} />)
     fireEvent.click(screen.getByRole('button', { name: 'I have an invite code' }))
     expect(screen.getByLabelText('Invite code')).toBeTruthy()
+  })
+
+  it.each([
+    ['test-client', 1],
+    ['', 0],
+    ['  ', 0],
+  ])('with the client id %j, draws the Google button %d times', async (clientId, drawn) => {
+    vi.stubEnv('VITE_GOOGLE_CLIENT_ID', clientId)
+    render(<AuthGate onAuth={() => {}} />)
+    await vi.dynamicImportSettled()
+    await flush()
+    expect(renderGoogleButton).toHaveBeenCalledTimes(drawn)
+    // Without Google: the emailed code alone, no "or" divider and no "unavailable" line.
+    expect(screen.queryByText('or') === null).toBe(drawn === 0)
+    expect(screen.queryByText(/unavailable/)).toBeNull()
+    expect(screen.getByRole('button', { name: 'Email me a code' })).toBeTruthy()
   })
 
   it('limits the code to its length, digits only', async () => {

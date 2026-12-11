@@ -48,7 +48,7 @@ curl -sI https://<site>/ | grep -i -E 'content-security|strict-transport|permiss
 
 The built page must carry `<meta name="build">`.
 
-1. **Google sign-in** (sign out first): the button draws, sign-in completes.
+1. **Google sign-in**, when `VITE_GOOGLE_CLIENT_ID` is set (sign out first): the button draws, sign-in completes.
 2. **Email code sign-in**: the code arrives and is accepted.
 3. **The plan**: Today, Plan and Progress load. Start a workout: the rest timer beeps and the screen stays on.
 4. **Terms gate**: with an account that has not accepted the current version, the card appears (not mid-workout) and Continue saves.
