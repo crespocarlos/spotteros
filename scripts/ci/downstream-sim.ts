@@ -106,12 +106,18 @@ export function patchKept(mergedBank: string): string[] {
   return row?.cues === SIM_CUES ? [] : [`error: the merge lost the deployment's cues on "${SIM_EXERCISE_ID}" in data/exercises.json without a conflict`];
 }
 
+const surfaceFiles = (files: string[]): string[] => files.filter((file) => SURFACE.some((p) => p.test(file)));
+
 /**
- * The tracked files of a surface path, when HEAD has any: then this is a deployment's own repository (it keeps its
- * config with `git add -f`), not the template, and the simulation would only conflict with itself.
+ * Whether to simulate, from the files the base (HEAD^) and HEAD track. A base that tracks a surface file is a
+ * deployment's own repository (it keeps its config with `git add -f`): skip. A HEAD that starts tracking one is a
+ * template change that breaks the contract: fail. A null base (no parent) never skips.
  */
-export function trackedSurface(trackedFiles: string[]): string[] {
-  return trackedFiles.filter((file) => SURFACE.some((p) => p.test(file)));
+export function surfaceDecision(baseFiles: string[] | null, headFiles: string[]): { action: 'run' } | { action: 'skip' | 'fail'; files: string[] } {
+  const base = surfaceFiles(baseFiles ?? []);
+  if (base.length > 0) return { action: 'skip', files: base };
+  const head = surfaceFiles(headFiles);
+  return head.length > 0 ? { action: 'fail', files: head } : { action: 'run' };
 }
 
 export type MergeResult = { ok: true; tagCommit: string; mergeCommit: string; templateFiles: number } | { ok: false; errors: string[] };
@@ -218,10 +224,21 @@ function main(): void {
   const { values } = parseArgs({ options: { tag: { type: 'string' }, keep: { type: 'boolean', default: false } } });
   const started = performance.now();
   const repo = git(process.cwd(), ['rev-parse', '--show-toplevel']);
-  const owned = trackedSurface(git(repo, ['ls-files']).split('\n'));
-  if (owned.length > 0) {
-    console.log(`skip: this repository tracks ${owned.join(', ')}: a deployment, not the template; the simulation checks template changes only`);
+  const tree = (rev: string): string[] => git(repo, ['ls-tree', '-r', '--name-only', rev]).split('\n');
+  let baseFiles: string[] | null = null;
+  try {
+    baseFiles = tree('HEAD^');
+  } catch (error) {
+    console.log(`note: HEAD has no parent to tell a deployment from the template; running (${(error as Error).message.split('\n')[0]})`);
+  }
+  const surface = surfaceDecision(baseFiles, tree('HEAD'));
+  if (surface.action === 'skip') {
+    console.log(`skip: the base tracks ${surface.files.join(', ')}: a deployment, not the template; the simulation checks template changes only`);
     return;
+  }
+  if (surface.action === 'fail') {
+    console.error(`error: this change tracks ${surface.files.join(', ')}: files a deployment owns; the template must not track them (docs/customization-surface.md)`);
+    process.exit(1);
   }
   if (git(repo, ['rev-parse', '--is-shallow-repository']) === 'true') {
     console.error('error: shallow clone: the simulation needs the history and the tags (actions/checkout with fetch-depth: 0)');

@@ -8,7 +8,7 @@ import { pathToFileURL } from 'node:url';
 import { loadInstance } from '../../frontend/brand-config.ts';
 import { validateBank } from '../exercises/validate.ts';
 import { checkLogo } from '../icons.ts';
-import { describeConflicts, patchKept, previousReleaseTag, SIM_CONFIG, SIM_CUES, SIM_EXERCISE_ID, SIM_LOGO, setCues, simulateMerge, trackedSurface } from './downstream-sim.ts';
+import { describeConflicts, patchKept, previousReleaseTag, SIM_CONFIG, SIM_CUES, SIM_EXERCISE_ID, SIM_LOGO, setCues, simulateMerge, surfaceDecision } from './downstream-sim.ts';
 
 const ROOT = join(import.meta.dirname, '..', '..');
 const EXERCISES = readFileSync(join(ROOT, 'data', 'exercises.json'), 'utf8');
@@ -144,10 +144,16 @@ test('the merged bank passes when it parses and keeps the cues of SIM_EXERCISE_I
   assert.match(patchKept('[{').join(''), /no longer parses/);
 });
 
-test('a repository that tracks a surface file is a deployment, and the simulation skips there', () => {
-  assert.deepEqual(trackedSurface(['README.md', 'instance/spotter.config.example.json', 'instance/README.md', 'data/exercises.json']), []);
-  assert.deepEqual(trackedSurface(['README.md', 'instance/spotter.config.json', 'instance/icons/favicon.ico', '']), ['instance/spotter.config.json', 'instance/icons/favicon.ico']);
-  // This checkout is the template: the CI job runs here.
-  const files = execFileSync('git', ['ls-files'], { cwd: ROOT, env: cleanGitEnv, encoding: 'utf8' }).split('\n');
-  assert.deepEqual(trackedSurface(files), []);
+test('the base decides deployment (skip); a change that starts tracking a surface file fails; otherwise the simulation runs', () => {
+  const template = ['README.md', 'instance/spotter.config.example.json', 'instance/README.md', 'data/exercises.json'];
+  const config = 'instance/spotter.config.json';
+  const icon = 'instance/icons/favicon.ico';
+  const cases: [string, string[] | null, string[], ReturnType<typeof surfaceDecision>][] = [
+    ['neither tracks', template, template, { action: 'run' }],
+    ['no parent, HEAD clean', null, template, { action: 'run' }],
+    ['base tracks', [...template, config], [...template, config], { action: 'skip', files: [config] }],
+    ['only HEAD tracks', template, [...template, icon, config, ''], { action: 'fail', files: [icon, config] }],
+    ['no parent, HEAD tracks', null, [...template, config], { action: 'fail', files: [config] }],
+  ];
+  for (const [name, base, head, expected] of cases) assert.deepEqual(surfaceDecision(base, head), expected, name);
 });
