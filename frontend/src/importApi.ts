@@ -21,8 +21,12 @@ const MAX_SESSIONS_PER_CALL = 100
 const MAX_SETS_PER_CALL = 3000
 
 const MESSAGES: Record<string, string> = {
-  too_many: 'You have imported as many workouts as the app keeps. Nothing more was added.',
+  too_many:
+    'You have imported as many workouts as the app keeps (5,000). Nothing more can be added.',
 }
+
+/** A failed import: what was written before it, and whether the server refused (true) or never answered. */
+type ImportFailure = { ok: false; error: DataFailure; written: ImportOutcome; refused: boolean }
 
 const refusal = (code: string | undefined): DataFailure =>
   code === 'not_enrolled'
@@ -52,13 +56,14 @@ export const importBatches = (sessions: readonly ImportSession[]): ImportSession
 
 /**
  * Import every session, batch after batch. On a failure the batches already written stay written (a second import
- * of the file finds them and adds the rest); the failure carries what was written before it in `written`.
+ * of the file finds them and adds the rest); the failure carries what was written before it in `written`, and
+ * `refused` when the server answered with a refusal (`too_many`, `not_enrolled`) rather than not answering.
  */
 export const importSessions = async (
   rpc: Rpc,
   source: ImportSource,
   sessions: readonly ImportSession[],
-): Promise<Result<ImportOutcome> & { written?: ImportOutcome }> => {
+): Promise<{ ok: true; data: ImportOutcome } | ImportFailure> => {
   const total: ImportOutcome = { created: 0, existing: 0 }
   for (const batch of importBatches(sessions)) {
     const payload = {
@@ -75,10 +80,10 @@ export const importSessions = async (
       'import_sessions',
       { payload },
     )
-    if (!res.ok) return { ok: false, error: res.error, written: { ...total } }
+    if (!res.ok) return { ok: false, error: res.error, written: { ...total }, refused: false }
     const body = res.data
     if (body?.ok !== true) {
-      return { ok: false, error: refusal(body?.error), written: { ...total } }
+      return { ok: false, error: refusal(body?.error), written: { ...total }, refused: true }
     }
     total.created += Number(body.created ?? 0)
     total.existing += Number(body.existing ?? 0)

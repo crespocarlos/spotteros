@@ -144,4 +144,7 @@ test('at most 5000 imported sessions per person: the call that would pass it wri
   );
   assert.deepEqual(await call(carl, { source: 'strong', sessions: [session(1), session(2)] }), { ok: false, error: 'too_many' });
   assert.deepEqual(await call(carl, { source: 'strong', sessions: [session(1)] }), { ok: true, created: 1, existing: 0 });
+  // at the cap: the same file again is only sessions the person has, so it answers `existing`; a new one is refused
+  assert.deepEqual(await call(carl, { source: 'strong', sessions: [session(1)] }), { ok: true, created: 0, existing: 1 });
+  assert.deepEqual(await call(carl, { source: 'strong', sessions: [session(1), session(2)] }), { ok: false, error: 'too_many' });
 });

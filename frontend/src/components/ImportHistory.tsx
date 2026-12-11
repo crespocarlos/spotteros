@@ -193,12 +193,16 @@ export const ImportHistory = ({
     setBusy(false)
     if (!res.ok) {
       onFailure(res.error)
-      const added = res.written?.created ?? 0
+      const added = res.written.created
       if (added > 0) onImported()
+      const addedNote = added > 0 ? ` ${plural(added, 'workout')} from this file were added.` : ''
+      // A refusal says why in its own words; only a request that got no answer is worth trying again.
       setError(
-        `${res.error.kind === 'error' && res.error.message ? `${res.error.message} ` : ''}Could not finish the import${
-          added > 0 ? ` (${plural(added, 'workout')} added)` : ''
-        }. Check your connection and import the same file again: workouts already added are not added twice.`,
+        res.refused
+          ? `${res.error.message ?? 'The import was refused.'}${addedNote}`
+          : `Could not finish the import${
+              added > 0 ? ` (${plural(added, 'workout')} added)` : ''
+            }. Check your connection and import the same file again: workouts already added are not added twice.`,
       )
       return
     }
@@ -237,7 +241,13 @@ export const ImportHistory = ({
               type="file"
               accept=".csv,text/csv"
               disabled={busy}
-              onChange={(e) => void choose(e.currentTarget.files?.[0])}
+              onChange={(e) => {
+                const input = e.currentTarget
+                const file = input.files?.[0]
+                // Cleared at once, so the same file can be chosen again (after a removal, or a fix to it).
+                input.value = ''
+                void choose(file)
+              }}
             />
           )}
         </Field>

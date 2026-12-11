@@ -87,6 +87,18 @@ it('refuses a file that is not an export, or is too large, in plain words, and o
   expect(rpc).not.toHaveBeenCalled()
 })
 
+it('a refusal at the cap says only why, with what was added, never to try again', async () => {
+  rpc.mockResolvedValue({ ok: true, data: { ok: false, error: 'too_many' } })
+  render(<ImportHistory onFailure={vi.fn()} onImported={vi.fn()} onClose={() => {}} />)
+  await choose(STRONG)
+  await chooseUnit('kg')
+  fireEvent.click(screen.getByRole('button', { name: 'Import 2 workouts' }))
+  await flush()
+  const alert = screen.getByRole('alert').textContent ?? ''
+  expect(alert).toMatch(/as many workouts as the app keeps/)
+  expect(alert).not.toMatch(/connection|again/)
+})
+
 it('a failed import is passed on and says to import the same file again', async () => {
   const onFailure = vi.fn()
   rpc.mockResolvedValue({ ok: false, error: { kind: 'offline' } })
