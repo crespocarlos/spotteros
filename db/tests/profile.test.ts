@@ -211,8 +211,9 @@ const stripTimes = ({ submitted_at: _submittedAt, updated_at: _updatedAt, user_i
 
 /** The columns recorded from the JavaScript write for the valid profile and a mode. */
 const recordedRow = (mode: string): Row => {
-  // save_profile never writes the time zone or the weight unit (set_timezone and set_weight_unit own them): they keep their defaults.
-  const row = { ...FIXTURE.columnsWritten[mode], timezone: null, weight_unit: 'kg' };
+  // save_profile never writes the time zone, the weight unit or a request for a new block (set_timezone, set_weight_unit
+  // and request_new_block own them): they keep their defaults.
+  const row = { ...FIXTURE.columnsWritten[mode], timezone: null, weight_unit: 'kg', block_request_at: null, block_request_reason: null };
   if (row.equipment_catalog_size === '$catalog') row.equipment_catalog_size = EQUIPMENT_KEYS.length;
   return row;
 };

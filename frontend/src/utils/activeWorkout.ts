@@ -2,12 +2,18 @@
 // starts clean. `{ day, startedAt }` is written on Start and read on load with no ticked exercise
 // required; the ticks themselves stay in the block key as before.
 import { readJson, removeKey, writeJson } from './storage'
+import { isWeekAdjustment, type WeekAdjustment } from './weekAdjust'
 
 export interface ActiveWorkout {
   day: number
   startedAt: number
   /** The one id this workout is saved under: a retry or a reload sends the same one. */
   clientId?: string
+  /**
+   * The week's set adjustment at Start (`utils/weekAdjust.ts`), kept for the whole workout: a reload
+   * or a later rating never changes its sets. Absent in a record written before it: no adjustment.
+   */
+  adjustment?: WeekAdjustment
 }
 
 /** A timer older than this is not resumed silently (it covers a full night's sleep). */
@@ -33,6 +39,8 @@ export const readActiveWorkout = (storageKey: string): ActiveWorkout | null => {
         day: raw.day,
         startedAt: raw.startedAt,
         ...(raw.clientId ? { clientId: raw.clientId } : {}),
+        // An unknown value is dropped, never the workout.
+        ...(isWeekAdjustment(raw.adjustment) ? { adjustment: raw.adjustment } : {}),
       }
     : null
 }
