@@ -10,6 +10,7 @@ import { ensureIcons, ICONS_DIR, iconSource, refuseLeftoverPublic } from '../scr
 import { loadInstance } from './brand-config'
 import { launchWarnings } from './build-warnings'
 import { noticeDigest } from './operator-config'
+import { googleClientId } from './src/googleClientId'
 import { applyTheme, tokenOverrides } from './theme-config'
 
 // Vendor chunks: the framework and the Supabase auth and data clients. A named chunk keeps them
@@ -67,8 +68,8 @@ const appBg =
 if (!appBg) throw new Error('--color-app-bg is missing from src/index.css')
 
 // `operator` holds the facts the privacy notice states (who runs the app, which companies handle the data). The
-// digest of the ones that differ from the template's is part of the terms version, so a changed fact asks people
-// to accept the notice again (operator-config.ts).
+// `google-sign-in` plugin below puts their digest, with Google sign-in, in the terms version (`noticeDigest`,
+// operator-config.ts), so a changed fact asks people to accept the notice again.
 
 // The icon set and favicon are made from the deployment's logo (or copied from its ready-made `instance/icons/`)
 // into an ignored folder that is this build's public directory, so the dev server and the build serve them at `/`
@@ -137,15 +138,15 @@ export default defineConfig({
     },
     {
       // Google sign-in is on when the build has a client id (src/googleSignInOn.ts): a build without one leaves the
-      // Google code out, and its notice leaves Google out, so the terms version's digest counts it. Read from the env
-      // the app's `import.meta.env` comes from.
+      // Google code out and its notice leaves Google out. `__NOTICE_DIGEST__` (`noticeDigest`) is the terms version's
+      // digest: the operator facts and this switch. Read from the env the app's `import.meta.env` comes from.
       name: 'google-sign-in',
       config: (_config, { mode }) => {
         const env = {
           ...loadEnv(mode, fileURLToPath(new URL('..', import.meta.url)), 'VITE_'),
           ...process.env,
         }
-        const google = (env.VITE_GOOGLE_CLIENT_ID ?? '').trim() !== ''
+        const google = googleClientId(env.VITE_GOOGLE_CLIENT_ID) !== ''
         return {
           define: {
             __GOOGLE_SIGN_IN__: JSON.stringify(google),

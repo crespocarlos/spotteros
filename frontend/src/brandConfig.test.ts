@@ -60,53 +60,49 @@ test('the terms version carries a digest of the operator facts that differ from 
   const brand = { name: 'x', shortName: 'x' }
   const load = (operator?: unknown) =>
     loadOperator(dir({ 'spotter.config.example.json': JSON.stringify({ brand, operator }) }))
-  assert.equal(load().digest, '', "no operator object: the template's facts and its plain version")
-  assert.equal(
-    load({ mailProvider: '', hosting: ' Netlify ' }).digest,
-    '',
-    'keys equal to the defaults',
-  )
+  // The digest of a build with Google sign-in on, the template's default.
+  const digest = (operator?: unknown) => noticeDigest(load(operator).facts, true)
+  assert.equal(digest(), '', "no operator object: the template's facts and its plain version")
+  assert.equal(digest({ mailProvider: '', hosting: ' Netlify ' }), '', 'keys equal to the defaults')
 
   const own = load({ model: { company: 'Mistral AI' }, backups: { enabled: false } })
-  assert.match(own.digest, /^[0-9a-f]{8}$/)
+  const ownDigest = noticeDigest(own.facts, true)
+  assert.match(ownDigest, /^[0-9a-f]{8}$/)
   assert.deepEqual(
     own.facts.model,
     { company: 'Mistral AI', product: '' },
     "the template's product name does not follow another company",
   )
-  const reordered = load({
-    backups: { enabled: false },
-    model: { product: '', company: 'Mistral AI' },
-  })
-  assert.equal(reordered.digest, own.digest, 'key order and a spelled-out default do not matter')
   assert.equal(
-    load({ model: { company: 'Mistral AI' }, backups: { enabled: false, retentionDays: 7 } })
-      .digest,
-    own.digest,
+    digest({ backups: { enabled: false }, model: { product: '', company: 'Mistral AI' } }),
+    ownDigest,
+    'key order and a spelled-out default do not matter',
+  )
+  assert.equal(
+    digest({ model: { company: 'Mistral AI' }, backups: { enabled: false, retentionDays: 7 } }),
+    ownDigest,
     'retention days are not printed without a backup',
   )
-  assert.notEqual(load({ model: { company: 'Mistral AI' } }).digest, own.digest, 'a printed fact')
-  assert.notEqual(load({ backups: { retentionDays: 7 } }).digest, '', 'printed with the backup on')
+  assert.notEqual(digest({ model: { company: 'Mistral AI' } }), ownDigest, 'a printed fact')
+  assert.notEqual(digest({ backups: { retentionDays: 7 } }), '', 'printed with the backup on')
 
   // A key the template adds later arrives with the same default in every deployment.
   const printed = printedFacts(own.facts)
   const defaults = printedFacts(DEFAULT_OPERATOR)
-  assert.equal(factsDigest(printed, defaults), own.digest)
+  assert.equal(factsDigest(printed, defaults), ownDigest)
   assert.equal(
     factsDigest({ ...printed, region: 'EU' }, { ...defaults, region: 'EU' }),
-    own.digest,
+    ownDigest,
     'a new defaulted key changes no digest',
   )
   assert.notEqual(
     factsDigest({ ...printed, region: 'US' }, { ...defaults, region: 'EU' }),
-    own.digest,
+    ownDigest,
   )
 
   // A build without Google sign-in prints a notice without Google: its own digest.
-  assert.equal(noticeDigest(DEFAULT_OPERATOR, true), '', 'Google on is the default')
-  assert.equal(noticeDigest(own.facts, true), own.digest)
   assert.match(noticeDigest(DEFAULT_OPERATOR, false), /^[0-9a-f]{8}$/)
-  assert.notEqual(noticeDigest(own.facts, false), own.digest)
+  assert.notEqual(noticeDigest(own.facts, false), ownDigest)
 
   const bad: [unknown, RegExp][] = [
     [{ model: { company: '' } }, /operator\.model\.company must be a non-empty string/],

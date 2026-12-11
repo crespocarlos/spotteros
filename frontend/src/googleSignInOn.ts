@@ -1,5 +1,7 @@
-// Set by Vite from `VITE_GOOGLE_CLIENT_ID` (the `notice-digest` plugin in vite.config.ts), so a build without Google
-// leaves the Google code out; absent under Vitest, where the env is read instead and a test may stub it.
+// Set by Vite from `VITE_GOOGLE_CLIENT_ID` (the `google-sign-in` plugin in vite.config.ts), so a build without
+// Google leaves the Google code out; absent under Vitest, where the env is read instead and a test may stub it.
+import { googleClientId } from './googleClientId'
+
 declare const __GOOGLE_SIGN_IN__: boolean | undefined
 
 /**
@@ -9,4 +11,4 @@ declare const __GOOGLE_SIGN_IN__: boolean | undefined
 export const googleSignInOn = (): boolean =>
   typeof __GOOGLE_SIGN_IN__ === 'boolean'
     ? __GOOGLE_SIGN_IN__
-    : (import.meta.env.VITE_GOOGLE_CLIENT_ID ?? '').trim() !== ''
+    : googleClientId(import.meta.env.VITE_GOOGLE_CLIENT_ID) !== ''
