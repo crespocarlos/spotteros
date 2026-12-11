@@ -2,7 +2,8 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { deloadSets } from '../../../coach/plan/phase.ts'
 import type { Schedule, WeekPlanEntry } from '../types.ts'
-import { applySetsMultiplier, blockWeek, scaleSets } from './weekPlan.ts'
+import type { Deload } from './progression.ts'
+import { applySetsMultiplier, blockWeek, currentDeload, scaleSets } from './weekPlan.ts'
 
 const week = (n: number, kind: WeekPlanEntry['kind'], m: number): WeekPlanEntry => ({
   week: n,
@@ -88,6 +89,36 @@ test('blockWeek: the week of today and its sets multiplier', () => {
     },
   ]
   for (const c of cases) assert.deepEqual(blockWeek(c.schedule, c.today), c.want, c.name)
+})
+
+test('currentDeload: the load multiplier and the first day of the lighter weeks', () => {
+  const early: Schedule = {
+    ...SCHEDULE,
+    week_plan: [...PLAN.slice(0, 2), week(3, 'deload', 0.6), PLAN[3] as WeekPlanEntry],
+  }
+  const cases: { name: string; schedule: Schedule; today: string; want: Deload | null }[] = [
+    { name: 'a build week', schedule: SCHEDULE, today: '2026-06-10', want: null },
+    {
+      name: 'the deload week',
+      schedule: SCHEDULE,
+      today: '2026-06-24',
+      want: { multiplier: 0.9, since: '2026-06-22' },
+    },
+    {
+      name: 'the second of two deload weeks: they began a week earlier',
+      schedule: early,
+      today: '2026-06-24',
+      want: { multiplier: 0.9, since: '2026-06-15' },
+    },
+    {
+      name: 'no week plan: lighter, with no multiplier',
+      schedule: { ...SCHEDULE, week_plan: undefined as never },
+      today: '2026-06-24',
+      want: { multiplier: 1, since: '2026-06-22' },
+    },
+    { name: 'after the block', schedule: SCHEDULE, today: '2026-06-29', want: null },
+  ]
+  for (const c of cases) assert.deepEqual(currentDeload(c.schedule, c.today), c.want, c.name)
 })
 
 test('scaleSets rounds up with a floor of 1, as the coach does', () => {

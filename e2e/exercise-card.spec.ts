@@ -89,11 +89,21 @@ const renameExercise = (index: number, name: string) => (w: World) => {
   if (exercise) exercise.name = name
 }
 
+// The widest pill: 10–12 reps and last time 142.5 × 11, so the suggested weight stays and aims for 12.
 const heavy = (w: World): void => {
+  for (const day of w.schedule?.days ?? []) {
+    for (const e of day.exercises) {
+      if (e.id === 'flat-barbell-bench-press') {
+        e.rep_min = 10
+        e.rep_max = 12
+        e.prescription = `${e.sets} / 10 to 12`
+      }
+    }
+  }
   for (const s of w.sets) {
     if (s.exercise_key === 'flat-barbell-bench-press' && s.session_id > 40) {
       s.weight_kg = 142.5
-      s.reps = 12
+      s.reps = 11
     }
   }
 }
