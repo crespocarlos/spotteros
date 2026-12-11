@@ -41,13 +41,11 @@
   --radius-pill: 9999px;
 
   /* Type scale: 12px is the smallest supporting text, 16px keeps iOS from zooming into inputs, and
-     the exercise name in a row is 15px, the prescription ("3 x 8") 16px. */
+     the exercise name in a row is 15px. */
   --text-caption: 0.75rem;
   --text-caption--line-height: 1rem;
   --text-input: 1rem;
   --text-input--line-height: 1.5rem;
-  --text-prescription: 1rem;
-  --text-prescription--line-height: 1.5rem;
   /* The exercise name on its card and the "How to" beside it: 14 px, one line box of 17.5 px, so the two
      share a baseline. */
   --text-card-title: 0.875rem;
@@ -181,9 +179,6 @@ body {
 /* Bottom sheets: the last row clears the home indicator. */
 .sheet-pad {
   padding-bottom: calc(2rem + var(--safe-bottom));
-}
-.sheet-pad-flat {
-  padding-bottom: var(--safe-bottom);
 }
 
 /* The page while a workout runs: on top of .tab-pad (always on, the tab bar), its bottom clears the

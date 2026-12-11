@@ -9,6 +9,7 @@ import {
   type ErrorGroup,
 } from '../adminApi'
 import { usePageEntry } from '../hooks/usePageEntry'
+import * as account from '../i18n/en/account'
 import { PageHeader } from '../ui/PageHeader'
 import { InvitesSection } from './admin/InvitesSection'
 import { PeopleSection } from './admin/PeopleSection'
@@ -41,13 +42,10 @@ export const AdminPage = ({ onBack, backTo, api = adminApi }: AdminPageProps): J
   const [view, setView] = useState<View>({ kind: 'loading' })
 
   const load = useCallback(async (): Promise<void> => {
-    const admin = await api.isAdmin()
-    if (!admin.ok)
-      return setView({
-        kind: 'error',
-        message: admin.error.message ?? 'Could not check your access.',
-      })
-    if (!admin.data) return setView({ kind: 'forbidden' })
+    const access = await api.isAdmin()
+    if (!access.ok)
+      return setView({ kind: 'error', message: access.error.message ?? account.failedAccess })
+    if (!access.data) return setView({ kind: 'forbidden' })
     const [people, invites, errors, activity] = await Promise.all([
       api.people(),
       api.invites(),
@@ -55,16 +53,13 @@ export const AdminPage = ({ onBack, backTo, api = adminApi }: AdminPageProps): J
       api.activity(),
     ])
     if (!people.ok)
-      return setView({ kind: 'error', message: people.error.message ?? 'Could not load people.' })
+      return setView({ kind: 'error', message: people.error.message ?? account.failedPeople })
     if (!invites.ok)
-      return setView({ kind: 'error', message: invites.error.message ?? 'Could not load invites.' })
+      return setView({ kind: 'error', message: invites.error.message ?? account.failedInvites })
     if (!errors.ok)
-      return setView({ kind: 'error', message: errors.error.message ?? 'Could not load errors.' })
+      return setView({ kind: 'error', message: errors.error.message ?? account.failedErrors })
     if (!activity.ok)
-      return setView({
-        kind: 'error',
-        message: activity.error.message ?? 'Could not load activity.',
-      })
+      return setView({ kind: 'error', message: activity.error.message ?? account.failedActivity })
     setView({
       kind: 'ready',
       data: {
@@ -83,15 +78,15 @@ export const AdminPage = ({ onBack, backTo, api = adminApi }: AdminPageProps): J
   return (
     <>
       <PageHeader
-        title="Admin"
-        description="People, invites and errors for this deployment. Raw data is in Supabase Studio (docs/admin.md)."
+        title={account.adminTitle}
+        description={account.description}
         onBack={goBack}
         {...(backTo ? { backTo } : {})}
       />
-      {view.kind === 'loading' && <p class="text-sm text-text-muted">Loading…</p>}
+      {view.kind === 'loading' && <p class="text-sm text-text-muted">{account.loading}</p>}
       {view.kind === 'forbidden' && (
         <p role="alert" class="text-sm text-text-secondary">
-          This page is for the people who run this deployment. Your account is not one of them.
+          {account.forbidden}
         </p>
       )}
       {view.kind === 'error' && (
@@ -104,7 +99,7 @@ export const AdminPage = ({ onBack, backTo, api = adminApi }: AdminPageProps): J
             class="min-h-11 self-start text-sm font-semibold text-accent-hover underline"
             onClick={() => void load()}
           >
-            Try again
+            {account.tryAgain}
           </button>
         </div>
       )}

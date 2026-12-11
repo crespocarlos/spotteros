@@ -1,5 +1,6 @@
 import type { ComponentChildren, JSX } from 'preact'
 import { useEffect, useRef, useState } from 'preact/hooks'
+import * as progress from '../i18n/en/progress'
 import { AXIS_W, LABEL, STEP, SVG_H, yOf } from './layout'
 import { INK } from './palette'
 
@@ -52,7 +53,7 @@ export const ChartShell = ({
   yTicks,
   table,
   legend,
-  hint = 'Tap a column to read its value.',
+  hint = progress.tapColumn,
   children,
 }: ChartShellProps): JSX.Element => {
   const [selected, setSelected] = useState<number | null>(null)
@@ -152,7 +153,7 @@ export const ChartShell = ({
               ))}
             </svg>
             {/* biome-ignore lint/a11y/useSemanticElements: a fieldset lays out unreliably as an absolute flex overlay; the group names the buttons */}
-            <div role="group" aria-label={`${title}: pick a column`} class="absolute inset-0 flex">
+            <div role="group" aria-label={progress.pickColumn(title)} class="absolute inset-0 flex">
               {columns.map((c, i) => (
                 <button
                   key={c.key}
