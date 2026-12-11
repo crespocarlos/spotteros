@@ -20,7 +20,7 @@ The walk-through is [people.md](people.md). `redeem_invite` consumes the code an
 
 ### Bound account creation
 
-**The invite is checked before the account exists**, by the Before User Created hook (`hook_before_user_created`, migration 019). Turn it on: Authentication, Hooks, Before User Created, Postgres function `public.hook_before_user_created` ([launch.md](launch.md), item 7). With it on, a new sign-in account is created only for an address on the list or one reserved on the sign-in screen with a valid code (`reserve_invite`: one hour, at most five addresses per code in total). `reserve_invite` has no attempt limit and logs nothing to `invite_attempts`: a 128-bit code cannot be guessed, and a failed reservation never counts against the redemption limit above, so a stranger typing someone's address cannot lock them out. Without it, sign-up is open to anyone holding the anon key. `shouldCreateUser` stays true on purpose: the hook is the gate, and a friend still redeems the code after signing in. Do not turn off "Allow new users to sign up": invitees could not sign up at all. Also:
+**The invite is checked before the account exists**, by the Before User Created hook (`hook_before_user_created`, migration 019). Turn it on: Authentication, Hooks, Before User Created, Postgres function `public.hook_before_user_created` ([../self-hosting.md](../self-hosting.md#5-sign-in-the-email-code-google-optional), step 5). With it on, a new sign-in account is created only for an address on the list or one reserved on the sign-in screen with a valid code (`reserve_invite`: one hour, at most five addresses per code in total). `reserve_invite` has no attempt limit and logs nothing to `invite_attempts`: a 128-bit code cannot be guessed, and a failed reservation never counts against the redemption limit above, so a stranger typing someone's address cannot lock them out. Without it, sign-up is open to anyone holding the anon key. `shouldCreateUser` stays true on purpose: the hook is the gate, and a friend still redeems the code after signing in. Do not turn off "Allow new users to sign up": invitees could not sign up at all. Also:
 
 - Authentication, Providers, Email: custom **SMTP**, **Confirm email** on, a short **Email OTP expiry** (for example 10 minutes), OTP length equal to `VITE_OTP_LENGTH`.
 - Authentication, Rate Limits: lower "emails sent" and "sign-ins and sign-ups" per hour to the size of your circle.
@@ -65,13 +65,6 @@ For the workflow, set the repository variable of that name. The run prints each 
 
 ## Where the secrets live
 
-| Secret | Where |
-|---|---|
-| `COACH_API_KEY`, `DATABASE_URL`, `DATABASE_CA`, `BACKUP_AGE_PUBLIC_KEY`, `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` | GitHub repository secrets |
-| `BACKUP_DATABASE_URL` | GitHub environment `backup` (branch `main` only, no reviewers) |
-| `DATABASE_URL_DIRECT`, `DATABASE_CA` | GitHub environment `production`, for `migrate.yml` |
-| `DATABASE_URL_DIRECT`, the three `VITE_*` values, `VITE_SUPPORT_EMAIL` | Netlify environment variables |
-
-The anon key is public by design. Never commit `.env.local` or `.env.production`. Rotation: [secret-rotation.md](secret-rotation.md).
+Every secret and variable, with where it is set: [../self-hosting.md](../self-hosting.md#variables). The `production` environment has required reviewers; `backup` is limited to `main` with no reviewers ([github-settings.md](github-settings.md)). The anon key is public by design. Never commit `.env.local` or `.env.production`. Rotation: [secret-rotation.md](secret-rotation.md).
 
 `DATABASE_CA` is optional and not secret. Every database connection (the command-line tools, the Netlify migrate step, the Actions, the backup's `pg_dump`) verifies the server certificate: against `DATABASE_CA` when set, else the Supabase root bundled in `lib/db/supabase-root-2021-ca.pem` (its expiry is in the yearly review of [releases.md](releases.md)), else, for a host that is not Supabase, the system CAs. `DATABASE_TLS=no-verify` turns the check off with a warning; use it only for a non-Supabase host with no public CA, never for Supabase. A connection URL's own TLS parameters are handled before connecting: `sslmode=require`, `verify-ca`, `verify-full` or `ssl=true` is removed, so the check above applies; a parameter that would weaken or replace it (`sslmode=disable`, `allow`, `prefer`, `no-verify`, `ssl=false`, `sslrootcert`, `sslcert`, `sslkey`, `sslpassword`, `uselibpqcompat`) is refused with an error naming it.

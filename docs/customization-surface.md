@@ -24,7 +24,7 @@ The template ships `*.example.*` files and does not track these, so a merge neve
 |---|---|---|
 | Configurable | Name, theme, logo, operator facts in the privacy notice | `instance/` ([instance/README.md](../instance/README.md)) |
 | Configurable | New exercises and equipment; the name, aliases, cues and guidance of a template exercise; the label and group of a template item | Overlays `instance/exercises.json`, `instance/equipment.json` ([instance/README.md](../instance/README.md#your-own-exercises-and-equipment)) |
-| Configurable | Model provider, model, block length, support email, sign-in code length | Variables: `COACH_PROVIDER`, `COACH_MODEL`, `COACH_BLOCK_WEEKS`, `VITE_SUPPORT_EMAIL`, `VITE_OTP_LENGTH` ([AGENTS.md](../AGENTS.md#environment-variables)) |
+| Configurable | Model provider, model, block length, support email, sign-in code length | Variables: `COACH_PROVIDER`, `COACH_MODEL`, `COACH_BLOCK_WEEKS`, `VITE_SUPPORT_EMAIL`, `VITE_OTP_LENGTH` ([self-hosting.md](self-hosting.md#variables)) |
 | Patch and expect conflicts | On-screen copy, onboarding questions, removing a template exercise or item, or changing what a template exercise trains (pattern, muscles, equipment, roles; an overlay can add your own entry for it instead) | Edit tracked files (`frontend/src/`, `data/exercises.json`, `data/equipment.json`); each template change to the same file can conflict |
 | Not supported | Other languages, lb units, other sign-in providers, hosts other than Netlify, databases other than Supabase | No setting, and the code assumes the one choice |
 
@@ -32,7 +32,7 @@ The template ships `*.example.*` files and does not track these, so a merge neve
 
 ## Supported but shared
 
-Settings you make by variable, not by editing: the variables in [AGENTS.md](../AGENTS.md#environment-variables) and `ENABLE_SCHEDULED`. The Supabase origin in `netlify.toml` `connect-src` (`https://*.supabase.co`) already covers a hosted project; only a custom Supabase domain replaces it, there and in `lib/headers.test.ts` ([runbooks/csp.md](runbooks/csp.md)).
+Settings you make by variable, not by editing: the variables in [self-hosting.md](self-hosting.md#variables), `ENABLE_SCHEDULED` among them. The Supabase origin in `netlify.toml` `connect-src` (`https://*.supabase.co`) already covers a hosted project; only a custom Supabase domain replaces it, there and in `lib/headers.test.ts` ([runbooks/csp.md](runbooks/csp.md)).
 
 ## Everything else is the template's
 

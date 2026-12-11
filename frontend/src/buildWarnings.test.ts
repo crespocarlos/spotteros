@@ -13,7 +13,8 @@ test('a build without a support address warns loudly and says where to set it', 
     const lines = launchWarnings(env)
     assert.ok(lines.length >= 2 && lines.every((l) => l.startsWith('!!!')), JSON.stringify(env))
     assert.ok(
-      lines.join('\n').includes('VITE_SUPPORT_EMAIL') && lines.join('\n').includes('launch.md'),
+      lines.join('\n').includes('VITE_SUPPORT_EMAIL') &&
+        lines.join('\n').includes('docs/self-hosting.md, "Variables"'),
     )
   }
 })

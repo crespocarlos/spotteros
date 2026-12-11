@@ -18,7 +18,7 @@
  */
 import { execFileSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { blockWeeks, MAX_BLOCK_WEEKS, MIN_BLOCK_WEEKS } from '../coach/config.ts';
+import { blockWeeks, fallbackOnlyMode, MAX_BLOCK_WEEKS, MIN_BLOCK_WEEKS } from '../coach/config.ts';
 import { catalogSyncProblems } from '../db/catalog-sync.ts';
 import { loadInstance } from '../frontend/brand-config.ts';
 import { DEFAULT_OPERATOR, type Operator } from '../frontend/src/operatorFacts.ts';
@@ -79,6 +79,8 @@ interface WorkflowNeeds {
   optionalVariables: string[];
   /** Needed only when the operator keeps its own backup (`operator.backups.enabled`). */
   backupsOnly?: boolean;
+  /** Secrets of `secrets` the workflow does without while this repository variable exists (its value is not read). */
+  waivedBy?: { variable: string; secrets: string[] };
 }
 
 const MIN_NODE_MAJOR = 22;
@@ -113,7 +115,9 @@ export const WORKFLOW_NEEDS: Record<string, WorkflowNeeds> = {
     title: 'Generate Training Blocks',
     secrets: ['COACH_API_KEY', 'DATABASE_URL'],
     optionalSecrets: ['DATABASE_CA'],
-    optionalVariables: ['COACH_BASE_URL', 'COACH_BLOCK_WEEKS', 'COACH_MAX_USERS_PER_RUN', 'COACH_MODEL', 'COACH_PROVIDER', 'COACH_TIME_BUDGET_MINUTES', 'ENABLE_SCHEDULED'],
+    optionalVariables: ['COACH_BASE_URL', 'COACH_BLOCK_WEEKS', 'COACH_FALLBACK_ONLY', 'COACH_MAX_USERS_PER_RUN', 'COACH_MODEL', 'COACH_PROVIDER', 'COACH_TIME_BUDGET_MINUTES', 'ENABLE_SCHEDULED'],
+    // The no-key mode: with COACH_FALLBACK_ONLY=true every block comes from the deterministic planner (docs/self-hosting.md).
+    waivedBy: { variable: 'COACH_FALLBACK_ONLY', secrets: ['COACH_API_KEY'] },
   },
   'migrate.yml': { title: 'Migrate Database', environment: 'production', secrets: ['DATABASE_URL_DIRECT'], optionalSecrets: ['DATABASE_CA'], optionalVariables: [] },
   'smoke.yml': { title: 'Smoke Check', secrets: ['VITE_SUPABASE_ANON_KEY', 'VITE_SUPABASE_URL'], optionalSecrets: [], optionalVariables: ['ENABLE_SCHEDULED'] },
@@ -166,7 +170,7 @@ function diagnoseGitHub(github: DoctorInput['github'], backupsEnabled: boolean):
 
   const repoSecrets = github.secrets;
   if (!('names' in repoSecrets)) {
-    checks.push({ level: 'info', name: 'github secrets', detail: `could not read the repository secrets (${repoSecrets.error}): check the secrets of docs/runbooks/launch.md by hand` });
+    checks.push({ level: 'info', name: 'github secrets', detail: `could not read the repository secrets (${repoSecrets.error}): check the secrets of docs/self-hosting.md "Variables" by hand` });
   } else {
     checks.push(...truncation(repoSecrets, 'secrets'));
     for (const [file, needs] of Object.entries(WORKFLOW_NEEDS)) {
@@ -177,9 +181,23 @@ function diagnoseGitHub(github: DoctorInput['github'], backupsEnabled: boolean):
         continue;
       }
       const envSecrets: Names = needs.environment ? github.environments[needs.environment] : { names: [], truncated: false };
-      const absent = needs.secrets.filter((s) => !repoSecrets.names.includes(s) && !('names' in envSecrets && envSecrets.names.includes(s)));
+      const has = (s: string) => repoSecrets.names.includes(s) || ('names' in envSecrets && envSecrets.names.includes(s));
+      const waiver = needs.waivedBy && 'names' in github.variables && github.variables.names.includes(needs.waivedBy.variable) ? needs.waivedBy : undefined;
+      const waived = (waiver?.secrets ?? []).filter((s) => !has(s));
+      const required = needs.secrets.filter((s) => !waived.includes(s));
+      const absent = required.filter((s) => !has(s));
+      // Names only: doctor cannot tell `true` from `false`, so it says what it cannot know.
+      const unused = waiver ? waiver.secrets.filter(has) : [];
+      if (waiver && unused.length > 0) {
+        checks.push({
+          level: 'warn',
+          name: `github ${waiver.variable}`,
+          detail: `${unused.join(', ')} is set and ${waiver.variable} exists: if it is true the key is unused; delete the variable to use the model`,
+        });
+      }
       if (absent.length === 0) {
-        checks.push({ level: 'ok', name, detail: `${needs.title}: ${plural(needs.secrets.length, 'secret')} ${needs.secrets.join(', ')} found` });
+        const without = waiver && waived.length > 0 ? `; no ${waived.join(', ')}: runs with no key only if ${waiver.variable} is exactly true (doctor does not read values)` : '';
+        checks.push({ level: 'ok', name, detail: `${needs.title}: ${plural(required.length, 'secret')} ${required.join(', ')} found${without}` });
       } else if (!('names' in envSecrets) && envSecrets.status === 404) {
         // The repository secrets were readable, so a 404 here means the environment does not exist.
         checks.push({
@@ -210,7 +228,7 @@ function diagnoseGitHub(github: DoctorInput['github'], backupsEnabled: boolean):
     checks.push({
       level: 'info',
       name: 'github ENABLE_SCHEDULED',
-      detail: 'not set: the scheduled workflows (the daily block run, the smoke check, the weekly backup) are off. Set it to true last (docs/runbooks/launch.md)',
+      detail: 'not set: the scheduled workflows (the daily block run, the smoke check, the weekly backup) are off. Set it to true last (docs/self-hosting.md, step 11)',
     });
   }
   return checks;
@@ -373,12 +391,28 @@ export function diagnose(input: DoctorInput): Check[] {
     checks.push({ level: 'warn', name: 'COACH_PROVIDER', detail: 'must be anthropic or openai-compatible; every coach command stops on any other value (docs/coach.md)' });
   }
   const hasKey = (input.env.COACH_API_KEY ?? '').trim() !== '';
-  checks.push({
-    level: hasKey ? 'ok' : 'warn',
-    name: 'COACH_API_KEY',
-    detail: hasKey ? 'set' : 'not set: you bring your own key. Without it only a manual `coach:run --fallback-only` works; the scheduled run needs it (docs/self-hosting.md)',
-  });
-  if (other) {
+  let noKeyMode = false;
+  try {
+    noKeyMode = fallbackOnlyMode(input.env.COACH_FALLBACK_ONLY);
+  } catch {
+    checks.push({ level: 'warn', name: 'COACH_FALLBACK_ONLY', detail: 'must be true or false; every coach:run stops on any other value (docs/self-hosting.md)' });
+  }
+  if (noKeyMode) {
+    checks.push({
+      level: 'info',
+      name: 'COACH_API_KEY',
+      detail: `${hasKey ? 'set, but not used by coach:run' : 'not needed'}: COACH_FALLBACK_ONLY=true, so every block comes from the deterministic planner, with no model call (docs/self-hosting.md, "No model key")`,
+    });
+  } else {
+    checks.push({
+      level: hasKey ? 'ok' : 'warn',
+      name: 'COACH_API_KEY',
+      detail: hasKey
+        ? 'set'
+        : 'not set: you bring your own key. Without one, set COACH_FALLBACK_ONLY=true here and as a repository variable for plans with no model (docs/self-hosting.md, "No model key")',
+    });
+  }
+  if (other && !noKeyMode) {
     for (const name of ['COACH_BASE_URL', 'COACH_MODEL']) {
       const set = (input.env[name] ?? '').trim() !== '';
       checks.push({ level: set ? 'ok' : 'warn', name, detail: set ? 'set' : 'not set: COACH_PROVIDER=openai-compatible needs it (docs/coach.md)' });

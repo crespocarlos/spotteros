@@ -115,6 +115,8 @@ export interface AlertContext {
   badZones?: readonly string[];
   /** The full https URL of docs/runbooks/model-down.md in the repository, for the issue (GitHub's own text). */
   runbookUrl?: string | undefined;
+  /** The run planned without a model on purpose (`--fallback-only` or `COACH_FALLBACK_ONLY=true`): the summary says so. */
+  fallbackOnly?: boolean;
 }
 
 /** The reasons to alert, in the order the owner reads them. */
@@ -181,6 +183,13 @@ const usd = (v: number | null): string => (v === null ? 'unknown' : `$${v.toFixe
 /** The markdown for the job summary page: one table of what was saved, then everything that needs a look. */
 export function renderSummary(summary: Summary | null, ctx: AlertContext = {}): string {
   const out: string[] = [`## Training block run${summary?.dryRun ? ' (dry run: nothing saved)' : ''}`, ''];
+  if (ctx.fallbackOnly) {
+    out.push(
+      '> [!WARNING]',
+      '> No model: fallback-only (`COACH_FALLBACK_ONLY` or `--fallback-only`). Every block comes from the deterministic planner, with no day briefs, no block note and no reading of notes. To use a model, set the `COACH_API_KEY` secret and remove `COACH_FALLBACK_ONLY`.',
+      '',
+    );
+  }
   if (!summary) {
     out.push('The run stopped before it had a summary.', '');
   } else {

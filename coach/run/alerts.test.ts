@@ -124,6 +124,11 @@ test('a fallback that was asked for (--fallback-only) is not a problem; a dry ru
   const asked = summary({ saved: [saved({ mode: 'fallback-only', model: null, fallbackUsed: true, fallbackReason: 'requested with --fallback-only' })] });
   assert.equal(buildAlert(asked).alert, false);
   assert.match(renderSummary(asked), /fallback \(asked for\)/);
+  assert.doesNotMatch(renderSummary(asked), /No model: fallback-only/, 'the banner only when the run says it planned without a model');
+  const noKeyMode = renderSummary(asked, { fallbackOnly: true });
+  assert.match(noKeyMode, /^## Training block run\n\n> \[!WARNING\]\n> No model: fallback-only \(`COACH_FALLBACK_ONLY` or `--fallback-only`\)/);
+  assert.match(noKeyMode, /no day briefs, no block note.*set the `COACH_API_KEY` secret and remove `COACH_FALLBACK_ONLY`/);
+  assert.equal(buildAlert(asked, { fallbackOnly: true }).alert, false, 'the mode alone never opens the issue');
   const dry = buildAlert(summary({ dryRun: true, failed: [{ person: ANA, reason: 'x' }] }));
   assert.equal(dry.dryRun, true);
   assert.match(dry.body, /a dry run, nothing was saved/);
