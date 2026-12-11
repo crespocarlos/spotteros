@@ -245,11 +245,21 @@ test.describe('Today', () => {
 })
 
 // A heavy lift and a 320 px screen (an iPhone SE of the first generation, the narrowest phone still in use).
+// 10–12 reps and last time 142.5 × 11: the suggested weight stays and aims for 12, the widest pill.
 const heavy = (w: World) => {
+  for (const day of w.schedule?.days ?? []) {
+    for (const e of day.exercises) {
+      if (e.id === 'flat-barbell-bench-press') {
+        e.rep_min = 10
+        e.rep_max = 12
+        e.prescription = `${e.sets} / 10 to 12`
+      }
+    }
+  }
   for (const s of w.sets) {
     if (s.exercise_key === 'flat-barbell-bench-press' && s.session_id > 40) {
       s.weight_kg = 142.5
-      s.reps = 12
+      s.reps = 11
     }
   }
 }
