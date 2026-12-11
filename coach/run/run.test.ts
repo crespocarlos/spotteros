@@ -20,10 +20,10 @@ async function open() {
 }
 const opts = { fallbackOnly: true, model: 'm' };
 
-test('a person with a schedule or schedule_history but no blocks is planned like anyone else, from block 1', async () => {
+test('a person with no blocks is planned like anyone else: after the live Workout N, else from block 1', async () => {
   const db = await open();
   await seedPerson(db, { name: 'ana', userId: USER, legacy: false, schedule: { toDate: '2026-11-30' } });
-  assert.equal((await buildForUser(db, { personId: personIdOf('ana'), ...opts })).blockNumber, 1);
+  assert.equal((await buildForUser(db, { personId: personIdOf('ana'), ...opts })).blockNumber, 23, 'the live schedule is Workout 22');
 
   const db2 = await open();
   await seedPerson(db2, { name: 'ana', userId: USER, legacy: false });

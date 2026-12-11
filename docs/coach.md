@@ -114,7 +114,7 @@ A flag value that starts with `--` is an error, so `--model --dry-run` cannot tu
 
 - It prints one JSON object with `saved`, `skipped` and `failed` people (progress on stderr). It exits 1 only when someone failed; one failure never stops the others.
 - `--dry-run` runs everything except the save. `--user` (an id, an id prefix of 8+ hex characters, or an email) builds for that person, due or not.
-- After the block step every run enriches live schedules that lack slots (below). The summary lists `enriched` and `enrichSkipped`; each skipped one is an alert reason (`not_enriched`). `--enrich-only [--user <person>] [--dry-run]` runs only that step, needs no key and exits 1 when any schedule was refused or failed.
+- Before the block step every run enriches live schedules that lack slots (below), so a live `Workout N` without a block row is recorded as `legacy` block N before the person's next block is numbered. The summary lists `enriched` and `enrichSkipped`; each skipped one is an alert reason (`not_enriched`). `--enrich-only [--user <person>] [--dry-run]` runs only that step, needs no key and exits 1 when any schedule was refused or failed.
 
 Rules:
 
@@ -122,7 +122,7 @@ Rules:
 - **Dates:** the swap is immediate. `from_date` is today in the person's zone (`todayIn`, `coach/dates.ts`). A person whose block ends tomorrow loses its last day or two, and the title (the localStorage key and `sessions.workout`) changes at once.
 - **The save** (`saveBlock`) is one transaction: archive the active block; insert `blocks` and one `block_exercises` row per slot; upsert `schedules` and insert a `schedule_history` row; set `consumed_at` on the session notes the model was shown (none when no model chose the plan; a note written meanwhile stays pending); reset `preferences.resubmit_count`. Any failure rolls everything back. A second save of the same number fails on `UNIQUE (user_id, number)` and the person is `skipped`.
 - **A new block is live at once.** The previous one stays in `schedule_history` and as an archived `blocks` row. On a model failure the fallback is saved with `fallbackReason` and `fallbackCause` (`unavailable`, `rejected`, `quality`). **Exception:** in an `--all-expired` run, when the model was unreachable or answered an HTTP error (`unavailable`) and the live block has not ended, nothing is saved; the person is `skipped` and tried again the next day. `--user` and `--fallback-only` always save. A hard violation (`NoValidPlanError`) saves nothing and the person is `failed`.
-- **Numbering:** the block number is the highest `blocks.number` plus one (1 for a person with no `blocks` row). The title is `Workout N`. A second save of the same number fails on `UNIQUE (user_id, number)`.
+- **Numbering:** the block number is one more than the higher of the highest `blocks.number` and the live schedule's `Workout N` (1 when there is neither), so a dry run and `coach:generate` number like the real run. The title is `Workout N`. A second save of the same number fails on `UNIQUE (user_id, number)`.
 
 ## Block memory
 

@@ -104,9 +104,22 @@ export async function loadProfile(db: Db, userId: string, person: string): Promi
   return { profile, row, saved };
 }
 
+/** The N of the saved schedule's `Workout N` title; 0 when there is none or it cannot be read. */
+function liveNumber(content: unknown): number {
+  if (typeof content !== 'string') return 0;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(content);
+  } catch {
+    return 0; // not JSON: it names no number (enrichment reports such a schedule)
+  }
+  const title = typeof parsed === 'object' && parsed !== null ? (parsed as { title?: unknown }).title : undefined;
+  return typeof title === 'string' ? Number(/^Workout (\d+)$/.exec(title.trim())?.[1] ?? 0) : 0;
+}
+
 /**
  * Everything up to a plan for one person, with no write: the profile checks, the block number
- * (the highest `blocks.number` plus one) and phase, the facts, the skeleton, the
+ * (the highest of `blocks.number` and the live `Workout N`, plus one) and phase, the facts, the skeleton, the
  * candidates, the pending notes, and then the model (or the deterministic fallback). Throws an
  * `Error` with a message fit to print when the person cannot be planned for.
  */
@@ -147,7 +160,10 @@ export async function buildForUser(
   const bank = loadBank();
   const history = await loadBlockHistory(db, userId);
   const highest = await db.query('SELECT MAX(number) AS highest FROM blocks WHERE user_id = $1', [userId]);
-  const blockNumber = Number(highest.rows[0]?.highest ?? 0) + 1;
+  // The live schedule's `Workout N` counts too: one with no block row yet (the batch's enrichment records it first; a
+  // dry run or coach:generate does not) must not be followed by a lower number.
+  const live = await db.query('SELECT content FROM schedules WHERE user_id = $1', [userId]);
+  const blockNumber = Math.max(Number(highest.rows[0]?.highest ?? 0), liveNumber(live.rows[0]?.content)) + 1;
   const phase = nextPhase(phaseHistory(history)[0]);
   const facts = await loadFacts(db, userId, { daysMin: profile.days_min, daysMax: profile.days_max, sessionMinutes: profile.session_minutes });
   const adjustments = adapt(facts);
