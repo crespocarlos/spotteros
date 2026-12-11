@@ -146,6 +146,12 @@ const PERSON_OVERHEAD_MS = 60000;
  */
 export const PERSON_RESERVE_MS = REQUEST_TIMEOUT_MS + PERSON_OVERHEAD_MS;
 
+/**
+ * How many days a request for a new block may wait before its deferral or model-down skip alerts (`coach/run/batch.ts`);
+ * the alert's wording says the same number (`coach/run/alerts.ts`). The person keeps their current block meanwhile.
+ */
+export const REQUEST_URGENT_AFTER_DAYS = 2;
+
 /** Wall-clock minutes for a whole run unless `COACH_TIME_BUDGET_MINUTES` says otherwise: under the workflow step's 30-minute timeout. */
 const DEFAULT_TIME_BUDGET_MINUTES = 25;
 /** A few people must fit in the budget (`PERSON_RESERVE_MS` is 3 minutes each at worst before the cut). */

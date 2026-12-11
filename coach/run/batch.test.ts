@@ -198,6 +198,28 @@ test('when the model fails, cannot be reached or is refused, the fallback plan i
   }
 });
 
+test('a requester skipped because the model is down keeps their block; the skip alerts once the request is more than 2 days old', async () => {
+  const down: ModelClient = {
+    async createMessage() {
+      throw Object.assign(new Error('connect ECONNREFUSED 10.0.0.1:443'), { code: 'ECONNREFUSED' });
+    },
+  };
+  for (const [askedAt, urgent] of [
+    ['2026-12-01 06:00:00', false],
+    ['2026-11-27 06:00:00', true],
+  ] as const) {
+    const db = await world();
+    await db.query('UPDATE preferences SET block_request_at = $2 WHERE user_id = $1', [id(4), askedAt]);
+    const summary = await runBatch(db, { ...base, fallbackOnly: false, client: down });
+    const skip = summary.skipped.find((s) => s.person === personOf('later'));
+    assert.match(skip?.reason ?? '', /runs until 2026-12-20/, askedAt);
+    assert.equal(skip?.urgent, urgent, askedAt);
+    const reason = buildAlert(summary).reasons.find((r) => r.person === personOf('later'));
+    assert.equal(reason?.info, urgent ? undefined : true, `${askedAt}: an old request alerts`);
+    assert.equal((await db.query('SELECT block_request_at FROM preferences WHERE user_id = $1', [id(4)])).rows[0]?.block_request_at, askedAt, 'the request stays open');
+  }
+});
+
 test('an all-expired run does not set a month-long fallback while the live block has days left and the model is unavailable', async () => {
   const down: ModelClient = {
     async createMessage() {

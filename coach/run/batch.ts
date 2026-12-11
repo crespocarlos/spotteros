@@ -1,7 +1,7 @@
 import { PublicError } from '../../lib/errors.ts';
 import { shortId } from '../../lib/identity/resolve.ts';
 import { loadBank } from '../bank.ts';
-import { DEFAULT_MAX_USERS_PER_RUN, PERSON_RESERVE_MS } from '../config.ts';
+import { DEFAULT_MAX_USERS_PER_RUN, PERSON_RESERVE_MS, REQUEST_URGENT_AFTER_DAYS } from '../config.ts';
 import { addDays, todayIn } from '../dates.ts';
 import type { DuePerson } from '../history/due.ts';
 import { dueUsers, NEW_PROFILE_WINDOW_HOURS, newUsers } from '../history/due.ts';
@@ -113,7 +113,7 @@ export interface Summary {
    * stays as it is, so the next run reaches them first (`dueUsers` order).
    * `urgent`: the live block ends today or earlier, or there is none, so the person was already due on the
    * previous daily run and is still waiting (an alert); otherwise only informational. `requested`: due because they
-   * asked for a new block; urgent then also when the request is more than 2 days old.
+   * asked for a new block; urgent then also when the request is more than `REQUEST_URGENT_AFTER_DAYS` old.
    */
   deferred: { person: string; urgent: boolean; requested?: true }[];
 }
@@ -176,8 +176,8 @@ function costOf(model: string | null, inputTokens: number, outputTokens: number)
   }
 }
 
-/** How long a request for a new block may wait before a deferral of it alerts. */
-const REQUEST_URGENT_AFTER_DAYS = 2;
+/** Whether a request for a new block (UTC `YYYY-MM-DD HH:MI:SS`) is more than `REQUEST_URGENT_AFTER_DAYS` old on `today`. */
+const requestIsOld = (requestedAt: string | null, today: string): boolean => requestedAt !== null && requestedAt.slice(0, 10) < addDays(today, -REQUEST_URGENT_AFTER_DAYS);
 
 /**
  * A deferred person; urgent when the block ends on their today or earlier (or there is none): they were due on the
@@ -187,11 +187,10 @@ const REQUEST_URGENT_AFTER_DAYS = 2;
 const deferral = (p: DuePerson): Summary['deferred'][number] => {
   const blockOver = p.toDate === null || p.toDate <= p.today;
   if (p.requestedAt === null) return { person: shortId(p.id), urgent: blockOver };
-  const requestOld = p.requestedAt.slice(0, 10) < addDays(p.today, -REQUEST_URGENT_AFTER_DAYS);
-  return { person: shortId(p.id), urgent: blockOver || requestOld, requested: true };
+  return { person: shortId(p.id), urgent: blockOver || requestIsOld(p.requestedAt, p.today), requested: true };
 };
 
-/** Who this run builds for: nobody (enrich-only), the people waiting for a first block, everyone due, or the one person. */
+/** Who this run builds for: nobody (enrich-only), first blocks or a block requested in the last 3 hours (new-only), everyone due, or the one person. */
 async function peopleToBuild(db: Db, args: BatchOptions, now: Date): Promise<DuePerson[]> {
   if (args.enrichOnly) return [];
   if (args.newOnly) return newUsers(db, now);
@@ -219,7 +218,7 @@ export async function runBatch(db: Db, args: BatchOptions): Promise<Summary> {
   const everyone = !args.enrichOnly && (args.allExpired || args.newOnly === true);
   if (everyone && ids.length > limit && args.newOnly) {
     throw new RunLimitError(
-      `${ids.length} people finished onboarding or asked for a new block in the last ${NEW_PROFILE_WINDOW_HOURS} hours, above COACH_MAX_USERS_PER_RUN=${limit}: nothing was built. If that many are expected, run again with a higher limit or leave them to the daily run; otherwise find out who enrolled them (waiting: ${dueList})`,
+      `${ids.length} people finished onboarding or asked for a new block in the last ${NEW_PROFILE_WINDOW_HOURS} hours, above COACH_MAX_USERS_PER_RUN=${limit}: nothing was built. If that many are expected, run again with a higher limit or leave them to the daily run; otherwise find out who enrolled them or why so many asked (waiting: ${dueList})`,
     );
   }
   if (everyone && ids.length > limit) {
@@ -310,12 +309,13 @@ export async function runBatch(db: Db, args: BatchOptions): Promise<Summary> {
       // The model could not be reached or answered with an HTTP error: do not set a month-long plan
       // without briefs while the person's current block still has days left. The run is daily, so it
       // tries again tomorrow; once the block has ended (or there is none) the fallback is saved.
-      // The same for a requested block in a new-only run (a first block has no live one).
+      // The same for a requested block in a new-only run (a first block has no live one). A requester's skip is
+      // urgent too once the request is old, as for a deferral (`requestIsOld`).
       if ((args.allExpired || args.newOnly) && built.mode === 'model' && built.result.fallbackCause === 'unavailable' && liveUntil !== null && liveUntil >= today) {
         summary.skipped.push({
           person,
           reason: `the model is unavailable (${built.result.fallbackReason}); the current block runs until ${liveUntil}, so the next run tries again`,
-          urgent: liveUntil <= addDays(today, 2),
+          urgent: liveUntil <= addDays(today, 2) || requestIsOld(entry.requestedAt, today),
         });
         continue;
       }

@@ -1,4 +1,5 @@
 import { shortId } from '../../lib/identity/resolve.ts';
+import { REQUEST_URGENT_AFTER_DAYS } from '../config.ts';
 import { isTimeZone } from '../dates.ts';
 import type { Db } from '../types.ts';
 import type { Summary } from './batch.ts';
@@ -124,7 +125,7 @@ function alertReasons(summary: Summary | null, ctx: AlertContext = {}): AlertRea
   const reasons: AlertReason[] = [];
   if (ctx.runError !== undefined) reasons.push({ kind: 'run_failed', person: '', detail: clean(ctx.runError) });
   for (const f of summary?.failed ?? []) reasons.push({ kind: 'failed', person: cleanPerson(f.person), detail: clean(f.reason) });
-  // A person kept on the live block because the model was down is "usually nothing": it alerts only when that block ends within 2 days (`urgent`).
+  // A person kept on the live block because the model was down is "usually nothing": it alerts only when that block ends within 2 days, or the person's request for a new block is older than `REQUEST_URGENT_AFTER_DAYS` (`urgent`).
   for (const s of summary?.skipped ?? []) reasons.push({ kind: 'skipped', person: cleanPerson(s.person), detail: clean(s.reason), ...(s.urgent === false ? { info: true } : {}) });
   // A first deferral is informational: the block runs past today and the next run takes them first. A person whose
   // block ends today or earlier (or who has none) was due on the previous daily run too and is still waiting: that alerts.
@@ -132,7 +133,7 @@ function alertReasons(summary: Summary | null, ctx: AlertContext = {}): AlertRea
   for (const d of summary?.deferred ?? []) {
     const person = cleanPerson(d.person);
     if (d.requested && d.urgent) {
-      reasons.push({ kind: 'deferred', person, detail: 'they asked for a new block more than 2 days ago, or their block has ended, and they are still waiting' });
+      reasons.push({ kind: 'deferred', person, detail: `they asked for a new block more than ${REQUEST_URGENT_AFTER_DAYS} days ago, or their block has ended, and they are still waiting` });
     } else if (d.requested) {
       reasons.push({ kind: 'deferred', person, detail: 'they asked for a new block and keep their current one meanwhile; the next run takes them first', info: true });
     } else if (d.urgent) {

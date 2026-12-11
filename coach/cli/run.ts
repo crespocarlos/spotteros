@@ -30,7 +30,7 @@ const describeError = (error: unknown): string => (LOCAL && messageOf(error) !==
 
 interface Args {
   allExpired: boolean;
-  /** Only people waiting for their first block (`newUsers`): the frequent scheduled run. */
+  /** Only first blocks, or a block requested in the last 3 hours (`newUsers`): the frequent scheduled run. */
   newOnly: boolean;
   /** What `--user` was given: an id, an id prefix or an email (`resolveUser`); empty when not given. */
   user: string;

@@ -33,7 +33,7 @@ node db/gen-guidance-migration.ts --next    # after editing a `guidance` in data
 # Coach (COACH_API_KEY + DATABASE_URL, or --fallback-only for no key; COACH_FALLBACK_ONLY=true for coach:run)
 npm run coach:run -- --user <id|prefix|email> [--fallback-only] [--model <id>] [--dry-run]   # one person, due or not
 npm run coach:run -- --all-expired [--dry-run]       # what the Action runs; --summary-file/--alert-file <path>
-npm run coach:run -- --new-only [--dry-run]          # first blocks only: onboarded in the last 3 hours, no block yet (the optional half-hourly Action)
+npm run coach:run -- --new-only [--dry-run]          # first blocks (onboarded in the last 3 hours, no block yet), or a block requested in the last 3 hours (the optional half-hourly Action)
 npm run coach:generate -- --user <id|prefix|email> [--fallback-only] [--model <id>]   # prints a plan, writes nothing
 npm run coach:generate -- --fallback-only --profile <eval profile>   # the plan coach:eval scores for that profile: no database, no key
 npm run coach:generate -- --profile list                             # the eval profile names
