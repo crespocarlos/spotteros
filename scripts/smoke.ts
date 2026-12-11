@@ -20,11 +20,9 @@
  * key. `runSmoke` takes an injectable `fetch`, which is how the tests run it without a network.
  * Docs: docs/runbooks/smoke.md.
  */
-import { readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { EXPECTED } from '../db/tests/inventory-lib.ts';
+import { createdTables, DEFAULT_DIR, INSTANCE_DIR } from '../db/migration-files.ts';
+import { type Expected, instanceContract } from '../db/tests/inventory-lib.ts';
 
-const ROOT = join(import.meta.dirname, '..');
 /** Answers that mean "refused": not allowed. PostgREST also words it as code 42501 in the body. */
 const REFUSED = new Set([401, 403]);
 const refusedAnswer = (a: { status: number; body: string }): boolean => REFUSED.has(a.status) || /"code"\s*:\s*"42501"/.test(a.body);
@@ -38,21 +36,18 @@ export interface Check {
   detail: string;
 }
 
-/** The tables created by the migrations in `dir` (`create table [public.]name`) plus the runner's own `_migrations`, sorted. */
-export function tablesFromMigrations(dir: string = join(ROOT, 'db', 'migrations')): string[] {
-  const names = new Set<string>(['_migrations']);
-  for (const file of readdirSync(dir).filter((f) => f.endsWith('.sql'))) {
-    const sql = readFileSync(join(dir, file), 'utf8').replace(/--[^\n]*/g, '');
-    for (const m of sql.matchAll(/create\s+table\s+(?:if\s+not\s+exists\s+)?(?:public\.)?"?([a-z_][a-z0-9_]*)"?/gi)) names.add(String(m[1]));
-  }
-  return [...names].sort();
+/** The tables created by the migrations (`create table [public.]name`), the template's and the deployment's own, plus the runner's own `_migrations`, sorted. */
+export function tablesFromMigrations(dirs: readonly string[] = [DEFAULT_DIR, INSTANCE_DIR]): string[] {
+  return [...new Set(['_migrations', ...createdTables(dirs)])].sort();
 }
 
 /**
  * The names of the functions a signed-in person may call, less the ones anon may call too
- * (`EXPECTED.anonFunctions`: reserve_invite, which runs before sign-up). Anon must be refused on all of these.
+ * (`anonFunctions`: reserve_invite, which runs before sign-up), the deployment's own (instance/rls-expected.json)
+ * included. Anon must be refused on all of these.
  */
-export const callableFunctions = (): string[] => EXPECTED.authenticatedFunctions.filter((sig) => !EXPECTED.anonFunctions.includes(sig)).map((sig) => sig.slice(0, sig.indexOf('(')));
+export const callableFunctions = (expected: Pick<Expected, 'authenticatedFunctions' | 'anonFunctions'> = instanceContract().expected): string[] =>
+  expected.authenticatedFunctions.filter((sig) => !expected.anonFunctions.includes(sig)).map((sig) => sig.slice(0, sig.indexOf('(')));
 
 /**
  * The JSON body that sends each function the argument NAMES it really has (PostgREST resolves `/rpc/<name>` by
@@ -105,7 +100,7 @@ export interface SmokeOptions {
   fetch?: Fetch;
   tables?: string[];
   functions?: string[];
-  /** Tables that must be in the schema cache (the contract); a 404 on one of them fails. Default: the tables of `EXPECTED.columns`. */
+  /** Tables that must be in the schema cache (the contract); a 404 on one of them fails. Default: the tables of `EXPECTED.columns` and of the `columns` of instance/rls-expected.json. */
   mustExist?: string[];
   args?: Record<string, Record<string, unknown>>;
 }
@@ -126,8 +121,8 @@ export async function runSmoke({
   fetch: f = fetch,
   tables = tablesFromMigrations(),
   functions = callableFunctions(),
-  mustExist = Object.keys(EXPECTED.columns),
-  args = RPC_ARGS,
+  mustExist = Object.keys(instanceContract().expected.columns),
+  args = { ...RPC_ARGS, ...instanceContract().rpcArgs },
 }: SmokeOptions): Promise<Check[]> {
   const base = projectUrl(url);
   const checks: Check[] = [];
@@ -143,7 +138,8 @@ export async function runSmoke({
     refused(`anon cannot read ${table}`, await call(f, `${base}/rest/v1/${encodeURIComponent(table)}?select=*&limit=1`, anonKey), missing);
   }
   for (const name of functions) {
-    const missing = `no function ${name} matched the arguments (HTTP 404, PGRST202): 404 is not a refusal here; fix RPC_ARGS in scripts/smoke.ts or the function is gone`;
+    const where = Object.hasOwn(RPC_ARGS, name) ? 'RPC_ARGS in scripts/smoke.ts' : '"rpcArgs" in instance/rls-expected.json';
+    const missing = `no function ${name} matched the arguments (HTTP 404, PGRST202): 404 is not a refusal here; fix ${where} or the function is gone`;
     refused(`anon cannot call ${name}()`, await call(f, `${base}/rest/v1/rpc/${encodeURIComponent(name)}`, anonKey, { method: 'POST', body: JSON.stringify(args[name] ?? {}) }), missing);
   }
 

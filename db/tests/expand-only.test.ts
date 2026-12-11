@@ -4,13 +4,15 @@
  * weeks). Rejected unless the file carries `-- approved-destructive: <reason>`:
  *   DROP anything, RENAME anything, ALTER COLUMN ... TYPE, and a NOT NULL added to an existing table
  *   without a DEFAULT (ADD COLUMN ... NOT NULL, ALTER COLUMN ... SET NOT NULL).
- * The baseline (000) is checked too: it only creates, so it passes without an approval.
+ * The baseline (000) is checked too: it only creates, so it passes without an approval. A deployment's own
+ * migrations (instance/migrations/) are checked by the same rules when there are any.
  */
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { DEFAULT_DIR } from '../migrate.ts';
+import { DEFAULT_DIR, INSTANCE_DIR, plannedMigrations } from '../migration-files.ts';
 
 const APPROVAL = /^[ \t]*--[ \t]*approved-destructive:[ \t]*\S.*$/m;
 
@@ -67,15 +69,28 @@ function addColumnClauses(statement: string): string[] {
   return clauses.filter((c) => /\badd\s+(?:column\b|(?!constraint\b|primary\b|unique\b|foreign\b|check\b))/i.test(c));
 }
 
-test('every migration is expand-only (or says why not)', () => {
-  const files = readdirSync(DEFAULT_DIR)
-    .filter((f) => f.endsWith('.sql'))
-    .sort();
-  assert.ok(files.length > 0, 'no migration found: the check would pass on nothing');
-  for (const file of files) {
-    const found = expandOnlyViolations(readFileSync(join(DEFAULT_DIR, file), 'utf8'));
-    assert.deepEqual(found, [], `${file} is not expand-only; fix it or add "-- approved-destructive: <reason>"`);
-  }
+/** The migrations the runner would apply from `dir` and `instanceDir`, each with the rules it breaks (empty when none). */
+function checkMigrations(dir: string, instanceDir: string | null): { name: string; found: string[] }[] {
+  return plannedMigrations(dir, instanceDir).map(({ name, path }) => ({ name, found: expandOnlyViolations(readFileSync(path, 'utf8')) }));
+}
+
+test("every migration, the template's and the deployment's own, is expand-only (or says why not)", () => {
+  const checked = checkMigrations(DEFAULT_DIR, INSTANCE_DIR);
+  assert.ok(checked.length > 0, 'no migration found: the check would pass on nothing');
+  for (const { name, found } of checked) assert.deepEqual(found, [], `${name} is not expand-only; fix it or add "-- approved-destructive: <reason>"`);
+});
+
+test("a deployment's own migration is held to the same rule", () => {
+  const upstream = mkdtempSync(join(tmpdir(), 'expand-up-'));
+  const own = mkdtempSync(join(tmpdir(), 'expand-own-'));
+  writeFileSync(join(upstream, '019_ok.sql'), 'CREATE TABLE t (id int);');
+  writeFileSync(join(own, '001_add.sql'), 'ALTER TABLE t ADD COLUMN note text;');
+  writeFileSync(join(own, '002_drop.sql'), 'ALTER TABLE t DROP COLUMN note;');
+  assert.deepEqual(checkMigrations(upstream, own), [
+    { name: '019_ok.sql', found: [] },
+    { name: 'instance/001_add.sql', found: [] },
+    { name: 'instance/002_drop.sql', found: ['DROP'] },
+  ]);
 });
 
 test('fixture: DROP is rejected', () => {

@@ -7,7 +7,7 @@ import test from 'node:test';
 import { BASELINE, REPLACED_BY_BASELINE } from '../db/baseline.ts';
 import { DEFAULT_OPERATOR } from '../frontend/src/operatorFacts.ts';
 import { diagnose } from './doctor.ts';
-import { divergedOutsideSurface, exposureOf, planUpgrade, SURFACE, type UpgradeState } from './upgrade.ts';
+import { divergedOutsideSurface, exposureOf, planUpgrade, postMergeMigrationProblems, SURFACE, type UpgradeState } from './upgrade.ts';
 import { isTemplateUrl } from './upstream.ts';
 
 const state = (over: Partial<UpgradeState> = {}): UpgradeState => ({
@@ -23,6 +23,7 @@ const state = (over: Partial<UpgradeState> = {}): UpgradeState => ({
   behind: 3,
   newMigrations: [],
   changedMigrations: [],
+  migrationProblems: [],
   missingReplacedMigrations: [],
   missingDeletedHere: [],
   changedFiles: [],
@@ -49,6 +50,45 @@ test('upgrade tells new migrations apart from changed ones, and says when there 
   assert.match(plan.lines.join('\n'), /1 new migration .*016_x\.sql/);
   assert.match(plan.lines.join('\n'), /warning: .* changed migrations you already have: 014_allowed_users_id\.sql/);
   assert.deepEqual(planUpgrade(state({ behind: 0 })).lines, ['already up to date with v1.1.0']);
+});
+
+test('upgrade runs the migration runner checks on db/migrations/ as the merge would leave it, and names the fix', () => {
+  const base = ['000_schema_v1.sql', '019_invite_first.sql'];
+  const template = new Set([...base, '020_guidance_sync.sql']);
+  const cases: { name: string; mine: string[]; differing?: string[]; problems: string[] }[] = [
+    { name: 'nothing of yours', mine: base, problems: [] },
+    { name: 'the same file, already merged once', mine: [...base, '020_guidance_sync.sql'], problems: [] },
+    {
+      name: 'a hand-written file with the next number',
+      mine: [...base, '020_my_table.sql'],
+      problems: ['2 files numbered 020 (020_guidance_sync.sql, 020_my_table.sql): move db/migrations/020_my_table.sql to instance/migrations/'],
+    },
+    {
+      name: 'a generated sync of the same name, other content',
+      mine: [...base, '020_guidance_sync.sql'],
+      differing: ['020_guidance_sync.sql'],
+      problems: [
+        "your 020_guidance_sync.sql differs from the template's file of that name: delete db/migrations/020_guidance_sync.sql, merge, then on every database that applied it run `delete from _migrations where name = '020_guidance_sync.sql'` before the deploy (so the template's file runs), then run node db/gen-guidance-migration.ts --next",
+      ],
+    },
+    {
+      name: 'a generated equipment sync with the next number',
+      mine: [...base, '020_equipment_catalog.sql'],
+      problems: ['2 files numbered 020 (020_equipment_catalog.sql, 020_guidance_sync.sql): delete db/migrations/020_equipment_catalog.sql, merge, then run node db/gen-equipment-migration.ts --next'],
+    },
+    {
+      name: 'a duplicate or misnamed file already on the branch',
+      mine: [...base, '019_mine.sql', 'extra.sql'],
+      problems: [
+        'extra.sql is not named NNN_description.sql: move db/migrations/extra.sql to instance/migrations/',
+        '2 files numbered 019 (019_invite_first.sql, 019_mine.sql): move db/migrations/019_mine.sql to instance/migrations/',
+      ],
+    },
+  ];
+  for (const { name, mine, differing = [], problems } of cases) assert.deepEqual(postMergeMigrationProblems({ mine, incoming: ['020_guidance_sync.sql'], template, differing }), problems, name);
+  const plan = planUpgrade(state({ migrationProblems: ['2 files numbered 020 (020_guidance_sync.sql, 020_my_table.sql): move db/migrations/020_my_table.sql to instance/migrations/'] }));
+  assert.match(plan.blockers.join('\n'), /every build would refuse db\/migrations\/: 2 files numbered 020/);
+  assert.deepEqual(plan.lines, []);
 });
 
 test('a repository with no shared history is pointed at the one-time bridge instead of a merge', () => {
@@ -121,6 +161,8 @@ test('every changed file is named under where it runs and with what, before the 
     ['frontend/vite.config.ts', /Netlify production build/],
     ['scripts/icons.ts', /Netlify production build/],
     ['db/migrations/020_x.sql', /database owner/],
+    ['instance/migrations/100_x.sql', /^migrations, run as the database owner/],
+    ['instance/rls-expected.json', /npm ci/],
     ['db/migrate.ts', /DATABASE_URL_DIRECT/],
     ['coach/run/run.ts', /COACH_API_KEY and DATABASE_URL/],
     ['scripts/admin/people.ts', /env files on your machine/],
@@ -207,8 +249,8 @@ test('bridge needs --yes, then a later apply merges only what the template chang
       mkdirSync(join(dir, 'db', 'migrations'), { recursive: true });
       git(dir, 'init', '-q', '-b', 'main');
       writeFileSync(join(dir, 'f.txt'), 'a\n');
-      writeFileSync(join(dir, 'db', 'migrations', '001.sql'), 'm1\n');
-      writeFileSync(join(dir, 'db', 'migrations', '002.sql'), 'm2\n');
+      writeFileSync(join(dir, 'db', 'migrations', '001_a.sql'), 'm1\n');
+      writeFileSync(join(dir, 'db', 'migrations', '002_b.sql'), 'm2\n');
     }
     commit(template, 'one');
     writeFileSync(join(mine, 'own.txt'), 'mine\n');
@@ -222,22 +264,37 @@ test('bridge needs --yes, then a later apply merges only what the template chang
     assert.match(upgrade(mine, '--bridge', '--yes').out, /bridged/);
     assert.equal(readFileSync(join(mine, 'own.txt'), 'utf8'), 'mine\n');
 
-    renameSync(join(template, 'db', 'migrations', '001.sql'), join(template, 'db', 'migrations', '001_renamed.sql'));
-    rmSync(join(template, 'db', 'migrations', '002.sql'));
-    writeFileSync(join(template, 'db', 'migrations', '003.sql'), 'm3\n');
+    renameSync(join(template, 'db', 'migrations', '001_a.sql'), join(template, 'db', 'migrations', '001_renamed.sql'));
+    rmSync(join(template, 'db', 'migrations', '002_b.sql'));
+    writeFileSync(join(template, 'db', 'migrations', '003_c.sql'), 'm3\n');
     writeFileSync(join(template, 'f.txt'), 'a\nb\n');
     writeFileSync(join(template, 'package.json'), '{}\n');
     commit(template, 'two');
 
     const planned = upgrade(mine);
     assert.match(planned.out, /1 new commit\b/);
-    assert.match(planned.out, /new migrations? .*001_renamed\.sql, 003\.sql/);
-    assert.match(planned.out, /changed migrations you already have: 001\.sql, 002\.sql/);
+    assert.match(planned.out, /new migrations? .*001_renamed\.sql, 003_c\.sql/);
+    assert.match(planned.out, /changed migrations you already have: 001_a\.sql, 002_b\.sql/);
     assert.match(planned.out, / - npm ci .*: package\.json/);
 
     assert.equal(upgrade(mine, '--apply').code, 0);
     assert.equal(readFileSync(join(mine, 'f.txt'), 'utf8'), 'a\nb\n');
     assert.match(upgrade(mine).out, /already up to date/);
+
+    // Both sides add a migration with the next number, and a generated sync of one name with different content.
+    writeFileSync(join(mine, 'db', 'migrations', '004_mine.sql'), 'own\n');
+    writeFileSync(join(mine, 'db', 'migrations', '005_guidance_sync.sql'), 'own sync\n');
+    commit(mine, 'own migrations');
+    writeFileSync(join(template, 'db', 'migrations', '004_theirs.sql'), 'theirs\n');
+    writeFileSync(join(template, 'db', 'migrations', '005_guidance_sync.sql'), 'their sync\n');
+    commit(template, 'three');
+    const blocked = upgrade(mine);
+    assert.match(blocked.out, /2 files numbered 004 \(004_mine\.sql, 004_theirs\.sql\): move db\/migrations\/004_mine\.sql to instance\/migrations\//);
+    assert.match(
+      blocked.out,
+      /your 005_guidance_sync\.sql differs .*: delete db\/migrations\/005_guidance_sync\.sql, merge, then .*delete from _migrations where name = '005_guidance_sync\.sql'.*, then run node db\/gen-guidance-migration\.ts --next/,
+    );
+    assert.doesNotMatch(blocked.out, /new commit/);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

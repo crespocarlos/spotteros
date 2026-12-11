@@ -16,6 +16,8 @@ instance/logo.svg
 instance/icons/
 # The template version a deployment last merged: `npm run upgrade -- --apply` writes it and adds it with -f.
 instance/template-version
+# instance/migrations/ is a deployment's too, but NOT ignored: a migration skipped by `git add -A` would deploy a
+# frontend without its schema. The template simply never creates that folder.
 
 # Local Netlify folder
 .netlify

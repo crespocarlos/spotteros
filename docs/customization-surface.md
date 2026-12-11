@@ -10,10 +10,12 @@ What a deployment may change without conflicting with a template update.
 | `instance/logo.svg` | Your logo. The build and the dev server render the icon set and favicon from it into `frontend/.generated/`, which git ignores |
 | `instance/icons/` | Optional: a ready-made icon set, for a deployment with no SVG logo. Used as it is instead of rendering |
 | `instance/template-version` | The template version you last merged. `npm run upgrade -- --apply` writes and commits it; do not edit it |
+| `instance/migrations/` | Optional: your own schema changes, `NNN_description.sql`, applied after the template's. Not ignored: commit them as usual. [runbooks/migrations.md](runbooks/migrations.md#your-own-migrations) |
+| `instance/rls-expected.json` | Optional: the policies, grants and functions your own migrations add, in the shape of `EXPECTED` (`db/tests/inventory-lib.ts`), so the access inventory accepts them. Not ignored |
 | `.env.local`, `.env.production` | Keys, database and Supabase project for the command-line tools: `.env.local` by default, `.env.production` with `--prod`. In production the same names are repository and Netlify variables |
 | `docs/drafts/` | Ignored notes |
 
-The template ships `*.example.*` files and does not track these, so a merge never touches them. `SURFACE` in `scripts/upgrade.ts` is the list `npm run upgrade` uses; a test keeps this table equal to it.
+The template ships `*.example.*` files and does not track these, so a merge never touches them. A migration of your own never goes in `db/migrations/`: the template's next file would take its number. `SURFACE` in `scripts/upgrade.ts` is the list `npm run upgrade` uses; a test keeps this table equal to it.
 
 ## What is supported
 
@@ -40,3 +42,4 @@ Editing any other file makes your repository diverge, and each template change t
 - A fact the privacy notice states about a deployment is an `operator` key, never a literal in `frontend/src/content/privacy.ts`.
 - The terms version is `TEMPLATE_TERMS_VERSION` plus a digest of the printed operator facts that differ from `DEFAULT_OPERATOR`. A change to the notice's wording, or to a DEFAULT fact, needs a `TEMPLATE_TERMS_VERSION` bump (a changed default would otherwise change what default deployments say with nobody asked, and shift the digests of the others). A new `operator` key with a default every deployment then has needs nothing: only differing facts enter a digest. A new printed fact goes into `printedFacts` (`frontend/operator-config.ts`).
 - A change to `instance/spotter.config.schema.json` or to `SURFACE` is a CHANGELOG entry.
+- The **Downstream merge** job of CI checks this contract on every pull request: a deployment on the previous release, with its own config, logo and one patched exercise, merges the change with no conflict and builds ([runbooks/releases.md](runbooks/releases.md#the-downstream-merge-check)).
