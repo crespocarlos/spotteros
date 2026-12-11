@@ -67,6 +67,7 @@ export const RPC_ARGS: Record<string, Record<string, unknown>> = {
   enrollment: {},
   exclude_exercise: { exercise_id: 'smoke' },
   export_my_data: {},
+  import_sessions: { payload: {} },
   include_exercise: { exercise_id: 'smoke' },
   is_admin: {},
   is_enrolled: {},

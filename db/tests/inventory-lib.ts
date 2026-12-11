@@ -79,6 +79,7 @@ const EXPECTED: Expected = {
     'enrollment()',
     'exclude_exercise(text)',
     'export_my_data()',
+    'import_sessions(jsonb)',
     'include_exercise(text)',
     'is_admin()',
     'is_enrolled()',

@@ -104,7 +104,13 @@ describe('the privacy text', () => {
     expect(text).toContain(DELETION_RETENTION)
     const { AccountData } = await import('./AccountData')
     const view = render(
-      <AccountData mode="delete" onSignOut={() => {}} onFailure={() => false} onClose={() => {}} />,
+      <AccountData
+        mode="delete"
+        onSignOut={() => {}}
+        onFailure={() => false}
+        onImported={() => {}}
+        onClose={() => {}}
+      />,
     )
     expect(view.container.textContent).toContain(DELETION_RETENTION)
   })

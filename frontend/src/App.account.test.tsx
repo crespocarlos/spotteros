@@ -27,6 +27,7 @@ const loadEnrollment = vi.fn()
 const loadSchedule = vi.fn()
 const loadSessions = vi.fn()
 const loadProfile = vi.fn()
+const loadAllSets = vi.fn(async () => ({ ok: true, data: [] as unknown[] }))
 vi.mock('./data', () => ({
   data: {
     loadEnrollment: () => loadEnrollment(),
@@ -37,7 +38,7 @@ vi.mock('./data', () => ({
     logSession: vi.fn(),
     rateSession: vi.fn(),
     loadLastSets: async () => ({ ok: true, data: {} }),
-    loadAllSets: async () => ({ ok: true, data: [] }),
+    loadAllSets: () => loadAllSets(),
     readCachedGuidance: () => null,
     loadGuidance: async () => ({ ok: false, error: { kind: 'offline' } }),
   },
@@ -350,6 +351,49 @@ describe('export and delete in Settings', () => {
     const box = screen.getByLabelText('Your data as text') as HTMLTextAreaElement
     expect(box.readOnly).toBe(true)
     expect(JSON.parse(box.value)).toEqual({ account: { id: 'ana' }, tables: {} })
+  })
+
+  it('Download workouts as CSV writes one row per set from the sessions and sets, kilograms and pounds', async () => {
+    URL.createObjectURL = () => 'blob:x'
+    URL.revokeObjectURL = vi.fn()
+    await openAccount('Export my data')
+    loadSessions.mockResolvedValue({
+      ok: true,
+      data: {
+        sessions: [
+          {
+            id: 5,
+            workout: 'Workout 7',
+            day: 'Push day',
+            logged_at: '2026-01-02T10:00:00.000Z',
+            effort: 3,
+          },
+        ],
+        log: {},
+      },
+    })
+    loadAllSets.mockResolvedValueOnce({
+      ok: true,
+      data: [
+        {
+          session_id: 5,
+          exercise_key: 'pull-up',
+          set_index: 1,
+          weight_kg: 10,
+          reps: 8,
+          seconds: null,
+          rpe: null,
+        },
+      ],
+    })
+    fireEvent.click(await screen.findByRole('button', { name: 'Download workouts as CSV' }))
+    await flush()
+    expect(exportMyData).not.toHaveBeenCalled()
+    const box = screen.getByLabelText('Your data as text') as HTMLTextAreaElement
+    expect(box.value.split('\r\n').slice(0, 2)).toEqual([
+      'date,block,workout,exercise,exercise_id,set,weight_kg,weight_lb,reps,seconds,rpe,effort',
+      '2026-01-02,Workout 7,Push day,Pull up,pull-up,1,10,22,8,,,3',
+    ])
   })
 
   it('where the browser can share files it shares them, and says saved only once that resolved', async () => {
