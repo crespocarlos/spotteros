@@ -4,6 +4,7 @@
 // an edit here. Change `TEMPLATE_TERMS_VERSION` in constants/copy.ts when a change to these words must be
 // accepted again. Loaded only by the privacy page (a lazy chunk).
 import { brand } from '../brand'
+import { googleSignInOn } from '../googleSignInOn'
 import { operator } from '../operator'
 import { deletionRetention, type Operator } from '../operatorFacts'
 
@@ -15,8 +16,11 @@ export interface PrivacySection {
 
 export const PRIVACY_UPDATED = 'December 2026'
 
-/** The notice for one set of operator facts. */
-export const privacySections = (op: Operator): PrivacySection[] => [
+/**
+ * The notice for one set of operator facts. `google`: the build offers Google sign-in, so Google is named; without
+ * it the build's terms version carries a digest (`noticeDigest`, frontend/operator-config.ts).
+ */
+export const privacySections = (op: Operator, google = googleSignInOn()): PrivacySection[] => [
   {
     title: `What ${brand.name} is`,
     body: [
@@ -48,7 +52,11 @@ export const privacySections = (op: Operator): PrivacySection[] => [
       ...(op.mailProvider ? [`The sign-in email is sent through ${op.mailProvider}.`] : []),
       `${op.hosting} serves the app to your phone. Like any web host it sees technical details of each request, such as your IP address.`,
       `${op.model.company} runs the AI model${op.model.product ? ` (${op.model.product})` : ''} that writes your block. It receives your training answers, your notes, a summary of how your recent workouts went and the notes you left about workouts. It does not receive your name or your email address.`,
-      'Google is contacted when the sign-in screen opens, to draw the Google button, whichever way you sign in.',
+      ...(google
+        ? [
+            'Google is contacted when the sign-in screen opens, to draw the Google button, whichever way you sign in.',
+          ]
+        : []),
       'YouTube (in its no-cookie mode) is contacted only when you press play on an exercise video.',
     ],
   },

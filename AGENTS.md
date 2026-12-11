@@ -4,7 +4,7 @@ Personal fitness PWA with an AI workout generator. The product name is configura
 
 ## Stack
 
-Vite, Preact, TypeScript, Tailwind CSS v4, `vite-plugin-pwa`. Biome at the root for every package (not ESLint or Prettier); `knip` for unused code. Supabase Auth (Google or an email code) and Postgres. The frontend talks to Supabase directly under row-level security, behind `frontend/src/supabase.ts`; the SQL functions `enrollment()` and `save_profile()` hold the rules. Node uses `pg`, tests PGlite. The `coach/` planner runs in a GitHub Action (`npm run coach:run`). Netlify serves a static build, production branch only, no functions. Workflows: [docs/runbooks/README.md](docs/runbooks/README.md). Actions are pinned by SHA.
+Vite, Preact, TypeScript, Tailwind CSS v4, `vite-plugin-pwa`. Biome at the root for every package (not ESLint or Prettier); `knip` for unused code. Supabase Auth (an email code, plus Google when `VITE_GOOGLE_CLIENT_ID` is set) and Postgres. The frontend talks to Supabase directly under row-level security, behind `frontend/src/supabase.ts`; the SQL functions `enrollment()` and `save_profile()` hold the rules. Node uses `pg`, tests PGlite. The `coach/` planner runs in a GitHub Action (`npm run coach:run`). Netlify serves a static build, production branch only, no functions. Workflows: [docs/runbooks/README.md](docs/runbooks/README.md). Actions are pinned by SHA.
 
 ## Commands
 
@@ -60,7 +60,7 @@ The build and `npm run doctor` load the config only through `loadInstance` (`fro
 
 - Brand: `parseBrand` in `frontend/brand-config.ts`, reached in the app as `brand` from `frontend/src/brand.ts`. Never write the product name as a literal in the app or e2e. Component tests use a fixed "Spotter" brand (`vitest.config.ts`) and may write it.
 - Theme: `parseTheme` in `frontend/theme-config.ts` holds the contrast rules; the `theme-tokens` plugin in `vite.config.ts` rewrites token values in `src/index.css` with the parsed theme.
-- Operator facts (who runs the app, model company, host, database company, mail provider, backups): `parseOperator` in `frontend/operator-config.ts`, reached in the app as `operator` from `frontend/src/operator.ts` (a lazy chunk). The privacy notice and the delete sheet state them from there: never write a company name or a backup promise as a literal in the notice. A printed fact that differs from `DEFAULT_OPERATOR` enters the digest in `TERMS_VERSION` (`printedFacts`/`factsDigest`), so a changed fact asks everyone again with nothing to set.
+- Operator facts (who runs the app, model company, host, database company, mail provider, backups): `parseOperator` in `frontend/operator-config.ts`, reached in the app as `operator` from `frontend/src/operator.ts` (a lazy chunk). The privacy notice and the delete sheet state them from there: never write a company name or a backup promise as a literal in the notice. A printed fact that differs from `DEFAULT_OPERATOR`, or a build without `VITE_GOOGLE_CLIENT_ID` (its notice leaves Google out), enters the digest in `TERMS_VERSION` (`noticeDigest`, the one owner, over `printedFacts`/`factsDigest`; the build computes it in `vite.config.ts`), so a changed fact asks everyone again with nothing to set.
 - Icons: `ensureIcons` in `scripts/icons.ts`, called by `vite.config.ts`, fills the ignored `frontend/.generated/public/` (Vite's public directory): the files of `instance/icons/` as they are when that folder exists, else the set rendered from `instance/logo.svg` (else the example). No icon is tracked, and a non-empty `frontend/public/` stops the build. A new static file needs another home.
 - Node-run modules reached from `*.test.ts` import it with the `.ts` extension.
 
@@ -83,12 +83,12 @@ DATABASE_TLS            # optional: `no-verify` keeps TLS on but skips the certi
 BACKUP_DATABASE_URL     # secret of backup.yml, in the GitHub environment `backup`: the session pooler URL, no `sslmode=`; BACKUP_AGE_PUBLIC_KEY: your age PUBLIC key (the private key stays offline)
 VITE_SUPABASE_URL       # frontend build (also the smoke script and smoke.yml secrets of that name)
 VITE_SUPABASE_ANON_KEY  # frontend build: the public anon/publishable key
-VITE_GOOGLE_CLIENT_ID   # frontend build
+VITE_GOOGLE_CLIENT_ID   # optional, frontend build: unset, no Google button (the emailed code alone) and the notice leaves Google out (its terms version gets a digest)
 VITE_SUPPORT_EMAIL      # LAUNCH-BLOCKING, frontend build: the address on the privacy page, behind "Email support" and on the crash screen (unset: no link, the build warns)
 VITE_OTP_LENGTH         # LAUNCH-BLOCKING, frontend build: digits of the emailed code, must equal Supabase's Email OTP length (6 to 10; default 6)
 ```
 
-Locally these live in `.env.local` (development) or `.env.production` (read with `--prod`); see `.env.example`. The Netlify production command is `npm ci && npm run build -w frontend && npm run migrate -- --yes`: a failed build never migrates, and Netlify publishes only after the whole command succeeds, so migrations still land before the new frontend goes live. Netlify needs `DATABASE_URL_DIRECT` (and optionally `DATABASE_CA`) for the migrate step, plus the three `VITE_*` variables.
+Locally these live in `.env.local` (development) or `.env.production` (read with `--prod`); see `.env.example`. The Netlify production command is `npm ci && npm run build -w frontend && npm run migrate -- --yes`: a failed build never migrates, and Netlify publishes only after the whole command succeeds, so migrations still land before the new frontend goes live. Netlify needs `DATABASE_URL_DIRECT` (and optionally `DATABASE_CA`) for the migrate step, plus the `VITE_*` variables.
 
 ## Areas
 
@@ -118,7 +118,7 @@ Locally these live in `.env.local` (development) or `.env.production` (read with
 - `logger.error` also reports through the lazy `clientOps.ts` (`report_error`).
 - Every `ui/` component has a test. Charts are hand-built SVG, no chart library, each `role="img"` with `<title>`/`<desc>`.
 - Blocked and error screens are built on `StatusScreen`: one next step and an "Email support" `mailto:` from `utils/support.ts`.
-- `constants/copy.ts`: `TERMS_VERSION` is `TEMPLATE_TERMS_VERSION` (`YYYY-MM`), plus `.<8 hex>` when the build's printed operator facts differ from the defaults. `accept_terms` stores either form and refuses only an earlier month; the gate asks through `termsOutdated`. A changed notice wording or `DEFAULT_OPERATOR` fact needs a `TEMPLATE_TERMS_VERSION` bump (`termsText.test.tsx` asks for it or a new hash); a new defaulted operator key needs nothing. `DELETION_RETENTION` (`frontend/src/operator.ts`) is the one backup sentence, in the notice and the delete sheet; it promises the owner's backup only when `operator.backups.enabled`.
+- `constants/copy.ts`: `TERMS_VERSION` is `TEMPLATE_TERMS_VERSION` (`YYYY-MM`), plus `.<8 hex>` (`noticeDigest`) when the build's printed operator facts differ from the defaults or the build has no `VITE_GOOGLE_CLIENT_ID`. `accept_terms` stores either form and refuses only an earlier month; the gate asks through `termsOutdated`. A changed notice wording or `DEFAULT_OPERATOR` fact needs a `TEMPLATE_TERMS_VERSION` bump (`termsText.test.tsx` asks for it or a new hash); a new defaulted operator key needs nothing. `DELETION_RETENTION` (`frontend/src/operator.ts`) is the one backup sentence, in the notice and the delete sheet; it promises the owner's backup only when `operator.backups.enabled`.
 - The YouTube embed is `youtube-nocookie.com`, tap to play; `utils/youtube.ts` accepts only https YouTube hosts.
 - `exerciseApi.ts` reaches tables through `data.query`, `accountApi.ts` through `data.rpc`; both are lazy chunks. `utils/applySwaps.ts` runs in the entry.
 - `release.ts`, `purge.ts`, `admin.ts grant|revoke` and `people.ts set-email|remove` are a dry run unless `--yes`; they print the database host first.

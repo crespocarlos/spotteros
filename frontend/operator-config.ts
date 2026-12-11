@@ -7,8 +7,6 @@ import { DEFAULT_OPERATOR, type Operator } from './src/operatorFacts.ts'
 
 export interface OperatorConfig {
   facts: Operator
-  /** The fingerprint of the printed facts that differ from the template's (8 hex), '' when none does. Part of the terms version. */
-  digest: string
 }
 
 const NAME_MAX = 40
@@ -73,6 +71,18 @@ export function factsDigest(printed: Printed, defaults: Printed): string {
   return createHash('sha256').update(JSON.stringify(differing)).digest('hex').slice(0, 8)
 }
 
+/**
+ * The digest in a build's terms version, its one owner: the printed operator facts, plus Google sign-in, which the
+ * notice names only when the build has a client id (`VITE_GOOGLE_CLIENT_ID`). People accepted the notice with the
+ * facts it stated, so a changed fact, or switching Google on or off, asks everyone again with nothing to set. '' for
+ * the template's facts with Google on.
+ */
+export const noticeDigest = (facts: Operator, googleSignIn: boolean): string =>
+  factsDigest(
+    { ...printedFacts(facts), googleSignIn },
+    { ...printedFacts(DEFAULT_OPERATOR), googleSignIn: true },
+  )
+
 /** Checks the `operator` object of a parsed config; throws a message that names the field. */
 export function parseOperator(raw: unknown): OperatorConfig {
   const root = section(raw, 'operator', ROOT_KEYS)
@@ -120,7 +130,6 @@ export function parseOperator(raw: unknown): OperatorConfig {
     backups: { enabled, retentionDays },
   }
 
-  // People accepted the notice with the facts it stated: the digest is part of the version they accept, so a
-  // changed fact asks everyone again with nothing for the operator to set.
-  return { facts, digest: factsDigest(printedFacts(facts), printedFacts(DEFAULT_OPERATOR)) }
+  // The terms version's digest is `noticeDigest(facts, googleSignIn)`, made by the build (vite.config.ts).
+  return { facts }
 }

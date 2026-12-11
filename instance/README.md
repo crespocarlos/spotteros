@@ -70,7 +70,7 @@ Names are 1 to 40 characters with no `<`, `>`, `&` or `"`.
 
 **Changing a fact asks people again, with nothing to set.** People accepted the notice with the facts it stated. The version a person accepts is the template's month (`TEMPLATE_TERMS_VERSION` in `frontend/src/constants/copy.ts`, for example `2026-12`) and, when a fact the notice prints differs from the template's, a fingerprint of those facts (`2026-12.1a2b3c4d`). Deploy a changed fact and everyone is asked to accept the notice on their next visit; change it back and they are asked once more. A key you leave at its default, or spell out with the default value, changes nothing. A template release that changes the wording moves the month and asks everyone too.
 
-`operator.hosting` and `operator.database` only change the names printed. The app still needs Netlify and Supabase ([docs/customization-surface.md](../docs/customization-surface.md)). The notice also names Google (the sign-in button) and YouTube (exercise videos): the app has no switch for either, so there is no key.
+`operator.hosting` and `operator.database` only change the names printed. The app still needs Netlify and Supabase ([docs/customization-surface.md](../docs/customization-surface.md)). The notice also names Google (the sign-in button) and YouTube (exercise videos), with no key here: Google is named only when the build has a `VITE_GOOGLE_CLIENT_ID` ([docs/auth.md](../docs/auth.md#google-sign-in-is-optional)), and the videos have no switch.
 
 ## Your own migrations
 

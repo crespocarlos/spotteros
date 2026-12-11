@@ -5,6 +5,7 @@ Owner-facing, newest first. Friends never see it and the app does not link it. R
 ## Unreleased
 
 - Added `npm run demo`: the app on your machine with no account, key, env file or network, signed in as a demo person with a block from the fallback planner and two weeks of logged workouts, served by the Vite dev server against the browser tests' in-memory fake Supabase. A restart starts again. Nothing changes in the production build. [README.md](README.md), "Try it in one command".
+- Changed: Google sign-in is optional. Leave `VITE_GOOGLE_CLIENT_ID` unset and the sign-in screen offers the email code alone, with no Google button and no "Google sign-in is unavailable" line; no Google script is loaded and the privacy notice no longer names Google. Without Google you can skip the Google Cloud client and the Supabase Google provider. `npm run doctor` reports "Google sign-in off" as info, never a warning. A build without Google has its own terms version, so switching Google off or on asks everyone to accept the notice once more. `.env.example` now leaves the variable commented out. The Content Security Policy keeps the Google origins either way. Nothing to do for a deployment that uses Google. [docs/auth.md](docs/auth.md), "Google sign-in is optional".
 
 ## v1.1.0 (2026-12-11): upgrade to tags, overlays, a dead-man signal
 
