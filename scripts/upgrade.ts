@@ -167,29 +167,33 @@ const REQUIRED_ACTION = /^[-*] (?:\*\*|__)?Required actions?\b/;
 /** The "Required action" lines of a CHANGELOG.md. */
 const requiredLines = (text: string): string[] => text.split('\n').filter((line) => REQUIRED_ACTION.test(line));
 
-/** The "Required action" bullets of the given sections, each prefixed with its release (`v1.2.0`, `Unreleased`); an "Unreleased" one in `seen` is left out. */
+/**
+ * The "Required action" bullets of the given sections, each prefixed with its release (`v1.2.0`, `Unreleased`). One in
+ * `seen` (the "Unreleased" actions of the CHANGELOG at the merge base: merged before through `--to main`) is left out,
+ * in any section, so it does not stop the merge again once that section is released.
+ */
 function requiredActions(sections: ChangelogSection[], seen: string[]): string[] {
-  return sections.flatMap(({ heading, version, body }) =>
+  return sections.flatMap(({ heading, body }) =>
     requiredLines(body)
-      .filter((line) => version !== null || !seen.includes(line))
+      .filter((line) => !seen.includes(line))
       .map((line) => `${heading.split(/[ :(]/)[0]}: ${line.slice(2)}`),
   );
 }
 
 // ---- What the merge runs, where, with which secret ----
 
-/** Instructions a coding agent follows, with your shell and env files: never docs. */
-const AGENT = [/^(AGENTS|CLAUDE)\.md$/, /^\.github\/.*instructions[^/]*\.md$/, /^\.github\/instructions\//, /^\.cursor\//, /^\.claude\//];
+/** Instructions a coding agent follows, with your shell and env files, in any folder: never docs. Checked first. */
+const AGENT = [/(^|\/)(AGENTS|CLAUDE|GEMINI)(\.override)?\.md$/, /^\.github\/.*instructions[^/]*\.md$/, /^\.github\/instructions\//, /^\.cursor\//, /^\.claude\//];
 
-/** Files nothing runs or feeds to a model or an agent: the docs. Checked first. */
-const NOT_RUN = [/^docs\//, /^(?!(AGENTS|CLAUDE)\.md$)[^/]+\.md$/, /^\.github\/(?![^/]*instructions)[^/]+\.md$/, /^instance\/README\.md$/, /^LICENSE$/, /^\.env\.example$/];
+/** Files nothing runs or feeds to a model or an agent: the docs. */
+const NOT_RUN = [/^docs\//, /^[^/]+\.md$/, /^\.github\/[^/]+\.md$/, /^instance\/README\.md$/, /^LICENSE$/, /^\.env\.example$/];
 
 /**
  * Where the template's code runs with something secret. Every group can read a secret or a person's data: there is no
  * safe subset of a merge, only an order in which to read it. The first matching group names a file; a file no group
  * names is "unclassified", never assumed safe.
  */
-const EXPOSURE: { runs: string; patterns: RegExp[] }[] = [
+const EXPOSURE: { runs: string; patterns: RegExp[]; cap?: number }[] = [
   { runs: 'your coding agent, with your shell and env files: the instructions it follows', patterns: AGENT },
   { runs: 'what git tracks: .gitignore keeps your env files and instance files out of commits', patterns: [/^\.gitignore$/] },
   {
@@ -209,19 +213,27 @@ const EXPOSURE: { runs: string; patterns: RegExp[] }[] = [
     runs: 'the coach and the command-line tools: COACH_API_KEY and DATABASE_URL (the database owner) in GitHub Actions, your env files on your machine, DATABASE_URL_DIRECT for db/ in the Netlify build',
     patterns: [/^coach\//, /^lib\//, /^db\//, /^scripts\//, /^data\//],
   },
-  { runs: "the app, in your people's browsers, with their session and training data", patterns: [/^frontend\/src\//] },
+  // The app is most of a release and the browser holds no secret of yours: the only list cut short.
+  { runs: "the app, in your people's browsers, with their session and training data", patterns: [/^frontend\/src\//], cap: 12 },
 ];
 
-const MAX_LISTED = 12;
-const listed = (files: string[]): string => (files.length <= MAX_LISTED ? files.join(', ') : `${files.slice(0, MAX_LISTED).join(', ')} and ${files.length - MAX_LISTED} more`);
+interface ExposureGroup {
+  runs: string;
+  files: string[];
+  cap: number | undefined;
+}
+
+/** A group's files, all of them unless the group has a cap. */
+const listed = ({ runs, files, cap }: ExposureGroup): string =>
+  cap === undefined || files.length <= cap ? `${runs}: ${files.join(', ')}` : `${runs} (first ${cap} of ${files.length}): ${files.slice(0, cap).join(', ')}`;
 
 /** The changed files by where they run with a secret, the docs apart, and the files no rule places (`unclassified`). */
-export function exposureOf(files: string[]): { groups: { runs: string; files: string[] }[]; docs: string[]; unclassified: string[] } {
-  const groups = EXPOSURE.map(({ runs }) => ({ runs, files: [] as string[] }));
+export function exposureOf(files: string[]): { groups: ExposureGroup[]; docs: string[]; unclassified: string[] } {
+  const groups = EXPOSURE.map(({ runs, cap }) => ({ runs, cap, files: [] as string[] }));
   const docs: string[] = [];
   const unclassified: string[] = [];
   for (const file of files) {
-    if (NOT_RUN.some((pattern) => pattern.test(file))) {
+    if (!AGENT.some((pattern) => pattern.test(file)) && NOT_RUN.some((pattern) => pattern.test(file))) {
       docs.push(file);
       continue;
     }
@@ -295,7 +307,7 @@ export function planUpgrade(state: UpgradeState): UpgradePlan {
     lines.push(
       `before merging, read the code this merge makes you run. It is not a short list: each file below runs with a secret or with your people's data, so link only a template you trust (git diff HEAD...${refOf(state.target)} -- <file>):`,
     );
-    for (const group of groups) lines.push(` - ${group.runs}: ${listed(group.files)}`);
+    for (const group of groups) lines.push(` - ${listed(group)}`);
     if (unclassified.length > 0) lines.push(` - unclassified, no rule says where these run, so read each: ${unclassified.join(', ')}`);
   }
   if (docs.length > 0) lines.push(` - not run (docs): ${docs.length} file${docs.length === 1 ? '' : 's'}`);
@@ -409,9 +421,18 @@ function gather(to: string | null, bridge: boolean): { state: UpgradeState; rele
   if (!hasUpstream || dirty || state.branch === null) return { state, releaseTags: [] };
   if (git(['rev-parse', '--is-shallow-repository']) === 'true') fail('this is a shallow clone, so the shared history cannot be checked', 'git fetch --unshallow, then run this again');
   try {
-    git(['fetch', '--quiet', '--prune', '--no-tags', UPSTREAM_REMOTE, `+refs/heads/*:refs/remotes/${UPSTREAM_REMOTE}/*`, `+refs/tags/*:refs/${TAGS}*`]);
+    // No `+` on the tags: git then refuses a release tag the template moved (except to a later commit of its own history),
+    // so what you previewed and merge is what was released.
+    // Not --quiet: a rejected tag is named only in the progress output, which stays captured unless the fetch fails.
+    git(['fetch', '--prune', '--no-tags', UPSTREAM_REMOTE, `+refs/heads/*:refs/remotes/${UPSTREAM_REMOTE}/*`, `refs/tags/*:refs/${TAGS}*`]);
   } catch (error) {
-    fail(`git fetch ${UPSTREAM_REMOTE} failed: ${stderrOf(error)}`, 'check the network and the remote address: git remote get-url upstream');
+    const stderr = stderrOf(error);
+    fail(
+      `git fetch ${UPSTREAM_REMOTE} failed: ${stderr}`,
+      /\[rejected\].*upstream-tags\//.test(stderr)
+        ? `the template moved a release tag you fetched before: ask its owner why, then drop your copy (git update-ref -d refs/${TAGS}<tag>) and run this again`
+        : 'check the network and the remote address: git remote get-url upstream',
+    );
   }
   if (gitOrNull(['rev-parse', '--verify', '--quiet', MAIN]) === null) {
     fail(`the template has no "main" branch at ${git(['remote', 'get-url', UPSTREAM_REMOTE])}`, "this tool follows the template's main branch and its tags; link a repository that has one");
@@ -448,7 +469,9 @@ function gather(to: string | null, bridge: boolean): { state: UpgradeState; rele
     state.divergedFiles = divergedOutsideSurface(changed('HEAD'), changed(target));
     const inBase = migrationsAt(base);
     state.missingDeletedHere = state.missingReplacedMigrations.filter((name) => inBase.has(name));
-    state.seenRequired = requiredLines(gitOrNull(['show', `${base}:CHANGELOG.md`]) ?? '');
+    // Only the base's "Unreleased" actions were merged without their release: the same text under an older release is not.
+    const baseUnreleased = changelogSections(gitOrNull(['show', `${base}:CHANGELOG.md`]) ?? '').filter((section) => section.version === null);
+    state.seenRequired = baseUnreleased.flatMap((section) => requiredLines(section.body));
   } catch (error) {
     fail(`could not compare your changes with the template's: ${stderrOf(error)}`, 'run git fetch upstream and try again');
   }
@@ -545,15 +568,17 @@ function main(): void {
   for (const line of plan.lines) console.log(line);
   if (!state.related || state.behind === 0) return;
   const ack = plan.required.length > 0 ? ' --ack-required' : '';
+  // The next command names the target previewed, so a release published in between is not merged unread.
+  const pin = ` --to ${toArg ?? (label === MAIN ? 'main' : label)}`;
   if (!apply) {
     console.log(`preview only. To see the changes: git log --oneline HEAD..${target}`);
-    console.log(`next: npm run upgrade --${to} --apply${ack}`);
+    console.log(`next: npm run upgrade --${pin} --apply${ack}`);
     return;
   }
   if (plan.required.length > 0 && !argv.includes('--ack-required')) {
     fail(
       `nothing merged: ${plan.required.length} required action${plan.required.length === 1 ? '' : 's'} up to ${label} (listed above)`,
-      `do the ones to do before merging, then: npm run upgrade --${to} --apply${ack}`,
+      `do the ones to do before merging, then: npm run upgrade --${pin} --apply${ack}`,
     );
   }
   console.log(`merging ${label} from ${git(['remote', 'get-url', UPSTREAM_REMOTE])}`);

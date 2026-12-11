@@ -132,6 +132,8 @@ test('every changed file is named under where it runs and with what, before the 
     ['docs/coach.md', /^docs$/],
     ['README.md', /^docs$/],
     ['AGENTS.md', /coding agent/],
+    ['docs/x/AGENTS.md', /coding agent/],
+    ['GEMINI.md', /coding agent/],
     ['.github/copilot-instructions.md', /coding agent/],
     ['.claude/settings.json', /coding agent/],
     ['.github/pull_request_template.md', /^docs$/],
@@ -143,6 +145,12 @@ test('every changed file is named under where it runs and with what, before the 
   const lines = planUpgrade(state({ changedFiles: ['coach/run/run.ts', 'tools/new.sh', 'docs/x.md'] })).lines.join('\n');
   assert.match(lines, /before merging, read the code .*git diff HEAD\.\.\.upstream-tags\/v1\.1\.0/);
   assert.match(lines, / - the coach .*: coach\/run\/run\.ts\n - unclassified, .*: tools\/new\.sh\n - not run \(docs\): 1 file$/m);
+  // Only the app's files are capped; every file that runs with a secret is named.
+  const many = (dir: string) => Array.from({ length: 13 }, (_, i) => `${dir}/f${i}.ts`);
+  const long = planUpgrade(state({ changedFiles: [...many('coach'), ...many('frontend/src')] })).lines.join('\n');
+  assert.match(long, /coach\/f12\.ts/);
+  assert.match(long, /browsers.*\(first 12 of 13\): frontend\/src\/f0\.ts/);
+  assert.doesNotMatch(long, /frontend\/src\/f12\.ts/);
 });
 
 test('a file both sides changed outside the customization surface is warned about as a likely conflict; the surface never is', () => {
@@ -350,8 +358,8 @@ function withTaggedTemplate(fn: (mine: string, template: string) => void, record
   }
 }
 
-test('upgrade --to refuses a tag older than the recorded version and an unknown tag, before it merges anything', () => {
-  withTaggedTemplate((mine) => {
+test('upgrade --to refuses a tag older than the recorded version, an unknown tag and a moved one, before it merges anything', () => {
+  withTaggedTemplate((mine, template) => {
     const before = git(mine, 'rev-parse', 'HEAD');
     for (const [to, refusal] of [
       ['v0.9.0', /error: v0\.9\.0 is older than the version you are on \(v1\.0\.0\)/],
@@ -363,6 +371,13 @@ test('upgrade --to refuses a tag older than the recorded version and an unknown 
       assert.equal(result.code, 1, to);
       assert.match(result.out, refusal, to);
     }
+    assert.equal(git(mine, 'rev-parse', 'HEAD'), before, 'nothing was merged');
+    // A release tag the template moved fails the fetch instead of changing what was previewed.
+    git(template, 'tag', '-f', '-a', 'v1.1.0', '-m', 'moved', 'v0.9.0');
+    const moved = upgrade(mine);
+    assert.equal(moved.code, 1);
+    assert.match(moved.out, /\[rejected\].*upstream-tags\/v1\.1\.0/);
+    assert.match(moved.out, /fix: the template moved a release tag/);
     assert.equal(git(mine, 'rev-parse', 'HEAD'), before, 'nothing was merged');
   });
 });
@@ -391,30 +406,44 @@ test('a "Required action" in between stops --apply until --ack-required; a merge
     assert.match(stopped.out, /error: nothing merged: 1 required action up to v1\.2\.0/);
     assert.equal(git(mine, 'rev-parse', 'HEAD'), before, 'nothing was merged');
 
+    assert.match(stopped.out, /fix: .*npm run upgrade -- --to v1\.2\.0 --apply --ack-required/, 'the fix pins the previewed target');
+
     const recorded = () => git(mine, 'show', 'HEAD:instance/template-version');
+    const editChangelog = (from: string, to: string, message: string) => {
+      const file = join(template, 'CHANGELOG.md');
+      writeFileSync(file, readFileSync(file, 'utf8').replace(from, to));
+      commit(template, message);
+    };
+    const OLD_KEY = '- **Required action, before you merge:** rename the secret OLD_KEY to NEW_KEY.\n';
+    // Unreleased gains the same text v1.2.0 had: merged under an older release is not merged under Unreleased.
+    const sameTextUnreleased = () => editChangelog('- Required action: set NEW_FLAG.\n', `- Required action: set NEW_FLAG.\n${OLD_KEY}`, 'same text');
     const laterCommit = () => {
       writeFileSync(join(template, 'e.txt'), 'e\n');
       commit(template, 'more unreleased');
     };
-    for (const [args, version, before] of [
-      [['--to', 'v1.1.0', '--apply'], /^v1\.1\.0$/, null],
-      [['--apply', '--ack-required'], /^v1\.2\.0$/, null],
-      [['--to', 'main', '--apply', '--ack-required'], /^v1\.2\.0-1-g[0-9a-f]+$/, null],
-      // A later untagged commit: the "Unreleased" required action is already in this branch's CHANGELOG, so no --ack-required.
-      [['--to', 'main', '--apply'], /^v1\.2\.0-2-g[0-9a-f]+$/, laterCommit],
+    // Unreleased becomes v1.3.0 with its lines unchanged: both were merged through main already.
+    const release = () => {
+      editChangelog('## Unreleased', '## v1.3.0 (2026-12-12): release', 'v1.3.0');
+      git(template, 'tag', '-a', 'v1.3.0', '-m', 'v1.3.0');
+    };
+    // code 0: the pattern is the recorded version; code 1: the output.
+    for (const [args, setup, code, pattern] of [
+      [['--to', 'v1.1.0', '--apply'], null, 0, /^v1\.1\.0$/],
+      [['--apply', '--ack-required'], null, 0, /^v1\.2\.0$/],
+      [['--to', 'main', '--apply'], sameTextUnreleased, 1, /^ - Unreleased: \*\*Required action, before you merge:\*\* rename the secret OLD_KEY/m],
+      [['--to', 'main', '--apply', '--ack-required'], null, 0, /^v1\.2\.0-2-g[0-9a-f]+$/],
+      [['--to', 'main', '--apply'], laterCommit, 0, /^v1\.2\.0-3-g[0-9a-f]+$/],
+      [[], null, 1, /error: v1\.2\.0 is older than the version you are on \(v1\.2\.0-3-g/],
+      [['--apply'], release, 0, /^v1\.3\.0$/],
+      [['--to', 'v1.2.0'], null, 1, /error: v1\.2\.0 is older than the version you are on \(v1\.3\.0\)/],
     ] as const) {
-      before?.();
+      setup?.();
       const result = upgrade(mine, ...args);
-      assert.equal(result.code, 0, `${args.join(' ')}: ${result.out}`);
-      assert.match(recorded(), version, args.join(' '));
+      assert.equal(result.code, code, `${args.join(' ')}: ${result.out}`);
+      assert.match(code === 0 ? recorded() : result.out, pattern, args.join(' '));
       assert.equal(git(mine, 'status', '--porcelain'), '', 'the version file is committed with the merge');
     }
     assert.equal(readFileSync(join(mine, 'own.txt'), 'utf8'), 'mine\n');
-    for (const args of [['--to', 'v1.2.0'], []]) {
-      const result = upgrade(mine, ...args);
-      assert.equal(result.code, 1, args.join(' '));
-      assert.match(result.out, /error: v1\.2\.0 is older than the version you are on \(v1\.2\.0-2-g/, args.join(' '));
-    }
   });
 });
 
