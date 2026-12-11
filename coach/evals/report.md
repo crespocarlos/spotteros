@@ -159,3 +159,7 @@ Answers in `coach/evals/recorded/simulated/` are replayed through `generateBlock
 | returning-from-break-3d | ok | ok | - | ok | ok | ok | ok | FAIL | ok | ok | ok | ok | - | ok | ok | ok | - | 1 |
 | returning-from-break-4wk-away-4d | ok | ok | - | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | - | 0 |
 | **pass rate** | 100% | 100% | 100% | 95% | 100% | 100% | 100% | 43% | 78% | 82% | 100% | 100% | 100% | 100% | 100% | 100% | n/a | **99% independent, simulated: not counted** |
+
+## Model path: recorded REAL runs (not in the headline)
+
+No real recording yet: record one with `npm run coach:eval -- --record --yes-spend --max-usd <n> [--case <name>]` (spends money: `COACH_API_KEY` set in the shell; run it without `--yes-spend` first to see the estimate, and set a cap above the printed worst case).

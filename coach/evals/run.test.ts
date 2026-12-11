@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { loadCases } from './cases.ts';
 import { generateCase } from './generate.ts';
+import { replayRecordings } from './recordings.ts';
 import { evaluate, passRates, renderReport } from './report.ts';
 import { modelRows, parseArgs } from './run.ts';
 import { VALIDATORS } from './validators.ts';
@@ -71,13 +72,13 @@ test('the 30-minute strength profile shows what a short session cannot do: it sa
 
 test('the committed report.md is the one this code produces, so it cannot go stale', async () => {
   const m = await modelRows(generated);
-  const fresh = renderReport({ rows, modelRows: m.rows, modelNotes: m.notes });
+  const fresh = renderReport({ rows, modelRows: m.rows, modelNotes: m.notes, recorded: await replayRecordings(generated) });
   assert.equal(readFileSync(REPORT, 'utf8'), fresh, 'run `npm run coach:eval` and commit coach/evals/report.md');
 });
 
 test('the model-path table is marked simulated and kept out of the headline', async () => {
   const m = await modelRows(generated);
-  const report = renderReport({ rows, modelRows: m.rows, modelNotes: m.notes });
+  const report = renderReport({ rows, modelRows: m.rows, modelNotes: m.notes, recorded: [] });
   assert.match(report, /## Model path: SIMULATED answers, plumbing only \(not in the headline\)/);
   const { independent, shared } = passRates(rows);
   assert.ok(report.includes(`**Headline, independent checks: ${independent.passed}/${independent.applicable}`));
@@ -85,7 +86,7 @@ test('the model-path table is marked simulated and kept out of the headline', as
 });
 
 test('the report has one row per profile, a column per validator and a pass-rate row', () => {
-  const report = renderReport({ rows, modelRows: [], modelNotes: ['none'] });
+  const report = renderReport({ rows, modelRows: [], modelNotes: ['none'], recorded: [] });
   const head = report.split('\n').find((l) => l.startsWith('| profile'));
   assert.ok(head);
   for (const v of VALIDATORS) assert.ok(head.includes(v.id), v.id);
@@ -98,7 +99,7 @@ test('a validator that applies to no profile of a table reads n/a in the pass-ra
   // One row whose verdicts all say "does not apply": every column and the headline have nothing to rate.
   const first = rows[0] as (typeof rows)[number];
   const none = { ...first, verdicts: Object.fromEntries(VALIDATORS.map((v) => [v.id, { applicable: false, pass: true, failures: [] }])) } as typeof first;
-  const report = renderReport({ rows: [none], modelRows: [], modelNotes: ['none'] });
+  const report = renderReport({ rows: [none], modelRows: [], modelNotes: ['none'], recorded: [] });
   const total = report.split('\n').find((l) => l.startsWith('| **pass rate**')) ?? '';
   assert.equal(total.split('|').filter((c) => c.trim() === 'n/a').length, VALIDATORS.length, total);
   assert.doesNotMatch(total, /\b0%/);
@@ -113,13 +114,19 @@ test('recorded answers replay through the real generate loop; one the planner no
   for (const r of m.rows) assert.equal(r.verdicts.equipment?.pass, true);
 });
 
-test('options: an offline run needs no flag; the live ones only parse together with --judge', () => {
+test('options: an offline run needs no flag; the live ones only parse together with --judge or --record', () => {
   const o = parseArgs([], '/tmp/r.md');
   assert.equal(o.judge, false);
+  assert.equal(o.record, false);
   assert.equal(o.yesSpend, false);
   assert.equal(o.maxUsd, 2);
   assert.equal(o.out, '/tmp/r.md');
-  assert.throws(() => parseArgs(['--yes-spend'], ''), /only make sense with --judge/);
+  assert.throws(() => parseArgs(['--yes-spend'], ''), /only makes sense with --judge or --record/);
+  assert.throws(() => parseArgs(['--record', '--judge'], ''), /separate runs/);
+  assert.throws(() => parseArgs(['--record', '--model', 'x'], ''), /only make sense with --judge/);
+  for (const extra of [['--out', 'r.md'], ['--print'], ['--record-simulated']]) assert.throws(() => parseArgs(['--record', ...extra], ''), /do not go with --record/, extra.join(' '));
+  const rec = parseArgs(['--record', '--yes-spend', '--max-usd', '3', '--case', 'x'], '');
+  assert.deepEqual([rec.record, rec.yesSpend, rec.maxUsd, rec.caseName], [true, true, 3, 'x']);
   assert.throws(() => parseArgs(['--model', 'x'], ''), /only make sense with --judge/);
   assert.throws(() => parseArgs(['--prompt-a', 'a.md', '--prompt-b', 'b.md'], ''), /only make sense with --judge/);
   assert.throws(() => parseArgs(['--judge', '--prompt-a', 'a.md'], ''), /go together/);
