@@ -5,6 +5,7 @@ import { MACHINE_SEPARATOR } from '../../lib/schedule/machine.ts';
 import { SCHEDULE_VERSION } from '../../lib/schedule/version.ts';
 import { HOLD_SECONDS } from '../config.ts';
 import { addDays } from '../dates.ts';
+import type { RequestReason } from '../history/request.ts';
 import { adaptReasons, blockReasons } from '../plan/adapt.ts';
 import { repRange, restSeconds, skeletonWeeks } from '../plan/phase.ts';
 import { slotKey } from '../select/candidates.ts';
@@ -69,6 +70,21 @@ export interface Schedule {
   deload_weeks?: number[];
   /** What each week asks, so a lighter week is a prescription and not only a label: sets and load against week 1. */
   week_plan?: WeekEntry[];
+  /** What the coach used for this block, shown as "What the coach used for this block". No free text. */
+  inputs?: CoachInputs;
+}
+/** A compact summary of what a block was built from. Only answers and numbers the app already holds or the coach derived. */
+export interface CoachInputs {
+  /** The profile answers the block was planned for; the equipment as a count. */
+  profile: Pick<Profile, 'experience' | 'goal' | 'days_min' | 'days_max' | 'session_minutes'> & { equipment_count: number };
+  /** Workouts logged over workouts planned in the block that ended (or the last 28 days), two decimals; null with nothing to count. */
+  adherence: number | null;
+  /** The average of the recent workout effort ratings (1 easy to 5 maximal), one decimal; null without ratings. */
+  avg_effort: number | null;
+  /** Who chose the exercises: the model, or the deterministic planner (a fallback, or a run without a model). */
+  planner: 'model' | 'fallback';
+  /** Present when the person asked for this block (`request_new_block`), with the reason they gave. */
+  request?: { reason: RequestReason | null };
 }
 interface WeekEntry {
   week: number;
@@ -176,6 +192,7 @@ export function planToSchedule({
   fromDate,
   adjustments,
   swap,
+  inputs,
 }: {
   skeleton: Skeleton;
   plan: Plan;
@@ -186,6 +203,8 @@ export function planToSchedule({
   adjustments?: AdaptResult | undefined;
   /** The filters the swap options are chosen with; without it no slot stores an alternative. */
   swap?: SwapContext | undefined;
+  /** What the block was built from (`BuiltBlock.inputs`), stored as `inputs`. */
+  inputs?: CoachInputs | undefined;
 }): Schedule {
   const byId = new Map(bank.map((e) => [e.id, e]));
   const options = swap ? swapOptionsFor({ skeleton, plan, bank, context: swap }) : {};
@@ -221,5 +240,6 @@ export function planToSchedule({
   if (skeleton.weeks.length > 0) schedule.week_plan = skeleton.weeks.map((w) => ({ week: w.week, kind: w.kind, sets_multiplier: w.setsMultiplier, load_multiplier: w.loadMultiplier }));
   const reasons = [...(adjustments ? adaptReasons(adjustments, bank, skeleton.applied, deloadWeeks) : []), ...blockReasons(skeleton)];
   if (reasons.length > 0) schedule.adaptations = reasons;
+  if (inputs) schedule.inputs = inputs;
   return schedule;
 }

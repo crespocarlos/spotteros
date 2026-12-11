@@ -227,6 +227,10 @@ export const PlanView = ({
                     start(idx)
                     setRoute('today')
                   }}
+                  onNewBlock={() => openSheet('newBlock', { onFailure: d.handleFailure })}
+                  onCoachInputs={() => {
+                    if (schedule.inputs) openSheet('coachInputs', { inputs: schedule.inputs })
+                  }}
                 />
               )}
               {route === 'progress' && (
