@@ -1,12 +1,13 @@
 import type { JSX } from 'preact'
+import * as app from '../i18n/en/app'
 import { StatusScreen } from '../ui/StatusScreen'
 
 export const ConnectionError = ({ onRetry }: { onRetry: () => void }): JSX.Element => (
   <StatusScreen
-    title="Can't reach the server."
-    action={{ label: 'Retry', onClick: onRetry }}
-    support="Connection problem"
+    title={app.connectionErrorTitle}
+    action={{ label: app.retry, onClick: onRetry }}
+    support={app.connectionErrorSubject}
   >
-    <p class="text-sm">Couldn't connect — check your connection and try again.</p>
+    <p class="text-sm">{app.connectionErrorBody}</p>
   </StatusScreen>
 )

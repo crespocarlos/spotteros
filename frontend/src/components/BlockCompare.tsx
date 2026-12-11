@@ -1,5 +1,6 @@
 import type { JSX } from 'preact'
 import { useState } from 'preact/hooks'
+import * as progress from '../i18n/en/progress'
 import type { BlockGroup } from '../stats/blocks'
 import { effortWord } from '../stats/progress'
 import { Button } from '../ui/Button'
@@ -18,20 +19,22 @@ export const BlockCompare = ({ blocks }: { blocks: BlockGroup[] }): JSX.Element 
   return (
     <Card class="p-4">
       <table class="w-full table-fixed border-collapse" data-testid="block-compare">
-        <caption class="pb-2 text-left text-row-title text-text-primary">Compare blocks</caption>
+        <caption class="pb-2 text-left text-row-title text-text-primary">
+          {progress.compareCaption}
+        </caption>
         <thead>
           <tr>
             <th scope="col" class={`${head} w-[28%]`}>
-              Block
+              {progress.compareBlock}
             </th>
             <th scope="col" class={head}>
-              Done
+              {progress.compareDone}
             </th>
             <th scope="col" class={head}>
-              Effort
+              {progress.compareEffort}
             </th>
             <th scope="col" class={`${head} pr-0`}>
-              Minutes
+              {progress.compareMinutes}
             </th>
           </tr>
         </thead>
@@ -42,24 +45,29 @@ export const BlockCompare = ({ blocks }: { blocks: BlockGroup[] }): JSX.Element 
                 <span class="break-words">{b.label}</span>
               </th>
               <td class={cell}>
-                {b.done} of {b.planned}
-                {(b.derived || !b.plannedKnown) && <span class="sr-only"> (estimated plan)</span>}
+                {progress.compareDoneOf(b.done, b.planned)}
+                {(b.derived || !b.plannedKnown) && (
+                  <span class="sr-only">{progress.compareEstimated}</span>
+                )}
               </td>
               <td class={cell}>
                 {b.effortAvg === null ? (
                   <>
                     <span aria-hidden="true">–</span>
-                    <span class="sr-only">no effort rated</span>
+                    <span class="sr-only">{progress.noEffort}</span>
                   </>
                 ) : (
-                  `${effortWord(Math.round(b.effortAvg))} ${b.effortAvg.toFixed(1)}`
+                  progress.compareEffortValue(
+                    effortWord(Math.round(b.effortAvg)),
+                    b.effortAvg.toFixed(1),
+                  )
                 )}
               </td>
               <td class={`${cell} pr-0`}>
                 {b.medianMinutes === null ? (
                   <>
                     <span aria-hidden="true">–</span>
-                    <span class="sr-only">no length</span>
+                    <span class="sr-only">{progress.noLength}</span>
                   </>
                 ) : (
                   b.medianMinutes
@@ -71,7 +79,7 @@ export const BlockCompare = ({ blocks }: { blocks: BlockGroup[] }): JSX.Element 
       </table>
       {blocks.length > ROWS && (
         <Button variant="ghost" full class="mt-2" onClick={() => setAll(!all)}>
-          {all ? `Show the last ${ROWS} blocks` : `All blocks (${blocks.length})`}
+          {all ? progress.compareShowLast(ROWS) : progress.compareAll(blocks.length)}
         </Button>
       )}
     </Card>

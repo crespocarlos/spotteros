@@ -1,14 +1,13 @@
 import type { JSX } from 'preact'
+import * as app from '../i18n/en/app'
 import { StatusScreen } from '../ui/StatusScreen'
 
 export const AuthUnavailable = ({ onRetry }: { onRetry: () => void }): JSX.Element => (
   <StatusScreen
-    title="Sign-in is unavailable."
-    action={{ label: 'Retry', onClick: onRetry }}
-    support="Sign-in trouble"
+    title={app.authUnavailableTitle}
+    action={{ label: app.retry, onClick: onRetry }}
+    support={app.authUnavailableSubject}
   >
-    <p class="text-sm">
-      Sign-in is having trouble right now. You are still signed in — try again in a moment.
-    </p>
+    <p class="text-sm">{app.authUnavailableBody}</p>
   </StatusScreen>
 )

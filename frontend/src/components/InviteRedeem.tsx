@@ -3,16 +3,14 @@ import { useEffect, useRef, useState } from 'preact/hooks'
 import { accountApi, type RedeemReason } from '../accountApi'
 import type { DataFailure } from '../data'
 import { googleSignInOn } from '../googleSignInOn'
+import * as onboarding from '../i18n/en/onboarding'
 import { Button } from '../ui/Button'
 import { Field } from '../ui/Field'
 import { forgetInviteCode, savedInviteCode } from '../utils/storage'
 
 const REFUSALS: Record<RedeemReason, string> = {
-  invalid_code: 'That code is wrong, already used or expired. Check it, or ask for a new one.',
-  too_many_attempts: 'Too many tries. Wait an hour, then try again.',
-  already_enrolled: 'This address is already on the list.',
-  removed: 'This account was removed. Email support if that is a mistake.',
-  email_not_verified: `Your email address is not confirmed. Sign out, sign in with an email code${googleSignInOn() ? ' or Google' : ''}, and try again.`,
+  ...onboarding.inviteRefusals,
+  email_not_verified: onboarding.notVerified(googleSignInOn()),
 }
 
 interface InviteRedeemProps {
@@ -33,7 +31,7 @@ export const InviteRedeem = ({ onJoined, onFailure }: InviteRedeemProps): JSX.El
   const submit = async (e: Event): Promise<void> => {
     e.preventDefault()
     if (code.replace(/[\s-]/g, '') === '') {
-      setError('Enter the code you were given.')
+      setError(onboarding.empty)
       return
     }
     setError('')
@@ -42,7 +40,7 @@ export const InviteRedeem = ({ onJoined, onFailure }: InviteRedeemProps): JSX.El
     setBusy(false)
     if (!res.ok) {
       onFailure(res.error)
-      setError('Could not check the code. Check your connection and try again.')
+      setError(onboarding.inviteOffline)
       return
     }
     if (res.data.joined || res.data.reason === 'already_enrolled') {
@@ -52,7 +50,7 @@ export const InviteRedeem = ({ onJoined, onFailure }: InviteRedeemProps): JSX.El
   }
   return (
     <form onSubmit={submit} class="flex w-full flex-col gap-3 text-left">
-      <Field id="invite-code" label="Invite code" error={error} errorRole="alert">
+      <Field id="invite-code" label={onboarding.label} error={error} errorRole="alert">
         {(control) => (
           <input
             {...control}
@@ -65,12 +63,12 @@ export const InviteRedeem = ({ onJoined, onFailure }: InviteRedeemProps): JSX.El
             autocorrect="off"
             autocomplete="off"
             spellcheck={false}
-            placeholder="xxxx-xxxx-xxxx-xxxx-xxxx-xxxx-xxxx-xxxx"
+            placeholder={onboarding.placeholder}
           />
         )}
       </Field>
       <Button type="submit" full loading={busy}>
-        {busy ? 'Checking…' : 'Join'}
+        {busy ? onboarding.checking : onboarding.join}
       </Button>
     </form>
   )

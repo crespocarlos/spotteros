@@ -26,7 +26,7 @@ The card's set count can move by one set from how the week before went (`utils/w
 | Every workout rated Easy or Light (the coach's `effort.low`) and every planned exercise started or completed | One more set on the first exercise of each workout | "…Last week felt easy." |
 | Anything else, week 1, a deload week, or fewer than 2 workouts | No change | none |
 
-The thresholds are `WEEK_ADJUST`; the words are `WEEK_ADJUST_LINE` in `constants/copy.ts`. Swap options change with their slot. Rating a workout of last week later can change this week's sets outside a workout. A running workout keeps the week it started in and the adjustment of its Start, stored in its `::active` record (`adjustment`; a record without one reads as none), so a reload or a rating never changes its sets. The weight suggestion is not touched, and the statistics count only logged sets, never the adjusted plan.
+The thresholds are `WEEK_ADJUST`; the words are `weekAdjust` in `i18n/en/app.ts`. Swap options change with their slot. Rating a workout of last week later can change this week's sets outside a workout. A running workout keeps the week it started in and the adjustment of its Start, stored in its `::active` record (`adjustment`; a record without one reads as none), so a reload or a rating never changes its sets. The weight suggestion is not touched, and the statistics count only logged sets, never the adjusted plan.
 
 ## The grid
 
