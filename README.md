@@ -13,6 +13,15 @@ You host your own copy: your Supabase project, your Netlify site, your model API
 
 > **Bring your own key.** The project ships no model key. Create one with your model provider (Anthropic by default, [docs/coach.md](docs/coach.md)) and add it as the `COACH_API_KEY` secret. You pay for the calls, so set a spend limit before you invite anyone. Without a key only a manual `coach:run -- --fallback-only` works; the scheduled workflow needs it.
 
+## Try it in one command
+
+```bash
+git clone <this repository> && cd spotteros && npm ci
+npm run demo                   # prints http://127.0.0.1:5180/ (another port: npm run demo -- --port <n>)
+```
+
+The real app on your machine, signed in as a demo person with a block from the coach's fallback planner and two weeks of logged workouts. No account, no key, no env file, no network: the app talks to the in-memory fake Supabase of the browser tests. Start a workout, log sets, open Progress. A restart starts again; Ctrl-C stops it. It shows your brand when `instance/spotter.config.json` exists.
+
 ## Quick start
 
 ```bash

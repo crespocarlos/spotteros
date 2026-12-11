@@ -21,8 +21,9 @@
       "ignore": ["lib/db/types.ts"]
     },
     "frontend": {
-      "entry": ["src/**/*.test.{ts,tsx}"],
-      "project": ["src/**/*.{ts,tsx}"],
+      // The smoke test of `npm run demo` imports demo/server.ts, the command's entry.
+      "entry": ["src/**/*.test.{ts,tsx}", "demo/*.test.ts"],
+      "project": ["src/**/*.{ts,tsx}", "demo/**/*.ts"],
       // Used by `@import "tailwindcss"` in src/index.css, which knip does not follow, and a peer of
       // `@tailwindcss/vite`.
       "ignoreDependencies": ["tailwindcss"]

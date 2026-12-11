@@ -1,7 +1,9 @@
 // A fake Supabase for the browser tests: every request the app makes is answered here, in memory, by a Playwright
 // route handler. Nothing leaves the machine: a request to any host other than the dev server, the fake Supabase
 // host (and the stubbed Google script) is aborted and recorded, and the test fails.
-import type { BrowserContext, Request, Route } from '@playwright/test'
+// The answers (`respond`) do not depend on Playwright: `npm run demo` (frontend/demo/server.ts) serves the same fake
+// over HTTP.
+import type { BrowserContext, Route } from '@playwright/test'
 import type { Exercise } from '../../frontend/src/types.ts'
 import {
   E2E_USER,
@@ -53,7 +55,10 @@ const authUser = () => ({
   created_at: '2026-01-01T00:00:00Z',
 })
 
-/** What `sb-<ref>-auth-token` holds: a session that expires in a day, so the client never needs to refresh. */
+/**
+ * What `sb-<ref>-auth-token` holds: a session that expires in a day. A test never runs that long; a client that
+ * refreshes (`/auth/v1/token`, as a demo left open past a day does) gets a new one.
+ */
 export const sessionJson = (): Record<string, unknown> => {
   const expiresAt = Math.floor(Date.now() / 1000) + 24 * 3600
   return {
@@ -79,12 +84,30 @@ const CORS = {
   'access-control-expose-headers': 'content-range',
 }
 
-const json = (route: Route, body: unknown, status = 200): Promise<void> =>
-  route.fulfill({
-    status,
-    headers: { ...CORS, 'content-type': 'application/json' },
-    body: JSON.stringify(body),
-  })
+/** One answer of the fake, whatever carries it: a Playwright route or the demo's HTTP server. */
+export interface FakeReply {
+  status: number
+  headers: Record<string, string>
+  body: string
+}
+
+const json = (body: unknown, status = 200): FakeReply => ({
+  status,
+  headers: { ...CORS, 'content-type': 'application/json' },
+  body: JSON.stringify(body),
+})
+
+const empty = (status: number): FakeReply => ({ status, headers: CORS, body: '' })
+
+/** A request body as JSON; null when there is none (a function with no arguments sends none) or it is not JSON. */
+const parseBody = (body: string | null): unknown => {
+  if (!body) return null
+  try {
+    return JSON.parse(body)
+  } catch {
+    return null
+  }
+}
 
 export class FakeSupabase {
   world: World
@@ -131,50 +154,40 @@ export class FakeSupabase {
       })
     }
     if (url.host === SUPABASE_HOST) {
-      if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS })
-      if (this.offline) return route.abort('internetdisconnected')
-      this.requests.push(`${request.method()} ${url.pathname}`)
-      return this.answer(route, request, url)
+      if (this.offline && request.method() !== 'OPTIONS') return route.abort('internetdisconnected')
+      return route.fulfill(this.respond(request.method(), url, request.postData()))
     }
     this.foreign.push(`${request.method()} ${request.url()}`)
     return route.abort('blockedbyclient')
   }
 
-  private async answer(route: Route, request: Request, url: URL): Promise<void> {
+  /** The answer to one request to Supabase (`/auth/v1/...`, `/rest/v1/...`); only the path and query of `url` count. */
+  respond(method: string, url: URL, body: string | null): FakeReply {
+    if (method === 'OPTIONS') return empty(204)
+    this.requests.push(`${method} ${url.pathname}`)
     const path = url.pathname
-    if (path.startsWith('/auth/v1/')) return this.auth(route, request, path)
+    if (path.startsWith('/auth/v1/')) return this.auth(path)
     if (path.startsWith('/rest/v1/rpc/')) {
       const name = path.slice('/rest/v1/rpc/'.length)
       const status = this.failNext.get(name)
-      let args: Record<string, unknown> = {}
-      try {
-        args = (request.postDataJSON() as Record<string, unknown> | null) ?? {}
-      } catch {
-        /* a function with no arguments sends none */
-      }
+      const args = (parseBody(body) as Record<string, unknown> | null) ?? {}
       this.rpcCalls.push({ name, args })
       if (status) {
         this.failNext.delete(name)
-        return json(
-          route,
-          { code: 'XX000', message: 'server error', details: null, hint: null },
-          status,
-        )
+        return json({ code: 'XX000', message: 'server error', details: null, hint: null }, status)
       }
-      return json(route, this.rpc(name, args))
+      return json(this.rpc(name, args))
     }
     if (path.startsWith('/rest/v1/'))
-      return this.table(route, request, url, path.slice('/rest/v1/'.length))
-    return json(route, { message: `not found: ${path}` }, 404)
+      return this.table(method, url, body, path.slice('/rest/v1/'.length))
+    return json({ message: `not found: ${path}` }, 404)
   }
 
-  private async auth(route: Route, request: Request, path: string): Promise<void> {
-    if (path.endsWith('/logout')) return route.fulfill({ status: 204, headers: CORS })
-    if (path.endsWith('/user')) return json(route, authUser())
-    if (path.endsWith('/token') || path.endsWith('/verify')) return json(route, sessionJson())
-    if (path.endsWith('/otp')) return json(route, {})
-    void request
-    return json(route, {})
+  private auth(path: string): FakeReply {
+    if (path.endsWith('/logout')) return empty(204)
+    if (path.endsWith('/user')) return json(authUser())
+    if (path.endsWith('/token') || path.endsWith('/verify')) return json(sessionJson())
+    return json({})
   }
 
   /** The functions of `db/migrations`, in the small part the screens use. */
@@ -396,37 +409,36 @@ export class FakeSupabase {
   }
 
   /** PostgREST tables: the reads and the one update the app makes. Arrays, like a real response. */
-  private async table(route: Route, request: Request, url: URL, table: string): Promise<void> {
+  private table(method: string, url: URL, body: string | null, table: string): FakeReply {
     const w = this.world
     const offset = Number(url.searchParams.get('offset') ?? 0)
     const limit = url.searchParams.has('limit') ? Number(url.searchParams.get('limit')) : 1000
     const page = <T>(rows: T[]): T[] => rows.slice(offset, offset + limit)
     switch (table) {
       case 'preferences':
-        return json(route, w.preferences ? [w.preferences] : [])
+        return json(w.preferences ? [w.preferences] : [])
       case 'schedules':
-        return json(route, w.schedule ? [{ content: JSON.stringify(w.schedule) }] : [])
+        return json(w.schedule ? [{ content: JSON.stringify(w.schedule) }] : [])
       case 'sessions': {
-        if (request.method() === 'PATCH') {
+        if (method === 'PATCH') {
           const id = Number(String(url.searchParams.get('id') ?? '').replace('eq.', ''))
           const row = w.sessions.find((s) => s.id === id)
-          if (!row) return json(route, [])
-          row.effort = (request.postDataJSON() as { effort: number | null }).effort
-          return json(route, [{ id }])
+          if (!row) return json([])
+          row.effort = (parseBody(body) as { effort: number | null }).effort
+          return json([{ id }])
         }
-        return json(route, page([...w.sessions].sort((a, b) => a.id - b.id)))
+        return json(page([...w.sessions].sort((a, b) => a.id - b.id)))
       }
       case 'session_sets': {
         const filter = url.searchParams.get('session_id')
         const rows = filter
           ? w.sets.filter((s) => s.session_id === Number(filter.replace('eq.', '')))
           : w.sets
-        return json(route, page(rows))
+        return json(page(rows))
       }
       case 'exercise_guidance': {
         const onlyVersion = (url.searchParams.get('select') ?? '') === 'content_version'
         return json(
-          route,
           onlyVersion
             ? w.guidance.slice(0, 1).map((g) => ({ content_version: g.content_version }))
             : page(w.guidance),
@@ -435,7 +447,6 @@ export class FakeSupabase {
       case 'schedule_swaps': {
         const block = Number(String(url.searchParams.get('block_id') ?? '').replace('eq.', ''))
         return json(
-          route,
           w.swaps
             .filter((r) => r.block_id === block && r.ended_at === null)
             .map(({ day_index, slot_index, to_exercise_id }) => ({
@@ -446,12 +457,9 @@ export class FakeSupabase {
         )
       }
       case 'exercise_exclusions':
-        return json(
-          route,
-          [...w.exclusions].sort((a, b) => b.created_at.localeCompare(a.created_at)),
-        )
+        return json([...w.exclusions].sort((a, b) => b.created_at.localeCompare(a.created_at)))
       default:
-        return json(route, [])
+        return json([])
     }
   }
 }

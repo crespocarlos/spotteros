@@ -18,8 +18,9 @@ npm run knip
 npm run build -w frontend && npm run check:budget
 
 npm run dev                         # Vite dev server (:5173)
+npm run demo [-- --port <n>]        # the app signed in on the e2e fake Supabase, a fallback block and history (:5180); no env file, no network (frontend/demo/)
 npm run check                       # biome check --write
-npm run test:db|test:lib|test:scripts|test:coach|test:frontend|test:ui     # one suite
+npm run test:db|test:lib|test:scripts|test:coach|test:frontend|test:demo|test:ui     # one suite
 npm run gen:types [-- --check]      # lib/db/types.ts from the migrated scratch database
 npm run gen:exercise-ids [-- --check]  # rerun after editing data/exercises.json
 npm run validate:exercises

@@ -4,6 +4,7 @@
   "license": "MIT",
   "scripts": {
     "dev": "npm run dev -w frontend",
+    "demo": "SPOTTER_NO_DOTENV=1 node frontend/demo/server.ts",
     "licenses": "node scripts/licenses.ts",
     "icons": "node scripts/icons.ts",
     "customize": "node scripts/customize.ts",
@@ -19,10 +20,11 @@
     "validate:exercises": "node scripts/exercises/validate.ts",
     "test:coach": "node --test \"coach/**/*.test.ts\"",
     "test:frontend": "node --test \"frontend/src/**/*.test.ts\"",
+    "test:demo": "node --test \"frontend/demo/*.test.ts\"",
     "coach:generate": "node coach/cli/generate.ts",
     "coach:run": "node coach/cli/run.ts",
     "coach:eval": "node coach/evals/run.ts",
-    "typecheck": "tsc -p tsconfig.json && tsc -p coach/tsconfig.json && tsc -p frontend/tsconfig.app.json && tsc -p frontend/tsconfig.node.json && tsc -p frontend/tsconfig.test.json && tsc -p e2e/tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json && tsc -p coach/tsconfig.json && tsc -p frontend/tsconfig.app.json && tsc -p frontend/tsconfig.node.json && tsc -p frontend/tsconfig.test.json && tsc -p e2e/tsconfig.json && tsc -p frontend/demo/tsconfig.json",
     "lint": "biome ci .",
     "check": "biome check --write .",
     "check:suites": "node scripts/check-suites.ts",
@@ -33,7 +35,7 @@
     "knip": "knip",
     "test:e2e": "SPOTTER_NO_DOTENV=1 playwright test",
     "test:e2e:update": "rm -rf e2e/screenshots && SPOTTER_NO_DOTENV=1 playwright test",
-    "test:node": "export SPOTTER_NO_DOTENV=1 && npm run check:suites && npm run gen:types -- --check && npm run gen:exercise-ids -- --check && npm run test:db && npm run test:lib && npm run test:scripts && npm run test:coach && npm run test:frontend"
+    "test:node": "export SPOTTER_NO_DOTENV=1 && npm run check:suites && npm run gen:types -- --check && npm run gen:exercise-ids -- --check && npm run test:db && npm run test:lib && npm run test:scripts && npm run test:coach && npm run test:frontend && npm run test:demo"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "1.12.0",
