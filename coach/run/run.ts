@@ -20,6 +20,7 @@ import { ratingsUsed, withRatings } from '../select/ratingsUsed.ts';
 import { prepareSkeleton } from '../select/repair.ts';
 import type { SwapContext } from '../select/swapOptions.ts';
 import type { AdaptResult, BankEntry, Db, Plan, Profile, Skeleton, Violation, Warning } from '../types.ts';
+import { titleNumber } from './schedule.ts';
 
 /** How a plan was chosen, in one shape for a model run and a fallback-only run. */
 interface RunResult {
@@ -104,9 +105,22 @@ export async function loadProfile(db: Db, userId: string, person: string): Promi
   return { profile, row, saved };
 }
 
+/** The N of the saved schedule's `Workout N` title; 0 when there is none or it cannot be read. */
+function liveNumber(content: unknown): number {
+  if (typeof content !== 'string') return 0;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(content);
+  } catch {
+    return 0; // not JSON: it names no number (enrichment reports such a schedule)
+  }
+  const title = typeof parsed === 'object' && parsed !== null ? (parsed as { title?: unknown }).title : undefined;
+  return typeof title === 'string' ? (titleNumber(title) ?? 0) : 0;
+}
+
 /**
- * Everything up to a plan for one person, with no write: the profile checks, the refusal for
- * history that was never imported, the block number and phase, the facts, the skeleton, the
+ * Everything up to a plan for one person, with no write: the profile checks, the block number
+ * (the highest of `blocks.number` and the live `Workout N`, plus one) and phase, the facts, the skeleton, the
  * candidates, the pending notes, and then the model (or the deterministic fallback). Throws an
  * `Error` with a message fit to print when the person cannot be planned for.
  */
@@ -144,25 +158,13 @@ export async function buildForUser(
 
   const { profile, row, saved } = await loadProfile(db, userId, person);
 
-  // Numbering continues the old "Workout N" titles, so history that was never imported would
-  // restart at 1 and reuse old localStorage keys and session names.
-  const known = await db.query(
-    `SELECT (SELECT COUNT(*) FROM blocks WHERE user_id = $1) AS blocks,
-            (SELECT COUNT(*) FROM schedules WHERE user_id = $1) AS schedules,
-            (SELECT COUNT(*) FROM schedule_history WHERE user_id = $1) AS history`,
-    [userId],
-  );
-  const counts = known.rows[0] ?? {};
-  if (Number(counts.blocks) === 0 && (Number(counts.schedules) > 0 || Number(counts.history) > 0)) {
-    throw new Error(
-      `"${person}" has a schedule or history but no imported blocks; run \`npm run backfill:blocks -- --user ${person} --dir <folder with their legacy history>\` first, so the numbering continues`,
-    );
-  }
-
   const bank = loadBank();
   const history = await loadBlockHistory(db, userId);
   const highest = await db.query('SELECT MAX(number) AS highest FROM blocks WHERE user_id = $1', [userId]);
-  const blockNumber = Number(highest.rows[0]?.highest ?? 0) + 1;
+  // The live schedule's `Workout N` counts too: one with no block row yet (the batch's enrichment records it first; a
+  // dry run or coach:generate does not) must not be followed by a lower number.
+  const live = await db.query('SELECT content FROM schedules WHERE user_id = $1', [userId]);
+  const blockNumber = Math.max(Number(highest.rows[0]?.highest ?? 0), liveNumber(live.rows[0]?.content)) + 1;
   const phase = nextPhase(phaseHistory(history)[0]);
   const facts = await loadFacts(db, userId, { daysMin: profile.days_min, daysMax: profile.days_max, sessionMinutes: profile.session_minutes });
   const adjustments = adapt(facts);

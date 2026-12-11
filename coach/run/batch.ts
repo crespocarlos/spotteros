@@ -54,8 +54,8 @@ export interface Summary {
   /** Live schedules that got (or, in a dry run, would get) what a new block carries (`enrichForUser`). */
   enriched: EnrichedSchedule[];
   /**
-   * Schedules enrichment left alone: `refused` (`enrichForUser` found it unsafe: its block row differs, history is not
-   * imported, indexes are partly stored, no block number or dates) or `failed` (an error, including the step's own
+   * Schedules enrichment left alone: `refused` (`enrichForUser` found it unsafe: its block row differs, indexes are
+   * partly stored, no block number or dates) or `failed` (an error, including the step's own
    * setup, with person `''`). Each is an alert reason (`alerts.ts`).
    */
   enrichSkipped: { person: string; status: 'refused' | 'failed'; reason: string }[];
@@ -136,6 +136,16 @@ export async function runBatch(db: Db, args: BatchOptions): Promise<Summary> {
     return cost;
   };
 
+  // Enrichment first: a live `Workout N` with no block row gets its `legacy` row before a due person's next block is
+  // numbered, so the history is recorded and the numbering continues after N.
+  try {
+    await enrichSchedules(db, summary, { personId: args.allExpired || (args.enrichOnly && !args.personId) ? null : args.personId, dryRun: args.dryRun, labels, say });
+  } catch (error) {
+    // The step's setup (the people query, the bank) failed: the block step still runs.
+    summary.enrichSkipped.push({ person: '', status: 'failed', reason: messageOf(error) });
+    say(`enrichment did not run: ${messageOf(error)}`);
+  }
+
   for (const personId of ids) {
     const person = shortId(personId);
     say(`--- ${person} ---`);
@@ -205,18 +215,15 @@ export async function runBatch(db: Db, args: BatchOptions): Promise<Summary> {
       else summary.failed.push({ person, reason: messageOf(error) });
     }
   }
-  try {
-    await enrichSchedules(db, summary, { personId: args.allExpired || (args.enrichOnly && !args.personId) ? null : args.personId, dryRun: args.dryRun, labels, say });
-  } catch (error) {
-    // The step's setup (the people query, the bank) failed: the blocks above are saved, so the summary must survive.
-    summary.enrichSkipped.push({ person: '', status: 'failed', reason: messageOf(error) });
-    say(`enrichment did not run: ${messageOf(error)}`);
-  }
+  // A schedule enrichment left alone is replaced by the block saved (or, in a dry run, that would be saved) for the
+  // same person: nothing is left to alert about.
+  const replaced = new Set(summary.saved.map((s) => s.person));
+  summary.enrichSkipped = summary.enrichSkipped.filter((e) => !replaced.has(e.person));
   return summary;
 }
 
 /**
- * After the block step: give every live schedule that lacks them (`needsEnrichment`) what a new block carries, each
+ * Before the block step: give every live schedule that lacks them (`needsEnrichment`) what a new block carries, each
  * person in their own transaction (`enrichForUser`), so one failure stops no one else. `personId` limits it to one person.
  * No model call, and not counted toward `COACH_MAX_USERS_PER_RUN`. A schedule that has the fields is read and left alone.
  */

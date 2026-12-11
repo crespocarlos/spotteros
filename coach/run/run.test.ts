@@ -20,20 +20,15 @@ async function open() {
 }
 const opts = { fallbackOnly: true, model: 'm' };
 
-test('a person with a schedule but no blocks is refused with the backfill command, and nothing is written', async () => {
+test('a person with no blocks is planned like anyone else: after the live Workout N, else from block 1', async () => {
   const db = await open();
   await seedPerson(db, { name: 'ana', userId: USER, legacy: false, schedule: { toDate: '2026-11-30' } });
-  await assert.rejects(
-    buildForUser(db, { personId: personIdOf('ana'), ...opts }),
-    new RegExp(`no imported blocks; run \`npm run backfill:blocks -- --user ${personOf('ana')} --dir <folder with their legacy history>\``),
-  );
-  assert.equal(Number((await db.query('SELECT COUNT(*) AS n FROM blocks')).rows[0]?.n), 0);
+  assert.equal((await buildForUser(db, { personId: personIdOf('ana'), ...opts })).blockNumber, 23, 'the live schedule is Workout 22');
 
-  // The same refusal when only schedule_history is left.
   const db2 = await open();
   await seedPerson(db2, { name: 'ana', userId: USER, legacy: false });
   await db2.query("INSERT INTO schedule_history (user_id, content) VALUES ($1, '{}')", [USER]);
-  await assert.rejects(buildForUser(db2, { personId: personIdOf('ana'), ...opts }), new RegExp(`backfill:blocks -- --user ${personOf('ana')}`));
+  assert.equal((await buildForUser(db2, { personId: personIdOf('ana'), ...opts })).blockNumber, 1);
 });
 
 test('a brand-new person (no schedule, history or blocks) gets block 1', async () => {

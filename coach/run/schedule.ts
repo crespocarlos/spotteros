@@ -149,6 +149,15 @@ export function optionExercise({
   return { ...scheduleExercise(option.entry, sized, dayIndex, phase, equipmentLabels), match: option.match };
 }
 
+/** The title of block `n`. The app keys device storage and `sessions.workout` by it; `titleNumber` reads it back. */
+const blockTitle = (n: number): string => `Workout ${n}`;
+
+/** The block number a schedule title names (`Workout N`, surrounding space ignored), or null when it names none. */
+export function titleNumber(title: string): number | null {
+  const n = /^Workout (\d+)$/.exec(title.trim())?.[1];
+  return n === undefined ? null : Number(n);
+}
+
 /**
  * The plan as the schedule the app reads. The schedule carries the week-1 prescription of the
  * skeleton. Every exercise carries its slot's `day_index` and `slot_index` and `swapOptions`: the
@@ -194,7 +203,7 @@ export function planToSchedule({
     return { title: day.title, ...(brief ? { coach_brief: brief } : {}), estimated_minutes: day.estimatedMinutes, exercises };
   });
   const schedule: Schedule = {
-    title: `Workout ${skeleton.blockNumber}`,
+    title: blockTitle(skeleton.blockNumber),
     from_date: fromDate,
     // The block runs weeks x 7 days, both ends inclusive.
     to_date: addDays(fromDate, skeletonWeeks(skeleton) * 7 - 1),

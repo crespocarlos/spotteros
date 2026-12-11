@@ -59,7 +59,7 @@ test('enrichment is listed in the summary; an enriched schedule never alerts', (
 test('a refused or failed enrichment alerts with the short id and a cleaned reason; a failed step alerts without one', () => {
   const s = summary({
     enrichSkipped: [
-      { person: BO, status: 'refused', reason: 'history not imported; run backfill:blocks first' },
+      { person: BO, status: 'refused', reason: 'the saved schedule has no dates' },
       { person: CY, status: 'failed', reason: 'boom `x` @someone https://evil.example/x' },
       { person: '', status: 'failed', reason: 'connection refused' },
     ],
@@ -69,15 +69,15 @@ test('a refused or failed enrichment alerts with the short id and a cleaned reas
   assert.deepEqual(
     alert.reasons.map((r) => [r.kind, r.person, r.detail]),
     [
-      ['not_enriched', BO, 'refused: history not imported; run backfill:blocks first'],
+      ['not_enriched', BO, 'refused: the saved schedule has no dates'],
       ['not_enriched', CY, 'failed: boom x someone link removed'],
       ['not_enriched', '', 'connection refused'],
     ],
   );
-  assert.match(alert.body, new RegExp(`- ${BO} has a live schedule that was not enriched .*: refused: history not imported`));
+  assert.match(alert.body, new RegExp(`- ${BO} has a live schedule that was not enriched .*: refused: the saved schedule has no dates`));
   assert.match(alert.body, /- the enrichment of live schedules did not run: connection refused/);
   const md = renderSummary(s);
-  assert.match(md, new RegExp(`${BO}: not enriched \\(refused\\): history not imported`));
+  assert.match(md, new RegExp(`${BO}: not enriched \\(refused\\): the saved schedule has no dates`));
   assert.match(md, /everyone: not enriched \(failed\): connection refused/);
   assert.match(md, /### Needs attention/);
 });

@@ -228,20 +228,6 @@ test('tokens spent on a person who then fails still count in the run total: no v
   assert.equal(two.usage.outputTokens, 30);
 });
 
-test('a person whose history was not imported fails with the backfill command; the others are saved', async () => {
-  const { db, close } = await makeDb();
-  closers.push(close);
-  await seedPerson(db, { name: 'unimported', userId: id(1), legacy: false, schedule: { toDate: '2026-11-30' } });
-  await seedPerson(db, { name: 'fine', userId: id(2), schedule: { toDate: '2026-11-30' } });
-  const before = JSON.stringify((await db.query('SELECT * FROM schedules WHERE user_id = $1', [id(1)])).rows);
-  const summary = await runBatch(db, base);
-  assert.deepEqual(people(summary.saved), [personOf('fine')]);
-  assert.deepEqual(people(summary.failed), [personOf('unimported')]);
-  assert.match(summary.failed[0]?.reason ?? '', new RegExp(`npm run backfill:blocks -- --user ${personOf('unimported')}`));
-  assert.equal(JSON.stringify((await db.query('SELECT * FROM schedules WHERE user_id = $1', [id(1)])).rows), before);
-  assert.equal(Number((await db.query('SELECT COUNT(*) AS n FROM blocks WHERE user_id = $1', [id(1)])).rows[0]?.n), 0);
-});
-
 test('a block number another run saved first is skipped, not failed, and changes nothing for that person', async () => {
   const db = await world();
   const build: BatchOptions['build'] = async (d, o) => {
@@ -282,7 +268,30 @@ async function withLegacy(db: ScratchDb, name: string, n: number, profile: Recor
 }
 const contentOf = async (db: Db, n: number) => JSON.parse(String((await db.query('SELECT content FROM schedules WHERE user_id = $1', [id(n)])).rows[0]?.content)) as Record<string, unknown>;
 
-test('the daily run enriches a live legacy schedule after the block step, in its own write, and the next run neither writes nor reports it', async () => {
+test('a due person with no blocks and a live Workout 22: legacy block 22 is recorded, then block 23 is saved', async () => {
+  const { db, close } = await makeDb();
+  closers.push(close);
+  await seedPerson(db, { name: 'carried', userId: id(1), profile: LEGACY_PROFILE, legacy: false });
+  const legacy = { ...legacySchedule(), title: 'Workout 22', from_date: '2026-11-01', to_date: '2026-11-30' };
+  await db.query('INSERT INTO schedules (user_id, content, from_date, to_date) VALUES ($1, $2, $3, $4)', [id(1), JSON.stringify(legacy), legacy.from_date, legacy.to_date]);
+  // Due too, with a schedule enrichment refuses (no dates): the block saved for them replaces it, so no alert.
+  await seedPerson(db, { name: 'undated', userId: id(2), profile: LEGACY_PROFILE, legacy: false });
+  const { from_date: _from, to_date: _to, ...undated } = legacy;
+  await db.query('INSERT INTO schedules (user_id, content, from_date, to_date) VALUES ($1, $2, $3, $4)', [id(2), JSON.stringify(undated), legacy.from_date, legacy.to_date]);
+  assert.deepEqual((await runBatch(db, { ...base, dryRun: true })).enrichSkipped, [], 'a dry run lists the would-be-saved block the same way');
+  const summary = await runBatch(db, base);
+  assert.deepEqual(summary.enrichSkipped, []);
+  assert.deepEqual(
+    summary.saved.filter((s) => s.person === personOf('carried')).map((s) => [s.person, s.blockNumber, s.title]),
+    [[personOf('carried'), 23, 'Workout 23']],
+  );
+  assert.deepEqual((await db.query('SELECT number, status, source FROM blocks WHERE user_id = $1 ORDER BY number', [id(1)])).rows, [
+    { number: 22, status: 'archived', source: 'legacy' },
+    { number: 23, status: 'active', source: 'coach' },
+  ]);
+});
+
+test('the daily run enriches a live legacy schedule before the block step, in its own write, and the next run neither writes nor reports it', async () => {
   const db = await world();
   await withLegacy(db, 'legacy', 6);
   const summary = await runBatch(db, base);
@@ -290,7 +299,7 @@ test('the daily run enriches a live legacy schedule after the block step, in its
   assert.deepEqual(
     summary.enriched.map((e) => [e.person, e.title, e.insertedBlock]),
     [[personOf('legacy'), 'Workout 27', true]],
-    'only the schedule that lacks the fields; the new blocks already carry them',
+    'only the schedule that lacks the fields',
   );
   assert.deepEqual(summary.enrichSkipped, []);
   const content = await contentOf(db, 6);
@@ -342,7 +351,7 @@ test("one person's enrichment failure is listed and does not stop the others", a
   assert.deepEqual(summary.failed, [], 'not a block failure');
 });
 
-test('a failure in the setup of enrichment (the people query) keeps the summary of the blocks already saved', async () => {
+test('a failure in the setup of enrichment (the people query) is reported and the block step still runs', async () => {
   const db = await world();
   const broken: Db = {
     query: (sql, params) => (/JOIN schedules s ON s\.user_id = au\.user_id/.test(sql) ? Promise.reject(new Error('connection lost')) : db.query(sql, params)),

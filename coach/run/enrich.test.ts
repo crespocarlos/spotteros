@@ -246,20 +246,19 @@ test('facts: the same legacy sessions count planned against done only once the s
   assert.equal(rates[must(ids[0], 'first')], 0);
 });
 
-test('no imported history: refused with nothing written, and buildForUser still asks for backfill:blocks', async () => {
+test('a person with no blocks at all: the legacy block is inserted, and the next block is numbered after it', async () => {
   const { db, close } = await makeDb();
   after(close);
-  const raw = await seed(db, legacySchedule(), { legacy: false });
-  const before = await snapshot(db);
-  const refused = { status: 'refused', reason: 'history not imported; run backfill:blocks first' };
-  assert.deepEqual(await run(db), refused);
-  assert.deepEqual(await run(db, true), refused, 'a dry run says the same');
-  assert.deepEqual(await snapshot(db), before);
-  assert.equal(String((await db.query('SELECT content FROM schedules')).rows[0]?.content), raw);
-  await assert.rejects(
-    buildForUser(db, { personId: personIdOf('owner'), fallbackOnly: true, model: 'm' }),
-    new RegExp(`no imported blocks; run \`npm run backfill:blocks -- --user ${personOf('owner')} --dir <folder with their legacy history>\` first`),
+  await seed(db, legacySchedule(), { legacy: false });
+  const outcome = await run(db);
+  assert.equal(outcome.status, 'enriched');
+  assert.equal(outcome.status === 'enriched' && outcome.insertedBlock, true);
+  assert.deepEqual(
+    (await snapshot(db)).blocks.map((b) => [b.number, b.status, b.source]),
+    [[27, 'active', 'legacy']],
   );
+  const built = await buildForUser(db, { personId: personIdOf('owner'), fallbackOnly: true, model: 'm' });
+  assert.equal(built.blockNumber, 28);
 });
 
 test('compare-and-set: a schedule replaced between the read and the update is left alone, and the inserted block rolls back', async () => {

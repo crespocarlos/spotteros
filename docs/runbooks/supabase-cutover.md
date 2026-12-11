@@ -13,12 +13,3 @@ What the Supabase project needs. Design: [../auth.md](../auth.md). Settings that
 7. Each `allowed_users.email` must equal the address of the Google account or inbox the person uses.
 
 Deploy previews are off. Add their origins to the Google client before enabling them.
-
-## Claim sessions that have no owner
-
-Sessions logged before sign-in belong to nobody and are shown to nobody. The person who owns that history runs this once. It cannot be undone: back up first. A second run reports 0.
-
-```bash
-node scripts/admin/claim-null-sessions.ts --email <email> --dry-run   # shows the count and the name
-node scripts/admin/claim-null-sessions.ts --email <email>             # needs DATABASE_URL
-```
