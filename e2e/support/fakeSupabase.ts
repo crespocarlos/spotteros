@@ -247,6 +247,35 @@ export class FakeSupabase {
       case 'include_exercise':
         w.exclusions = w.exclusions.filter((x) => x.exercise_id !== args.exercise_id)
         return { ok: true }
+      case 'block_request_status': {
+        const r = w.blockRequest
+        return {
+          ok: true,
+          open: r.open,
+          requested_at: null,
+          reason: r.reason,
+          left: r.left,
+          limit: r.limit,
+        }
+      }
+      case 'request_new_block': {
+        // The refusals of db/migrations/022_block_requests.sql, in its order.
+        const r = w.blockRequest
+        const reason = args.reason ?? null
+        const reasons = ['too_hard', 'too_easy', 'wrong_equipment', 'other']
+        if (reason !== null && !reasons.includes(String(reason)))
+          return { ok: false, error: 'invalid' }
+        if (!w.schedule) return { ok: false, error: 'no_block' }
+        if (r.open) return { ok: false, error: 'already_requested' }
+        if (r.left <= 0) return { ok: false, error: 'limit_reached' }
+        w.blockRequest = {
+          ...r,
+          open: true,
+          reason: reason === null ? null : String(reason),
+          left: r.left - 1,
+        }
+        return { ok: true, left: r.left - 1 }
+      }
       case 'swap_exercise':
         return this.swapExercise(args)
       case 'unswap_exercise': {
