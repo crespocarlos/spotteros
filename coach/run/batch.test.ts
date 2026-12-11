@@ -5,6 +5,7 @@ import { after, test } from 'node:test';
 import type { ScratchDb } from '../../db/testing/scratch.ts';
 import { stripTlsParams } from '../../lib/db/client.ts';
 import { shortId } from '../../lib/identity/resolve.ts';
+import { SCHEDULE_VERSION } from '../../lib/schedule/version.ts';
 import { DEFAULT_MAX_USERS_PER_RUN, maxUsersPerRun, PERSON_RESERVE_MS, PROMPT_VERSION } from '../config.ts';
 import { modelApiError } from '../model/api-error.ts';
 import type { MessagesApi, ModelClient } from '../model/llm.ts';
@@ -67,6 +68,7 @@ test('every due person gets a saved block, the others are untouched, and a secon
   assert.equal(sched.fresh.from_date, '2026-12-01');
   assert.equal(JSON.parse(String(sched.expired.content)).title, 'Workout 23');
   assert.equal(JSON.parse(String(sched.fresh.content)).title, 'Workout 23');
+  assert.equal(JSON.parse(String(sched.fresh.content)).schema_version, SCHEDULE_VERSION, 'a fallback block carries the schedule version');
   assert.equal(JSON.stringify((await db.query('SELECT * FROM schedules WHERE user_id = $1', [id(4)])).rows), laterBefore, 'not due: untouched');
   assert.equal((await db.query('SELECT 1 FROM blocks WHERE user_id = $1 AND number = 23', [id(4)])).rows.length, 0);
   assert.equal((await db.query('SELECT 1 FROM blocks WHERE user_id = $1 AND number = 23', [id(5)])).rows.length, 0);
@@ -93,6 +95,7 @@ test('a model run saves through the same path, with the model, prompt version an
   assert.deepEqual([block?.status, block?.source], ['active', 'coach']);
   const live = JSON.parse(String((await db.query('SELECT content FROM schedules WHERE user_id = $1', [id(3)])).rows[0]?.content));
   assert.ok(live.days.every((d: { coach_brief: string }) => d.coach_brief === 'Heavy lift first.'));
+  assert.equal(live.schema_version, SCHEDULE_VERSION);
 });
 
 test('a model run consumes the newest notes it was shown and leaves older ones for the next block', async () => {

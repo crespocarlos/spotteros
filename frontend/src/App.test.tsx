@@ -208,6 +208,25 @@ describe('cache-first start', () => {
     expect(screen.getByText(/1 workout ·/)).toBeTruthy()
   })
 
+  it('replaces the saved older plan with the too-new screen, whose Reload takes a waiting version', async () => {
+    loadSession.mockResolvedValue(auth())
+    loadEnrollment.mockResolvedValue({
+      ok: true,
+      data: { state: 'active', termsVersion: TERMS_VERSION },
+    })
+    loadSchedule.mockResolvedValue({ ok: false, error: { kind: 'schedule_too_new' } })
+    loadSessions.mockResolvedValue({ ok: true, data: logOf([]) })
+    render(<App />)
+    expect(screen.getByText('Push day')).toBeTruthy()
+    await flush()
+    expect(screen.getByText("This version of the app can't show your block.")).toBeTruthy()
+    expect(screen.queryByText('Push day')).toBeNull()
+    const applyWaiting = vi.spyOn(updateGate, 'applyWaiting').mockReturnValue(true)
+    fireEvent.click(screen.getByRole('button', { name: 'Reload' }))
+    expect(applyWaiting).toHaveBeenCalledTimes(1)
+    applyWaiting.mockRestore()
+  })
+
   it('does not show the saved plan of another person after sign-in', async () => {
     localStorage.setItem('spotter_user_id', 'other')
     readCachedSchedule.mockImplementation((id: string) => (id === 'other' ? schedule : null))

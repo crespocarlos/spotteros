@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { afterEach, beforeEach, describe, it, mock } from 'node:test'
+import { SCHEDULE_VERSION } from '../../../lib/schedule/version.ts'
 import { parseSchedule } from './scheduleGuard.ts'
 
 // Shapes real blocks have had: the first generator wrote no ids, numbers or muscles, and some rows
@@ -109,5 +110,41 @@ describe('parseSchedule', () => {
     const res = parseSchedule({ title: 'x', days: [{ exercises: [{}] }] })
     assert.equal(res.ok, false)
     if (!res.ok) assert.match(res.message, /not valid/)
+  })
+})
+
+describe('parseSchedule: schema_version', () => {
+  it('reads a block without a version as the legacy shape (0), with no repair', () => {
+    const res = parseSchedule(structuredClone(legacy))
+    assert.equal(res.ok, true)
+    if (res.ok) assert.equal(res.schedule.schema_version, undefined)
+  })
+
+  it('reads the current version', () => {
+    const res = parseSchedule({ ...structuredClone(legacy), schema_version: SCHEDULE_VERSION })
+    assert.equal(res.ok, true)
+    if (res.ok) assert.equal(res.schedule.schema_version, SCHEDULE_VERSION)
+    assert.equal(warn.mock.callCount(), 0)
+  })
+
+  it('refuses a newer version as too new, before the shape check (a newer writer may change any field)', () => {
+    for (const value of [
+      { ...structuredClone(legacy), schema_version: SCHEDULE_VERSION + 1 },
+      { schema_version: SCHEDULE_VERSION + 1, blocks: [] },
+    ]) {
+      const res = parseSchedule(value)
+      assert.equal(res.ok, false)
+      if (!res.ok) {
+        assert.equal(res.tooNew, true)
+        assert.match(res.message, new RegExp(`version ${SCHEDULE_VERSION + 1}`))
+      }
+    }
+  })
+
+  it('drops a version that is not a whole number and reads the block as legacy', () => {
+    const res = parseSchedule({ ...structuredClone(legacy), schema_version: '9' })
+    assert.equal(res.ok, true)
+    if (res.ok) assert.equal(res.schedule.schema_version, undefined)
+    assert.equal(warn.mock.callCount(), 1)
   })
 })

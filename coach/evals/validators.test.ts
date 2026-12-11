@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { SCHEDULE_VERSION } from '../../lib/schedule/version.ts';
 import type { Schedule } from '../run/schedule.ts';
 import type { BankEntry, Profile, Role, Skeleton } from '../types.ts';
 import { loadCases } from './cases.ts';
@@ -95,6 +96,7 @@ function build({ profile = PROFILE, days = [DEFAULT_DAY, DEFAULT_DAY], edit }: {
     })),
   };
   const schedule: Schedule = {
+    schema_version: SCHEDULE_VERSION,
     title: 'Workout 1',
     from_date: '2026-01-05',
     to_date: '2026-02-01',

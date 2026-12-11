@@ -97,6 +97,11 @@ export interface Schedule {
   adaptations?: Adaptation[]
   /** The 1-based weeks of the block that are lighter (the last week; the one before it too after an early deload). */
   deload_weeks?: number[]
+  /**
+   * The shape version (`lib/schedule/version.ts`). Absent: version 0, a block saved before versioning, whose
+   * optional fields are detected one by one. `parseSchedule` refuses a version newer than the app knows.
+   */
+  schema_version?: number
 }
 
 /** One set as logged: `exercise_key` is the bank id (or the normalized name when unknown). */

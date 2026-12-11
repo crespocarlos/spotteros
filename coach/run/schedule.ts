@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import type { LoggingKind } from '../../lib/logging/kind.ts';
 import { loggingKind } from '../../lib/logging/kind.ts';
+import { SCHEDULE_VERSION } from '../../lib/schedule/version.ts';
 import { HOLD_SECONDS } from '../config.ts';
 import { addDays } from '../dates.ts';
 import { adaptReasons, blockReasons } from '../plan/adapt.ts';
@@ -52,6 +53,8 @@ interface ScheduleDay {
   exercises: ScheduleSlotExercise[];
 }
 export interface Schedule {
+  /** `SCHEDULE_VERSION`: an app that knows only an older version refuses the block instead of misdrawing it. */
+  schema_version: number;
   title: string;
   from_date: string;
   to_date: string;
@@ -205,6 +208,7 @@ export function planToSchedule({
     return { title: day.title, ...(brief ? { coach_brief: brief } : {}), estimated_minutes: day.estimatedMinutes, exercises };
   });
   const schedule: Schedule = {
+    schema_version: SCHEDULE_VERSION,
     title: blockTitle(skeleton.blockNumber),
     from_date: fromDate,
     // The block runs weeks x 7 days, both ends inclusive.

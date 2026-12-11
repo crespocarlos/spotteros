@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { loggingKind } from '../../lib/logging/kind.ts';
+import { SCHEDULE_VERSION } from '../../lib/schedule/version.ts';
 import { loadBank } from '../bank.ts';
 import { MAX_SWAP_OPTIONS } from '../config.ts';
 import { must, PROFILES, runPipeline } from '../fixtures.ts';
@@ -18,6 +19,7 @@ const convert = (p: Plan = plan, fromDate = '2026-12-01', b: readonly BankEntry[
 
 test('the schedule has the shape the app reads', () => {
   const s = convert();
+  assert.equal(s.schema_version, SCHEDULE_VERSION);
   assert.equal(s.title, 'Workout 23');
   assert.equal(s.from_date, '2026-12-01');
   assert.equal(s.to_date, '2026-12-28');
