@@ -309,12 +309,33 @@ test("no call outlives the run's time budget: the timeout is cut to what is left
   );
   assert.deepEqual(sleeps, [], 'a 2 s overload wait does not fit in 1 s');
   assert.equal(result.attempts, 3);
+  assert.equal(result.fallbackCause, 'unavailable', 'budget left: the failures were the model');
   left = 0;
   const spent = scripted([reply(valid())]);
   const { result: none } = await run(spent.client, { timeLeft: () => left });
   assert.equal(spent.calls(), 0);
-  assert.equal(none.fallbackCause, 'unavailable');
+  assert.equal(none.fallbackCause, 'budget');
   assert.match(none.fallbackReason ?? '', /time budget ran out before attempt 1/);
+});
+
+test('a budget spent between the attempt check and the call makes no call, and a call cut by the budget is the budget, not an outage', async () => {
+  // The attempt check reads 5 ms, the call itself 0: no call with a zero timeout.
+  const reads = [5, 0];
+  const late = scripted([reply(valid())]);
+  const { result: none } = await run(late.client, { timeLeft: () => reads.shift() ?? 0 });
+  assert.equal(late.calls(), 0);
+  assert.equal(none.fallbackCause, 'budget');
+  let left = 30000;
+  const cut = scripted([
+    () => {
+      left = 0;
+      throw Object.assign(new Error('Request timed out.'), { name: 'APIConnectionTimeoutError' });
+    },
+  ]);
+  const { result } = await run(cut.client, { timeLeft: () => left });
+  assert.equal(cut.calls(), 1);
+  assert.equal(result.fallbackCause, 'budget');
+  assert.equal(result.modelErrorDetail, undefined, 'no provider message for a cut call');
 });
 
 test('three hard failures, or an API that always throws, end in the fallback with the reason', async () => {

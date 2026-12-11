@@ -71,9 +71,10 @@ export interface GenerateResult {
   /**
    * Why the fallback was used: the model could not be reached or returned an HTTP error on the last
    * attempt (`unavailable`, worth trying again later), answered but never produced a usable plan
-   * (`rejected`), or produced a plan whose exercise choices had to come from the fallback (`quality`).
+   * (`rejected`), produced a plan whose exercise choices had to come from the fallback (`quality`), or the run's
+   * time budget ran out before a usable answer (`budget`: `runBatch` defers the person and saves nothing).
    */
-  fallbackCause: 'unavailable' | 'rejected' | 'quality' | null;
+  fallbackCause: 'unavailable' | 'rejected' | 'quality' | 'budget' | null;
   /**
    * The provider's own message of the last failed call (`modelErrorDetail`), when the cause is `unavailable` and it
    * sent one. Never in `fallbackReason`: it is for a local terminal only.
@@ -100,16 +101,18 @@ const keyOrder = (a: string, b: string) => {
   return ad - bd || as - bs;
 };
 
-type Call = { reply: ModelReply } | { error: unknown };
+type Call = { reply: ModelReply } | { error: unknown } | { budgetSpent: true };
 
 /**
  * One model call. A 429 or 529 is retried after a wait that does not count as an attempt. With `timeLeft` (milliseconds
- * left in the run's time budget) no call outlives the budget: its timeout is cut to what is left, and no wait is started
- * that the budget cannot cover.
+ * left in the run's time budget) no call outlives the budget: its timeout is cut to what is left, no wait is started
+ * that the budget cannot cover, and no call is made once it is spent.
  */
 async function callModel(client: ModelClient, request: ModelRequest, sleep: (ms: number) => Promise<void>, timeLeft?: () => number): Promise<Call> {
   for (let retry = 0; ; retry++) {
     const left = timeLeft?.();
+    // A timeout of zero or less is no call at all (and a negative one throws in `AbortSignal.timeout`).
+    if (left !== undefined && left <= 0) return { budgetSpent: true };
     try {
       return { reply: await client.createMessage(left === undefined ? request : { ...request, timeoutMs: Math.min(REQUEST_TIMEOUT_MS, left) }) };
     } catch (error) {
@@ -260,6 +263,7 @@ export async function generateBlock({
   let conversation: ModelMessage[] = [{ role: 'user', content: message }];
   let reason = 'the model was not asked';
   let unavailable = false;
+  let budgetSpent = false;
   let errorDetail: string | null = null;
   let best: { plan: Plan; skeleton: Skeleton; soft: Violation[] } | null = null;
 
@@ -316,15 +320,19 @@ export async function generateBlock({
       reason = `the input-token ceiling (${MAX_RUN_INPUT_TOKENS}) would be passed by another attempt`;
       break;
     }
-    // Counted as unavailable: like a model that could not be reached, the person keeps a live block that has days left.
     if (timeLeft !== undefined && timeLeft() <= 0) {
       reason = `the run's time budget ran out before attempt ${attempt}`;
-      unavailable = true;
+      budgetSpent = true;
+      break;
+    }
+    const call = await callModel(client, { system: systemPrompt, messages: conversation, tool, model, maxTokens: MAX_OUTPUT_TOKENS }, sleep, timeLeft);
+    if ('budgetSpent' in call) {
+      reason = `the run's time budget ran out before attempt ${attempt}`;
+      budgetSpent = true;
       break;
     }
     attempts = attempt;
     unavailable = false;
-    const call = await callModel(client, { system: systemPrompt, messages: conversation, tool, model, maxTokens: MAX_OUTPUT_TOKENS }, sleep, timeLeft);
 
     if ('error' in call) {
       reason = `the model call failed on attempt ${attempt} (${describe(call.error)})`;
@@ -403,6 +411,12 @@ export async function generateBlock({
   }
 
   const fb = fallback();
-  const result = finish(fb.plan, fb.skeleton, { fallbackUsed: true, fallbackReason: reason, fallbackCause: unavailable ? 'unavailable' : 'rejected', warnings: fb.warnings });
-  return unavailable && errorDetail ? { ...result, modelErrorDetail: errorDetail } : result;
+  // A last call that failed once the budget was spent was cut by the budget (its timeout was what was left), not an outage.
+  if (unavailable && timeLeft !== undefined && timeLeft() <= 0) {
+    budgetSpent = true;
+    reason = `${reason}; the run's time budget ran out`;
+  }
+  const cause: GenerateResult['fallbackCause'] = budgetSpent ? 'budget' : unavailable ? 'unavailable' : 'rejected';
+  const result = finish(fb.plan, fb.skeleton, { fallbackUsed: true, fallbackReason: reason, fallbackCause: cause, warnings: fb.warnings });
+  return cause === 'unavailable' && errorDetail ? { ...result, modelErrorDetail: errorDetail } : result;
 }

@@ -129,19 +129,24 @@ export const OVERLOAD_BACKOFF_MS: readonly number[] = [2000, 8000];
 /** Time for one person's database reads, fallback and save, on top of the model calls. */
 const PERSON_OVERHEAD_MS = 60000;
 /**
- * The longest one person can take: every attempt runs to the request timeout after the full overload backoff, plus the
- * database work. A person is started only while this much of the run's time budget is left, so a started person finishes.
+ * A heuristic for "worth starting": a person is started only while one full model call plus the database work (3 minutes)
+ * is left of the run's time budget. It is not the guarantee. That is the per-call cut: every model call's timeout is cut to
+ * what is left (`generateBlock`), and no attempt or overload wait starts once the budget is spent (the person is deferred).
  */
-export const PERSON_RESERVE_MS = MAX_ATTEMPTS * (REQUEST_TIMEOUT_MS + OVERLOAD_BACKOFF_MS.reduce((sum, ms) => sum + ms, 0)) + PERSON_OVERHEAD_MS;
+export const PERSON_RESERVE_MS = REQUEST_TIMEOUT_MS + PERSON_OVERHEAD_MS;
 
 /** Wall-clock minutes for a whole run unless `COACH_TIME_BUDGET_MINUTES` says otherwise: under the workflow step's 30-minute timeout. */
 const DEFAULT_TIME_BUDGET_MINUTES = 25;
-/** At least one worst-case person (`PERSON_RESERVE_MS`, 7.5 minutes) must fit, or the run could start nobody. */
+/** A few people must fit in the budget (`PERSON_RESERVE_MS` is 3 minutes each at worst before the cut). */
 const MIN_TIME_BUDGET_MINUTES = 10;
-const MAX_TIME_BUDGET_MINUTES = 120;
 /**
- * The run's time budget from `COACH_TIME_BUDGET_MINUTES` (a whole number of minutes, 10 to 120); unset or empty gives
- * the default. Anything else is an error. It must stay below the workflow step's `timeout-minutes`.
+ * Must stay below the generator step's `timeout-minutes: 30` in .github/workflows/generate-workout.yml (checked by
+ * scripts/workflows.test.ts): the run has to end, and write its summary and alert, before GitHub kills the step.
+ */
+export const MAX_TIME_BUDGET_MINUTES = 28;
+/**
+ * The run's time budget from `COACH_TIME_BUDGET_MINUTES` (a whole number of minutes, 10 to 28); unset or empty gives
+ * the default. Anything else is an error.
  */
 export function timeBudgetMinutes(value: string | undefined = undefined): number {
   const v = value?.trim();

@@ -108,8 +108,9 @@ export interface Summary {
    */
   enrichSkipped: { person: string; status: 'refused' | 'failed'; reason: string }[];
   /**
-   * Due people never started because the run's time budget could not cover one more worst-case person
-   * (`PERSON_RESERVE_MS`). Their block stays expired, so the next run reaches them first (`dueUsers` order).
+   * Due people the run's time budget did not reach: never started because less than `PERSON_RESERVE_MS` was left, or
+   * started and the budget ran out during their model calls (`fallbackCause: 'budget'`; nothing saved). Their block
+   * stays as it is, so the next run reaches them first (`dueUsers` order).
    * `urgent`: the live block ends today or earlier, or there is none, so the person was already due on the
    * previous daily run and is still waiting (an alert); otherwise only informational.
    */
@@ -169,6 +170,9 @@ function costOf(model: string | null, inputTokens: number, outputTokens: number)
   }
 }
 
+/** A deferred person; urgent when the block ends on their today or earlier (or there is none): they were due on the previous daily run too. */
+const deferral = (p: DuePerson): Summary['deferred'][number] => ({ person: shortId(p.id), urgent: p.toDate === null || p.toDate <= p.today });
+
 export async function runBatch(db: Db, args: BatchOptions): Promise<Summary> {
   const now = args.now ?? new Date();
   /** The calendar day of a person in their own zone (UTC while unset), unless a fixed date was given. */
@@ -225,11 +229,13 @@ export async function runBatch(db: Db, args: BatchOptions): Promise<Summary> {
     sayDetail('enrichment', error);
   }
 
-  for (const [index, { id: personId }] of due.entries()) {
-    // A person is started only when the budget covers the worst case for them, so no one is cut off halfway.
+  for (const [index, entry] of due.entries()) {
+    const personId = entry.id;
+    // Worth starting only while one full call and the database work fit (a heuristic: each call is also cut to the budget).
     if (timeLeft !== undefined && timeLeft() < PERSON_RESERVE_MS) {
-      summary.deferred = due.slice(index).map((p) => ({ person: shortId(p.id), urgent: p.toDate === null || p.toDate <= p.today }));
-      say(`time budget: ${summary.deferred.length} deferred to the next run: ${summary.deferred.map((d) => d.person).join(', ')}`);
+      const rest = due.slice(index).map(deferral);
+      summary.deferred.push(...rest);
+      say(`time budget: ${rest.length} deferred to the next run: ${rest.map((d) => d.person).join(', ')}`);
       break;
     }
     const person = shortId(personId);
@@ -250,6 +256,12 @@ export async function runBatch(db: Db, args: BatchOptions): Promise<Summary> {
       const used = built.result.usage ?? { inputTokens: 0, outputTokens: 0 };
       const cost = count(built.result.model, used);
       say(`${person}: ${used.inputTokens} input and ${used.outputTokens} output tokens, ${cost === null ? 'no price known for this model' : `about $${cost.toFixed(4)}`}`);
+      // The budget ran out during this person's model calls: not an outage, and no fallback is saved; the next run takes them first.
+      if (built.mode === 'model' && built.result.fallbackCause === 'budget') {
+        summary.deferred.push(deferral(entry));
+        say(`time budget: ${person} deferred to the next run (it ran out during the model calls)`);
+        continue;
+      }
       const today = todayFor(built.timezone ?? null);
       const current = await db.query('SELECT to_date FROM schedules WHERE user_id = $1', [built.userId]);
       const liveUntil = (current.rows[0]?.to_date as string | null | undefined) ?? null;

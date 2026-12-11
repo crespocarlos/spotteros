@@ -290,6 +290,29 @@ test('when the time budget cannot cover another worst-case person, the rest are 
   assert.equal(buildAlert(summary).alert, true, 'the expired person was already due on the previous run');
 });
 
+test('a budget that runs out between two model attempts defers that person and saves nothing for them: it is not an outage', async () => {
+  const db = await world();
+  const deadline = PERSON_RESERVE_MS + 1000;
+  let now = 0;
+  // The first answer is rejected (no tool call) and takes the rest of the budget, so the second attempt never starts.
+  const slow: ModelClient = {
+    async createMessage() {
+      now = deadline;
+      return { toolInput: null, usage: { inputTokens: 100, outputTokens: 10 }, stopReason: 'end_turn' };
+    },
+  };
+  const before = await state(db);
+  const summary = await runBatch(db, { ...base, fallbackOnly: false, model: 'stub-model', client: slow, clock: () => now, deadline });
+  assert.deepEqual(summary.deferred, [
+    { person: personOf('fresh'), urgent: true },
+    { person: personOf('expired'), urgent: true },
+    { person: personOf('ends_tomorrow'), urgent: false },
+  ]);
+  assert.deepEqual([summary.saved, summary.skipped, summary.failed], [[], [], []]);
+  assert.equal(await state(db), before, 'no fallback block was saved for the person cut mid-generation');
+  assert.equal(summary.usage.inputTokens, 100, 'the tokens of the one call still count');
+});
+
 test('--dry-run runs everything except the save and says so', async () => {
   const db = await world();
   const before = await state(db);

@@ -15,18 +15,18 @@ test('COACH_BLOCK_WEEKS: unset or empty is 4, 2 to 8 are taken, anything else is
   }
 });
 
-test('COACH_TIME_BUDGET_MINUTES: unset or empty is 25, 10 to 120 are taken, anything else is an error that names the variable', () => {
+test('COACH_TIME_BUDGET_MINUTES: unset or empty is 25, 10 to 28 are taken, anything else is an error that names the variable', () => {
   for (const [value, minutes] of [
     [undefined, 25],
     ['', 25],
-    [' 40 ', 40],
+    [' 20 ', 20],
     ['10', 10],
-    ['120', 120],
+    ['28', 28],
   ] as const) {
     assert.equal(timeBudgetMinutes(value), minutes, String(value));
   }
-  for (const bad of ['9', '121', '0', '-20', 'abc', '25.5', '25m']) {
-    assert.throws(() => timeBudgetMinutes(bad), /COACH_TIME_BUDGET_MINUTES must be a whole number from 10 to 120/, bad);
+  for (const bad of ['9', '29', '120', '0', '-20', 'abc', '25.5', '25m']) {
+    assert.throws(() => timeBudgetMinutes(bad), /COACH_TIME_BUDGET_MINUTES must be a whole number from 10 to 28/, bad);
   }
 });
 
