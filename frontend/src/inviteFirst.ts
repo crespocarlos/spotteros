@@ -6,12 +6,7 @@
 import { accountApi, type ReserveOutcome, type ReserveReason } from './accountApi.ts'
 import type { Result } from './data.ts'
 import { logger } from './logger.ts'
-import { INVITE_CODE_KEY, isRecord, readTabText, writeTabText } from './utils/storage.ts'
-
-/** The code entered before sign-in, for the redeem form; null when there is none. */
-export const savedInviteCode = (): string | null => readTabText(INVITE_CODE_KEY)
-const saveInviteCode = (code: string): void => writeTabText(INVITE_CODE_KEY, code.trim())
-export const forgetInviteCode = (): void => writeTabText(INVITE_CODE_KEY, null)
+import { isRecord, saveInviteCode } from './utils/storage.ts'
 
 /**
  * The `email` claim of the ID token Google Identity Services returned. Not verified here: Supabase

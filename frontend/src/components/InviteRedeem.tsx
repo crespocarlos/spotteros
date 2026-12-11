@@ -2,9 +2,9 @@ import type { JSX } from 'preact'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { accountApi, type RedeemReason } from '../accountApi'
 import type { DataFailure } from '../data'
-import { forgetInviteCode, savedInviteCode } from '../inviteFirst'
 import { Button } from '../ui/Button'
 import { Field } from '../ui/Field'
+import { forgetInviteCode, savedInviteCode } from '../utils/storage'
 
 const REFUSALS: Record<RedeemReason, string> = {
   invalid_code: 'That code is wrong, already used or expired. Check it, or ask for a new one.',

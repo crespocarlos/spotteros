@@ -219,9 +219,6 @@ export class FakeSupabase {
           return { ok: true }
         }
         return { ok: false, error: 'invalid_code' }
-      case 'reserve_invite':
-        // Checks the code before sign-up and consumes nothing (the fake has no sign-up hook).
-        return args.code === 'GOOD-CODE' ? { ok: true } : { ok: false, error: 'invalid_code' }
       case 'log_session':
         return this.logSession(args.payload as Record<string, unknown>)
       case 'last_sets':

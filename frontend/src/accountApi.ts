@@ -43,7 +43,7 @@ export type ReserveOutcome = { reserved: true } | { reserved: false; reason: Res
 const RESERVE_REASONS: readonly string[] = ['invalid_code', 'too_many_attempts', 'invalid_email']
 
 /** `publicRpc` calls without a session (`data.publicRpc`): only `reserveInvite` uses it. */
-export const createAccountApi = (rpc: Rpc, publicRpc: Rpc = rpc) => {
+export const createAccountApi = (rpc: Rpc, publicRpc: Rpc) => {
   /** Record that the person accepted this version of the privacy notice. */
   const acceptTerms = async (version: string): Promise<Result<null>> => {
     const res = await rpc<Reply>('accept_terms', { version })

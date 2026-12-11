@@ -3,7 +3,7 @@ import { useState } from 'preact/hooks'
 import { brand } from '../brand'
 import type { DataFailure } from '../data'
 import { lazyComponent } from '../utils/lazyComponent'
-import { INVITE_CODE_KEY, readTabText } from '../utils/storage'
+import { savedInviteCode } from '../utils/storage'
 import { Blocked } from './Blocked'
 
 // Used once per friend: its own chunk, loaded when "Have an invite code?" is pressed.
@@ -22,7 +22,7 @@ interface Props {
 
 export const NotEnrolled = ({ email, onLogout, onJoined, onFailure }: Props): JSX.Element => {
   // A code typed on the sign-in screen opens the form at once, filled in.
-  const [asking, setAsking] = useState(() => readTabText(INVITE_CODE_KEY) !== null)
+  const [asking, setAsking] = useState(() => savedInviteCode() !== null)
   return (
     <Blocked
       message={`This email address isn't on the list for ${brand.name}.`}
