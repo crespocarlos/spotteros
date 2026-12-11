@@ -1,7 +1,7 @@
 // exercise_guidance mirrors the guidance in data/exercises.json (with the deployment's instance/exercises.json applied),
 // enrolled people can read it, anon cannot.
 import assert from 'node:assert/strict';
-import { copyFileSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -52,8 +52,13 @@ test('the migrations on disk leave the table at the version of the bank (edit th
 });
 
 test("a deployment's sync rewrites the whole table, follows the template's latest, and a later template sync asks for a new one", async () => {
+  // The template's guidance migrations as they are today (the baseline and every later sync), so the bank matches the last one.
   const dir = mkdtempSync(join(tmpdir(), 'guidance-template-'));
-  copyFileSync(join(DEFAULT_DIR, BASELINE), join(dir, BASELINE));
+  const guidanceFiles = readdirSync(DEFAULT_DIR)
+    .filter((f) => /^-- content_version: /m.test(readFileSync(join(DEFAULT_DIR, f), 'utf8')))
+    .sort();
+  for (const file of guidanceFiles) copyFileSync(join(DEFAULT_DIR, file), join(dir, file));
+  const latest = guidanceFiles.at(-1) ?? BASELINE;
   const instanceDir = join(mkdtempSync(join(tmpdir(), 'guidance-instance-')), 'migrations');
   const rows = guidanceRows();
   assert.equal(nextInstanceMigration(rows, dir, instanceDir), null, 'an overlay that leaves the guidance as it is needs no sync');
@@ -61,7 +66,7 @@ test("a deployment's sync rewrites the whole table, follows the template's lates
   const first = nextInstanceMigration(ours, dir, instanceDir);
   assert.ok(first);
   assert.equal(first.name, '001_guidance_sync.sql', "the deployment's own sequence");
-  assert.match(first.sql, /after 000_schema_v1\.sql: the whole table/);
+  assert.ok(first.sql.includes(`after ${latest}: the whole table`), first.sql.split('\n')[0]);
   assert.equal(first.sql.match(/\$g\$\{/g)?.length, rows.length, 'every row, not a diff');
   mkdirSync(instanceDir);
   writeFileSync(join(instanceDir, first.name), first.sql);

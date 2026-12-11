@@ -2,9 +2,10 @@ import { existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import preact from '@preact/preset-vite'
 import tailwindcss from '@tailwindcss/vite'
-import { defineConfig, loadEnv } from 'vite'
+import { defineConfig, loadEnv, normalizePath } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
 import { loadEquipment } from '../lib/catalog/load.ts'
+import { loadValidBank } from '../scripts/exercises/validate.ts'
 import { ensureIcons, ICONS_DIR, iconSource, refuseLeftoverPublic } from '../scripts/icons.ts'
 import { loadInstance } from './brand-config'
 import { launchWarnings } from './build-warnings'
@@ -46,9 +47,13 @@ const escapeRegExp = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/
 const { brand, theme, operator } = loadInstance(new URL('../instance/', import.meta.url))
 
 // The equipment list the first-run form shows: `data/equipment.json` with the deployment's `instance/equipment.json`
-// applied (lib/catalog/load.ts, the loader the coach and the database syncs use). A broken overlay stops the build here.
-const EQUIPMENT_JSON = fileURLToPath(new URL('../data/equipment.json', import.meta.url))
+// applied (lib/catalog/load.ts, the loader the coach and the database syncs use). A broken overlay stops the build here,
+// and so does an `instance/exercises.json` the coach would refuse: the merged bank is checked as validate:exercises does.
+const EQUIPMENT_JSON = normalizePath(
+  fileURLToPath(new URL('../data/equipment.json', import.meta.url)),
+)
 const equipment = loadEquipment()
+loadValidBank()
 
 // The one background colour: `--color-app-bg` in src/index.css. The page, the manifest and the
 // `theme-color` meta need a literal value, so they read it from there instead of repeating it.
@@ -135,7 +140,8 @@ export default defineConfig({
       // so the app ships the deployment's list with no generated file and the Node tests still read the template's.
       name: 'instance-equipment',
       enforce: 'pre',
-      load: (id) => (id.split('?')[0] === EQUIPMENT_JSON ? JSON.stringify(equipment) : null),
+      load: (id) =>
+        normalizePath(id.split('?')[0] ?? '') === EQUIPMENT_JSON ? JSON.stringify(equipment) : null,
     },
     {
       name: 'app-bg',

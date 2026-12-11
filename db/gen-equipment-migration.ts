@@ -16,14 +16,14 @@
  * A deployment with `instance/equipment.json` (or a sync of its own already) gets its sync in
  * `instance/migrations/` instead, for the merged list (lib/catalog/load.ts): see `nextInstanceMigration`.
  */
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { loadEquipment, overlayExists } from '../lib/catalog/load.ts';
+import { loadEquipment } from '../lib/catalog/load.ts';
 import { BASELINE, nextMigrationNumber } from './baseline.ts';
-import { INSTANCE_DIR } from './migration-files.ts';
+import { CATALOG_SYNCS, INSTANCE_DIR, instanceMode, lastMatching } from './migration-files.ts';
 
 const MIGRATIONS = join(import.meta.dirname, 'migrations');
-const SYNC = /^\d{3}_equipment_catalog\.sql$/;
+const SYNC = CATALOG_SYNCS.equipment.file;
 
 /** The template's keys (data/equipment.json). */
 const keys = (): string[] => loadEquipment(null).map((e) => e.key);
@@ -45,13 +45,7 @@ function syncSql(list: string[] = keys()): string {
 }
 
 /** The last equipment sync in `dir`, or null. */
-const lastSync = (dir: string): string | null =>
-  existsSync(dir)
-    ? (readdirSync(dir)
-        .filter((f) => SYNC.test(f))
-        .sort()
-        .at(-1) ?? null)
-    : null;
+const lastSync = (dir: string): string | null => lastMatching(dir, SYNC);
 
 const sameKeys = (a: readonly string[], b: readonly string[]): boolean => JSON.stringify([...a].sort()) === JSON.stringify([...b].sort());
 
@@ -74,13 +68,10 @@ function nextInstanceMigration(
   return { name: `${nextMigrationNumber(instanceDir, 0)}_equipment_catalog.sql`, sql };
 }
 
-/** Whether the syncs go to `instance/migrations/`: the deployment has an overlay, or had one and wrote a sync. */
-const instanceMode = (): boolean => overlayExists('equipment.json') || lastSync(INSTANCE_DIR) !== null;
-
 if (import.meta.main) {
   if (!process.argv.includes('--next')) {
     process.stdout.write(insertBlock(loadEquipment().map((e) => e.key)));
-  } else if (instanceMode()) {
+  } else if (instanceMode('equipment')) {
     const next = nextInstanceMigration();
     if (next === null) {
       console.log('equipment_catalog is up to date with data/equipment.json and instance/equipment.json: no migration written');

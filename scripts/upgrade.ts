@@ -25,7 +25,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { BASELINE, REPLACED_BY_BASELINE } from '../db/baseline.ts';
-import { nameProblems, SQL_FILE } from '../db/migration-files.ts';
+import { CATALOG_SYNCS, type CatalogSync, instanceMode, nameProblems, SQL_FILE } from '../db/migration-files.ts';
 import { UPSTREAM_REMOTE } from './upstream.ts';
 
 /** The template version this deployment last merged: one line, a tag (`v1.2.0`) or `git describe` of a merged commit (`v1.2.0-4-gabc1234`). */
@@ -100,10 +100,18 @@ export function divergedOutsideSurface(ours: string[], theirs: string[]): string
 }
 
 /** The generated syncs: a deployment's copy is deleted and regenerated after the merge, never moved. */
-const GENERATED: [RegExp, string][] = [
-  [/_(guidance_sync|exercise_guidance)\.sql$/, 'node db/gen-guidance-migration.ts --next'],
-  [/_equipment_catalog\.sql$/, 'node db/gen-equipment-migration.ts --next'],
-];
+const GENERATED: [RegExp, string][] = (['guidance', 'equipment'] as const).map((kind) => [CATALOG_SYNCS[kind].file, CATALOG_SYNCS[kind].command]);
+
+/**
+ * The reminder when the merge brings a template sync of a catalog whose syncs this deployment keeps in
+ * `instance/migrations/` (`inInstance`: it has the overlay or a sync of its own): on its database the template's sync
+ * runs after its own, so it needs a new one before the deploy, which `npm run migrate` refuses until then. Null when none.
+ */
+export function catalogReminder(incoming: readonly string[], inInstance: Readonly<Record<CatalogSync, boolean>>): string | null {
+  const due = (['equipment', 'guidance'] as const).filter((kind) => inInstance[kind] && incoming.some((file) => CATALOG_SYNCS[kind].file.test(file)));
+  if (due.length === 0) return null;
+  return `the template brings a ${due.join(' and ')} sync that runs after yours on your database: after the merge run ${due.map((kind) => CATALOG_SYNCS[kind].command).join(' and ')}, commit what it writes in instance/migrations/, then deploy (npm run migrate refuses until then; docs/runbooks/migrations.md, "Your own migrations")`;
+}
 
 /**
  * How to take a file of this branch out of the template's way. A generated file that has the template's name (`sameName`)
@@ -657,6 +665,8 @@ function main(): void {
   }
   for (const line of plan.lines) console.log(line);
   if (!state.related || state.behind === 0) return;
+  const reminder = catalogReminder(state.newMigrations, { equipment: instanceMode('equipment'), guidance: instanceMode('guidance') });
+  if (reminder) console.log(`note: ${reminder}`);
   const ack = plan.required.length > 0 ? ' --ack-required' : '';
   // The next command names the target previewed, so a release published in between is not merged unread.
   const pin = ` --to ${toArg ?? (label === MAIN ? 'main' : label)}`;
@@ -675,6 +685,7 @@ function main(): void {
   const version = versionOf(label, releaseTags);
   merge([...message, target], version);
   console.log(`merged${version ? `; ${VERSION_FILE} is now ${version}` : ''}. next: npm ci && npm run doctor && npm test, then push; your build applies any new migrations.`);
+  if (reminder) console.log(`next, before the deploy: ${reminder}`);
 }
 
 if (import.meta.main) main();

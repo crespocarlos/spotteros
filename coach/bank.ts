@@ -1,5 +1,5 @@
-import { INSTANCE_ROOT, loadEquipment, loadBank as mergedBank } from '../lib/catalog/load.ts';
-import { validateBank } from '../scripts/exercises/validate.ts';
+import { INSTANCE_ROOT } from '../lib/catalog/load.ts';
+import { loadValidBank } from '../scripts/exercises/validate.ts';
 import vocab from '../scripts/exercises/vocab.ts';
 import type { BankEntry, PatternMuscles } from './types.ts';
 
@@ -15,14 +15,9 @@ const loaded = new Map<string | null, BankEntry[]>();
 export function loadBank(instanceRoot: string | null = INSTANCE_ROOT): BankEntry[] {
   const cached = loaded.get(instanceRoot);
   if (cached) return cached;
-  const bank = mergedBank(instanceRoot);
-  const errors = validateBank(
-    bank,
-    loadEquipment(instanceRoot).map((e) => e.key),
-  );
-  if (errors.length > 0) throw new Error(`the exercise bank does not pass npm run validate:exercises:\n${errors.join('\n')}`);
-  loaded.set(instanceRoot, bank as unknown as BankEntry[]);
-  return bank as unknown as BankEntry[];
+  const bank = loadValidBank(instanceRoot) as unknown as BankEntry[];
+  loaded.set(instanceRoot, bank);
+  return bank;
 }
 
 /**

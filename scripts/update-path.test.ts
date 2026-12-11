@@ -7,7 +7,7 @@ import test from 'node:test';
 import { BASELINE, REPLACED_BY_BASELINE } from '../db/baseline.ts';
 import { DEFAULT_OPERATOR } from '../frontend/src/operatorFacts.ts';
 import { diagnose } from './doctor.ts';
-import { divergedOutsideSurface, exposureOf, planUpgrade, postMergeMigrationProblems, SURFACE, type UpgradeState } from './upgrade.ts';
+import { catalogReminder, divergedOutsideSurface, exposureOf, planUpgrade, postMergeMigrationProblems, SURFACE, type UpgradeState } from './upgrade.ts';
 import { isTemplateUrl } from './upstream.ts';
 
 const state = (over: Partial<UpgradeState> = {}): UpgradeState => ({
@@ -203,6 +203,22 @@ test('a file both sides changed outside the customization surface is warned abou
   // A tracked file can conflict; instance/ is not tracked by the template, so it cannot.
   assert.deepEqual(both, ['frontend/src/App.tsx', 'frontend/index.html']);
   assert.match(planUpgrade(state({ divergedFiles: both })).lines.join('\n'), /outside the customization surface.*App\.tsx/);
+});
+
+test('a template catalog sync reminds only a deployment that keeps that catalog in instance/migrations/', () => {
+  const both = { equipment: true, guidance: true };
+  const cases: [string[], { equipment: boolean; guidance: boolean }, RegExp | null][] = [
+    [['021_equipment_catalog.sql'], both, /equipment sync .*run node db\/gen-equipment-migration\.ts --next, commit/],
+    [['021_guidance_sync.sql', '022_equipment_catalog.sql'], both, /equipment and guidance sync .*gen-equipment-migration\.ts --next and node db\/gen-guidance-migration\.ts --next/],
+    [['021_guidance_sync.sql'], { equipment: true, guidance: false }, null],
+    [['021_invite_codes.sql'], both, null],
+    [[], both, null],
+  ];
+  for (const [incoming, modes, expected] of cases) {
+    const reminder = catalogReminder(incoming, modes);
+    if (expected === null) assert.equal(reminder, null, incoming.join(', '));
+    else assert.match(reminder ?? '', expected);
+  }
 });
 
 test('the surface the upgrade tool exempts and the "Yours" table of docs/customization-surface.md name the same paths', () => {
