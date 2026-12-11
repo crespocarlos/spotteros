@@ -8,7 +8,22 @@ Files in `db/migrations/NNN_description.sql` are applied in filename order by `d
 
 - **None of the 18** (a fresh database): it runs the baseline, then every later migration.
 - **All 18:** it does not run the baseline. It records it as applied and prints one line, `record 000_schema_v1.sql without running it: ...`, then applies the later migrations.
-- **Some but not all** (a deployment that skipped a release): it stops before applying anything, with an error that names the missing files. The 18 files are no longer in the repository, so the missing ones cannot be applied from this version. Take the template release `v0.3.0`, the last that ships them (`git fetch upstream --tags`, then `git merge v0.3.0`), deploy it so its build applies them, then take this update again. Check what a database has with `select name from _migrations order by name`.
+- **Some but not all** (a deployment that skipped a release): it stops before applying anything, with an error that names the missing files, so the build fails and the previous deploy stays live. Check what a database has with `select name from _migrations order by name`.
+
+Before you merge this update, avoid the refusal: merge the template tag `v0.3.0` (the last release with the 18 files), deploy it so its build applies them, then take the update. `npm run upgrade` blocks until your branch has all 18.
+
+If you already merged and the build stopped, apply the missing files from a checkout of `v0.3.0`, without touching your branch's history. Run this in your repository, against the database the build migrates (`DATABASE_URL_DIRECT` from your `.env` or the shell):
+
+```bash
+git fetch upstream --tags
+git worktree add ../spotter-v0.3.0 v0.3.0
+MIGRATIONS_DIR=../spotter-v0.3.0/db/migrations node db/migrate.ts   # applies only the missing files
+git worktree remove ../spotter-v0.3.0
+```
+
+Then deploy again: the build records `000_schema_v1.sql` without running it. The runner applies a directory that has no baseline file like any other directory, so it does not refuse the old files.
+
+A migration of your own numbered `001` to `018` (written by `--next` on an older release, say `017_equipment_catalog.sql`) is not in `REPLACED_BY_BASELINE`: on a fresh database it runs after the baseline. Renumber it above the highest migration (a database that applied it under the old name then runs it once more, so it must be safe to repeat, as the generated equipment and guidance syncs are), or delete it if the baseline already does what it does.
 
 `npm run upgrade` warns that the template "changed migrations you already have" for the 18 deleted files: that is this change, and it is safe once your database has all 18.
 

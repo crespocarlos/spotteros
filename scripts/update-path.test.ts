@@ -4,6 +4,7 @@ import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
+import { BASELINE, REPLACED_BY_BASELINE } from '../db/migrate.ts';
 import { DEFAULT_OPERATOR } from '../frontend/src/operatorFacts.ts';
 import { diagnose } from './doctor.ts';
 import { divergedOutsideSurface, planUpgrade, SURFACE, sensitiveChanges, type UpgradeState } from './upgrade.ts';
@@ -17,6 +18,7 @@ const state = (over: Partial<UpgradeState> = {}): UpgradeState => ({
   behind: 3,
   newMigrations: [],
   changedMigrations: [],
+  missingReplacedMigrations: [],
   sensitiveFiles: [],
   divergedFiles: [],
   ...over,
@@ -194,6 +196,38 @@ test('bridge needs --yes, then a later apply merges only what the template chang
     assert.equal(upgrade(mine, '--apply').code, 0);
     assert.equal(readFileSync(join(mine, 'f.txt'), 'utf8'), 'a\nb\n');
     assert.match(upgrade(mine).out, /already up to date/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('a branch behind v0.3.0 is blocked from the update that deletes the migrations the baseline replaced, and told to merge v0.3.0 first', () => {
+  const root = mkdtempSync(join(tmpdir(), 'upgrade-'));
+  try {
+    const template = join(root, 'template');
+    const mine = join(root, 'mine');
+    const migrations = join(template, 'db', 'migrations');
+    mkdirSync(migrations, { recursive: true });
+    git(template, 'init', '-q', '-b', 'main');
+    // The fork took the template when it had 001 to 016, like v0.2.0.
+    for (const name of REPLACED_BY_BASELINE.slice(0, 16)) writeFileSync(join(migrations, name), `-- ${name}\n`);
+    commit(template, 'v0.2.0');
+    git(root, 'clone', '-q', template, mine);
+    git(mine, 'remote', 'rename', 'origin', 'upstream');
+    // The template then shipped 017 and 018 (v0.3.0) and replaced all 18 with the baseline.
+    for (const name of REPLACED_BY_BASELINE.slice(16)) writeFileSync(join(migrations, name), `-- ${name}\n`);
+    commit(template, 'v0.3.0');
+    for (const name of REPLACED_BY_BASELINE) rmSync(join(migrations, name));
+    writeFileSync(join(migrations, BASELINE), '-- baseline\n');
+    commit(template, 'baseline');
+
+    const before = git(mine, 'rev-parse', 'HEAD');
+    for (const args of [[], ['--apply']]) {
+      const result = upgrade(mine, ...args);
+      assert.equal(result.code, 1);
+      assert.match(result.out, /error: .*lacks 017_delete_revokes_invite\.sql, 018_terms_version_digest\.sql: merge the template tag v0\.3\.0 first/);
+    }
+    assert.equal(git(mine, 'rev-parse', 'HEAD'), before, 'nothing was merged');
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

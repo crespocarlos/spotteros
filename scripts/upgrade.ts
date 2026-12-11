@@ -17,6 +17,7 @@
  * moment is not merged later.
  */
 import { execFileSync } from 'node:child_process';
+import { REPLACED_BY_BASELINE } from '../db/migrate.ts';
 import { UPSTREAM_REMOTE } from './upstream.ts';
 
 export interface UpgradeState {
@@ -31,6 +32,8 @@ export interface UpgradeState {
   newMigrations: string[];
   /** Files in `db/migrations/` that the merge would change or remove but this repository already has (an applied migration must never change). */
   changedMigrations: string[];
+  /** When the merge deletes the files the schema baseline replaced: those this branch does not have yet (the merge would leave no way to apply them). */
+  missingReplacedMigrations: string[];
   /** Files the merge would change that run with your credentials or build: workflows, package files, netlify.toml, hooks. */
   sensitiveFiles: string[];
   /** Files outside the customization surface that both this branch and the template changed since they diverged: the likely conflicts. */
@@ -79,6 +82,13 @@ export function planUpgrade(state: UpgradeState): UpgradePlan {
   }
   if (state.behind === 0) {
     lines.push('already up to date with the template');
+    return { blockers, lines };
+  }
+  if (state.missingReplacedMigrations.length > 0) {
+    blockers.push(
+      `the template replaced migrations 001 to 018 with one baseline file, and this branch lacks ${state.missingReplacedMigrations.join(', ')}: ` +
+        `merge the template tag v0.3.0 first (git merge v0.3.0) and deploy it, so its build applies them, then run this again (docs/runbooks/migrations.md, "The schema baseline")`,
+    );
     return { blockers, lines };
   }
   lines.push(`${state.behind} new commit${state.behind === 1 ? '' : 's'} from the template`);
@@ -146,6 +156,7 @@ function gather(): UpgradeState {
     behind: 0,
     newMigrations: [],
     changedMigrations: [],
+    missingReplacedMigrations: [],
     sensitiveFiles: [],
     divergedFiles: [],
   };
@@ -173,11 +184,17 @@ function gather(): UpgradeState {
   } catch (error) {
     fail(`could not compare your changes with the template's: ${stderrOf(error)}`, 'run git fetch upstream and try again');
   }
+  const deleted: string[] = [];
   for (const change of lines(git(['diff', '--name-status', '--no-renames', `HEAD...${UPSTREAM_REMOTE}/main`, '--', 'db/migrations']))) {
     const [status, file] = change.split('\t');
     if (!file) continue;
     if (status === 'A') state.newMigrations.push(file.replace('db/migrations/', ''));
     else state.changedMigrations.push(file.replace('db/migrations/', ''));
+    if (status === 'D') deleted.push(file.replace('db/migrations/', ''));
+  }
+  if (deleted.some((name) => REPLACED_BY_BASELINE.includes(name))) {
+    const mine = new Set(lines(git(['ls-tree', '--name-only', 'HEAD', 'db/migrations/'])).map((f) => f.replace('db/migrations/', '')));
+    state.missingReplacedMigrations = REPLACED_BY_BASELINE.filter((name) => !mine.has(name));
   }
   return state;
 }

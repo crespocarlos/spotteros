@@ -82,6 +82,26 @@ test('a database with part of the replaced history is refused, names what is mis
   }
 });
 
+test('the recovery: part of the replaced history, migrated from a directory without the baseline (a v0.3.0 checkout), gets the missing files', async () => {
+  const behind = REPLACED_BY_BASELINE.slice(0, 16);
+  const missing = REPLACED_BY_BASELINE.slice(16);
+  // Stand-ins named like the real files: the applied ones would fail if run again, the missing ones leave a table.
+  const old = mkdtempSync(join(tmpdir(), 'baseline-v030-'));
+  for (const name of behind) writeFileSync(join(old, name), 'select 1/0;');
+  for (const name of missing) writeFileSync(join(old, name), `create table seen_${name.slice(0, 3)} (id int);`);
+  const db = await databaseWith(behind);
+  try {
+    assert.deepEqual(await migrate(db, { dir: old }), missing);
+    assert.ok(await exists(db, 'seen_017'));
+    assert.ok(await exists(db, 'seen_018'));
+    // The next build, with the baseline, records it without running it.
+    assert.deepEqual(await migrate(db, { dir: baselineDir() }), [LATER]);
+    assert.ok((await recorded(db)).includes(BASELINE));
+  } finally {
+    await db.close();
+  }
+});
+
 test('a new migration never takes the number of a replaced one', () => {
   const dir = mkdtempSync(join(tmpdir(), 'baseline-next-'));
   copyFileSync(join(DEFAULT_DIR, BASELINE), join(dir, BASELINE));
