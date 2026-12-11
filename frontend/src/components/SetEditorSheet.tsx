@@ -1,4 +1,5 @@
 import type { JSX } from 'preact'
+import * as session from '../i18n/en/session'
 import { SHEET_TITLE_ID } from '../sheets'
 import type { Exercise, SetRow } from '../types'
 import { Button } from '../ui/Button'
@@ -38,12 +39,10 @@ export const SetEditorSheet = ({
       last={last}
       suggestion={suggestion}
     />
-    <p class="mt-2 text-caption text-text-muted">
-      These numbers are used for the sets you have not confirmed yet.
-    </p>
+    <p class="mt-2 text-caption text-text-muted">{session.unconfirmedOnly}</p>
     <div class="mt-3">
       <Button full onClick={onClose}>
-        Done
+        {session.done}
       </Button>
     </div>
   </>

@@ -1,4 +1,5 @@
 import type { JSX } from 'preact'
+import * as session from '../../i18n/en/session'
 import { FieldError, invalidProps, leftGroup } from './FieldError'
 
 interface ChoiceCardsProps<T extends string> {
@@ -25,7 +26,7 @@ export const ChoiceCards = <T extends string>({
   <div>
     <p id={`legend-${id}`} class="text-sm text-text-secondary">
       {label}
-      <span class="text-caption font-normal text-text-muted"> (required)</span>
+      <span class="text-caption font-normal text-text-muted">{` ${session.required}`}</span>
     </p>
     <div
       {...invalidProps(id, error)}

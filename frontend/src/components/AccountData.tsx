@@ -3,6 +3,7 @@ import { useState } from 'preact/hooks'
 import { accountApi } from '../accountApi'
 import { brandSlug } from '../brand'
 import { type DataFailure, data } from '../data'
+import * as account from '../i18n/en/account'
 import { DELETION_RETENTION } from '../operator'
 import { type AccountMode, SHEET_TITLE_ID } from '../sheets'
 import { Button } from '../ui/Button'
@@ -25,10 +26,10 @@ export interface AccountDataProps {
 /** The importer and its parser are a chunk of their own: few people ever import. */
 const ImportHistory = lazyComponent<ImportHistoryProps>(
   () => import('./ImportHistory').then((m) => m.ImportHistory),
-  () => <p class="text-sm text-text-muted">Loading…</p>,
+  () => <p class="text-sm text-text-muted">{account.loading}</p>,
 )
 
-const CONFIRM_WORD = 'delete'
+const CONFIRM_WORD = account.confirmWord
 
 type FileKind = 'json' | 'csv'
 const MIME: Record<FileKind, string> = { json: 'application/json', csv: 'text/csv' }
@@ -117,17 +118,15 @@ export const AccountData = ({
     setBusyKind(null)
     if (failure) {
       onFailure(failure)
-      setError('Could not export your data. Check your connection and try again.')
+      setError(account.exportFailed)
       return
     }
-    const what = kind === 'json' ? 'data' : 'workouts'
+    const what = account.exportFileWord[kind]
     const name = `${brandSlug}-${what}-${new Date().toISOString().slice(0, 10)}.${kind}`
     const outcome = await saveFile(content, name, kind)
-    if (outcome === 'shared') setDone(`Saved as ${name}.`)
+    if (outcome === 'shared') setDone(account.exportSaved(name))
     else if (outcome === 'asked') {
-      setDone(
-        'Your browser was asked to save the file. If nothing happened, copy it from the box below.',
-      )
+      setDone(account.exportAsked)
       setCopyText(content)
     }
   }
@@ -138,7 +137,7 @@ export const AccountData = ({
 
   const runDelete = async (): Promise<void> => {
     if (typed.trim().toLowerCase() !== CONFIRM_WORD) {
-      setError(`Type ${CONFIRM_WORD} to confirm.`)
+      setError(account.confirmError(CONFIRM_WORD))
       return
     }
     setError('')
@@ -147,7 +146,7 @@ export const AccountData = ({
     setBusy(false)
     if (!res.ok) {
       onFailure(res.error)
-      setError('Could not delete your account. Nothing may have changed: try again.')
+      setError(account.deleteFailed)
       return
     }
     if (res.data.authDeleted) onSignOut()
@@ -158,13 +157,9 @@ export const AccountData = ({
     return (
       <>
         <h2 id={SHEET_TITLE_ID} class="mb-2 text-lg font-semibold text-text-primary">
-          Export my data
+          {account.exportTitle}
         </h2>
-        <p class="mb-4 text-sm text-text-secondary">
-          Saves one file with everything stored about you: your profile, plans, workouts, sets and
-          the invite you used. Your workouts also come as a spreadsheet (CSV): one row per set,
-          weights in kilograms and pounds.
-        </p>
+        <p class="mb-4 text-sm text-text-secondary">{account.exportIntro}</p>
         {error && (
           <p role="alert" class="mb-3 text-sm text-danger-soft">
             {error}
@@ -178,7 +173,7 @@ export const AccountData = ({
         {copyText && (
           <textarea
             readOnly
-            aria-label="Your data as text"
+            aria-label={account.exportCopyLabel}
             rows={6}
             value={copyText}
             onFocus={(e) => e.currentTarget.select()}
@@ -192,7 +187,7 @@ export const AccountData = ({
             disabled={busy}
             onClick={() => void runExport('json')}
           >
-            {busyKind === 'json' ? 'Preparing…' : 'Download my data'}
+            {busyKind === 'json' ? account.preparing : account.downloadJson}
           </Button>
           <Button
             full
@@ -201,10 +196,10 @@ export const AccountData = ({
             disabled={busy}
             onClick={() => void runExport('csv')}
           >
-            {busyKind === 'csv' ? 'Preparing…' : 'Download workouts as CSV'}
+            {busyKind === 'csv' ? account.preparing : account.downloadCsv}
           </Button>
           <Button full variant="ghost" onClick={onClose}>
-            Close
+            {account.close}
           </Button>
         </div>
       </>
@@ -216,16 +211,15 @@ export const AccountData = ({
     return (
       <>
         <h2 id={SHEET_TITLE_ID} class="mb-2 text-lg font-semibold text-text-primary">
-          Your data is deleted
+          {account.signInKeptTitle}
         </h2>
         <p class="mb-4 text-sm text-text-secondary">
-          Your profile, plans and workouts are gone. Your sign-in account could not be removed
-          automatically. {address ? `Email ${address}` : 'Ask the person who invited you'} and it
-          will be removed: the owner can finish it from the dashboard. Signing out clears this
-          device.
+          {account.signInKeptBody(
+            address ? account.emailContact(address) : account.accountAskInviter,
+          )}
         </p>
         <Button full onClick={onSignOut}>
-          Sign out
+          {account.signOut}
         </Button>
       </>
     )
@@ -234,13 +228,9 @@ export const AccountData = ({
   return (
     <>
       <h2 id={SHEET_TITLE_ID} class="mb-2 text-lg font-semibold text-text-primary">
-        Delete my account
+        {account.deleteTitle}
       </h2>
-      <p class="mb-4 text-sm text-text-secondary">
-        This permanently deletes your profile, plans, workouts and sets, and your sign-in. It cannot
-        be undone. Nothing about you stays in the app, and the invite you used is deleted too.
-        Export your data first if you want a copy. {DELETION_RETENTION}
-      </p>
+      <p class="mb-4 text-sm text-text-secondary">{account.deleteBody(DELETION_RETENTION)}</p>
       <form
         class="flex flex-col gap-3"
         onSubmit={(e) => {
@@ -248,7 +238,7 @@ export const AccountData = ({
           void runDelete()
         }}
       >
-        <Field id="delete-confirm" label={`Type ${CONFIRM_WORD} to confirm`} error={error}>
+        <Field id="delete-confirm" label={account.confirmLabel(CONFIRM_WORD)} error={error}>
           {(control) => (
             <input
               {...control}
@@ -263,10 +253,10 @@ export const AccountData = ({
           )}
         </Field>
         <Button type="submit" full variant="danger" loading={busy}>
-          {busy ? 'Deleting…' : 'Delete my account and data'}
+          {busy ? account.deleting : account.deleteSubmit}
         </Button>
         <Button full variant="ghost" onClick={onClose}>
-          Cancel
+          {account.cancel}
         </Button>
       </form>
     </>

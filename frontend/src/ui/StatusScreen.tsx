@@ -1,5 +1,6 @@
 import type { ComponentChildren, JSX } from 'preact'
 import { useEffect, useRef } from 'preact/hooks'
+import * as app from '../i18n/en/app'
 import { supportHref } from '../utils/support'
 import { Button } from './Button'
 
@@ -64,7 +65,7 @@ export const StatusScreen = ({
                 href={href}
                 class="inline-flex min-h-11 items-center justify-center rounded-control text-sm font-semibold text-accent-hover underline active:bg-surface-2 focus-visible:ring-2 focus-visible:ring-accent-hover"
               >
-                Email support
+                {app.emailSupport}
               </a>
             )}
           </div>

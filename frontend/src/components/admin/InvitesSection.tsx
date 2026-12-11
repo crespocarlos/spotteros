@@ -1,6 +1,7 @@
 import type { JSX } from 'preact'
 import { useState } from 'preact/hooks'
 import type { AdminApi, AdminInvite, CreatedInvite } from '../../adminApi'
+import * as account from '../../i18n/en/account'
 import { Button } from '../../ui/Button'
 import { Card } from '../../ui/Card'
 import { Field } from '../../ui/Field'
@@ -11,6 +12,7 @@ interface InvitesSectionProps {
   onChanged: () => void
 }
 
+const STATUS_WORDS: Record<AdminInvite['status'], string> = account.inviteStatuses
 const DEFAULT_DAYS = 7
 const STATUS_TONE: Record<AdminInvite['status'], string> = {
   open: 'text-success-soft',
@@ -38,10 +40,7 @@ export const InvitesSection = ({ api, invites, onChanged }: InvitesSectionProps)
     const res = await api.createInvite(name, Number(days))
     setBusy(false)
     if (!res.ok) {
-      setError(
-        res.error.message ??
-          'Could not create the invite. Check the list below before trying again.',
-      )
+      setError(res.error.message ?? account.createFailed)
       return
     }
     setCreated({ name: name.trim(), invite: res.data })
@@ -53,7 +52,7 @@ export const InvitesSection = ({ api, invites, onChanged }: InvitesSectionProps)
     setError('')
     const res = await api.revokeInvite(id)
     if (res.ok) onChanged()
-    else setError(res.error.message ?? 'Could not revoke the invite.')
+    else setError(res.error.message ?? account.revokeFailed)
   }
   const copy = async (code: string): Promise<void> => {
     try {
@@ -67,11 +66,11 @@ export const InvitesSection = ({ api, invites, onChanged }: InvitesSectionProps)
   return (
     <section aria-labelledby="admin-invites" class="flex flex-col gap-3">
       <h2 id="admin-invites" class="text-base font-semibold text-text-primary">
-        Invites
+        {account.invitesTitle}
       </h2>
       <Card class="p-4">
         <form onSubmit={(e) => void create(e)} class="flex flex-col gap-field-gap">
-          <Field id="invite-name" label="Name of the person" required>
+          <Field id="invite-name" label={account.inviteNameLabel} required>
             {(control) => (
               <input
                 {...control}
@@ -82,7 +81,7 @@ export const InvitesSection = ({ api, invites, onChanged }: InvitesSectionProps)
               />
             )}
           </Field>
-          <Field id="invite-days" label="Valid for (days)" hint="1 to 30. The code is used once.">
+          <Field id="invite-days" label={account.inviteDaysLabel} hint={account.inviteDaysHint}>
             {(control) => (
               <input
                 {...control}
@@ -96,15 +95,16 @@ export const InvitesSection = ({ api, invites, onChanged }: InvitesSectionProps)
             )}
           </Field>
           <Button type="submit" loading={busy} disabled={name.trim() === ''}>
-            Create invite
+            {account.createInvite}
           </Button>
         </form>
       </Card>
       {created && (
         <Card class="flex flex-col gap-3 p-4">
           <p class="text-sm text-text-primary">
-            Invite for {created.name}. <strong>This code is shown once.</strong> It is not stored,
-            only a fingerprint of it is. Send it to them now.
+            {account.createdLead(created.name)}
+            <strong>{account.createdOnce}</strong>
+            {account.createdTail}
           </p>
           <p
             class="select-all break-all rounded-control bg-surface-2 px-3 py-3 font-mono text-sm text-text-primary"
@@ -113,14 +113,14 @@ export const InvitesSection = ({ api, invites, onChanged }: InvitesSectionProps)
             {grouped(created.invite.code)}
           </p>
           <p class="text-caption text-text-muted">
-            Valid until {created.invite.expiresAt.slice(0, 10)}.
+            {account.validUntil(created.invite.expiresAt.slice(0, 10))}
           </p>
           <div class="flex gap-2">
             <Button variant="secondary" onClick={() => void copy(created.invite.code)}>
-              {copied ? 'Copied' : 'Copy code'}
+              {copied ? account.copied : account.copyCode}
             </Button>
             <Button variant="ghost" onClick={() => setCreated(null)}>
-              Done
+              {account.done}
             </Button>
           </div>
         </Card>
@@ -138,17 +138,17 @@ export const InvitesSection = ({ api, invites, onChanged }: InvitesSectionProps)
                 <div class="min-w-0">
                   <p class="truncate text-sm text-text-primary">{i.name}</p>
                   <p class="text-caption">
-                    <span class={STATUS_TONE[i.status]}>{i.status}</span>
-                    <span class="text-text-muted"> · until {i.expiresAt.slice(0, 10)}</span>
+                    <span class={STATUS_TONE[i.status]}>{STATUS_WORDS[i.status]}</span>
+                    <span class="text-text-muted">{account.until(i.expiresAt.slice(0, 10))}</span>
                   </p>
                 </div>
                 {i.status === 'open' && (
                   <Button
                     variant="danger"
-                    aria-label={`Revoke the invite for ${i.name}`}
+                    aria-label={account.revokeLabel(i.name)}
                     onClick={() => void revoke(i.id)}
                   >
-                    Revoke
+                    {account.revoke}
                   </Button>
                 )}
               </li>

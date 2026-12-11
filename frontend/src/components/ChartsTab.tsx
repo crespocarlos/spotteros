@@ -11,6 +11,7 @@ import {
 } from '../charts/panels'
 import type { SetHistory } from '../hooks/useSetHistory'
 import { useWeightUnit } from '../hooks/useWeightUnit'
+import * as progress from '../i18n/en/progress'
 import type { Band } from '../stats/bands'
 import { localDay } from '../stats/localDay'
 import {
@@ -54,7 +55,7 @@ const SetsPlaceholder = ({
         class="h-48 animate-pulse rounded-card bg-surface-2"
         data-testid="charts-sets-skeleton"
         role="status"
-        aria-label={`Loading ${title}`}
+        aria-label={progress.chartLoading(title)}
       />
     )
   }
@@ -62,10 +63,10 @@ const SetsPlaceholder = ({
     return (
       <ChartCard>
         <h3 class="text-row-title text-text-primary">{title}</h3>
-        <p class="mt-1 text-sm text-text-secondary">Couldn't load your sets.</p>
+        <p class="mt-1 text-sm text-text-secondary">{progress.setsFailed}</p>
         <div class="mt-3">
           <Button variant="secondary" onClick={history.retry}>
-            Retry
+            {progress.retry}
           </Button>
         </div>
       </ChartCard>
@@ -118,15 +119,13 @@ export function ChartsTab({
   }, [sets, sessions, today, schedule, unit])
 
   if (sessions.length === 0) {
-    return (
-      <EmptyChart
-        title="Charts"
-        text="Your first workout unlocks the charts. Each one answers a question about your training."
-      />
-    )
+    return <EmptyChart title={progress.chartsTitle} text={progress.chartsEmpty} />
   }
 
-  const setsText = `Confirm sets in your workouts to see this chart: tap the numbered circles under an exercise. ${unlockText(workoutsWithSets, MIN_FOR_TREND, 'workout with sets', 'workouts with sets')}`
+  const withSets = progress.nounWorkoutWithSets
+  const setsText = progress.confirmSets(
+    unlockText(workoutsWithSets, MIN_FOR_TREND, withSets.one, withSets.other),
+  )
   return (
     <div class="flex flex-col gap-section-gap">
       <WorkoutsPerWeekChart data={weekly} />
@@ -135,7 +134,7 @@ export function ChartsTab({
       {history.status === 'ready' && workoutsWithSets >= MIN_FOR_TREND ? (
         <VolumeChart weeks={volume} />
       ) : (
-        <SetsPlaceholder title="Weight lifted per week" history={history} text={setsText} />
+        <SetsPlaceholder title={progress.volumeTitle} history={history} text={setsText} />
       )}
       {history.status === 'ready' && workoutsWithSets >= 1 ? (
         <HardSetsChart
@@ -147,9 +146,9 @@ export function ChartsTab({
         />
       ) : (
         <SetsPlaceholder
-          title="Hard sets per muscle group"
+          title={progress.hardSetsTitle}
           history={history}
-          text={`Log weight and reps in a workout to see how your week compares with the coach's range. ${unlockText(workoutsWithSets, 1, 'workout with sets', 'workouts with sets')}`}
+          text={progress.logWeight(unlockText(workoutsWithSets, 1, withSets.one, withSets.other))}
         />
       )}
     </div>

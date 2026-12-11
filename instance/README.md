@@ -72,6 +72,18 @@ Names are 1 to 40 characters with no `<`, `>`, `&` or `"`.
 
 `operator.hosting` and `operator.database` only change the names printed. The app still needs Netlify and Supabase ([docs/customization-surface.md](../docs/customization-surface.md)). The notice also names Google (the sign-in button) and YouTube (exercise videos), with no key here: Google is named only when the build has a `VITE_GOOGLE_CLIENT_ID` ([docs/auth.md](../docs/auth.md#google-sign-in-is-optional)), and the videos have no switch.
 
+## Language
+
+The optional `language` key sets the language of every screen and of the privacy notice, at build time:
+
+```json
+{
+  "language": "en"
+}
+```
+
+The accepted codes are the ones the template has dictionaries for: `en` (the default) today. A language other than English enters the notice version like an operator fact, so switching asks everyone to accept the notice again. The coach's exercise names, notes and guidance and the equipment labels are not translated: change them with the overlays below. How the dictionaries work and how a language is added: [docs/i18n.md](../docs/i18n.md).
+
 ## Your own migrations
 
 A schema change of your own goes in `instance/migrations/NNN_description.sql`, numbered from `001` in your own sequence. `npm run migrate` and the Netlify build apply them after every template migration and record them as `instance/NNN_description.sql`, so they never collide with the template's numbers. Unlike the files above, the template does not ignore this folder: commit them with a plain `git add`. Never put one in `db/migrations/`: the template's next migration would take the same number and the build would refuse both. The grants and policies of your tables go in `instance/rls-expected.json`; run `npm run test:db` before pushing. Rules and moving an existing one: [docs/runbooks/migrations.md](../docs/runbooks/migrations.md#your-own-migrations).

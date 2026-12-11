@@ -3,6 +3,7 @@
 // failure and every refusal of the database comes back as a value. The database does the checking (each
 // `admin_*` function refuses anyone who is not an admin); this module only reads the answers.
 import { data, type Result } from './data.ts'
+import * as account from './i18n/en/account.ts'
 
 type Rpc = typeof data.rpc
 
@@ -60,15 +61,8 @@ const ok = <T>(value: T): Result<T> => ({ ok: true, data: value })
 const fail = (message: string): Result<never> => ({ ok: false, error: { kind: 'error', message } })
 
 /** What the database says when it refuses, in words for the screen. */
-const REASONS: Record<string, string> = {
-  invalid_name: 'The name must be 1 to 100 characters.',
-  invalid_days: 'Days must be from 1 to 30.',
-  rate_limited: 'Too many invites in the last hour. Try again later.',
-  not_open: 'That invite is already used, revoked or expired.',
-  unknown_person: 'That person is not on the list.',
-  is_admin: 'An admin cannot be removed here. Take the admin flag away first (docs/admin.md).',
-  already_removed: 'That person is already removed.',
-}
+const REASONS = account.adminReasons
+const UNEXPECTED = account.unexpectedAnswer
 
 type Row = Record<string, unknown>
 const isRow = (value: unknown): value is Row =>
@@ -102,7 +96,7 @@ export const createAdminApi = (rpc: Rpc) => {
   ): Promise<Result<T[]>> => {
     const res = await rpc<unknown>(name, args)
     if (!res.ok) return res
-    if (!Array.isArray(res.data)) return fail('unexpected answer')
+    if (!Array.isArray(res.data)) return fail(UNEXPECTED)
     return ok(rows(res.data).map(map))
   }
 
@@ -110,8 +104,8 @@ export const createAdminApi = (rpc: Rpc) => {
   const answer = async (name: string, args: Record<string, unknown>): Promise<Result<Row>> => {
     const res = await rpc<unknown>(name, args)
     if (!res.ok) return res
-    if (!isRow(res.data)) return fail('unexpected answer')
-    if (res.data.ok !== true) return fail(REASONS[text(res.data.error)] ?? 'The database refused.')
+    if (!isRow(res.data)) return fail(UNEXPECTED)
+    if (res.data.ok !== true) return fail(REASONS[text(res.data.error)] ?? account.adminRefused)
     return ok(res.data)
   }
 
@@ -151,7 +145,7 @@ export const createAdminApi = (rpc: Rpc) => {
     const res = await answer('admin_create_invite', { invitee: name, days })
     if (!res.ok) return res
     const { id, code, expires_at: expiresAt } = res.data
-    if (typeof code !== 'string' || typeof expiresAt !== 'string') return fail('unexpected answer')
+    if (typeof code !== 'string' || typeof expiresAt !== 'string') return fail(UNEXPECTED)
     return ok({ id: Number(id), code, expiresAt })
   }
 

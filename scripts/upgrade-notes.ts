@@ -13,7 +13,7 @@ import { readFileSync } from 'node:fs';
  * Where a name lives: the local env (`.env.local`, `.env.production` or the shell, as doctor reads it), a GitHub Actions
  * secret (of the repository or a GitHub environment), a GitHub Actions variable, or the Netlify site's environment.
  */
-export const WHERE = ['env', 'github-secret', 'github-variable', 'netlify'] as const;
+const WHERE = ['env', 'github-secret', 'github-variable', 'netlify'] as const;
 export type Where = (typeof WHERE)[number];
 
 export interface Renamed {

@@ -1,4 +1,5 @@
 import type { ComponentChildren, JSX } from 'preact'
+import * as session from '../i18n/en/session'
 
 /** What the control must spread so the label, hint and error are wired to it. */
 interface ControlProps {
@@ -54,7 +55,9 @@ export const Field = ({
     <div>
       <label for={id} class={hideLabel ? 'sr-only' : 'block text-sm text-text-secondary'}>
         {label}
-        {required && <span class="text-caption font-normal text-text-muted"> (required)</span>}
+        {required && (
+          <span class="text-caption font-normal text-text-muted">{` ${session.required}`}</span>
+        )}
       </label>
       <div class={hideLabel ? '' : 'mt-label-gap'}>{children(control)}</div>
       {hint && (

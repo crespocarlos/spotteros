@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'preact/hooks'
 import type { DataFailure } from '../data'
 import { useSetHistory } from '../hooks/useSetHistory'
 import { useWeightUnit } from '../hooks/useWeightUnit'
+import * as progressWords from '../i18n/en/progress'
 import { bandsFor } from '../stats/bands'
 import {
   bodyProgress,
@@ -23,9 +24,9 @@ import { SummaryHeader } from './SummaryHeader'
 type Tab = 'history' | 'charts' | 'exercises'
 
 const TABS: [Tab, string][] = [
-  ['history', 'History'],
-  ['charts', 'Charts'],
-  ['exercises', 'Exercises'],
+  ['history', progressWords.tabHistory],
+  ['charts', progressWords.tabCharts],
+  ['exercises', progressWords.tabExercises],
 ]
 
 interface StatsBodyProps {
@@ -119,7 +120,7 @@ export const StatsBody = ({
 
       <div
         role="tablist"
-        aria-label="Progress sections"
+        aria-label={progressWords.sectionsLabel}
         class="sticky top-(--safe-top) z-10 bg-app-bg py-2"
       >
         <div class="flex gap-1 rounded-control bg-surface-2 p-1">
