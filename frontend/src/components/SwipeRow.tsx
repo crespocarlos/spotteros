@@ -225,7 +225,7 @@ export const SwipeRow = ({
           } ${peeking ? 'motion-swipe-peek-reveal' : ''}`}
         >
           {checked ? (
-            workout.dayUndo
+            workout.undo
           ) : (
             <span class="flex items-center gap-1">
               <Icon name="check" size={18} />

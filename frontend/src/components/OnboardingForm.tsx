@@ -5,6 +5,7 @@ import { usePageEntry } from '../hooks/usePageEntry'
 import { useStepEntries } from '../hooks/useStepEntries'
 import * as app from '../i18n/en/app'
 import * as onboarding from '../i18n/en/onboarding'
+import { formatList } from '../i18n/format'
 import type { Profile } from '../types'
 import { Button } from '../ui/Button'
 import { PageHeader } from '../ui/PageHeader'
@@ -214,7 +215,7 @@ export function OnboardingForm({
   const invalidKeys = visible.filter((key) => errors[key])
   const summary =
     invalidKeys.length > 0
-      ? onboarding.pleaseFix(invalidKeys.map((key) => FIELD_LABELS[key]).join(', '))
+      ? onboarding.pleaseFix(formatList(invalidKeys.map((key) => FIELD_LABELS[key])))
       : null
 
   const StepView = STEP_VIEWS[step] ?? AboutStep

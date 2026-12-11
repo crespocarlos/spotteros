@@ -4,6 +4,7 @@ import { useLastSets } from '../hooks/useLastSets'
 import { useRecords } from '../hooks/useRecords'
 import type { ToastApi } from '../hooks/useToast'
 import { useWeightUnit } from '../hooks/useWeightUnit'
+import * as plan from '../i18n/en/plan'
 import * as workout from '../i18n/en/workout'
 import { openExerciseOptions, PlanActionsContext, undoSwap } from '../planActions'
 import { openSheet } from '../sheets'
@@ -211,7 +212,7 @@ export const DayCard = ({
       const cleared = change.cleared
       onNotice(
         workout.daySetsCleared(cleared.length),
-        { label: workout.dayUndo, run: () => restoreRef.current(idx, cleared) },
+        { label: workout.undo, run: () => restoreRef.current(idx, cleared) },
         true,
       )
     }
@@ -235,7 +236,7 @@ export const DayCard = ({
     onNotice(
       workout.daySetsConfirmed(count),
       {
-        label: workout.dayUndo,
+        label: workout.undo,
         run: () => {
           const exerciseKey = buildExerciseKey(dayIdx, idx)
           setsStore.bind(storageKey)
@@ -417,7 +418,7 @@ export const DayCard = ({
             {day.coach_brief && (
               <div>
                 <Button variant="secondary" onClick={() => openSheet('brief', { day })}>
-                  <Icon name="help" size={18} /> {workout.dayCoachBrief}
+                  <Icon name="help" size={18} /> {plan.coachBrief}
                 </Button>
               </div>
             )}

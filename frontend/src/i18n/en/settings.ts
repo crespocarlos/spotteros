@@ -1,15 +1,13 @@
 // The Settings sheet (part of the entry): its rows, the glossary and the version line.
 // One export per message: `import * as settings` lets the bundler shorten every name (docs/i18n.md).
+// Loading, Privacy and Sign out are `app.ts`'s.
 
-export const loading = 'Loading…'
 export const preferences = 'Preferences'
 export const excluded = 'Excluded exercises'
-export const privacy = 'Privacy'
 export const admin = 'Admin'
 export const exportData = 'Export my data'
 export const importWorkouts = 'Import workouts'
 export const help = 'Help and glossary'
-export const signOut = 'Sign out'
 export const deleteAccount = 'Delete my account'
 export const version = (version: string) => `Version ${version}`
 

@@ -60,7 +60,7 @@ export const nextMonth = 'Next month'
 export const previousIcon = '‹'
 export const nextIcon = '›'
 /** Monday first. */
-export const weekdayInitials = ['M', 'T', 'W', 'T', 'F', 'S', 'S']
+export const weekdayInitials = ['M', 'T', 'W', 'T', 'F', 'S', 'S'] as const
 export const calendarNote = (summary: string) =>
   `Filled days with a dot are days you trained. ${summary}`
 export const heatmapTitle = 'Last 6 months'
@@ -84,8 +84,15 @@ export const blockEffort = (word: string, avg: string) => `effort ${word} ${avg}
 export const noLength = 'no length'
 export const blockMinutes = (minutes: number) => `${minutes} min`
 export const current = 'Current'
-export const currentPart = ', current'
-export const estimatedPart = ', estimated'
+/** The block button's spoken name: its label, the range when the label has none, then the summary. */
+export const blockAriaLabel = (
+  label: string,
+  range: string | null,
+  current: boolean,
+  parts: readonly string[],
+  estimated: boolean,
+) =>
+  `${label}${range === null ? '' : `, ${range}`}${current ? ', current' : ''}, ${parts.join(', ')}${estimated ? ', estimated' : ''}`
 export const effortOutOf5 = (word: string, avg: string) => `${word} ${avg}/5`
 export const noWorkouts = 'No workouts in this block yet.'
 export const rated = (word: string, effort: number) => `${word} · ${effort}/5`

@@ -44,7 +44,7 @@ interface PlanViewProps {
 // The admin page is a chunk of its own: only the people who run a deployment ever open it.
 const AdminPage = lazyComponent(
   () => import('./AdminPage').then((m) => m.AdminPage),
-  () => <p class="text-sm text-text-muted">{plan.loading}</p>,
+  () => <p class="text-sm text-text-muted">{app.loading}</p>,
 )
 
 // The late-block card is a chunk of its own: the entry is at its budget and most people never see
@@ -164,7 +164,7 @@ export const PlanView = ({
                       if (d.sessionsFetchError) d.retrySessions()
                     }}
                   >
-                    {plan.retry}
+                    {app.retry}
                   </Button>
                 </div>
               )}

@@ -438,7 +438,7 @@ const ExerciseCardRow = ({
                 aria-label={workout.exerciseUndoSwap(exercise.swappedFrom.name)}
                 onClick={onUndoSwap}
               >
-                {workout.exerciseUndo}
+                {workout.undo}
               </Button>
             )}
           </div>

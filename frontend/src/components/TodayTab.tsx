@@ -76,7 +76,7 @@ const NewBlockBanner = ({
           {workout.newBlockSeePlan}
         </Button>
         <Button variant="ghost" onClick={close}>
-          {workout.newBlockDismiss}
+          {workout.dismiss}
         </Button>
       </div>
     </Card>

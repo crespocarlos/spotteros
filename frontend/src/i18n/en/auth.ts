@@ -6,6 +6,8 @@ export const intro =
 export const inviteOnly = 'Invite-only. Sign in with the email address you were invited with.'
 export const haveInvite = 'I have an invite code'
 export const inviteLabel = 'Invite code'
+/** The code's shape in the empty field. */
+export const invitePlaceholder = 'xxxx-xxxx-xxxx-xxxx-xxxx-xxxx-xxxx-xxxx'
 export const inviteHint = 'New here? Enter the code you were given, then sign in below.'
 /** Between the Google button and the email form. */
 export const or = 'or'
@@ -23,7 +25,6 @@ export const canResend = 'You can ask for a new code.'
 export const newCodeSent = 'A new code is on its way.'
 export const otherEmail = 'Use another email'
 export const acceptNotice = 'By continuing you accept the privacy notice.'
-export const privacyLink = 'Privacy'
 export const enterCode = (length: number) => `Enter the ${length}-digit code from the email.`
 
 // Errors. Only these sentences are shown: the provider's own message is read to pick one, never displayed.

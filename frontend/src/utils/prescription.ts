@@ -95,7 +95,7 @@ export const prescriptionNote = (text: string): string | null =>
 export const restLabel = (rest: string): string => {
   const seconds = parseRestSeconds(rest)
   if (seconds === null) return rest
-  if (seconds < 120) return workout.prescriptionRestSeconds(seconds)
+  if (seconds < 120) return workout.seconds(seconds)
   const min = Math.floor(seconds / 60)
   const left = seconds % 60
   return left === 0

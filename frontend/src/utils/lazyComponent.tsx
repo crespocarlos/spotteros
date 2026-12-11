@@ -1,6 +1,6 @@
 import type { ComponentType, JSX } from 'preact'
 import { useEffect, useState } from 'preact/hooks'
-import * as app from '../i18n/en/app'
+import * as app from '../i18n/en/app.ts'
 import { reloadApp } from './reloadApp'
 
 type Loader<P> = () => Promise<ComponentType<P>>

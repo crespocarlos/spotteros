@@ -2,6 +2,7 @@ import type { ComponentChildren, JSX } from 'preact'
 import { useState } from 'preact/hooks'
 import { type GuidanceState, useGuidance } from '../hooks/useGuidance'
 import * as guidance from '../i18n/en/guidance'
+import { formatList } from '../i18n/format'
 import { openSheet, SHEET_TITLE_ID } from '../sheets'
 import type { Exercise, Guidance, GuidanceMap, GuidanceVideo } from '../types'
 import { Button } from '../ui/Button'
@@ -162,9 +163,9 @@ const Muscles = ({ exercise }: { exercise: Exercise }): JSX.Element | null => {
   return (
     <Section title={guidance.sectionsMuscles}>
       <Text>
-        {primary.length > 0 && <span class="font-semibold">{primary.join(', ')}</span>}
+        {primary.length > 0 && <span class="font-semibold">{formatList(primary)}</span>}
         {primary.length > 0 && secondary.length > 0 && guidance.musclesThen}
-        {secondary.length > 0 && secondary.join(', ')}
+        {secondary.length > 0 && formatList(secondary)}
       </Text>
     </Section>
   )

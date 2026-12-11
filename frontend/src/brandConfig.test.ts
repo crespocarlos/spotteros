@@ -69,12 +69,12 @@ test('the terms version carries a digest of the operator facts that differ from 
   const load = (operator?: unknown) =>
     loadOperator(dir({ 'spotter.config.example.json': JSON.stringify({ brand, operator }) }))
   // The digest of a build with Google sign-in on, the template's default.
-  const digest = (operator?: unknown) => noticeDigest(load(operator).facts, true)
+  const digest = (operator?: unknown) => noticeDigest(load(operator).facts, true, 'en')
   assert.equal(digest(), '', "no operator object: the template's facts and its plain version")
   assert.equal(digest({ mailProvider: '', hosting: ' Netlify ' }), '', 'keys equal to the defaults')
 
   const own = load({ model: { company: 'Mistral AI' }, backups: { enabled: false } })
-  const ownDigest = noticeDigest(own.facts, true)
+  const ownDigest = noticeDigest(own.facts, true, 'en')
   assert.match(ownDigest, /^[0-9a-f]{8}$/)
   assert.deepEqual(
     own.facts.model,
@@ -109,8 +109,8 @@ test('the terms version carries a digest of the operator facts that differ from 
   )
 
   // A build without Google sign-in prints a notice without Google: its own digest.
-  assert.match(noticeDigest(DEFAULT_OPERATOR, false), /^[0-9a-f]{8}$/)
-  assert.notEqual(noticeDigest(own.facts, false), ownDigest)
+  assert.match(noticeDigest(DEFAULT_OPERATOR, false, 'en'), /^[0-9a-f]{8}$/)
+  assert.notEqual(noticeDigest(own.facts, false, 'en'), ownDigest)
 
   const bad: [unknown, RegExp][] = [
     [{ model: { company: '' } }, /operator\.model\.company must be a non-empty string/],

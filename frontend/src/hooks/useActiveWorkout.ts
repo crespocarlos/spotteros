@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks'
 import type { AuthData } from '../auth'
 import { type DataFailure, data, newClientId } from '../data'
+import * as app from '../i18n/en/app'
 import * as workout from '../i18n/en/workout'
 import { logger } from '../logger'
 import { adoptEntry, hasEntry, onPopped, pushEntry, releaseEntry } from '../nav'
@@ -307,7 +308,7 @@ export const useActiveWorkout = ({
         : {}
     // Retry belongs to this workout: after it ended or another day started, it does nothing.
     const retry = {
-      label: workout.saveRetry,
+      label: app.retry,
       run: () => {
         if (capturedDayIdx === null || activeDayRef.current !== capturedDayIdx) return
         void handleDoneRef.current(dayTitle, durationSeconds, withoutSets)

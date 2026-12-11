@@ -1,6 +1,7 @@
 import type { JSX } from 'preact'
 import * as common from '../i18n/en/common'
 import * as workout from '../i18n/en/workout'
+import { formatList } from '../i18n/format'
 import { SHEET_TITLE_ID } from '../sheets'
 import { Button } from '../ui/Button'
 
@@ -51,7 +52,7 @@ export const EffortPrompt = ({
       {summary.records && summary.records.length > 0 && (
         <p class="mb-1 text-center text-sm text-text-secondary" data-records>
           <span aria-hidden="true">★ </span>
-          {workout.effortRecords(common.newPr, summary.records.join(', '))}
+          {workout.effortRecords(common.newPr, formatList(summary.records))}
         </p>
       )}
       <h2 id={SHEET_TITLE_ID} class="mb-1 text-center text-base font-semibold text-text-primary">
@@ -74,7 +75,7 @@ export const EffortPrompt = ({
       </div>
 
       <Button full variant="secondary" onClick={() => rate(null)}>
-        {workout.effortSkip}
+        {workout.skip}
       </Button>
     </>
   )

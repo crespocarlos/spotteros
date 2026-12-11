@@ -23,7 +23,7 @@ export const PrivacyPage = ({
   const goBack = usePageEntry(true, onBack)
   return (
     <>
-      <PageHeader title={app.privacyTitle} onBack={goBack} {...(backTo ? { backTo } : {})} />
+      <PageHeader title={app.privacy} onBack={goBack} {...(backTo ? { backTo } : {})} />
       <Card class="p-4">
         <PrivacyBody />
       </Card>

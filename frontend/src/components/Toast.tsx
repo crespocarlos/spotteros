@@ -56,7 +56,7 @@ export const Toast = ({ toast, onDismiss, onHold, stack }: ToastProps): JSX.Elem
             size="icon"
             onClick={onDismiss}
             class="shrink-0"
-            aria-label={workout.toastDismiss}
+            aria-label={workout.dismiss}
           >
             <Icon name="close" size={16} />
           </Button>

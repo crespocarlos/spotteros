@@ -57,7 +57,13 @@ const BlockCard = ({
         <button
           type="button"
           class="flex min-h-11 w-full items-start justify-between gap-3 px-4 py-3 text-left"
-          aria-label={`${block.label}${block.labelHasRange ? '' : `, ${range}`}${block.current ? progress.currentPart : ''}, ${summaryParts(block).join(', ')}${estimated ? progress.estimatedPart : ''}`}
+          aria-label={progress.blockAriaLabel(
+            block.label,
+            block.labelHasRange ? null : range,
+            block.current,
+            summaryParts(block),
+            estimated,
+          )}
           {...collapsibleTrigger(open, id)}
           onClick={onToggle}
         >

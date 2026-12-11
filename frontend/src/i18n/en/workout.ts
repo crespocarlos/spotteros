@@ -7,7 +7,11 @@ export const newBlockTitle = 'Your new block is ready'
 export const newBlockBody = (block: string) =>
   `${block} has fresh workouts. Have a look at the plan before you start.`
 export const newBlockSeePlan = 'See the plan'
-export const newBlockDismiss = 'Dismiss'
+/** The actions several controls share: the new-block banner, the rest bar and the toast dismiss; the toasts of
+ * Today and a swap undo; the rest bar and the effort sheet skip. */
+export const dismiss = 'Dismiss'
+export const undo = 'Undo'
+export const skip = 'Skip'
 /** Why Start waits. */
 export const updatingBlock = 'Updating your block…'
 export const loadingHistory = 'Loading your history…'
@@ -27,7 +31,6 @@ export const dayNextUp = 'Next up'
 /** "5 exercises · about 45 min". */
 export const dayFacts = (exerciseCount: string, minutes: number) =>
   `${exerciseCount} · about ${minutes} min`
-export const dayCoachBrief = "Coach's brief"
 export const dayProgress = 'Progress'
 export const daySetsReps = 'Each exercise shows sets × reps: 4 × 8 is 4 sets of 8 repetitions.'
 export const daySwipeHint = 'Swipe a row left to complete it, or tap each set'
@@ -46,7 +49,6 @@ export const daySetsCleared = (n: number) => `${n} sets cleared`
 /** The toast after a swipe confirmed sets. */
 export const daySetsConfirmed = (n: number) =>
   plural(n, { one: `${n} set confirmed`, other: `${n} sets confirmed` })
-export const dayUndo = 'Undo'
 export const daySwapLocked = 'You have started this exercise. Undo its sets to swap it.'
 
 /** The status line of a day (`dayStatusLine`). */
@@ -69,7 +71,6 @@ export const exerciseRest = (rest: string) => `${rest} rest`
 export const exerciseRestSpoken = (rest: string) => `, ${rest} rest`
 export const exerciseSwappedFrom = (name: string) => `Swapped from ${name}`
 export const exerciseUndoSwap = (name: string) => `Undo swap: back to ${name}`
-export const exerciseUndo = 'Undo'
 export const exerciseWeightAndReps = (name: string, value: string) =>
   `Weight and reps for ${name}: ${value}`
 
@@ -104,13 +105,13 @@ export const prescriptionSpokenRange = (
   max: number | undefined,
   noun: string,
 ) => `${sets} of ${min} to ${max} ${noun}`
-/** The rest: "90 s", "2 min", "1 min 30 s". */
-export const prescriptionRestSeconds = (s: number) => `${s} s`
+/** Seconds, short: a rest under two minutes ("90 s"), a hold's value pill and its last time ("45 s"). */
+export const seconds = (s: number) => `${s} s`
+/** The rest from two minutes: "2 min", "2 min 30 s". */
 export const prescriptionRestMinutes = (min: number) => `${min} min`
 export const prescriptionRestMinutesSeconds = (min: number, s: number) => `${min} min ${s} s`
 
-/** The value pill and its spoken form (`utils/setEntries.ts`). */
-export const controlSeconds = (s: number) => `${s} s`
+/** The value pill and its spoken form (`utils/setEntries.ts`); a hold's pill is `seconds`. */
 export const controlReps = (n: number) => `${n} reps`
 /** No weight yet on a weight-and-reps exercise: "Add kg · 8 reps". */
 export const controlAddWeight = (unit: string, reps: number) => `Add ${unit} · ${reps} reps`
@@ -121,6 +122,10 @@ export const controlWeightSpoken = (weight: string, reps: number) => `${weight},
 /** Last time: "12, 10, 9 reps". */
 export const controlLastReps = (reps: string) => `${reps} reps`
 export const controlLastBodyweight = 'Bodyweight'
+/** A weight and its reps: the value pill "60 kg × 8", a group of last time "60 kg × 8, 8, 7". */
+export const weightTimesReps = (weight: string, reps: string) => `${weight} × ${reps}`
+/** Between the groups of last time: "60 kg × 8, 8, 7; 55 kg × 6". */
+export const controlLastGroupSeparator = '; '
 /** The unit after a target: "6–8 reps", "20 s". */
 export const controlTargetSeconds = 's'
 export const controlTargetMinutes = 'min'
@@ -138,13 +143,9 @@ export const restOver = 'Rest over'
 export const restNext = 'Start your next set'
 export const restLabel = 'Rest'
 export const restAdd = (seconds: number) => `+${seconds} s`
-export const restDismiss = 'Dismiss'
-export const restSkip = 'Skip'
 
 /** The compact timer: "⏱ 12:34". */
 export const timer = (elapsed: string) => `⏱ ${elapsed}`
-
-export const toastDismiss = 'Dismiss'
 
 /** Back during a workout. */
 export const endTitle = 'End workout?'
@@ -177,11 +178,9 @@ export const effortTitle = 'How was that workout?'
 export const effortHelp =
   'Effort is how hard the workout felt: 1 is easy, 5 is as hard as you can go.'
 /** The five ratings, easiest first. */
-export const effortLabels = ['Easy', 'Light', 'Moderate', 'Hard', 'Max']
-export const effortSkip = 'Skip'
+export const effortLabels = ['Easy', 'Light', 'Moderate', 'Hard', 'Max'] as const
 
-/** The save of a finished workout (`useActiveWorkout`). */
-export const saveRetry = 'Retry'
+/** The save of a finished workout (`useActiveWorkout`); its retry is `app.retry`. */
 export const saveWithoutSets = 'Save without sets'
 export const saveFailed = 'Failed to save the workout — it is still here'
 export const saveConflict = 'This workout could not be saved as is. Save without sets?'
@@ -190,16 +189,13 @@ export const saveOffline = 'No connection — workout not saved, it is still her
 export const saveEarlierKept = 'Your earlier save was kept'
 export const saveSetsLeftOut = 'Workout saved. Some sets could not be saved without a connection.'
 
-/** Undo of a swap (`planActions.ts`). */
-export const swapUndo = 'Undo'
-/** Another slot of the day holds the exercise the undo would bring back. */
+/** Undo of a swap (`planActions.ts`): the toast's action is `undo`. Another slot of the day holds the exercise the undo would bring back. */
 export const swapUndoRefused = (name: string) =>
   `Couldn't undo the swap: ${name} is already in this workout.`
 export const swapUndoFailed = "Couldn't undo the swap. Nothing changed."
 
 /** The "How to" slot while its chunk loads or cannot load. */
 export const howToOffline = 'The how-to needs a connection the first time you open it.'
-export const close = 'Close'
 
 /** The "PR" mark's name for a screen reader: "New personal record: about 100 kg for one rep". */
 export const prSpoken = (lead: string, weight: string) => `${lead}: about ${weight} for one rep`

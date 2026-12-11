@@ -1,6 +1,7 @@
 // What the "How to" slot shows while its chunk loads and when the chunk cannot be loaded. It stays
 // out of the sheet's own chunk (and out of the slot map, which is only wiring).
 import type { JSX } from 'preact'
+import * as app from '../i18n/en/app'
 import * as workout from '../i18n/en/workout'
 import { SHEET_TITLE_ID } from '../sheets'
 import type { Exercise } from '../types'
@@ -40,7 +41,7 @@ export const GuidanceLoadError = ({
         {label}
       </Button>
       <Button full variant="secondary" onClick={onClose}>
-        {workout.close}
+        {app.close}
       </Button>
     </div>
   </>

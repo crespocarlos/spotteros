@@ -3,12 +3,14 @@
 // One export per message: consumers `import * as app`, so the names minify (docs/i18n.md).
 import { brand } from '../../brand.ts'
 
+// The actions and states every screen shares: one message each, wherever it shows.
 export const loading = 'Loading…'
 export const retry = 'Retry'
 export const reload = 'Reload'
 export const tryAgain = 'Try again'
 export const checkAgain = 'Check again'
 export const signOut = 'Sign out'
+export const close = 'Close'
 /** After a label: the field must be filled in. */
 export const required = '(required)'
 export const back = 'Back'
@@ -27,7 +29,8 @@ export const tabNames = { today: 'Today', plan: 'Plan', progress: 'Progress' }
 /** The tab bar's accessible name. */
 export const tabsLabel = 'Main'
 export const settings = 'Settings'
-export const privacyTitle = 'Privacy'
+/** The privacy page's title, and the link to it from Settings and the sign-in screen. */
+export const privacy = 'Privacy'
 export const swapsFailed = "Couldn't load your swaps"
 /** The link at the foot of a status screen. */
 export const emailSupport = 'Email support'

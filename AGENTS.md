@@ -138,7 +138,7 @@ Locally these live in `.env.local` (development) or `.env.production` (read with
 ### Frontend
 
 - **Preact, not React**: import from `preact` and `preact/hooks`.
-- User-facing text lives in `frontend/src/i18n/en/`; no string literals in JSX (`noJsxLiterals`). [docs/i18n.md](docs/i18n.md)
+- User-facing text lives in `frontend/src/i18n/en/`. Enforced in `.tsx`: no text between JSX tags (Biome `noJsxLiterals`) and none in `aria-label`, `placeholder`, `title`, `alt` or `label` (`i18n/jsxText.test.ts`); `.ts` files keep to it by convention. Lists through `formatList`, numbers through `formatNumber` (`i18n/format.ts`). [docs/i18n.md](docs/i18n.md)
 - No `any` (`noExplicitAny: error`). Unused variables and imports are errors.
 - 2-space indent, LF. `frontend/`: width 100, no semicolons. `coach/`, `lib/`, `db/`, `scripts/`: width 200, semicolons.
 - **No bare `catch {}`.** Route a swallowed error through `logger.warn` (expected) or `logger.error` (a defect: also reported).

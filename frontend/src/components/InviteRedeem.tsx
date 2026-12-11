@@ -63,7 +63,7 @@ export const InviteRedeem = ({ onJoined, onFailure }: InviteRedeemProps): JSX.El
             autocorrect="off"
             autocomplete="off"
             spellcheck={false}
-            placeholder="xxxx-xxxx-xxxx-xxxx-xxxx-xxxx-xxxx-xxxx"
+            placeholder={invite.placeholder}
           />
         )}
       </Field>

@@ -45,8 +45,8 @@ export const coachInputs = 'What the coach used for this block'
 export const newBlock = 'Ask for a new block'
 
 // ---------- the coach's words ----------
+/** Also the day card's link to it. */
 export const coachBrief = "Coach's brief"
-export const close = 'Close'
 export const whatChangedTitle = 'What changed and why'
 export const whatChangedIntro = (block: string) =>
   `How ${block} differs from your last block, based on how your workouts went.`
@@ -54,7 +54,6 @@ export const whatChangedGotIt = 'Got it'
 
 // ---------- the shell (PlanView) ----------
 export const refreshFailed = 'Could not refresh your data. What you see may be out of date.'
-export const retry = 'Retry'
 export const preferencesBoth =
   'Your profile needs a few more answers, and we added new equipment options.'
 export const preferencesEquipment = 'We added new equipment options. Review yours.'
@@ -65,7 +64,6 @@ export const preferencesReview = 'Review now'
 /** Under Today: "12 workouts · 3 weeks streak". */
 export const footer = (workouts: number, weeks: number) =>
   `${plural(workouts, { one: `${workouts} workout`, other: `${workouts} workouts` })} · ${plural(weeks, { one: `${weeks} week streak`, other: `${weeks} weeks streak` })}`
-export const loading = 'Loading…'
 
 // ---------- the Progress tab's frame ----------
 export const progressOffline = 'Progress needs a connection the first time.'

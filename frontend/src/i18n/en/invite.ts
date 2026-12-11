@@ -2,6 +2,8 @@
 // are `inviteFirst.ts` (another chunk).
 
 export const label = 'Invite code'
+/** The code's shape in the empty field. */
+export const placeholder = 'xxxx-xxxx-xxxx-xxxx-xxxx-xxxx-xxxx-xxxx'
 export const join = 'Join'
 export const checking = 'Checking…'
 export const empty = 'Enter the code you were given.'

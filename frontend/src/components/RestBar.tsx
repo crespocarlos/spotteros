@@ -60,7 +60,7 @@ export const RestBar = ({ rest }: { rest: RestApi }): JSX.Element | null => {
               onClick={rest.dismiss}
               class="min-h-11 rounded-full bg-white px-4 text-sm font-semibold text-success-strong active:bg-white/80 focus-visible:ring-2 focus-visible:ring-white"
             >
-              {workout.restDismiss}
+              {workout.dismiss}
             </button>
           ) : (
             <button
@@ -68,7 +68,7 @@ export const RestBar = ({ rest }: { rest: RestApi }): JSX.Element | null => {
               onClick={rest.dismiss}
               class="min-h-11 rounded-full bg-white/15 px-4 text-sm font-semibold text-white active:bg-white/30 focus-visible:ring-2 focus-visible:ring-white"
             >
-              {workout.restSkip}
+              {workout.skip}
             </button>
           )}
         </div>

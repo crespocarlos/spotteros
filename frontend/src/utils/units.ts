@@ -40,7 +40,7 @@ export const floorToPlate = (value: number, unit: WeightUnit): number =>
 
 /** "60 kg", "132.3 lb". */
 export const formatWeight = (kg: number, unit: WeightUnit): string =>
-  `${displayWeight(kg, unit)} ${unit}`
+  `${formatNumber(displayWeight(kg, unit))} ${unit}`
 
 /** A large total in the person's unit, whole: the bar of a chart and its sentence both use it. */
 export const displayLoad = (kg: number, unit: WeightUnit): number =>

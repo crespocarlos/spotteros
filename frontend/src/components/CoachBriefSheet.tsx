@@ -1,4 +1,5 @@
 import type { JSX } from 'preact'
+import * as app from '../i18n/en/app'
 import * as common from '../i18n/en/common'
 import * as plan from '../i18n/en/plan'
 import { SHEET_TITLE_ID } from '../sheets'
@@ -24,7 +25,7 @@ export const CoachBrief = ({ day, onClose }: CoachBriefProps): JSX.Element => (
     </div>
     <p class="-mt-4 mb-6 text-caption text-text-muted">{common.coachDisclaimer}</p>
     <Button full variant="secondary" onClick={onClose}>
-      {plan.close}
+      {app.close}
     </Button>
   </>
 )

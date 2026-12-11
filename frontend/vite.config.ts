@@ -9,6 +9,7 @@ import { loadValidBank } from '../scripts/exercises/validate.ts'
 import { ensureIcons, ICONS_DIR, iconSource, refuseLeftoverPublic } from '../scripts/icons.ts'
 import { loadInstance } from './brand-config'
 import { launchWarnings } from './build-warnings'
+import { i18nLanguage } from './i18n-language'
 import { noticeDigest } from './operator-config'
 import { googleClientId } from './src/googleClientId'
 import { applyTheme, tokenOverrides } from './theme-config'
@@ -50,10 +51,8 @@ const escapeRegExp = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/
 const { brand, theme, operator, language } = loadInstance(new URL('../instance/', import.meta.url))
 
 // The dictionaries: the app imports `src/i18n/en/<area>`, and a build in another language gets
-// `src/i18n/<language>/<area>` in its place (the `i18n-language` plugin below; docs/i18n.md). The tests get English.
+// `src/i18n/<language>/<area>` in its place (i18n-language.ts; docs/i18n.md). The tests get English.
 const I18N_DIR = normalizePath(fileURLToPath(new URL('./src/i18n/', import.meta.url)))
-const ENGLISH_DIR = `${I18N_DIR}en/`
-const LANGUAGE_DIR = `${I18N_DIR}${language}/`
 
 // The equipment list the first-run form shows: `data/equipment.json` with the deployment's `instance/equipment.json`
 // applied (lib/catalog/load.ts, the loader the coach and the database syncs use). A broken overlay stops the build here,
@@ -171,25 +170,9 @@ export default defineConfig({
       load: (id) =>
         normalizePath(id.split('?')[0] ?? '') === EQUIPMENT_JSON ? JSON.stringify(equipment) : null,
     },
-    {
-      // Serves `src/i18n/<language>/<area>` wherever the app imports `src/i18n/en/<area>`, so each lazy chunk still
-      // carries only its own area's words. English builds change nothing. A missing file stops the build: a
-      // language ships every area (the `Messages` type and i18n/parity.test.ts check them).
-      name: 'i18n-language',
-      enforce: 'pre',
-      async resolveId(source, importer, options) {
-        if (language === 'en' || !importer || !source.includes('i18n/')) return null
-        if (normalizePath(importer).startsWith(LANGUAGE_DIR)) return null
-        const resolved = await this.resolve(source, importer, { ...options, skipSelf: true })
-        const id = resolved ? normalizePath(resolved.id) : ''
-        if (!id.startsWith(ENGLISH_DIR)) return null
-        const target = `${LANGUAGE_DIR}${id.slice(ENGLISH_DIR.length)}`
-        if (!existsSync(target)) {
-          throw new Error(`i18n: ${language} has no ${target.slice(I18N_DIR.length)}`)
-        }
-        return target
-      },
-    },
+    // Serves `src/i18n/<language>/<area>` wherever the app imports `src/i18n/en/<area>`. A missing file stops the
+    // build: a language ships every area (the `Messages` type and i18n/parity.test.ts check them).
+    i18nLanguage(I18N_DIR, language),
     {
       // The page's language: `<html lang>`, and the manifest's `lang` below.
       name: 'html-lang',

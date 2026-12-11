@@ -79,7 +79,7 @@ export function factsDigest(printed: Printed, defaults: Printed): string {
  * version it had, a build in another language (`language` of the instance config) gets its own digest, so the
  * people who accepted the English words are asked again in theirs.
  */
-export const noticeDigest = (facts: Operator, googleSignIn: boolean, language = 'en'): string =>
+export const noticeDigest = (facts: Operator, googleSignIn: boolean, language: string): string =>
   factsDigest(
     { ...printedFacts(facts), googleSignIn, language },
     { ...printedFacts(DEFAULT_OPERATOR), googleSignIn: true, language: 'en' },
@@ -132,6 +132,6 @@ export function parseOperator(raw: unknown): OperatorConfig {
     backups: { enabled, retentionDays },
   }
 
-  // The terms version's digest is `noticeDigest(facts, googleSignIn)`, made by the build (vite.config.ts).
+  // The terms version's digest is `noticeDigest(facts, googleSignIn, language)`, made by the build (vite.config.ts).
   return { facts }
 }

@@ -39,7 +39,7 @@ export const usePlanActions = (
       handleFailure: (failure) => latest.current.handleFailure(failure),
       notify: (message, undo) =>
         undo
-          ? latest.current.flash(message, { label: workout.swapUndo, run: undo }, true)
+          ? latest.current.flash(message, { label: workout.undo, run: undo }, true)
           : latest.current.flash(message),
     }),
     [blockId],

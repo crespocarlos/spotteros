@@ -1,4 +1,4 @@
-// Formatting that depends on the build's language: plurals and numbers. The words themselves live in the
+// Formatting that depends on the build's language: plurals, numbers and lists. The words themselves live in the
 // dictionaries (`i18n/en/*.ts`); a dictionary function calls `plural` with its own forms, so each language
 // decides its own word order. docs/i18n.md.
 
@@ -17,5 +17,11 @@ const NUMBER_FORMAT = new Intl.NumberFormat(LANGUAGE)
 export const plural = (n: number, forms: PluralForms): string =>
   forms[PLURAL_RULES.select(n)] ?? forms.other
 
+// A plain list, no "and": "8, 8, 7" in English (the `unit` type), each language's own separator.
+const LIST_FORMAT = new Intl.ListFormat(LANGUAGE, { type: 'unit' })
+
 /** A number grouped the language's way: 12400 is "12,400" in English. */
 export const formatNumber = (n: number): string => NUMBER_FORMAT.format(n)
+
+/** Items one after another the language's way: `['8', '8', '7']` is "8, 8, 7" in English. */
+export const formatList = (items: readonly string[]): string => LIST_FORMAT.format(items)

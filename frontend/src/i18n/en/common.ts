@@ -40,7 +40,7 @@ export const months = [
   'Oct',
   'Nov',
   'Dec',
-]
+] as const
 export const monthsLong = [
   'January',
   'February',
@@ -54,9 +54,9 @@ export const monthsLong = [
   'October',
   'November',
   'December',
-]
+] as const
 /** Sunday first, as `Date.getUTCDay()` counts. */
-export const weekdays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+export const weekdays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const
 /** "Jun 1". */
 export const monthDay = (month: string, day: number) => `${month} ${day}`
 /** "9 Nov". */

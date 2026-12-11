@@ -1,5 +1,6 @@
 import type { JSX } from 'preact'
 import type { DataFailure } from '../data'
+import * as app from '../i18n/en/app'
 import * as plan from '../i18n/en/plan'
 import type { Experience, Goal, Schedule, SessionRow } from '../types'
 import { Button } from '../ui/Button'
@@ -58,7 +59,7 @@ export const ProgressTab = ({
       <div class="flex flex-col items-center gap-3 py-10 text-center" role="alert">
         <p class="text-sm text-text-secondary">{plan.historyFailed}</p>
         <Button variant="secondary" onClick={onRetry}>
-          {plan.retry}
+          {app.retry}
         </Button>
       </div>
     )

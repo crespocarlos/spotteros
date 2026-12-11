@@ -1,6 +1,7 @@
 // The dictionaries of every language the build accepts (`LANGUAGES`, frontend/brand-config.ts).
 // - Typecheck (`npm run typecheck` compiles this file): `DICTIONARIES` has one entry per language with every area,
-//   and `area(EN.x, translation)` refuses a missing message, an extra one, or one with other parameters.
+//   and `area(EN.x, translation)` refuses a missing message, an extra one, one with other parameters (types or
+//   count), or an `as const` list of another length.
 // - At run time: each language has the same area files as English, no message is empty, every function message
 //   returns text, and no file writes the product name (it comes from `brand.name`).
 // A new language adds its entry to `DICTIONARIES` and its code to `LANGUAGES`; nothing else here changes.
@@ -32,7 +33,7 @@ import * as settings from './en/settings.ts'
 import * as terms from './en/terms.ts'
 import * as weightUnit from './en/weightUnit.ts'
 import * as workout from './en/workout.ts'
-import type { Messages } from './types.ts'
+import type { Messages, SameArity } from './types.ts'
 
 /** English, by area file name. */
 const EN = {
@@ -66,24 +67,44 @@ type Dictionary = { [Area in keyof typeof EN]: Messages<(typeof EN)[Area]> }
 
 /**
  * One area of another language, checked against English: it compiles only with every English message, each with
- * the same parameters, and nothing else. For `import * as ptAuth from './pt-BR/auth.ts'`: `auth: area(EN.auth, ptAuth)`.
+ * the same parameters (count and types), each `as const` list with the same length, and nothing else.
+ * For `import * as ptAuth from './pt-BR/auth.ts'`: `auth: area(EN.auth, ptAuth)`.
  */
 const area = <E, T extends Messages<E>>(
   _english: E,
-  translation: T & { [K in Exclude<keyof T, keyof E>]: never },
+  translation: T & SameArity<E, T> & { [K in Exclude<keyof T, keyof E>]: never },
 ): T => translation
 
 /** Every language of `LANGUAGES`, each with every area: a language or an area left out does not compile. */
 const DICTIONARIES: { [L in Language]: Dictionary } = { en: EN }
 
-// `area` itself: a translation that leaves a message out, adds one or changes a signature does not compile.
+// `area` itself: a translation that leaves a message out, adds one, changes a signature or the length of a list
+// does not compile. The first call is the control: a copy of English compiles.
+area(EN.common, { ...common })
 const { label: _label, ...missingOne } = terms
 // @ts-expect-error a missing message
 area(EN.terms, missingOne)
 // @ts-expect-error an extra message
 area(EN.terms, { ...terms, extra: 'x' })
-// @ts-expect-error a message with other parameters
+// @ts-expect-error a message with other parameter types
 area(EN.common, { ...common, daysAgo: (days: string) => days })
+// @ts-expect-error a message that drops a parameter
+area(EN.common, { ...common, monthDay: (month: string) => month })
+const elevenMonths = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+] as const
+// @ts-expect-error a list with eleven months
+area(EN.common, { ...common, months: elevenMonths })
 
 const DIR = new URL('./', import.meta.url)
 // The template's default name (brand.ts), which a dictionary must never write.
@@ -125,6 +146,10 @@ const SAMPLE_ARGS: Readonly<Record<string, readonly unknown[][]>> = {
   'progress.hardSetsSummary': [
     ['this week', ['Back 4'], 0],
     ['this week', ['Back 4', 'Legs 2'], 2],
+  ],
+  'progress.blockAriaLabel': [
+    ['Block 1', 'Jun 1 – Jun 28', true, ['3 of 4 workouts', 'no effort rated'], true],
+    ['Block 1', null, false, ['3 of 4 workouts'], false],
   ],
   'import.summaryUnmatched': [
     [1, 1, ['Row'], 0],

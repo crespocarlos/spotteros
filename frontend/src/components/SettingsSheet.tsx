@@ -1,6 +1,7 @@
 import type { JSX } from 'preact'
 import { useEffect, useState } from 'preact/hooks'
 import { data } from '../data'
+import * as app from '../i18n/en/app'
 import * as settings from '../i18n/en/settings'
 import { logger } from '../logger'
 import { type AccountMode, SHEET_TITLE_ID } from '../sheets'
@@ -11,7 +12,7 @@ import { lazyComponent } from '../utils/lazyComponent'
 /** The weight unit control and its form pieces are a chunk of their own, loaded when Settings opens. */
 const WeightUnit = lazyComponent(
   () => import('./WeightUnitField').then((m) => m.WeightUnitField),
-  () => <p class="min-h-11 text-sm text-text-muted">{settings.loading}</p>,
+  () => <p class="min-h-11 text-sm text-text-muted">{app.loading}</p>,
 )
 
 /** Who is an admin, by email, for this page load: Settings opens often and the answer rarely changes. */
@@ -74,7 +75,7 @@ export const SettingsSheet = ({
       <div class="flex flex-col gap-2">
         <ListRow label={settings.preferences} icon="sliders" onClick={onPreferences} />
         <ListRow label={settings.excluded} icon="slash" onClick={onExcluded} />
-        <ListRow label={settings.privacy} icon="lock" onClick={onPrivacy} />
+        <ListRow label={app.privacy} icon="lock" onClick={onPrivacy} />
         {isAdmin && <ListRow label={settings.admin} icon="sliders" onClick={onAdmin} />}
         <ListRow label={settings.exportData} icon="plan" onClick={() => onAccount('export')} />
         <ListRow label={settings.importWorkouts} icon="plan" onClick={() => onAccount('import')} />
@@ -95,7 +96,7 @@ export const SettingsSheet = ({
             ))}
           </dl>
         </Collapsible>
-        <ListRow label={settings.signOut} icon="logout" danger onClick={onSignOut} />
+        <ListRow label={app.signOut} icon="logout" danger onClick={onSignOut} />
         <ListRow
           label={settings.deleteAccount}
           icon="close"

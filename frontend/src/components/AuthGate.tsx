@@ -5,6 +5,7 @@ import { brand } from '../brand'
 import { mapError } from '../data'
 import { googleSignInOn } from '../googleSignInOn'
 import { useCooldown } from '../hooks/useCooldown'
+import * as app from '../i18n/en/app'
 import * as auth from '../i18n/en/auth'
 import * as common from '../i18n/en/common'
 import { logger } from '../logger'
@@ -241,7 +242,7 @@ export const AuthGate = ({ onAuth }: AuthGateProps): JSX.Element => {
                     autocorrect="off"
                     autocomplete="off"
                     spellcheck={false}
-                    placeholder="xxxx-xxxx-xxxx-xxxx-xxxx-xxxx-xxxx-xxxx"
+                    placeholder={auth.invitePlaceholder}
                   />
                 )}
               </Field>
@@ -355,7 +356,7 @@ export const AuthGate = ({ onAuth }: AuthGateProps): JSX.Element => {
             href="#/privacy"
             class="mt-2 inline-flex min-h-11 items-center text-sm font-semibold text-accent-hover underline"
           >
-            {auth.privacyLink}
+            {app.privacy}
           </a>
         </div>
       </div>

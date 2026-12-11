@@ -3,6 +3,7 @@
 // one of three ways (`LoggingKind`): weight and reps, reps only (bodyweight) or seconds (a hold).
 import { type LoggingKind, loggingKind } from '../../../lib/logging/kind.ts'
 import * as workout from '../i18n/en/workout.ts'
+import { formatList, formatNumber } from '../i18n/format.ts'
 import type { Exercise, SetInput, SetRow } from '../types.ts'
 import { parsePrescription } from './prescription.ts'
 import type { LoadSuggestion } from './progression.ts'
@@ -212,8 +213,8 @@ export const entryFrom = (kind: LoggingKind, ctl: Control): SetEntry => {
  * "132.3 lb × 8"), "12 reps", "Add kg · 8 reps", "45 s". The control holds kilograms.
  */
 export const chipLabel = (kind: LoggingKind, ctl: Control, unit: WeightUnit = 'kg'): string => {
-  if (kind === 'time') return workout.controlSeconds(ctl.seconds)
-  const load = `${formatWeight(ctl.weight, unit)} × ${ctl.reps}`
+  if (kind === 'time') return workout.seconds(ctl.seconds)
+  const load = workout.weightTimesReps(formatWeight(ctl.weight, unit), `${ctl.reps}`)
   if (kind === 'reps') return ctl.weighted && ctl.weight > 0 ? load : workout.controlReps(ctl.reps)
   return ctl.weight === 0 ? workout.controlAddWeight(unit, ctl.reps) : load
 }
@@ -225,7 +226,7 @@ export const spokenControl = (kind: LoggingKind, ctl: Control, unit: WeightUnit 
   const weight =
     ctl.weight === 0
       ? workout.controlBodyweight
-      : `${displayWeight(ctl.weight, unit)} ${unitName(unit)}`
+      : `${formatNumber(displayWeight(ctl.weight, unit))} ${unitName(unit)}`
   return workout.controlWeightSpoken(weight, ctl.reps)
 }
 
@@ -236,9 +237,10 @@ export const lastSummary = (
   unit: WeightUnit = 'kg',
 ): string => {
   if (!last || last.length === 0) return ''
-  if (kind === 'time') return last.map((s) => workout.controlSeconds(s.seconds ?? 0)).join(', ')
+  const reps = (rows: readonly number[]): string => formatList(rows.map(String))
+  if (kind === 'time') return formatList(last.map((s) => workout.seconds(s.seconds ?? 0)))
   if (kind === 'reps' && last.every((s) => s.weight_kg === 0)) {
-    return workout.controlLastReps(last.map((s) => s.reps ?? 0).join(', '))
+    return workout.controlLastReps(reps(last.map((s) => s.reps ?? 0)))
   }
   // Grouped by the weight as shown: two sets that read the same in the person's unit are one group.
   const groups: { weight: number; reps: number[] }[] = []
@@ -249,11 +251,13 @@ export const lastSummary = (
     else groups.push({ weight: shown, reps: [s.reps ?? 0] })
   }
   return groups
-    .map(
-      (g) =>
-        `${g.weight === 0 ? workout.controlLastBodyweight : `${g.weight} ${unit}`} × ${g.reps.join(', ')}`,
+    .map((g) =>
+      workout.weightTimesReps(
+        g.weight === 0 ? workout.controlLastBodyweight : `${formatNumber(g.weight)} ${unit}`,
+        reps(g.reps),
+      ),
     )
-    .join('; ')
+    .join(workout.controlLastGroupSeparator)
 }
 
 /**
