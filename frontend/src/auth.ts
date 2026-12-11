@@ -59,6 +59,9 @@ export const onAuthChange = (callback: (auth: AuthData | null) => void): (() => 
 export const requestEmailCode = async (email: string): Promise<void> => {
   const { error } = await getClient().auth.signInWithOtp({
     email,
+    // Stays true: the gate is the "Before User Created" hook (db/migrations/019_invite_first.sql), which
+    // lets a new account in only for an address on the list or reserved with an invite code. With
+    // false, a new invitee could not sign up at all.
     options: { shouldCreateUser: true },
   })
   if (error) throw new Error(error.message)

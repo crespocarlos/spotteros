@@ -9,6 +9,7 @@
   "PrivacyBody",
   "TermsGate",
   "InviteRedeem",
+  "inviteFirst",
   "AccountData",
   "operator",
   "accountApi",

@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'preact/hooks'
 import { type AuthData, requestEmailCode, signInWithGoogleToken, verifyEmailCode } from '../auth'
 import { brand } from '../brand'
 import { DISCLAIMER } from '../constants/copy'
+import { mapError } from '../data'
 import { renderGoogleButton } from '../googleSignIn'
 import { useCooldown } from '../hooks/useCooldown'
 import { logger } from '../logger'
@@ -60,6 +61,28 @@ const emailProblem = (err: unknown): string => {
 
 const GOOGLE_FAILED = 'Google sign-in did not work. Try again, or use an email code.'
 const GOOGLE_UNAVAILABLE = 'Google sign-in is unavailable. Use an email code instead.'
+/** The sign-up hook refused a new account: the address is not on the list and holds no reservation. */
+const INVITE_REQUIRED = 'This app is invite-only. Enter your invite code above, then sign in again.'
+
+const inviteRequired = (err: unknown): boolean => mapError(err).kind === 'invite_required'
+
+type InviteModule = typeof import('../inviteFirst')
+
+const typed = (code: string): boolean => code.replace(/[\s-]/g, '') !== ''
+
+/**
+ * Reserve the address with the typed invite code, then run `signIn` (the lazy `inviteFirst` chunk
+ * is loaded only when a code was typed). An error from `signIn` is thrown as it is.
+ */
+async function withInvite<T>(
+  code: string,
+  emailOf: (m: InviteModule) => string | null,
+  signIn: () => Promise<T>,
+): Promise<{ value: T } | { inviteError: string }> {
+  const m = await import('../inviteFirst')
+  const res = await m.reserveThenSignIn({ code, email: emailOf(m), signIn })
+  return res.ok ? { value: res.value } : { inviteError: res.message }
+}
 
 export const AuthGate = ({ onAuth }: AuthGateProps): JSX.Element => {
   const [step, setStep] = useState<'email' | 'code'>('email')
@@ -69,23 +92,50 @@ export const AuthGate = ({ onAuth }: AuthGateProps): JSX.Element => {
   const [googleError, setGoogleError] = useState('')
   const [loading, setLoading] = useState(false)
   const [notice, setNotice] = useState('')
+  // The optional invite code: typed before sign-up, it reserves the address (see inviteFirst.ts).
+  const [inviteOpen, setInviteOpen] = useState(false)
+  const [invite, setInvite] = useState('')
+  const [inviteError, setInviteError] = useState('')
+  const inviteInput = useRef<HTMLInputElement>(null)
   const length = codeLength()
   const cooldown = useCooldown(RESEND_SECONDS)
   const googleRef = useRef<HTMLDivElement>(null)
-  // The Google button is drawn once; the callback reads the latest onAuth through a ref.
+  // The Google button is drawn once; the callback reads the latest onAuth and code through refs.
   const onAuthRef = useRef(onAuth)
   onAuthRef.current = onAuth
+  const inviteRef = useRef(invite)
+  inviteRef.current = invite
+
+  /** The hook refused the sign-up: open the invite field and say why there. */
+  const askForInvite = (): void => {
+    setInviteOpen(true)
+    setInviteError(INVITE_REQUIRED)
+    requestAnimationFrame(() => inviteInput.current?.focus())
+  }
 
   useEffect(() => {
     const parent = googleRef.current
     if (!parent) return
     renderGoogleButton(parent, async (credential, rawNonce) => {
       setError('')
+      setInviteError('')
       try {
-        onAuthRef.current(await signInWithGoogleToken(credential, rawNonce))
+        const code = inviteRef.current
+        if (!typed(code)) {
+          onAuthRef.current(await signInWithGoogleToken(credential, rawNonce))
+          return
+        }
+        const res = await withInvite(
+          code,
+          (m) => m.emailFromCredential(credential),
+          () => signInWithGoogleToken(credential, rawNonce),
+        )
+        if ('inviteError' in res) setInviteError(res.inviteError)
+        else onAuthRef.current(res.value)
       } catch (error) {
         logger.warn('google', error)
-        setError(GOOGLE_FAILED)
+        if (inviteRequired(error)) askForInvite()
+        else setError(GOOGLE_FAILED)
       }
     }).catch(() => setGoogleError(GOOGLE_UNAVAILABLE))
   }, [])
@@ -94,15 +144,27 @@ export const AuthGate = ({ onAuth }: AuthGateProps): JSX.Element => {
     e.preventDefault()
     const address = (new FormData(e.target as HTMLFormElement).get('email') as string).trim()
     setError('')
+    setInviteError('')
     setLoading(true)
     try {
-      await requestEmailCode(address)
+      if (typed(invite)) {
+        const res = await withInvite(
+          invite,
+          () => address,
+          () => requestEmailCode(address),
+        )
+        if ('inviteError' in res) {
+          setInviteError(res.inviteError)
+          return
+        }
+      } else await requestEmailCode(address)
       setEmail(address)
       setCode('')
       setStep('code')
       cooldown.start()
     } catch (err) {
-      setError(emailProblem(err))
+      if (inviteRequired(err)) askForInvite()
+      else setError(emailProblem(err))
     } finally {
       setLoading(false)
     }
@@ -161,6 +223,45 @@ export const AuthGate = ({ onAuth }: AuthGateProps): JSX.Element => {
             <p class="text-sm font-medium text-text-primary">
               Invite-only. Sign in with the email address you were invited with.
             </p>
+          </div>
+
+          <div class="mb-4 text-left">
+            {inviteOpen ? (
+              <Field
+                id="auth-invite"
+                label="Invite code"
+                hint="New here? Enter the code you were given, then sign in below."
+                error={inviteError}
+                errorRole="alert"
+              >
+                {(control) => (
+                  <input
+                    {...control}
+                    ref={inviteInput}
+                    name="invite"
+                    type="text"
+                    value={invite}
+                    onInput={(e) => setInvite(e.currentTarget.value)}
+                    autocapitalize="off"
+                    autocorrect="off"
+                    autocomplete="off"
+                    spellcheck={false}
+                    placeholder="xxxx-xxxx-xxxx-xxxx-xxxx-xxxx-xxxx-xxxx"
+                  />
+                )}
+              </Field>
+            ) : (
+              <Button
+                variant="ghost"
+                full
+                onClick={() => {
+                  setInviteOpen(true)
+                  requestAnimationFrame(() => inviteInput.current?.focus())
+                }}
+              >
+                I have an invite code
+              </Button>
+            )}
           </div>
 
           <div class="flex min-h-11 flex-col items-center justify-center gap-2">

@@ -11,6 +11,7 @@
 // `createData(getClient, storage)` builds the API around any client with the shape of `DataClient` (supabase.ts), so
 // the tests drive it with a stub. The app uses the instance at the bottom, whose client the sign-in
 // module registers (auth.ts), so this file never imports the code that needs a browser.
+import { INVITE_REQUIRED_PATTERN } from '../../lib/auth/inviteOnly.ts'
 import { EQUIPMENT_LIST } from './constants/equipment.ts'
 import { logger } from './logger.ts'
 import type { DataClient, DataError } from './supabase.ts'
@@ -50,6 +51,8 @@ import { GUIDANCE_CACHE_KEY, scheduleCacheKey } from './utils/userData.ts'
  *   invalid_schedule   the saved schedule does not have the shape the app reads
  *   invalid_profile    the profile was rejected; `fields` has one message per field
  *   sets_conflict      the sets of a workout cannot be saved as they are (SQLSTATE CS409); the workout itself can
+ *   invite_required    the sign-up was refused by the Before User Created hook: the address is not on the list
+ *                      and holds no invite reservation (the sign-in screen asks for the code)
  *   error              anything else
  */
 export type FailureKind =
@@ -64,6 +67,7 @@ export type FailureKind =
   | 'invalid_schedule'
   | 'invalid_profile'
   | 'sets_conflict'
+  | 'invite_required'
   | 'error'
 
 export interface DataFailure {
@@ -116,6 +120,8 @@ export function mapError(err: unknown, status?: number): DataFailure {
   if (err instanceof TypeError || http === 0 || (!http && NETWORK_MESSAGE.test(message))) {
     return { kind: 'offline', message }
   }
+  // The sign-up hook's refusal (db/migrations/019_invite_first.sql), as Supabase Auth passes it on.
+  if (INVITE_REQUIRED_PATTERN.test(message)) return { kind: 'invite_required', message }
   // A bad, expired or missing token: PostgREST says PGRST301 (JWT expired or invalid) or PGRST302
   // (no token for a role that needs one), the database says 'not signed in' (42501 from the
   // functions), and anon asking for a table is a 401.
@@ -361,13 +367,17 @@ export function createData(getClient: () => DataClient, storage: StorageLike | n
     }
   }
 
-  /** Run one request. A thrown error (a failed fetch) and a returned error both become a failure. */
+  /**
+   * Run one request. A thrown error (a failed fetch) and a returned error both become a failure.
+   * `signedIn: false` skips the session check and the refresh; runs as anon when no session is held.
+   */
   const attempt = async <T>(
     run: (client: DataClient) => PromiseLike<{
       data: T | null
       error: DataError | null
       status?: number
     }>,
+    { signedIn = true }: { signedIn?: boolean } = {},
   ): Promise<Result<T | null>> => {
     let client: DataClient
     try {
@@ -384,6 +394,7 @@ export function createData(getClient: () => DataClient, storage: StorageLike | n
         return { ok: false, error: mapError(err) }
       }
     }
+    if (!signedIn) return once()
     // No session at all: nothing to send, and nothing a refresh can fix.
     try {
       const { data } = await client.auth.getSession()
@@ -784,8 +795,13 @@ export function createData(getClient: () => DataClient, storage: StorageLike | n
   const rpc = <T>(name: string, args?: Record<string, unknown>): Promise<Result<T | null>> =>
     attempt<T>((c) => c.rpc(name, args))
 
+  /** A function call before sign-in (`reserve_invite`, the one function `anon` may execute). */
+  const publicRpc = <T>(name: string, args?: Record<string, unknown>): Promise<Result<T | null>> =>
+    attempt<T>((c) => c.rpc(name, args), { signedIn: false })
+
   return {
     rpc,
+    publicRpc,
     /** A table read for a lazy module (`exerciseApi.ts`), with the same refresh and error mapper. */
     query: attempt,
     loadEnrollment,

@@ -1,6 +1,6 @@
 # The smoke check
 
-`scripts/smoke.ts` asks the live Supabase project, with only its public URL and anon key, whether the Data API refuses `anon` on every table and function (401, 403 or code 42501; **404 is not a refusal**, a leaked grant called with wrong arguments also answers it), and whether the JWKS lists a key. It reads and writes nothing, and never reads `.env`.
+`scripts/smoke.ts` asks the live Supabase project, with only its public URL and anon key, whether the Data API refuses `anon` on every table and on every function except `reserve_invite`, which anon may call before sign-up (401, 403 or code 42501; **404 is not a refusal**, a leaked grant called with wrong arguments also answers it), and whether the JWKS lists a key. It reads and writes nothing, and never reads `.env`.
 
 ```bash
 VITE_SUPABASE_URL=https://<ref>.supabase.co VITE_SUPABASE_ANON_KEY=<anon key> node scripts/smoke.ts

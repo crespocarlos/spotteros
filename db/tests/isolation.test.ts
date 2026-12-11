@@ -214,7 +214,7 @@ test("enrollment() answers for the caller only: B's row never shows up in A's an
   assert.deepEqual((await db.query('select * from allowed_users where user_id = $1', [B])).rows[0], before);
 });
 
-test('every function in public: anon is refused, and authenticated can call only the ones meant for it (the admin ones refuse a non-admin themselves)', async () => {
+test('every function in public: anon is refused (except reserve_invite, which runs before sign-up), and authenticated can call only the ones meant for it (the admin ones refuse a non-admin themselves)', async () => {
   const { rows } = await db.query(`select p.proname as name, p.pronargs as n from pg_proc p where p.pronamespace = 'public'::regnamespace and p.prorettype <> 'trigger'::regtype`);
   assert.ok(rows.length >= 8, 'the helpers are in the list too');
   const allowed = new Set([
@@ -227,6 +227,7 @@ test('every function in public: anon is refused, and authenticated can call only
     'export_my_data',
     'delete_my_account',
     'redeem_invite',
+    'reserve_invite',
     'report_error',
     'set_timezone',
     'rate_exercise',
@@ -243,8 +244,15 @@ test('every function in public: anon is refused, and authenticated can call only
     'admin_activity',
     'admin_remove_person',
   ]);
+  const anonAllowed = new Set(['reserve_invite']);
   for (const f of rows) {
     const args = Array.from({ length: f.n }, () => 'null').join(', ');
+    if (anonAllowed.has(f.name)) {
+      // anon may call it; given nothing it reserves nothing
+      const r = await asAnon(db, (c) => c.query(`select public.${f.name}(${args}) as r`));
+      assert.equal(r.rows[0]?.r.ok, false, `anon ${f.name}`);
+      continue;
+    }
     await assert.rejects(
       asAnon(db, (c) => c.query(`select public.${f.name}(${args})`)),
       /permission denied for function/,

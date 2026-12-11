@@ -110,6 +110,14 @@ export interface InviteAttemptsRow {
   at: string;
 }
 
+export interface InviteReservationsRow {
+  id: string;
+  email: string;
+  invite_id: string;
+  expires_at: string;
+  created_at: string;
+}
+
 export interface InvitesRow {
   id: string;
   code_hash: string;
@@ -220,6 +228,7 @@ export interface Database {
   exercise_feedback: ExerciseFeedbackRow;
   exercise_guidance: ExerciseGuidanceRow;
   invite_attempts: InviteAttemptsRow;
+  invite_reservations: InviteReservationsRow;
   invites: InvitesRow;
   preferences: PreferencesRow;
   schedule_history: ScheduleHistoryRow;

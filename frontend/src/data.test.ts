@@ -131,6 +131,11 @@ test('mapError: every Supabase and Postgres failure becomes an outcome the app h
     [{ message: 'fetch failed' }, undefined, 'offline'],
     [{ message: 'Load failed' }, undefined, 'offline'],
     [{ message: 'x' }, 0, 'offline'],
+    [
+      { name: 'AuthApiError', message: 'This app is invite-only: enter your invite code first' },
+      403,
+      'invite_required',
+    ],
     [{ code: '23514', message: 'violates check constraint' }, 400, 'error'],
     [null, undefined, 'error'],
   ]
@@ -154,6 +159,18 @@ test('rpc calls the named function with its arguments, through the same session 
   const res = await down.data.rpc('export_my_data')
   assert.equal(res.ok, false)
   assert.equal(res.ok ? '' : res.error.kind, 'auth_unavailable')
+})
+
+test('publicRpc reaches the function without a session (reserve_invite before sign-up)', async () => {
+  const t = make({ session: false, answers: [{ data: { ok: true }, error: null }] })
+  assert.deepEqual(await t.data.publicRpc('reserve_invite', { code: 'c', email: 'a@b.co' }), {
+    ok: true,
+    data: { ok: true },
+  })
+  assert.deepEqual(
+    t.calls.map((c) => [c.kind, c.name]),
+    [['rpc', 'reserve_invite']],
+  )
 })
 
 // ---------- enrollment ----------

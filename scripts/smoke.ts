@@ -48,8 +48,11 @@ export function tablesFromMigrations(dir: string = join(ROOT, 'db', 'migrations'
   return [...names].sort();
 }
 
-/** The names of the functions a signed-in person may call; anon must be refused on all of them. */
-export const callableFunctions = (): string[] => EXPECTED.authenticatedFunctions.map((sig) => sig.slice(0, sig.indexOf('(')));
+/**
+ * The names of the functions a signed-in person may call, less the ones anon may call too
+ * (`EXPECTED.anonFunctions`: reserve_invite, which runs before sign-up). Anon must be refused on all of these.
+ */
+export const callableFunctions = (): string[] => EXPECTED.authenticatedFunctions.filter((sig) => !EXPECTED.anonFunctions.includes(sig)).map((sig) => sig.slice(0, sig.indexOf('(')));
 
 /**
  * The JSON body that sends each function the argument NAMES it really has (PostgREST resolves `/rpc/<name>` by

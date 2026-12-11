@@ -14,6 +14,8 @@ const EXPECTED: {
   columns: Record<string, Record<string, '*' | string[]>>;
   tableGrants: string[];
   authenticatedFunctions: string[];
+  anonFunctions: string[];
+  authAdminFunctions: string[];
 } = {
   // every policy that may exist: "table:command", all for the role `authenticated` and no other
   policies: [
@@ -76,11 +78,17 @@ const EXPECTED: {
     'rate_exercise(text, integer, jsonb, text)',
     'redeem_invite(text)',
     'report_error(jsonb)',
+    'reserve_invite(text, text)',
     'save_profile(text, jsonb)',
     'set_timezone(text)',
     'swap_exercise(bigint, integer, integer, text)',
     'unswap_exercise(bigint, integer, integer)',
   ],
+  // functions in public that `anon` may EXECUTE. Only reserve_invite: it runs on the sign-in screen,
+  // before the person has an account, so the Before User Created hook can let the address in.
+  anonFunctions: ['reserve_invite(text, text)'],
+  // functions in public that `supabase_auth_admin` (the role Supabase Auth runs its hooks as) may EXECUTE
+  authAdminFunctions: ['hook_before_user_created(jsonb)'],
 };
 
 const sig = (r: Row): string => `${r.name}(${r.args})`;
@@ -181,6 +189,8 @@ async function inventoryProblems(db: ScratchDb): Promise<string[]> {
        from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' order by 2, 3`,
   );
   const callable = [];
+  const anonCallable: string[] = [];
+  const authAdminCallable: string[] = [];
   for (const f of fns) {
     const s = sig(f);
     const cfg = (f.proconfig ?? []).join(' ');
@@ -196,13 +206,21 @@ async function inventoryProblems(db: ScratchDb): Promise<string[]> {
     );
     if (pub) problems.push(`${s}: EXECUTE granted to PUBLIC`);
     const { anon } = await q1("select has_function_privilege('anon', $1, 'execute') as anon", [f.oid]);
-    if (anon) problems.push(`${s}: anon can EXECUTE`);
+    if (anon) anonCallable.push(s);
+    if (anon && !EXPECTED.anonFunctions.includes(s)) problems.push(`${s}: anon can EXECUTE`);
+    const { hook } = await q1("select has_function_privilege('supabase_auth_admin', $1, 'execute') as hook", [f.oid]);
+    if (hook) authAdminCallable.push(s);
     const { auth } = await q1("select has_function_privilege('authenticated', $1, 'execute') as auth", [f.oid]);
     if (auth) callable.push(s);
   }
+  const anonNames = EXPECTED.anonFunctions.map((f) => f.slice(0, f.indexOf('(')));
   for (const r of await q(`select routine_name, grantee from information_schema.routine_privileges where routine_schema = 'public' and grantee in ('anon', 'PUBLIC')`)) {
+    if (r.grantee === 'anon' && anonNames.includes(r.routine_name)) continue;
     problems.push(`${r.routine_name}: routine_privileges lists ${r.grantee}`);
   }
+  for (const want of EXPECTED.anonFunctions) if (!anonCallable.includes(want)) problems.push(`anon cannot EXECUTE ${want}`);
+  for (const want of EXPECTED.authAdminFunctions) if (!authAdminCallable.includes(want)) problems.push(`supabase_auth_admin cannot EXECUTE ${want}`);
+  for (const got of authAdminCallable) if (!EXPECTED.authAdminFunctions.includes(got)) problems.push(`supabase_auth_admin can EXECUTE unexpected ${got}`);
   for (const want of EXPECTED.authenticatedFunctions) if (!callable.includes(want)) problems.push(`authenticated cannot EXECUTE ${want}`);
   for (const got of callable) if (!EXPECTED.authenticatedFunctions.includes(got)) problems.push(`authenticated can EXECUTE unexpected ${got}`);
 

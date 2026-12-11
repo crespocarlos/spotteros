@@ -39,6 +39,36 @@ export const removeKey = (key: string): void => {
   }
 }
 
+/** The invite code typed on the sign-in screen, kept for this tab until it is redeemed (inviteFirst.ts). */
+const INVITE_CODE_KEY = 'invite-code'
+
+/**
+ * A string kept for this tab only (`sessionStorage`): gone when the tab closes. `null` removes it.
+ * Guarded like the rest: a blocked store reads as nothing.
+ */
+const readTabText = (key: string): string | null => {
+  try {
+    return sessionStorage.getItem(key)
+  } catch (error) {
+    report(key, 'read', error)
+    return null
+  }
+}
+
+const writeTabText = (key: string, value: string | null): void => {
+  try {
+    if (value === null) sessionStorage.removeItem(key)
+    else sessionStorage.setItem(key, value)
+  } catch (error) {
+    report(key, value === null ? 'remove' : 'write', error)
+  }
+}
+
+/** The code entered before sign-in, for the redeem form; null when there is none. */
+export const savedInviteCode = (): string | null => readTabText(INVITE_CODE_KEY)
+export const saveInviteCode = (code: string): void => writeTabText(INVITE_CODE_KEY, code.trim())
+export const forgetInviteCode = (): void => writeTabText(INVITE_CODE_KEY, null)
+
 export const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
 

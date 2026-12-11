@@ -4,6 +4,7 @@ import { accountApi, type RedeemReason } from '../accountApi'
 import type { DataFailure } from '../data'
 import { Button } from '../ui/Button'
 import { Field } from '../ui/Field'
+import { forgetInviteCode, savedInviteCode } from '../utils/storage'
 
 const REFUSALS: Record<RedeemReason, string> = {
   invalid_code: 'That code is wrong, already used or expired. Check it, or ask for a new one.',
@@ -22,7 +23,8 @@ interface InviteRedeemProps {
 
 /** "Have an invite code?": one field, and the person is put on the list from the address they signed in with. */
 export const InviteRedeem = ({ onJoined, onFailure }: InviteRedeemProps): JSX.Element => {
-  const [code, setCode] = useState('')
+  // A code typed on the sign-in screen (kept for this tab) is filled in: redeeming it still asks.
+  const [code, setCode] = useState(() => savedInviteCode() ?? '')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const input = useRef<HTMLInputElement>(null)
@@ -43,9 +45,10 @@ export const InviteRedeem = ({ onJoined, onFailure }: InviteRedeemProps): JSX.El
       setError('Could not check the code. Check your connection and try again.')
       return
     }
-    if (res.data.joined) onJoined()
-    else if (res.data.reason === 'already_enrolled') onJoined()
-    else setError(REFUSALS[res.data.reason])
+    if (res.data.joined || res.data.reason === 'already_enrolled') {
+      forgetInviteCode()
+      onJoined()
+    } else setError(REFUSALS[res.data.reason])
   }
   return (
     <form onSubmit={submit} class="flex w-full flex-col gap-3 text-left">

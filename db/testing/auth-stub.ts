@@ -2,7 +2,8 @@
  * The pieces of Supabase that the RLS migrations depend on, for the in-process PGlite database
  * the tests use. Production never runs this file: Supabase provides all of it.
  *
- *   roles       anon, authenticated (NOLOGIN; neither bypasses RLS)
+ *   roles       anon, authenticated (NOLOGIN; neither bypasses RLS), and supabase_auth_admin, the role
+ *               Supabase Auth runs its hooks as
  *   auth.uid()  the `sub` of the JWT claims PostgREST sets as `request.jwt.claims`
  *   auth.jwt()  the whole claims object
  *   privileges  what a fresh Supabase project grants by default (USAGE on the schemas, ALL on new
@@ -24,6 +25,7 @@ import type { Row, ScratchDb, TestQueryable, TestResult } from './scratch.ts';
 const ROLES_AND_AUTH = `
   create role anon nologin;
   create role authenticated nologin;
+  create role supabase_auth_admin nologin;
 
   create schema auth;
   create function auth.jwt() returns jsonb language sql stable as $$

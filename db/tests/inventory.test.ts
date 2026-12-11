@@ -51,6 +51,7 @@ test('the tables are the ones this suite knows about, so a new table is noticed'
       'exercise_feedback',
       'exercise_guidance',
       'invite_attempts',
+      'invite_reservations',
       'invites',
       'preferences',
       'schedule_history',
@@ -85,6 +86,15 @@ const MUTATIONS: [label: string, sql: string, expected: RegExp][] = [
   ['a function without a fixed search_path', 'alter function public.is_enrolled() reset search_path;', /is_enrolled\(\): .*search_path/],
   ['a SECURITY DEFINER function with a search_path that is not empty', 'alter function public.is_enrolled() set search_path = public;', /SECURITY DEFINER without search_path = ''/],
   ['a function open to anon', 'grant execute on function public.enrollment() to anon;', /enrollment\(\): anon can EXECUTE/],
+  ['the auth hook opened to anon', 'grant execute on function public.hook_before_user_created(jsonb) to anon;', /hook_before_user_created\(jsonb\): anon can EXECUTE/],
+  ['the auth hook opened to authenticated', 'grant execute on function public.hook_before_user_created(jsonb) to authenticated;', /authenticated can EXECUTE unexpected hook_before_user_created/],
+  [
+    'the auth hook closed to supabase_auth_admin',
+    'revoke execute on function public.hook_before_user_created(jsonb) from supabase_auth_admin;',
+    /supabase_auth_admin cannot EXECUTE hook_before_user_created/,
+  ],
+  ['another function opened to supabase_auth_admin', 'grant execute on function public.enrollment() to supabase_auth_admin;', /supabase_auth_admin can EXECUTE unexpected enrollment/],
+  ['reserve_invite closed to anon', 'revoke execute on function public.reserve_invite(text, text) from anon;', /anon cannot EXECUTE reserve_invite/],
   ['a function open to PUBLIC', 'grant execute on function public.save_profile(text, jsonb) to public;', /save_profile\(text, jsonb\): EXECUTE granted to PUBLIC/],
   ['a function with default privileges', "create function public.helper() returns int language sql set search_path = '' as 'select 1';", /helper\(\)/],
   [

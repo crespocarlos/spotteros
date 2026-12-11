@@ -1,6 +1,6 @@
 # Launch checklist
 
-For a new deployment: a fresh Supabase project, no accounts yet. In order. Items 1 to 8 block inviting anyone else; 9 to 11 can follow. Setup steps in full: [../self-hosting.md](../self-hosting.md).
+For a new deployment: a fresh Supabase project, no accounts yet. In order. Items 1 to 9 block inviting anyone else; 10 to 12 can follow. Setup steps in full: [../self-hosting.md](../self-hosting.md).
 
 ## Before the first deploy
 
@@ -18,11 +18,12 @@ For a new deployment: a fresh Supabase project, no accounts yet. In order. Items
 ## Deploy
 
 - [ ] **6. Deploy `main`.** On a fresh database the Netlify log must say `apply 000_schema_v1.sql` and on through the newest migration, with no error ([migrations.md](migrations.md)).
-- [ ] **7. Invite yourself.** The command-line tools read `.env.local` by default; production values go in `.env.production`, which a command reads only with `--prod` ([../self-hosting.md](../self-hosting.md)). `node scripts/admin/invite.ts create --name "Your Name" --prod`, sign in with an email code (this proves `VITE_OTP_LENGTH`) and with Google, enter the code, finish onboarding. Make yourself admin: `node scripts/admin/admin.ts grant <your email> --prod --yes` ([../admin.md](../admin.md)). `node scripts/admin/admin.ts list --prod` then prints your id.
+- [ ] **7. LAUNCH-BLOCKING: switch on the sign-up hook.** In Supabase, Authentication, Hooks, add **Before User Created** with the Postgres function `public.hook_before_user_created` (created by migration 019, so after step 6). Until it is on, sign-up is open: anyone with the public anon key can create sign-in accounts, spend your email quota and lock invitees out. With it on, a new account is created only for an address on the list or one reserved with an invite code on the sign-in screen ([../auth.md](../auth.md)). `npm run doctor` cannot see this setting: check it in the dashboard. Test it: an email code for an address that is not invited, with no code typed, is refused with "This app is invite-only".
+- [ ] **8. Invite yourself.** The command-line tools read `.env.local` by default; production values go in `.env.production`, which a command reads only with `--prod` ([../self-hosting.md](../self-hosting.md)). `node scripts/admin/invite.ts create --name "Your Name" --prod`. On the sign-in screen press "I have an invite code", enter it, then sign in with an email code (this proves `VITE_OTP_LENGTH`) and with Google; enter the code again if asked (it is filled in), finish onboarding. Make yourself admin: `node scripts/admin/admin.ts grant <your email> --prod --yes` ([../admin.md](../admin.md)). `node scripts/admin/admin.ts list --prod` then prints your id.
 
 ## After the first deploy
 
-- [ ] **8. First runs.** Manual runs need no variable.
+- [ ] **9. First runs.** Manual runs need no variable.
   1. Actions, **Backup Database**: an artifact `db-backup-...` appears and the log says the dump has `public.sessions` and `public.allowed_users`.
   2. Actions, **Smoke Check**.
   3. Actions, **Generate Training Blocks** with `dry_run` ticked and, as `user`, the first 8 characters of your id (never a name or an email: run inputs are visible in the repository). It worked when the job summary says "dry run, nothing saved: 1 would be saved". Then once without `dry_run` for your first block.
@@ -34,6 +35,6 @@ For a new deployment: a fresh Supabase project, no accounts yet. In order. Items
 
 ## Soon after
 
-- [ ] **9. Restore drill** into a throwaway Supabase branch ([restore.md](restore.md)). Then re-read the privacy retention sentence ([../privacy-review.md](../privacy-review.md), "Pending item").
-- [ ] **10. Dependabot** ([github-settings.md](github-settings.md)).
-- [ ] **11. Yearly**: the review list in [releases.md](releases.md).
+- [ ] **10. Restore drill** into a throwaway Supabase branch ([restore.md](restore.md)). Then re-read the privacy retention sentence ([../privacy-review.md](../privacy-review.md), "Pending item").
+- [ ] **11. Dependabot** ([github-settings.md](github-settings.md)).
+- [ ] **12. Yearly**: the review list in [releases.md](releases.md).

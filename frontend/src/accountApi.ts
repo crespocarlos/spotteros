@@ -1,4 +1,4 @@
-// The account functions the app calls rarely: accept the terms, redeem an invite, export and delete.
+// The account functions the app calls rarely: accept the terms, reserve and redeem an invite, export and delete.
 // A lazy chunk (nothing here is needed to open the app); it calls the database through `data.rpc`, so it
 // shares the session refresh and the one error mapper of data.ts. Every failure comes back as a value.
 import { type DataFailure, data, type Result } from './data.ts'
@@ -35,7 +35,15 @@ interface Reply {
   auth_deleted?: boolean
 }
 
-export const createAccountApi = (rpc: Rpc) => {
+/** Why an invite code could not reserve the address before sign-up (what `reserve_invite` answers). */
+export type ReserveReason = 'invalid_code' | 'too_many_attempts' | 'invalid_email'
+
+export type ReserveOutcome = { reserved: true } | { reserved: false; reason: ReserveReason }
+
+const RESERVE_REASONS: readonly string[] = ['invalid_code', 'too_many_attempts', 'invalid_email']
+
+/** `publicRpc` calls without a session (`data.publicRpc`): only `reserveInvite` uses it. */
+export const createAccountApi = (rpc: Rpc, publicRpc: Rpc) => {
   /** Record that the person accepted this version of the privacy notice. */
   const acceptTerms = async (version: string): Promise<Result<null>> => {
     const res = await rpc<Reply>('accept_terms', { version })
@@ -59,6 +67,20 @@ export const createAccountApi = (rpc: Rpc) => {
     return fail('error', String(reason ?? 'unexpected answer'))
   }
 
+  /**
+   * Before sign-up: check the code and reserve the address for an hour, so the sign-up hook lets the
+   * new account in. The code is not consumed: `redeemInvite` does that after sign-in.
+   */
+  const reserveInvite = async (code: string, email: string): Promise<Result<ReserveOutcome>> => {
+    const res = await publicRpc<Reply>('reserve_invite', { code, email })
+    if (!res.ok) return res
+    if (res.data?.ok) return ok({ reserved: true })
+    const reason = res.data?.error
+    if (reason && RESERVE_REASONS.includes(reason))
+      return ok({ reserved: false, reason: reason as ReserveReason })
+    return fail('error', String(reason ?? 'unexpected answer'))
+  }
+
   /** Everything stored about the person, as one document. */
   const exportMyData = async (): Promise<Result<unknown>> => {
     const res = await rpc<unknown>('export_my_data')
@@ -78,7 +100,7 @@ export const createAccountApi = (rpc: Rpc) => {
     return ok({ authDeleted: res.data.auth_deleted !== false })
   }
 
-  return { acceptTerms, redeemInvite, exportMyData, deleteMyAccount }
+  return { acceptTerms, redeemInvite, reserveInvite, exportMyData, deleteMyAccount }
 }
 
-export const accountApi = createAccountApi(data.rpc)
+export const accountApi = createAccountApi(data.rpc, data.publicRpc)

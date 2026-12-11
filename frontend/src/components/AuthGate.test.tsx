@@ -69,6 +69,26 @@ describe('the sign-in screen', () => {
     expect(screen.getByText(/not on the invite list/)).toBeTruthy()
   })
 
+  it('when the sign-up hook refuses a new address, opens the invite field and says why there', async () => {
+    vi.mocked(requestEmailCode).mockRejectedValueOnce(
+      new Error('This app is invite-only: enter your invite code first'),
+    )
+    render(<AuthGate onAuth={() => {}} />)
+    expect(screen.queryByLabelText('Invite code')).toBeNull()
+    fireEvent.input(screen.getByLabelText('Email'), { target: { value: 'new@b.co' } })
+    fireEvent.submit(screen.getByLabelText('Email').closest('form') as HTMLFormElement)
+    await flush()
+    expect(screen.getByLabelText('Invite code')).toBeTruthy()
+    expect(screen.getByRole('alert').textContent).toMatch(/invite-only\. Enter your invite code/)
+    expect(screen.queryByLabelText('Code')).toBeNull()
+  })
+
+  it('offers the invite field behind a button', () => {
+    render(<AuthGate onAuth={() => {}} />)
+    fireEvent.click(screen.getByRole('button', { name: 'I have an invite code' }))
+    expect(screen.getByLabelText('Invite code')).toBeTruthy()
+  })
+
   it('limits the code to its length, digits only', async () => {
     await toCodeStep()
     const code = screen.getByLabelText('Code') as HTMLInputElement
