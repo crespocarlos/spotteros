@@ -116,6 +116,7 @@ Locally these live in `.env.local` (development) or `.env.production` (read with
 ## Invariants
 
 - `data/exercises.json` and `data/equipment.json`, with a deployment's overlays `instance/exercises.json` and `instance/equipment.json`, are the source of truth for the coach, the validator, the guidance and equipment tables and the first-run form. An overlay adds entries, or overrides fields of a template entry by id (exercises) or key (equipment); the allowed fields are listed in [instance/README.md](instance/README.md#your-own-exercises-and-equipment).
+  - A deployment in another language reads the template's translation (`data/i18n/<language>/`) between the template and its overlay ([docs/i18n.md](docs/i18n.md#the-catalogue)).
   - Runtime and script code reads them only through `lib/catalog/load.ts` (`loadBank`, `loadEquipment`). Coach code reads the bank through `coach/bank.ts` `loadBank`, which validates it (`loadValidBank`); so does the build.
   - Pass `null` for anything the template ships: generated files (`exercise-ids.json`), the `db/migrations/` syncs, snapshots. Keep the merged default for what serves the deployment.
   - The exceptions: tests that check template facts may import the template files, and `constants/equipment.ts` imports `data/equipment.json`, which the `instance-equipment` plugin in `vite.config.ts` replaces with the merged list at build time.

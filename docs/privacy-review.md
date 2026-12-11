@@ -27,6 +27,12 @@ People are asked to accept again, on their next visit, when the version of the b
 - [ ] Time zone. The phone's time zone name is stored with the profile. The notice's list does not name it; add "your time zone" if you want it listed.
 - [ ] New block requests. "Ask for a new block" stores when the person asked and an optional reason code (too hard, too easy, wrong equipment, other; never free text) on the profile row, then on the block that answers it, and the next coach run sends the model one line saying the person asked and why. Each block also stores a summary of what it was built from (profile answers without injuries or notes, rounded adherence and effort, model or standard planner) in the schedule, shown on Plan. All of it is exported and deleted with the account. The notice's list of what the model company receives does not name the request; add it if you want it listed (a wording change asks everyone to accept again).
 
+## Translations
+
+**DRAFT: the Brazilian Portuguese notice (the privacy notice and terms gate sections of `frontend/src/i18n/pt-BR/account.ts`, `disclaimer` in `pt-BR/session.ts` and `coachDisclaimer` in `pt-BR/app.ts`) is a faithful translation of the English one, not reviewed by a lawyer.** A deployment with `"language": "pt-BR"` shows it, and people accept it, in place of the English text. Before launch, the operator has it reviewed legally for the people it serves (in Brazil, against the LGPD), then works through the list above in Portuguese: the operator facts are the same configuration, printed inside the translated sentences. `npm run doctor` prints an `info` line as a reminder whenever `language` is not `en`.
+
+- [ ] The pt-BR notice and terms gate reviewed by someone qualified, every sentence. A change made after review is an edit to the tracked file and needs a `TEMPLATE_TERMS_VERSION` bump, as in English.
+
 ## Pending item: the restore drill
 
 With `operator.backups.enabled` left at `true`, the retention sentence names the owner's weekly backup (`backup.yml`), but no backup has been restored yet. Before inviting friends, run the first backup and the drill ([runbooks/restore.md](runbooks/restore.md)), or set `operator.backups.enabled` to `false`. Then:

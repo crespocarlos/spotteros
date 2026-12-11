@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { overlayExists } from '../../lib/catalog/load.ts';
+import { catalogLanguage, INSTANCE_ROOT, overlayExists } from '../../lib/catalog/load.ts';
 import { PROMPT_VERSION } from '../config.ts';
 import { loadCases } from '../evals/cases.ts';
 import { generateCase } from '../evals/generate.ts';
@@ -47,16 +47,17 @@ function request(name: string): string {
   return [`# prompt version ${PROMPT_VERSION}`, '', '## system', '', SYSTEM, '', '## tool', '', JSON.stringify(buildToolSchema(g.candidates), null, 1), '', '## user', '', pretty, ''].join('\n');
 }
 
-// The snapshot is the template bank's request: a deployment's overlay (a renamed or added exercise) changes it, and
-// accepting that would edit a template file. There the test is skipped, with the reason printed.
-const overlaid = overlayExists('exercises.json') || overlayExists('equipment.json');
-const skip = overlaid ? 'instance/exercises.json or instance/equipment.json changes the bank this snapshot was taken from' : false;
+// The snapshot is the template bank's request in English: a deployment's overlay (a renamed or added exercise) or its
+// language (a translated bank) changes it, and accepting that would edit a template file. There the test is skipped,
+// with the reason printed.
+const overlaid = overlayExists('exercises.json') || overlayExists('equipment.json') || catalogLanguage(INSTANCE_ROOT) !== 'en';
+const skip = overlaid ? 'instance/exercises.json, instance/equipment.json or a language other than English changes the bank this snapshot was taken from' : false;
 
 for (const name of ['intermediate-hypertrophy-4d-gym-intensity']) {
   test(`the assembled request for ${name} matches its snapshot`, { skip }, () => {
     const file = new URL(`../fixtures/prompt/${name}.txt`, import.meta.url);
     const actual = request(name);
     if (process.env.UPDATE_SNAPSHOTS === '1' || !existsSync(file)) writeFileSync(file, actual);
-    assert.equal(actual, readFileSync(file, 'utf8'), 'the prompt changed: read the diff, then UPDATE_SNAPSHOTS=1 to accept it');
+    assert.equal(actual, readFileSync(file, 'utf8'), 'the prompt changed: read the diff, then UPDATE_SNAPSHOTS=1 to accept it, then bump PROMPT_VERSION (coach/config.ts)');
   });
 }

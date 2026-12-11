@@ -1,12 +1,13 @@
 // The deploy guard for a deployment's catalog syncs: catalogSyncProblems names the --next to run, and the runner refuses.
 import assert from 'node:assert/strict';
-import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { loadEquipment } from '../../lib/catalog/load.ts';
+import { loadBank, loadEquipment } from '../../lib/catalog/load.ts';
 import { catalogSyncProblems } from '../catalog-sync.ts';
 import { nextInstanceMigration, syncSql } from '../gen-equipment-migration.ts';
+import { guidanceRows, nextInstanceMigration as nextGuidanceSync } from '../gen-guidance-migration.ts';
 import { DEFAULT_DIR, runMigrations } from '../migrate.ts';
 import { makeScratchDb } from '../testing/scratch.ts';
 
@@ -42,6 +43,24 @@ test('a sync still to write is named with its command, until it is written; a la
 
   writeFileSync(join(where.dir, '099_equipment_catalog.sql'), syncSql());
   assert.match(catalogSyncProblems(where)[0] ?? '', /gen-equipment-migration/, "the template's new sync runs after ours on an existing database");
+});
+
+test('a language other than English needs a guidance sync of its own (the translated guidance), and so does switching back', () => {
+  const example = JSON.parse(readFileSync(join(import.meta.dirname, '..', '..', 'instance', 'spotter.config.example.json'), 'utf8'));
+  const where = deployment({ 'spotter.config.json': { ...example, language: 'pt-BR' } });
+  const problems = catalogSyncProblems(where);
+  assert.equal(problems.length, 1, 'the equipment sync carries keys only: a language needs none');
+  assert.match(problems[0] ?? '', /exercise_guidance .*gen-guidance-migration\.ts --next/);
+
+  const ours = nextGuidanceSync(guidanceRows(loadBank(where.instanceRoot)), where.dir, where.instanceDir);
+  assert.ok(ours);
+  assert.match(ours.sql, /Agachamento/, 'the sync carries the translated guidance');
+  mkdirSync(where.instanceDir);
+  writeFileSync(join(where.instanceDir, ours.name), ours.sql);
+  assert.deepEqual(catalogSyncProblems(where), []);
+
+  writeFileSync(join(where.instanceRoot, 'spotter.config.json'), JSON.stringify({ ...example, language: 'en' }));
+  assert.match(catalogSyncProblems(where)[0] ?? '', /gen-guidance-migration/, 'back to English: one more sync, to the template text');
 });
 
 test('migrate refuses before applying anything while a sync is still to write, even on this machine with --yes', async () => {

@@ -64,6 +64,13 @@ test('doctor stops on a theme the build rejects, with the build message, the rat
   assert.doesNotMatch(vite, /\b(loadBrand|loadTheme|loadOperator|parseBrand|parseTheme|parseOperator)\(/);
 });
 
+test('a build in another language gets one line saying its privacy notice translation is a draft; English gets none', () => {
+  assert.equal(byName(diagnose(base), 'language'), undefined);
+  const line = byName(diagnose({ ...base, instance: { ...base.instance, language: 'pt-BR' } }), 'language');
+  assert.equal(line?.level, 'info', 'advice: a reviewed translation must not fail doctor --strict');
+  assert.match(line?.detail ?? '', /pt-BR: the privacy notice translation is a draft/);
+});
+
 test('doctor reads GitHub through gh and reports missing workflow secrets, a public repository, Issues off and the schedule switch, by name only', () => {
   const gh = fakeGh({
     'repos/someone/their-fit': { ok: true, json: { private: false, has_issues: false } },

@@ -6,7 +6,8 @@ import type { ScratchDb } from '../../db/testing/scratch.ts';
 import { stripTlsParams } from '../../lib/db/client.ts';
 import { shortId } from '../../lib/identity/resolve.ts';
 import { SCHEDULE_VERSION } from '../../lib/schedule/version.ts';
-import { DEFAULT_MAX_USERS_PER_RUN, maxUsersPerRun, PERSON_RESERVE_MS, PROMPT_VERSION } from '../config.ts';
+import { DEFAULT_MAX_USERS_PER_RUN, maxUsersPerRun, PERSON_RESERVE_MS, promptVersionFor } from '../config.ts';
+import { deploymentLanguage } from '../i18n/index.ts';
 import { modelApiError } from '../model/api-error.ts';
 import type { MessagesApi, ModelClient } from '../model/llm.ts';
 import { anthropicClient } from '../model/llm.ts';
@@ -89,7 +90,8 @@ test('a model run saves through the same path, with the model, prompt version an
   assert.deepEqual(people(summary.saved), [personOf('fresh')]);
   const block = (await db.query('SELECT model, prompt_version, input_hash, coach_note, status, source FROM blocks WHERE user_id = $1 AND number = 23', [id(3)])).rows[0];
   assert.equal(block?.model, 'stub-model');
-  assert.equal(block?.prompt_version, PROMPT_VERSION);
+  // A run asks in the deployment's language and records it (`coach-<version>`, `+<language>` unless English).
+  assert.equal(block?.prompt_version, promptVersionFor(deploymentLanguage()));
   assert.match(String(block?.input_hash), /^[0-9a-f]{64}$/);
   assert.equal(block?.coach_note, 'A note.');
   assert.deepEqual([block?.status, block?.source], ['active', 'coach']);

@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { loadEquipment } from '../../lib/catalog/load.ts';
+import { LANGUAGES, type Language } from '../../lib/i18n/language.ts';
 import { loadBank } from '../bank.ts';
 import type { Rating } from '../history/choices.ts';
 import type { Facts, Phase, Profile } from '../types.ts';
@@ -22,6 +23,11 @@ export interface EvalCase {
   excluded?: string[];
   /** The athlete's newest rating per exercise id (1 Good, 0 OK, -1 Not for me), applied to this block only, like `excluded`. */
   ratings?: Record<string, Rating>;
+  /**
+   * The language the block's schedule is written in (day titles, reasons), whatever the deployment's: a pt-BR profile
+   * checks the coach's Portuguese offline (the `language` validator). The bank stays the deployment's.
+   */
+  language?: Language;
 }
 
 const PROFILE_KEYS = ['experience', 'goal', 'days_min', 'days_max', 'session_minutes', 'equipment', 'avoid_equipment', 'injuries'];
@@ -46,6 +52,7 @@ function parseCase(file: string, raw: unknown): EvalCase {
     const bankIds = new Set(loadBank().map((e) => e.id));
     for (const id of c.excluded as string[]) if (!bankIds.has(id)) fail(`excluded id ${id} is not in the exercise bank`);
   }
+  if (c.language !== undefined && !(LANGUAGES as readonly unknown[]).includes(c.language)) fail(`"language" must be one of ${LANGUAGES.join(', ')}`);
   if (c.ratings !== undefined) {
     if (typeof c.ratings !== 'object' || c.ratings === null || Array.isArray(c.ratings)) fail('"ratings" must be an object of exercise id to 1, 0 or -1');
     const bankIds = new Set(loadBank().map((e) => e.id));
@@ -64,6 +71,7 @@ function parseCase(file: string, raw: unknown): EvalCase {
     ...(c.facts ? { facts: c.facts as NonNullable<EvalCase['facts']> } : {}),
     ...(Array.isArray(c.excluded) ? { excluded: c.excluded as string[] } : {}),
     ...(c.ratings !== undefined ? { ratings: c.ratings as Record<string, Rating> } : {}),
+    ...(c.language !== undefined ? { language: c.language as Language } : {}),
   };
 }
 

@@ -1,9 +1,10 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { PROMPT_VERSION } from '../config.ts';
+import { promptVersionFor } from '../config.ts';
 import { loadCases } from './cases.ts';
 import type { Generated } from './generate.ts';
+import { caseLanguage } from './generate.ts';
 import type { RecordedCall } from './replay.ts';
 import { replayCalls } from './replay.ts';
 import type { EvalRow } from './report.ts';
@@ -110,7 +111,7 @@ export async function replayRecordings(generated: readonly Generated[], root: st
           continue;
         }
         const replayed = await replayCalls(g, recording.calls, recording.maxAttempts);
-        const stale = replayed.diverged || replayed.inputHash !== recording.inputHash || recording.promptVersion !== PROMPT_VERSION;
+        const stale = replayed.diverged || replayed.inputHash !== recording.inputHash || recording.promptVersion !== promptVersionFor(caseLanguage(g.case));
         entries.push({ recording, row: evaluate(replayed.generated), fallbackUsed: replayed.fallbackUsed, fallbackReason: replayed.fallbackReason, stale });
       }
       if (first && (entries.length > 0 || orphans.length > 0)) out.push({ provider: first.provider, model: first.model, entries, orphans });

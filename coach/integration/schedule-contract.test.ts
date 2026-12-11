@@ -35,6 +35,7 @@ test('a saved block passes the app guard with no repair, and the coach reads its
     fromDate: '2026-12-01',
     adjustments: { dropCandidates: [], forceRotate: [], earlyDeload: true },
     swap: { profile: must(PROFILES.a, 'fixture profile a'), history: [], dropCandidates: new Set(), stableMains: false },
+    language: 'en',
   });
   await saveBlock(db, { userId: USER, skeleton: run.skeleton, plan, schedule, result: { model: null, promptVersion: null, inputHash: null } });
 
