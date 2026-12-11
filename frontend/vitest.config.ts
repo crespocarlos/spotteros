@@ -14,5 +14,7 @@ export default defineConfig({
   test: {
     environment: 'happy-dom',
     include: ['src/**/*.test.tsx'],
+    // Google sign-in on, the template's default; a test turns it off with `vi.stubEnv`.
+    env: { VITE_GOOGLE_CLIENT_ID: 'test-client' },
   },
 })

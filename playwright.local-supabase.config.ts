@@ -8,8 +8,7 @@ import { defineConfig, devices } from '@playwright/test'
 const PORT = 4174
 const ORIGIN = `http://127.0.0.1:${PORT}`
 
-// The build bakes these in. No Google client: the Google button reports itself unavailable and the test signs in
-// with an email code. The code length is the one of e2e/local-supabase/supabase/config.jsonc.
+// The build bakes these in. No Google client: the sign-in screen offers the email code alone, which the test uses. The code length is the one of e2e/local-supabase/supabase/config.jsonc.
 const BUILD_ENV = {
   SPOTTER_NO_DOTENV: '1',
   VITE_SUPABASE_URL: process.env.E2E_SUPABASE_URL ?? '',

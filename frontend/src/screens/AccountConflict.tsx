@@ -1,4 +1,5 @@
 import type { JSX } from 'preact'
+import { googleSignInOn } from '../googleSignInOn'
 import { Blocked } from './Blocked'
 
 interface Props {
@@ -10,7 +11,9 @@ export const AccountConflict = ({ email, onLogout }: Props): JSX.Element => (
   <Blocked
     message={'This email is already linked to a different sign-in method.'}
     next={
-      'Sign out, then sign in the way you did the first time: with Google, or with an email code.'
+      googleSignInOn()
+        ? 'Sign out, then sign in the way you did the first time: with Google, or with an email code.'
+        : 'Sign out, then sign in with an email code.'
     }
     subject="Sign-in conflict"
     email={email}

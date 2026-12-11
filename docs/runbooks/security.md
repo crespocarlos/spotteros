@@ -25,7 +25,7 @@ The walk-through is [people.md](people.md). `redeem_invite` consumes the code an
 - Authentication, Providers, Email: custom **SMTP**, **Confirm email** on, a short **Email OTP expiry** (for example 10 minutes), OTP length equal to `VITE_OTP_LENGTH`.
 - Authentication, Rate Limits: lower "emails sent" and "sign-ins and sign-ups" per hour to the size of your circle.
 - Authentication, Attack Protection: **CAPTCHA** if strangers find the page.
-- Authentication, URL Configuration: only your own origin(s). Providers, Google: **Production** publishing status and only your own authorized origins.
+- Authentication, URL Configuration: only your own origin(s). Providers, Google (with Google sign-in): **Production** publishing status and only your own authorized origins.
 - Enable **Link accounts** only if you accept that an unconfirmed address can be attached to an existing person's account.
 - Realtime off (nothing uses it; the CSP has no `wss:`).
 

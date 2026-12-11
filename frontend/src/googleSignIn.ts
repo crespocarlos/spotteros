@@ -1,6 +1,7 @@
 // Sign in with Google through Google Identity Services, inside the page: no redirect, which is the
 // fragile part of OAuth in an installed iPhone app. Google gets the SHA-256 of a random nonce and
 // Supabase gets the raw value, so a stolen ID token cannot be replayed.
+import { googleClientId } from './googleClientId'
 
 const SCRIPT_URL = 'https://accounts.google.com/gsi/client'
 
@@ -66,7 +67,7 @@ export const renderGoogleButton = async (
   parent: HTMLElement,
   onCredential: (credential: string, rawNonce: string) => void | Promise<void>,
 ): Promise<void> => {
-  const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID as string | undefined
+  const clientId = googleClientId(import.meta.env.VITE_GOOGLE_CLIENT_ID)
   if (!clientId) throw new Error('Google sign-in is not configured (VITE_GOOGLE_CLIENT_ID).')
   await loadScript()
   const api = window.google?.accounts.id

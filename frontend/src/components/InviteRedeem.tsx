@@ -2,6 +2,7 @@ import type { JSX } from 'preact'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { accountApi, type RedeemReason } from '../accountApi'
 import type { DataFailure } from '../data'
+import { googleSignInOn } from '../googleSignInOn'
 import { Button } from '../ui/Button'
 import { Field } from '../ui/Field'
 import { forgetInviteCode, savedInviteCode } from '../utils/storage'
@@ -11,8 +12,7 @@ const REFUSALS: Record<RedeemReason, string> = {
   too_many_attempts: 'Too many tries. Wait an hour, then try again.',
   already_enrolled: 'This address is already on the list.',
   removed: 'This account was removed. Email support if that is a mistake.',
-  email_not_verified:
-    'Your email address is not confirmed. Sign out, sign in with an email code or Google, and try again.',
+  email_not_verified: `Your email address is not confirmed. Sign out, sign in with an email code${googleSignInOn() ? ' or Google' : ''}, and try again.`,
 }
 
 interface InviteRedeemProps {
