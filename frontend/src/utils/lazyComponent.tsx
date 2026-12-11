@@ -1,5 +1,6 @@
 import type { ComponentType, JSX } from 'preact'
 import { useEffect, useState } from 'preact/hooks'
+import * as app from '../i18n/en/app.ts'
 import { reloadApp } from './reloadApp'
 
 type Loader<P> = () => Promise<ComponentType<P>>
@@ -7,9 +8,12 @@ type Loader<P> = () => Promise<ComponentType<P>>
 /** What an error fallback receives: the component's own props plus the one action it offers. */
 type LoadErrorProps<P> = P & {
   /** "Try again" first, "Reload" once a retry failed or the failure is a stale or unreachable chunk. */
-  label: 'Try again' | 'Reload'
+  label: string
   onAction: () => void
 }
+
+/** The component, plus `preload`: load it now, so its first render draws it at once with no fallback. */
+type LazyComponent<P> = ((props: P) => JSX.Element) & { preload: () => Promise<void> }
 
 interface LazyOptions<P> {
   /** Shown when the load fails. Defaults to a generic inline block. */
@@ -28,7 +32,7 @@ export const isChunkLoadError = (error: unknown): boolean =>
 /** The generic inline error: a message and the single action. */
 const InlineLoadError = ({ label, onAction }: LoadErrorProps<object>): JSX.Element => (
   <div class="flex min-h-[40vh] flex-col items-center justify-center gap-3 p-6 text-center">
-    <p class="text-sm text-text-secondary">This part could not be loaded.</p>
+    <p class="text-sm text-text-secondary">{app.partNotLoaded}</p>
     <button
       type="button"
       onClick={onAction}
@@ -49,7 +53,7 @@ export const lazyComponent = <P extends object>(
   load: Loader<P>,
   Fallback: ComponentType<P>,
   options: LazyOptions<P> = {},
-): ((props: P) => JSX.Element) => {
+): LazyComponent<P> => {
   const ErrorView = (options.Error ?? InlineLoadError) as ComponentType<LoadErrorProps<P>>
   const reload = options.reload ?? reloadApp
   let loaded: ComponentType<P> | null = null
@@ -68,7 +72,7 @@ export const lazyComponent = <P extends object>(
     return pending
   }
 
-  return (props: P): JSX.Element => {
+  const Lazy = (props: P): JSX.Element => {
     const [Loaded, setLoaded] = useState<{ c: ComponentType<P> | null }>({ c: loaded })
     const [failure, setFailure] = useState<{ count: number; chunk: boolean; shown: boolean }>({
       count: 0,
@@ -106,7 +110,7 @@ export const lazyComponent = <P extends object>(
       return (
         <ErrorView
           {...props}
-          label={mustReload ? 'Reload' : 'Try again'}
+          label={mustReload ? app.reload : app.tryAgain}
           onAction={
             mustReload
               ? reload
@@ -120,4 +124,6 @@ export const lazyComponent = <P extends object>(
     }
     return <Fallback {...props} />
   }
+  // A failed preload is retried by the first render, which shows the error fallback if it fails again.
+  return Object.assign(Lazy, { preload: () => start().then(() => undefined) })
 }

@@ -1,4 +1,5 @@
 import type { ComponentChildren, JSX } from 'preact'
+import * as app from '../i18n/en/app'
 import { StatusScreen } from '../ui/StatusScreen'
 
 interface Props {
@@ -28,7 +29,7 @@ export const Blocked = ({
   quietLogout = false,
   extra,
 }: Props): JSX.Element => {
-  const logout = { label: 'Use a different account', onClick: onLogout }
+  const logout = { label: app.otherAccount, onClick: onLogout }
   return (
     <StatusScreen
       title={message}
@@ -39,7 +40,7 @@ export const Blocked = ({
           : { action: logout })}
       support={subject}
     >
-      {email && <p class="text-sm text-text-muted">Signed in as {email}</p>}
+      {email && <p class="text-sm text-text-muted">{app.signedInAs(email)}</p>}
       <p class="text-sm">{next}</p>
       {extra}
     </StatusScreen>

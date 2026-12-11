@@ -1,3 +1,4 @@
+import * as onboarding from '../../i18n/en/onboarding'
 import type { Experience, Goal, InjuryTag, Profile } from '../../types'
 import type { FieldKey, FormState } from '../profileForm.ts'
 
@@ -10,25 +11,16 @@ export interface StepDef {
 }
 
 export const STEPS: StepDef[] = [
-  { id: 'about', title: 'About you', fields: ['experience', 'goal'] },
-  { id: 'schedule', title: 'Schedule', fields: ['days', 'sessionMinutes'] },
-  { id: 'equipment', title: 'Equipment', fields: ['equipment', 'avoidEquipment'] },
-  { id: 'health', title: 'Health and notes', fields: ['injuries', 'notes'] },
+  { id: 'about', title: onboarding.stepAbout, fields: ['experience', 'goal'] },
+  { id: 'schedule', title: onboarding.stepSchedule, fields: ['days', 'sessionMinutes'] },
+  { id: 'equipment', title: onboarding.stepEquipment, fields: ['equipment', 'avoidEquipment'] },
+  { id: 'health', title: onboarding.stepHealth, fields: ['injuries', 'notes'] },
 ]
 
 // Order the fields appear on the page: the first one with an error gets the focus.
 export const FIELD_ORDER: FieldKey[] = STEPS.flatMap((s) => s.fields)
 
-export const FIELD_LABELS: Record<FieldKey, string> = {
-  experience: 'experience',
-  goal: 'goal',
-  days: 'days per week',
-  sessionMinutes: 'workout length',
-  equipment: 'equipment',
-  avoidEquipment: 'equipment to avoid',
-  injuries: 'injuries',
-  notes: 'notes',
-}
+export const FIELD_LABELS: Record<FieldKey, string> = onboarding.fieldLabels
 
 // Which error a form value belongs to, so editing it can clear the error.
 export const ERROR_KEY: Record<keyof FormState, FieldKey> = {
@@ -59,56 +51,43 @@ export interface StepProps {
   blur: (key: FieldKey) => void
 }
 
-export const EXPERIENCE_OPTIONS: { value: Experience; label: string; hint: string }[] = [
-  { value: 'beginner', label: 'Beginner', hint: 'New to lifting, or back after a long break' },
-  { value: 'intermediate', label: 'Intermediate', hint: 'Training regularly for a year or more' },
-  { value: 'advanced', label: 'Advanced', hint: 'Several years of structured training' },
-]
+const EXPERIENCES: Experience[] = ['beginner', 'intermediate', 'advanced']
+export const EXPERIENCE_OPTIONS: { value: Experience; label: string; hint: string }[] =
+  EXPERIENCES.map((value) => ({ value, ...onboarding.experience[value] }))
 
-export const GOALS: { value: Goal; label: string; hint: string }[] = [
-  {
-    value: 'powerbuilding',
-    label: 'Strength and size',
-    hint: 'Heavy lifts plus muscle-building work, together',
-  },
-  { value: 'hypertrophy', label: 'Build muscle', hint: 'More reps and volume to grow muscle size' },
-  {
-    value: 'strength',
-    label: 'Get stronger',
-    hint: 'Heavier weights and fewer reps on the big lifts',
-  },
-  { value: 'fat_loss', label: 'Lean out', hint: 'Keep your muscle while you lose fat' },
-  {
-    value: 'maintenance',
-    label: 'Maintain',
-    hint: 'Hold on to the fitness you have, with less time',
-  },
-  {
-    value: 'general_fitness',
-    label: 'General fitness',
-    hint: 'A balanced mix to feel fitter and healthier',
-  },
+const GOAL_ORDER: Goal[] = [
+  'powerbuilding',
+  'hypertrophy',
+  'strength',
+  'fat_loss',
+  'maintenance',
+  'general_fitness',
 ]
+export const GOALS: { value: Goal; label: string; hint: string }[] = GOAL_ORDER.map((value) => ({
+  value,
+  ...onboarding.goals[value],
+}))
 
-export const SESSION_LENGTHS = [
-  { value: '30', label: 'Up to 30 minutes' },
-  { value: '45', label: 'Up to 45 minutes' },
-  { value: '60', label: 'Up to 1 hour' },
-  { value: '75', label: 'Up to 1h 15 min' },
-  { value: '90', label: 'Up to 1h 30 min' },
-  { value: '120', label: 'Up to 2 hours' },
-]
+const MINUTES = [30, 45, 60, 75, 90, 120] as const
+export const SESSION_LENGTHS = MINUTES.map((m) => ({
+  value: String(m),
+  label: onboarding.sessionLengths[m],
+}))
 
-export const INJURY_OPTIONS: { value: InjuryTag; label: string }[] = [
-  { value: 'shoulder', label: 'Shoulder' },
-  { value: 'elbow', label: 'Elbow' },
-  { value: 'wrist', label: 'Wrist' },
-  { value: 'lower-back', label: 'Lower back' },
-  { value: 'knee', label: 'Knee' },
-  { value: 'hip', label: 'Hip' },
-  { value: 'neck', label: 'Neck' },
-  { value: 'other', label: 'Other' },
+const INJURIES: InjuryTag[] = [
+  'shoulder',
+  'elbow',
+  'wrist',
+  'lower-back',
+  'knee',
+  'hip',
+  'neck',
+  'other',
 ]
+export const INJURY_OPTIONS: { value: InjuryTag; label: string }[] = INJURIES.map((value) => ({
+  value,
+  label: onboarding.injuries[value],
+}))
 
 export const MAX_NOTE = 500
 export const MAX_DAYS = 7
@@ -176,34 +155,30 @@ export const toggleFlexible = (v: FormState): DaysChange => {
 
 // ---------- validation ----------
 
-const EQUIPMENT_ALL_AVOIDED = 'Keep at least one piece of equipment you are happy to use.'
-
 const charCount = (text: string): number => [...text].length
 
 export const validateField = (key: FieldKey, v: FormState): string | undefined => {
   switch (key) {
     case 'experience':
-      return v.experience ? undefined : 'Pick your experience level.'
+      return v.experience ? undefined : onboarding.errorExperience
     case 'goal':
-      return v.goal ? undefined : 'Pick a goal.'
+      return v.goal ? undefined : onboarding.errorGoal
     case 'days':
-      if (!v.daysMin || !v.daysMax) return 'Choose how many days a week you can train.'
-      return Number(v.daysMin) > Number(v.daysMax)
-        ? 'The first number cannot be higher.'
-        : undefined
+      if (!v.daysMin || !v.daysMax) return onboarding.errorDays
+      return Number(v.daysMin) > Number(v.daysMax) ? onboarding.errorDaysOrder : undefined
     case 'sessionMinutes':
-      return v.sessionMinutes ? undefined : 'Choose a workout length.'
+      return v.sessionMinutes ? undefined : onboarding.errorSessionMinutes
     case 'equipment':
-      if (v.equipment.length === 0) return 'Pick at least one piece of equipment.'
+      if (v.equipment.length === 0) return onboarding.errorEquipment
       // An item marked "never use" stays in `equipment`, so count only what can be used.
       return v.equipment.every((k) => v.avoidEquipment.includes(k))
-        ? EQUIPMENT_ALL_AVOIDED
+        ? onboarding.errorEquipmentAllAvoided
         : undefined
     case 'notes':
       return [v.injuryNote, v.avoidNote, v.favouritesNote, v.remarks].some(
         (note) => charCount(note) > MAX_NOTE,
       )
-        ? `Notes can be up to ${MAX_NOTE} characters.`
+        ? onboarding.errorNotesTooLong(MAX_NOTE)
         : undefined
     default:
       return undefined

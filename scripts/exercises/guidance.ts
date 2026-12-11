@@ -20,7 +20,7 @@
  *     and names the body area of each tag (`safety-area`).
  */
 
-export const GUIDANCE_STATUSES: string[] = ['draft', 'reviewed'];
+const GUIDANCE_STATUSES: string[] = ['draft', 'reviewed'];
 
 export const LIMITS = {
   summary: 120,

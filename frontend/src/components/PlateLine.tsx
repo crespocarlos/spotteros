@@ -1,22 +1,16 @@
 import type { JSX } from 'preact'
-import { PLATES_COPY } from '../constants/copy'
+import * as session from '../i18n/en/session'
 import { type PlateLoad, platesFor } from '../utils/plates'
 import { displayWeight, type WeightUnit } from '../utils/units'
 
 /** "25 + 15 kg", "Bar only", "Closest: 60 kg · per side: 20 kg". */
 const plateText = (load: PlateLoad, unit: WeightUnit): string => {
   const bar = `${load.bar} ${unit}`
-  if (load.kind === 'below_bar') return `${PLATES_COPY.belowBar} (${bar})`
+  if (load.kind === 'below_bar') return session.platesBelowBar(bar)
   const plates = load.perSide.length > 0 ? `${load.perSide.join(' + ')} ${unit}` : null
-  if (load.exact) {
-    return plates
-      ? `${PLATES_COPY.perSide}: ${plates} · bar ${bar}`
-      : `${PLATES_COPY.barOnly} (${bar})`
-  }
-  const side = plates
-    ? `${PLATES_COPY.perSide.toLowerCase()}: ${plates}`
-    : PLATES_COPY.barOnly.toLowerCase()
-  return `${PLATES_COPY.closest}: ${load.total} ${unit} · ${side}`
+  if (load.exact) return plates ? session.platesExact(plates, bar) : session.platesBarOnly(bar)
+  const total = `${load.total} ${unit}`
+  return plates ? session.platesClosest(total, plates) : session.platesClosestBar(total)
 }
 
 /**
