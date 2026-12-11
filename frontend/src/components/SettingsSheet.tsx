@@ -5,6 +5,13 @@ import { logger } from '../logger'
 import { SHEET_TITLE_ID } from '../sheets'
 import { Collapsible } from '../ui/Collapsible'
 import { ListRow } from '../ui/ListRow'
+import { lazyComponent } from '../utils/lazyComponent'
+
+/** The weight unit control and its form pieces are a chunk of their own, loaded when Settings opens. */
+const WeightUnit = lazyComponent(
+  () => import('./WeightUnitField').then((m) => m.WeightUnitField),
+  () => <p class="min-h-11 text-sm text-text-muted">Loading…</p>,
+)
 
 /** Who is an admin, by email, for this page load: Settings opens often and the answer rarely changes. */
 const adminAnswers = new Map<string, boolean>()
@@ -73,6 +80,9 @@ export const SettingsSheet = ({
           {name}
         </h2>
         <p class="text-caption text-text-muted">{email}</p>
+      </div>
+      <div class="mb-4">
+        <WeightUnit />
       </div>
       <div class="flex flex-col gap-2">
         <ListRow label="Preferences" icon="sliders" onClick={onPreferences} />

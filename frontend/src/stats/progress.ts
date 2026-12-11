@@ -4,6 +4,7 @@
 // or above 6 hours never counts (`durationStats`).
 import type { SessionRow, SetRow } from '../types.ts'
 import { blockWeekCount, daysBetween } from '../utils/dates.ts'
+import { displayWeight, formatLoad, formatWeight, type WeightUnit } from '../utils/units.ts'
 import { type Band, EFFORT_HIGH, EFFORT_LOW, EFFORT_RECENT, groupOfMuscle } from './bands.ts'
 import { durationStats, isCountedDuration } from './duration.ts'
 import { localDay } from './localDay.ts'
@@ -247,12 +248,14 @@ const humanizeKey = (key: string): string => {
 /**
  * The estimated 1RM of every exercise with at least one counted set (weight above 0, 1 to 12 reps),
  * best of each workout, oldest first, with the workouts that set a record marked. Only weight and
- * reps sets count: bodyweight reps and holds have their own view (`bodyProgress`).
+ * reps sets count: bodyweight reps and holds have their own view (`bodyProgress`). The values are
+ * kilograms; `unit` is only the one the `detail` sentences are written in.
  */
 export const exerciseProgress = (
   sets: readonly SetRow[],
   sessions: readonly Pick<SessionRow, 'id' | 'logged_at'>[],
   names: ReadonlyMap<string, string>,
+  unit: WeightUnit = 'kg',
 ): ExerciseProgress[] => {
   const days = sessionDays(sessions)
   const best = new Map<string, Map<number, number>>()
@@ -290,7 +293,7 @@ export const exerciseProgress = (
         ...p,
         label: shortDay(p.day),
         pr,
-        detail: `${shortDay(p.day)}: ${name}, about ${p.value} kg for one rep${pr ? ', a personal record' : ''}`,
+        detail: `${shortDay(p.day)}: ${name}, about ${formatWeight(p.value, unit)} for one rep${pr ? ', a personal record' : ''}`,
       }
     })
     out.push({
@@ -390,15 +393,20 @@ export const recentBodyRecords = (
   )
 }
 
-export const e1rmTakeaway = (p: ExerciseProgress): string => {
+export const e1rmTakeaway = (p: ExerciseProgress, unit: WeightUnit = 'kg'): string => {
   const first = p.points[0]
   if (!first) return ''
+  const latest = formatWeight(p.latest, unit)
   if (p.points.length === 1)
-    return `${p.name}: about ${p.latest} kg for one rep. Log it once more to see a trend.`
-  const change = round1(p.latest - first.value)
+    return `${p.name}: about ${latest} for one rep. Log it once more to see a trend.`
+  const change = round1(displayWeight(p.latest, unit) - displayWeight(first.value, unit))
   const verb =
-    change > 0 ? `up ${change} kg` : change < 0 ? `down ${Math.abs(change)} kg` : 'unchanged'
-  const lead = `${p.name}: about ${p.latest} kg for one rep, ${verb} since ${first.label}`
+    change > 0
+      ? `up ${change} ${unit}`
+      : change < 0
+        ? `down ${Math.abs(change)} ${unit}`
+        : 'unchanged'
+  const lead = `${p.name}: about ${latest} for one rep, ${verb} since ${first.label}`
   return p.records > 0 ? `${lead}, with ${plural(p.records, 'personal record')}.` : `${lead}.`
 }
 
@@ -432,8 +440,6 @@ export interface VolumeWeek {
   detail: string
 }
 
-const kg = (n: number): string => `${Math.round(n).toLocaleString('en-US')} kg`
-
 export interface DateRange {
   from: string
   to: string
@@ -459,13 +465,16 @@ export const deloadRange = (
     .map((w) => ({ from: shiftDay(fromDate, 7 * (w - 1)), to: shiftDay(fromDate, 7 * w - 1) }))
 }
 
-/** Weight times reps of every set, per week (bodyweight sets with no weight add nothing). */
+/**
+ * Weight times reps of every set, per week (bodyweight sets with no weight add nothing). The loads are
+ * kilograms; `unit` is only the one the `detail` sentences are written in.
+ */
 export const weeklyVolume = (
   sets: readonly SetRow[],
   sessions: readonly Pick<SessionRow, 'id' | 'logged_at'>[],
   today: string,
   deload: readonly DateRange[],
-  weeks = WEEKS_SHOWN,
+  { weeks = WEEKS_SHOWN, unit = 'kg' }: { weeks?: number; unit?: WeightUnit } = {},
 ): VolumeWeek[] => {
   const days = sessionDays(sessions)
   const load = new Map<string, number>()
@@ -495,18 +504,18 @@ export const weeklyVolume = (
       label: shortDay(start),
       load: value,
       deload: isDeload,
-      detail: `${i === 0 ? 'This week so far' : `Week of ${shortDay(start)}`}: ${kg(value)} lifted${isDeload ? ' (deload week, lighter on purpose)' : ''}`,
+      detail: `${i === 0 ? 'This week so far' : `Week of ${shortDay(start)}`}: ${formatLoad(value, unit)} lifted${isDeload ? ' (deload week, lighter on purpose)' : ''}`,
     })
   }
   return out
 }
 
-export const volumeTakeaway = (weeks: readonly VolumeWeek[]): string => {
+export const volumeTakeaway = (weeks: readonly VolumeWeek[], unit: WeightUnit = 'kg'): string => {
   const now = weeks[weeks.length - 1]
   const before = weeks[weeks.length - 2]
   if (!now) return ''
   if (now.load === 0) return 'No sets logged yet this week.'
-  const lead = `You lifted ${kg(now.load)} this week`
+  const lead = `You lifted ${formatLoad(now.load, unit)} this week`
   if (now.deload) return `${lead}. This is the deload week: lighter on purpose.`
   if (!before || before.load === 0) return `${lead}.`
   const change = Math.round(((now.load - before.load) / before.load) * 100)

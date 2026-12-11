@@ -1,12 +1,12 @@
 import type { JSX } from 'preact'
 import { useState } from 'preact/hooks'
 import { useControl, useSetsRow } from '../hooks/useSetsRow'
+import { useWeightUnit } from '../hooks/useWeightUnit'
 import type { Exercise, LoggingKind, SetRow } from '../types'
 import {
   type Control,
   clampReps,
   clampSeconds,
-  clampWeight,
   controlKey,
   lastSummary,
   REPS_MAX,
@@ -16,14 +16,12 @@ import {
   type SetEntry,
   stepReps,
   stepSeconds,
-  stepWeight,
   targetLabel,
-  WEIGHT_MAX,
   WEIGHT_MIN,
+  weightStepper,
 } from '../utils/setEntries'
 import { setsStore } from '../utils/setsStore'
-
-const LABELS: Record<string, string> = { weight: 'Weight in kg', reps: 'Reps', seconds: 'Seconds' }
+import { displayWeight, kgFrom, type WeightUnit } from '../utils/units'
 
 /** The steppers of the editor sheet are bigger than the ones that correct a confirmed set. */
 const LARGE_STEP = 'min-h-14 min-w-14 text-2xl'
@@ -39,8 +37,12 @@ const parseNumber = (text: string): number | null => {
 }
 
 interface StepperProps {
-  /** "weight" or "reps"; names the buttons and the input. */
+  /** "weight" or "reps"; names the buttons. */
   what: string
+  /** Names the input: "Weight in kg", "Reps", "Seconds". */
+  label: string
+  /** The weight's unit, shown while the input is empty. */
+  placeholder?: string
   /** The exercise and set, for the accessible names. */
   who: string
   value: number
@@ -57,6 +59,8 @@ interface StepperProps {
 /** A minus button, a number input and a plus button: direct typing and 44 px steps. */
 const Stepper = ({
   what,
+  label,
+  placeholder,
   who,
   value,
   min,
@@ -85,8 +89,8 @@ const Stepper = ({
         inputMode={mode}
         enterKeyHint="done"
         autoComplete="off"
-        aria-label={`${LABELS[what] ?? what} for ${who}`}
-        placeholder={what === 'weight' ? 'kg' : undefined}
+        aria-label={`${label} for ${who}`}
+        placeholder={placeholder}
         class={`min-h-11 min-w-0 flex-1 bg-transparent text-center text-input font-semibold text-text-primary focus-visible:ring-2 focus-visible:ring-accent-hover ${large ? LARGE_INPUT : ''}`}
         value={text ?? (what === 'weight' && value === 0 ? '' : String(value))}
         onFocus={(e) => e.currentTarget.select()}
@@ -125,80 +129,90 @@ const Steppers = ({
   who,
   kind,
   value,
+  unit,
   showWeight,
   onChange,
   large = false,
 }: {
   who: string
   kind: LoggingKind
+  /** Kilograms, as stored; the weight stepper shows and takes them in `unit`. */
   value: Control
+  unit: WeightUnit
   /** The weight stepper is on: always for weight and reps, by the toggle for bodyweight, never for a hold. */
   showWeight: boolean
   onChange: (patch: Patch) => void
   /** One large stepper per line (the editor sheet); otherwise the steppers share a row. */
   large?: boolean
-}): JSX.Element => (
-  <div
-    class={`grid items-end gap-x-3 gap-y-2 ${
-      large
-        ? 'grid-cols-1'
-        : showWeight
-          ? 'grid-cols-[repeat(auto-fit,minmax(8.5rem,1fr))]'
-          : 'grid-cols-2'
-    }`}
-  >
-    {showWeight && (
-      <div class="flex flex-col gap-1 text-caption text-text-secondary">
-        <span>Weight (kg)</span>
-        <Stepper
-          what="weight"
-          who={who}
-          value={value.weight}
-          min={WEIGHT_MIN}
-          max={WEIGHT_MAX}
-          mode="decimal"
-          step={stepWeight}
-          clamp={clampWeight}
-          large={large}
-          onChange={(v) => onChange({ weight: v })}
-        />
-      </div>
-    )}
-    {kind === 'time' ? (
-      <div class="flex flex-col gap-1 text-caption text-text-secondary">
-        <span>Seconds</span>
-        <Stepper
-          what="seconds"
-          who={who}
-          value={value.seconds}
-          min={SECONDS_MIN}
-          max={SECONDS_MAX}
-          mode="numeric"
-          step={stepSeconds}
-          clamp={clampSeconds}
-          large={large}
-          onChange={(v) => onChange({ seconds: v })}
-        />
-      </div>
-    ) : (
-      <div class="flex flex-col gap-1 text-caption text-text-secondary">
-        <span>Reps</span>
-        <Stepper
-          what="reps"
-          who={who}
-          value={value.reps}
-          min={REPS_MIN}
-          max={REPS_MAX}
-          mode="numeric"
-          step={stepReps}
-          clamp={clampReps}
-          large={large}
-          onChange={(v) => onChange({ reps: v })}
-        />
-      </div>
-    )}
-  </div>
-)
+}): JSX.Element => {
+  const weight = weightStepper(unit)
+  return (
+    <div
+      class={`grid items-end gap-x-3 gap-y-2 ${
+        large
+          ? 'grid-cols-1'
+          : showWeight
+            ? 'grid-cols-[repeat(auto-fit,minmax(8.5rem,1fr))]'
+            : 'grid-cols-2'
+      }`}
+    >
+      {showWeight && (
+        <div class="flex flex-col gap-1 text-caption text-text-secondary">
+          <span>Weight ({unit})</span>
+          <Stepper
+            what="weight"
+            label={`Weight in ${unit}`}
+            placeholder={unit}
+            who={who}
+            value={displayWeight(value.weight, unit)}
+            min={WEIGHT_MIN}
+            max={weight.max}
+            mode="decimal"
+            step={weight.step}
+            clamp={weight.clamp}
+            large={large}
+            onChange={(v) => onChange({ weight: kgFrom(v, unit) })}
+          />
+        </div>
+      )}
+      {kind === 'time' ? (
+        <div class="flex flex-col gap-1 text-caption text-text-secondary">
+          <span>Seconds</span>
+          <Stepper
+            what="seconds"
+            label="Seconds"
+            who={who}
+            value={value.seconds}
+            min={SECONDS_MIN}
+            max={SECONDS_MAX}
+            mode="numeric"
+            step={stepSeconds}
+            clamp={clampSeconds}
+            large={large}
+            onChange={(v) => onChange({ seconds: v })}
+          />
+        </div>
+      ) : (
+        <div class="flex flex-col gap-1 text-caption text-text-secondary">
+          <span>Reps</span>
+          <Stepper
+            what="reps"
+            label="Reps"
+            who={who}
+            value={value.reps}
+            min={REPS_MIN}
+            max={REPS_MAX}
+            mode="numeric"
+            step={stepReps}
+            clamp={clampReps}
+            large={large}
+            onChange={(v) => onChange({ reps: v })}
+          />
+        </div>
+      )}
+    </div>
+  )
+}
 
 interface SetsPanelProps {
   storageKey: string
@@ -215,9 +229,10 @@ interface SetsPanelProps {
 export const SetsPanel = ({ storageKey, rowKey, exercise, last }: SetsPanelProps): JSX.Element => {
   const row = useSetsRow(storageKey, rowKey)
   const { kind, ctl } = useControl(storageKey, rowKey, exercise, last)
+  const unit = useWeightUnit()
   const [editing, setEditing] = useState(false)
   const target = targetLabel(exercise, kind)
-  const previous = lastSummary(last, kind)
+  const previous = lastSummary(last, kind, unit)
   const confirmed = row.flatMap((entry, i) => (entry?.done ? [{ entry, i }] : []))
   const showWeight = kind === 'weight_reps' || (kind === 'reps' && ctl.weighted)
 
@@ -240,6 +255,7 @@ export const SetsPanel = ({ storageKey, rowKey, exercise, last }: SetsPanelProps
         who={exercise.name}
         kind={kind}
         value={ctl}
+        unit={unit}
         showWeight={showWeight}
         onChange={setControl}
         large
@@ -281,6 +297,7 @@ export const SetsPanel = ({ storageKey, rowKey, exercise, last }: SetsPanelProps
                 seconds: entry.seconds ?? 0,
                 weighted: entry.weight > 0,
               }}
+              unit={unit}
               showWeight={kind === 'weight_reps' || (kind === 'reps' && entry.weight > 0)}
               onChange={(patch) => editSet(i, patch)}
             />

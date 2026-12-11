@@ -4,10 +4,14 @@
 import { type LoggingKind, loggingKind } from '../../../lib/logging/kind.ts'
 import type { Exercise, SetInput, SetRow } from '../types.ts'
 import { parsePrescription } from './prescription.ts'
+import { displayWeight, formatWeight, unitName, type WeightUnit } from './units.ts'
 
 export const WEIGHT_MIN = 0
 export const WEIGHT_MAX = 1000
 const WEIGHT_STEP = 2.5
+/** The pound stepper moves 5 lb (the smallest common pair of plates), on the 5 lb grid. */
+const WEIGHT_STEP_LB = 5
+const WEIGHT_MAX_LB = displayWeight(WEIGHT_MAX, 'lb')
 export const REPS_MIN = 0
 export const REPS_MAX = 100
 export const SECONDS_MIN = 0
@@ -45,6 +49,33 @@ export const clampSeconds = (n: number): number =>
 
 export const stepWeight = (weight: number, direction: 1 | -1): number =>
   clampWeight(weight + direction * WEIGHT_STEP)
+
+/** The weight stepper in the person's unit: its top, its step and its clamp, all in that unit. */
+export interface WeightStepper {
+  max: number
+  step: (value: number, direction: 1 | -1) => number
+  clamp: (value: number) => number
+}
+
+const clampPounds = (n: number): number =>
+  Number.isFinite(n) ? Math.min(WEIGHT_MAX_LB, Math.max(WEIGHT_MIN, Math.round(n * 10) / 10)) : 0
+
+/**
+ * Kilograms move 2.5 kg from where they are. Pounds move to the next 5 lb mark, so a weight converted from
+ * kilograms (60 kg is 132.3 lb) steps to 135 or 130 and stays on plate numbers from there.
+ */
+export const weightStepper = (unit: WeightUnit): WeightStepper =>
+  unit === 'kg'
+    ? { max: WEIGHT_MAX, step: stepWeight, clamp: clampWeight }
+    : {
+        max: WEIGHT_MAX_LB,
+        clamp: clampPounds,
+        step: (value, direction) => {
+          const marks = value / WEIGHT_STEP_LB
+          const from = direction > 0 ? Math.floor(marks + 1e-9) : Math.ceil(marks - 1e-9)
+          return clampPounds((from + direction) * WEIGHT_STEP_LB)
+        },
+      }
 
 export const stepReps = (reps: number, direction: 1 | -1): number => clampReps(reps + direction)
 
@@ -162,39 +193,47 @@ export const entryFrom = (kind: LoggingKind, ctl: Control): SetEntry => {
   return { weight: weighted ? clampWeight(ctl.weight) : 0, reps: clampReps(ctl.reps), done: true }
 }
 
-/** The short text of the value pill that opens the editor: "60 kg × 8", "12 reps", "Add kg · 8 reps", "45 s". */
-export const chipLabel = (kind: LoggingKind, ctl: Control): string => {
+/**
+ * The short text of the value pill that opens the editor, in the person's unit: "60 kg × 8" (or
+ * "132.3 lb × 8"), "12 reps", "Add kg · 8 reps", "45 s". The control holds kilograms.
+ */
+export const chipLabel = (kind: LoggingKind, ctl: Control, unit: WeightUnit = 'kg'): string => {
   if (kind === 'time') return `${ctl.seconds} s`
-  if (kind === 'reps')
-    return ctl.weighted && ctl.weight > 0 ? `${ctl.weight} kg × ${ctl.reps}` : `${ctl.reps} reps`
-  return ctl.weight === 0 ? `Add kg · ${ctl.reps} reps` : `${ctl.weight} kg × ${ctl.reps}`
+  const load = `${formatWeight(ctl.weight, unit)} × ${ctl.reps}`
+  if (kind === 'reps') return ctl.weighted && ctl.weight > 0 ? load : `${ctl.reps} reps`
+  return ctl.weight === 0 ? `Add ${unit} · ${ctl.reps} reps` : load
 }
 
 /** The same for a screen reader, as part of a button name: "60 kilograms, 8 reps". */
-export const spokenControl = (kind: LoggingKind, ctl: Control): string => {
+export const spokenControl = (kind: LoggingKind, ctl: Control, unit: WeightUnit = 'kg'): string => {
   if (kind === 'time') return `${ctl.seconds} seconds`
   if (kind === 'reps' && !(ctl.weighted && ctl.weight > 0)) return `${ctl.reps} reps`
-  return `${ctl.weight === 0 ? 'bodyweight' : `${ctl.weight} kilograms`}, ${ctl.reps} reps`
+  const weight =
+    ctl.weight === 0 ? 'bodyweight' : `${displayWeight(ctl.weight, unit)} ${unitName(unit)}`
+  return `${weight}, ${ctl.reps} reps`
 }
 
 /** Last time as one line: "60 kg × 8, 8, 7; 55 kg × 6", "12, 10, 9 reps" or "45 s, 40 s". */
 export const lastSummary = (
   last: readonly SetRow[] | undefined,
   kind: LoggingKind = 'weight_reps',
+  unit: WeightUnit = 'kg',
 ): string => {
   if (!last || last.length === 0) return ''
   if (kind === 'time') return last.map((s) => `${s.seconds ?? 0} s`).join(', ')
   if (kind === 'reps' && last.every((s) => s.weight_kg === 0)) {
     return `${last.map((s) => s.reps ?? 0).join(', ')} reps`
   }
+  // Grouped by the weight as shown: two sets that read the same in the person's unit are one group.
   const groups: { weight: number; reps: number[] }[] = []
   for (const s of last) {
     const g = groups[groups.length - 1]
-    if (g && g.weight === s.weight_kg) g.reps.push(s.reps ?? 0)
-    else groups.push({ weight: s.weight_kg, reps: [s.reps ?? 0] })
+    const shown = displayWeight(s.weight_kg, unit)
+    if (g && g.weight === shown) g.reps.push(s.reps ?? 0)
+    else groups.push({ weight: shown, reps: [s.reps ?? 0] })
   }
   return groups
-    .map((g) => `${g.weight === 0 ? 'Bodyweight' : `${g.weight} kg`} × ${g.reps.join(', ')}`)
+    .map((g) => `${g.weight === 0 ? 'Bodyweight' : `${g.weight} ${unit}`} × ${g.reps.join(', ')}`)
     .join('; ')
 }
 
