@@ -15,8 +15,10 @@ interface PlanTabProps {
   startDisabled: boolean
   /** The next block is late (`stats/planOverdue`): Today carries the card, so the ended headline points there. */
   nextBlockLate: boolean
-  /** How this week's sets were adjusted from last week; said under the week line. Default: none. */
+  /** How the sets of `weekDay`'s week were adjusted from the week before; said under the week line. Default: none. */
   weekAdjustment?: WeekAdjustment
+  /** The day the week line reads (`useAppData`'s `weekDay`), so it matches Today; the headline stays on today. */
+  weekDay: string
   /** "Start this day instead": begin that day's workout now. */
   onStartDay: (idx: number) => void
 }
@@ -87,6 +89,7 @@ export const PlanTab = ({
   startDisabled,
   nextBlockLate,
   weekAdjustment = 'none',
+  weekDay,
   onStartDay,
 }: PlanTabProps): JSX.Element => {
   const today = localToday()
@@ -94,7 +97,7 @@ export const PlanTab = ({
   const { main, sub } = headline(progress, nextBlockLate)
   const weeks = blockWeekCount(progress.totalDays)
   const lighter = deloadWeeks(schedule, weeks)
-  const thisWeek = blockWeek(schedule, today)
+  const thisWeek = blockWeek(schedule, weekDay)
   const hasNote = coachLines(schedule).length > 0
   return (
     <>

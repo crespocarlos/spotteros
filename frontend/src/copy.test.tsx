@@ -22,6 +22,7 @@ import { Removed } from './screens/Removed'
 import { ScheduleError } from './screens/ScheduleError'
 import { installFakeHistory } from './testing/fakeHistory'
 import type { Schedule } from './types'
+import { localToday } from './utils/dates'
 
 vi.mock('./data', () => ({ data: { saveProfile: vi.fn() } }))
 vi.mock('./auth', () => ({
@@ -87,6 +88,7 @@ const SCREENS: [string, () => JSX.Element][] = [
         log={{}}
         logLastDone={{}}
         storageKey="k"
+        weekDay={localToday()}
         planConfirmed={false}
         activeDay={null}
         saving={false}
@@ -108,6 +110,7 @@ const SCREENS: [string, () => JSX.Element][] = [
         activeDay={null}
         startDisabled={false}
         nextBlockLate
+        weekDay={localToday()}
         onStartDay={noop}
       />
     ),
@@ -196,6 +199,7 @@ describe('the words on every screen', () => {
           activeDay={null}
           startDisabled={false}
           nextBlockLate={false}
+          weekDay={localToday()}
           onStartDay={noop}
         />
       </>,

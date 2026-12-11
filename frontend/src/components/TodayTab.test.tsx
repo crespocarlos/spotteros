@@ -1,10 +1,20 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/preact'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { WEEK_ADJUST_LINE } from '../constants/copy'
-import type { Schedule, SessionRow } from '../types'
+import type { Schedule, SessionRow, SetRow } from '../types'
+import { localToday } from '../utils/dates'
 import { applyWeekAdjustment } from '../utils/weekAdjust'
 import { DELOAD_LINE } from './BlockWeekLine'
 import { TodayTab } from './TodayTab'
+
+const loadLastSets = vi.fn()
+const loadRecentSets = vi.fn()
+vi.mock('../data', () => ({
+  data: {
+    loadLastSets: (...a: unknown[]) => loadLastSets(...a),
+    loadRecentSets: (...a: unknown[]) => loadRecentSets(...a),
+  },
+}))
 
 const schedule: Schedule = {
   title: 'Workout 8',
@@ -40,6 +50,7 @@ const view = (props: Partial<Parameters<typeof TodayTab>[0]> = {}) => (
     log={{}}
     logLastDone={{}}
     storageKey="workout_8"
+    weekDay={localToday()}
     planConfirmed
     activeDay={null}
     saving={false}
@@ -58,6 +69,8 @@ beforeEach(() => {
   localStorage.clear()
   onStart.mockReset()
   onRestStart.mockReset()
+  loadLastSets.mockReset().mockResolvedValue({ ok: true, data: {} })
+  loadRecentSets.mockReset().mockResolvedValue({ ok: true, data: [] })
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(new Date(2026, 5, 20, 12))
 })
@@ -317,5 +330,69 @@ describe('the week of the block', () => {
     fireEvent.click(screen.getByText('Show exercises'))
     expect(screen.getAllByText('2 × 8').length).toBeGreaterThan(0)
     expect(screen.queryByText('3 × 8')).toBeNull()
+  })
+})
+
+describe('the suggested weight', () => {
+  const bench = {
+    id: 'bench',
+    name: 'Bench',
+    prescription: '3 / 6 to 8',
+    rest: '90s',
+    sets: 3,
+    logging: 'weight_reps' as const,
+  }
+  const withPlan: Schedule = {
+    ...schedule,
+    days: [{ title: 'Upper A', exercises: [bench] }],
+    week_plan: [1, 2, 3, 4].map((week) => ({
+      week,
+      kind: week === 4 ? ('deload' as const) : ('build' as const),
+      sets_multiplier: week === 4 ? 0.6 : 1,
+      load_multiplier: week === 4 ? 0.9 : 1,
+    })),
+  }
+  const rows = (session_id: number, ...kgs: number[]): SetRow[] =>
+    kgs.map((weight_kg, i) => ({
+      exercise_key: 'bench',
+      session_id,
+      set_index: i + 1,
+      weight_kg,
+      reps: 8,
+      rpe: null,
+    }))
+  const lastTime = (sets: SetRow[], logged_at: string) =>
+    loadLastSets.mockResolvedValue({
+      ok: true,
+      data: { bench: { session_id: sets[0]?.session_id, logged_at, sets } },
+    })
+  const pill = (name: RegExp) => screen.findByRole('button', { name })
+
+  it('reads the week of the workout’s start day, not today, past midnight into the deload week', async () => {
+    vi.setSystemTime(new Date(2026, 5, 22, 0, 30))
+    lastTime(rows(5, 60, 60, 60), '2026-06-15T10:00:00Z')
+    const { unmount } = render(view({ schedule: withPlan, activeDay: 0, weekDay: '2026-06-21' }))
+    // Week 3, a build week: one step up, aiming for the bottom of the range the reason names.
+    expect(await pill(/^Weight and reps for Bench: 62.5 kilograms, 6 reps/)).toBeTruthy()
+    expect(screen.getByText('+2.5 kg: you hit 8 reps on every set, now aim for 6')).toBeTruthy()
+    expect(screen.getByText('Week 3 of 4')).toBeTruthy()
+    unmount()
+    // A workout started today, in the deload week: 60 x 0.9 is 54, down to 52.5.
+    render(view({ schedule: withPlan, activeDay: 0, weekDay: '2026-06-22' }))
+    expect(await pill(/^Weight and reps for Bench: 52.5 kilograms, 8 reps/)).toBeTruthy()
+    expect(screen.getByText('Deload: 90%')).toBeTruthy()
+  })
+
+  it('week 1 after a deload: back to the weight of the workouts before the lighter ones', async () => {
+    vi.setSystemTime(new Date(2026, 5, 2, 12))
+    lastTime(rows(9, 55, 55), '2026-05-28T10:00:00Z')
+    loadRecentSets.mockResolvedValue({
+      ok: true,
+      data: [...rows(9, 55, 55), ...rows(8, 62.5, 62.5, 62.5)],
+    })
+    render(view({ schedule: withPlan, activeDay: 0, weekDay: '2026-06-02' }))
+    expect(await pill(/^Weight and reps for Bench: 62.5 kilograms, 8 reps/)).toBeTruthy()
+    expect(screen.getByText('Back to 62.5 kg after the deload')).toBeTruthy()
+    expect(loadRecentSets).toHaveBeenCalledWith(['bench'])
   })
 })

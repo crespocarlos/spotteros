@@ -1,10 +1,12 @@
 // The week of a block and what it asks, applied on read like a swap (`applySwaps.ts`): the saved
 // schedule keeps the week-1 prescription the coach wrote, and the week's `sets_multiplier` scales the
-// sets shown. The app suggests no load (the controls start at last time's numbers), so
-// `load_multiplier` is not applied; the deload line on Today and Plan says the week is lighter.
+// sets shown. The week's `load_multiplier` reaches the suggested weight (`progression.ts`) through
+// `currentDeload`; the deload line on Today and Plan says the week is lighter.
+import { shiftDay } from '../stats/weeks.ts'
 import type { Exercise, Schedule } from '../types.ts'
 import { blockProgress, blockWeekCount } from './dates.ts'
 import { parsePrescription } from './prescription.ts'
+import type { Deload } from './progression.ts'
 
 export interface BlockWeek {
   /** 1-based week of the block today falls in. */
@@ -42,6 +44,24 @@ export const blockWeek = (schedule: Schedule, today: string): BlockWeek | null =
     weeks,
     deload: deloadWeeks(schedule, weeks).includes(p.week),
     setsMultiplier: entry?.sets_multiplier ?? 1,
+  }
+}
+
+/**
+ * The lighter weeks running on `today`: the week's load multiplier (1 when the block has no week plan)
+ * and the first day of the run of deload weeks it belongs to (an early deload makes two in a row);
+ * null in a build week or outside the block.
+ */
+export const currentDeload = (schedule: Schedule, today: string): Deload | null => {
+  const week = blockWeek(schedule, today)
+  if (!week?.deload) return null
+  const lighter = deloadWeeks(schedule, week.weeks)
+  let first = week.week
+  while (lighter.includes(first - 1)) first -= 1
+  const entry = schedule.week_plan?.find((w) => w.week === week.week)
+  return {
+    multiplier: entry?.load_multiplier ?? 1,
+    since: shiftDay(schedule.from_date, 7 * (first - 1)),
   }
 }
 

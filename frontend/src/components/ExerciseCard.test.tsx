@@ -1,9 +1,9 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/preact'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/preact'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { openSheet, resetSheets } from '../sheets'
 import type { Exercise } from '../types'
 import { setsStore } from '../utils/setsStore'
-import { ExerciseCard, type ExerciseCardProps } from './ExerciseCard'
+import { ExerciseCard, type ExerciseCardProps, type SetsConfig } from './ExerciseCard'
 
 vi.mock('../sheets', async (original) => ({
   ...(await original<typeof import('../sheets')>()),
@@ -249,6 +249,34 @@ describe('the value pill', () => {
       rowKey: ROW,
       last: undefined,
     })
+  })
+
+  it('starts at the suggested weight and reps and says why, until the person changes either', () => {
+    const last = [1, 2, 3, 4].map((set_index) => ({
+      exercise_key: 'bench',
+      session_id: 7,
+      set_index,
+      weight_kg: 60,
+      reps: 8,
+      rpe: null,
+    }))
+    const reason = '+2.5 kg: you hit 8 reps on every set, now aim for 6'
+    const sets: SetsConfig = {
+      storageKey: 'block-1',
+      rowKey: ROW,
+      last,
+      suggestion: { weightKg: 62.5, reps: 6, reason },
+      onSetDone: vi.fn(),
+    }
+    render(<ExerciseCard {...props({ sets })} />)
+    const pill = screen.getByRole('button', { name: /^Weight and reps for Bench Press/ })
+    // The reps come from the suggestion, not from last time's 8, so the pill shows what the reason names.
+    expect(pill.textContent).toBe('62.5 kg × 6')
+    expect(screen.getByText(reason)).toBeTruthy()
+
+    act(() => setsStore.update(`${ROW}::ctl`, () => [{ weight: 62.5, reps: 7, done: false }]))
+    expect(pill.textContent).toBe('62.5 kg × 7')
+    expect(screen.queryByText(reason)).toBeNull()
   })
 
   it('is drawn 28 px high in a 44 px hit area, on its own line at the right', () => {

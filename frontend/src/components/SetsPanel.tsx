@@ -3,6 +3,7 @@ import { useState } from 'preact/hooks'
 import { useControl, useSetsRow } from '../hooks/useSetsRow'
 import { useWeightUnit } from '../hooks/useWeightUnit'
 import type { Exercise, LoggingKind, SetRow } from '../types'
+import type { LoadSuggestion } from '../utils/progression'
 import {
   type Control,
   clampReps,
@@ -21,7 +22,7 @@ import {
   weightStepper,
 } from '../utils/setEntries'
 import { setsStore } from '../utils/setsStore'
-import { displayWeight, kgFrom, type WeightUnit } from '../utils/units'
+import { displayWeight, formatWeight, kgFrom, type WeightUnit } from '../utils/units'
 
 /** The steppers of the editor sheet are bigger than the ones that correct a confirmed set. */
 const LARGE_STEP = 'min-h-14 min-w-14 text-2xl'
@@ -219,16 +220,24 @@ interface SetsPanelProps {
   rowKey: string
   exercise: Exercise
   last: readonly SetRow[] | undefined
+  suggestion?: LoadSuggestion | undefined
 }
 
 /**
  * The controls of one exercise, in the editor sheet the value pill opens: one set of steppers for the
- * whole exercise (prefilled from last time) by kind, the target and last time. They change only the
- * sets not confirmed yet. "Edit a set" is the quiet way to correct a confirmed set.
+ * whole exercise (prefilled from last time, at the suggested weight when there is one) by kind, the
+ * suggested weight and why, the target and last time. They change only the sets not confirmed yet.
+ * "Edit a set" is the quiet way to correct a confirmed set.
  */
-export const SetsPanel = ({ storageKey, rowKey, exercise, last }: SetsPanelProps): JSX.Element => {
+export const SetsPanel = ({
+  storageKey,
+  rowKey,
+  exercise,
+  last,
+  suggestion,
+}: SetsPanelProps): JSX.Element => {
   const row = useSetsRow(storageKey, rowKey)
-  const { kind, ctl } = useControl(storageKey, rowKey, exercise, last)
+  const { kind, ctl } = useControl(storageKey, rowKey, exercise, last, suggestion)
   const unit = useWeightUnit()
   const [editing, setEditing] = useState(false)
   const target = targetLabel(exercise, kind)
@@ -269,6 +278,11 @@ export const SetsPanel = ({ storageKey, rowKey, exercise, last }: SetsPanelProps
         >
           {ctl.weighted ? 'Remove weight' : 'Add weight'}
         </button>
+      )}
+      {suggestion && (
+        <p class="text-caption text-text-secondary">
+          Suggested weight {formatWeight(suggestion.weightKg, unit)} · {suggestion.reason}
+        </p>
       )}
       <p class="text-caption text-text-secondary">
         {target && `Target ${target} · `}

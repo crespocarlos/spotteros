@@ -88,7 +88,9 @@ export interface AppData {
   /** The saved block is a newer schedule version than this app reads: the app must update. */
   scheduleTooNew: boolean
   storageKey: string
-  /** How this week's sets were adjusted from last week (`utils/weekAdjust.ts`), already in `schedule`. */
+  /** The day the block's week (its sets, its deload) is read for: the running workout's start day, else today. */
+  weekDay: string
+  /** How the sets of `weekDay`'s week were adjusted from the week before (`utils/weekAdjust.ts`), already in `schedule`. */
   weekAdjustment: WeekAdjustment
   sessions: SessionRow[]
   /** Show an effort rated on this device; a later history answer cannot take it back. */
@@ -158,10 +160,12 @@ export const useAppData = (
   const unconfirmedNoSession = authState === 'checking' && !hadStoredSession
   const shown = foreign || unconfirmedNoSession ? null : rawSchedule
   // The week's sets, applied on read (`utils/weekPlan.ts`) for the running workout's start day, else
-  // today, then adjusted from how last week went (`utils/weekAdjust.ts`); keyed on the multiplier and
-  // the adjustment, not the day or the history, so the schedule object changes only when the
-  // prescription does. The key comes from the saved title, never from the scaled schedule.
-  const week = shown ? blockWeek(shown, prescriptionDay(shown)) : null
+  // today, then adjusted from how the week before went (`utils/weekAdjust.ts`); keyed on the multiplier
+  // and the adjustment, not the day or the history, so the schedule object changes only when the
+  // prescription does. The key comes from the saved title, never from the scaled schedule. `weekDay` is
+  // returned so the week line, the adjustment line and the suggested weight read the same week.
+  const weekDay = shown ? prescriptionDay(shown) : localToday()
+  const week = shown ? blockWeek(shown, weekDay) : null
   const setsMultiplier = week?.setsMultiplier ?? 1
   const adjustment = shown ? weekAdjustment({ schedule: shown, sessions, week }) : 'none'
   const schedule = useMemo(
@@ -460,6 +464,7 @@ export const useAppData = (
     scheduleNotFound,
     scheduleTooNew,
     storageKey,
+    weekDay,
     weekAdjustment: adjustment,
     sessions,
     setEffort,
