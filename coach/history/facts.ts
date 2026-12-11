@@ -62,7 +62,8 @@ export function readBlock(content: unknown): StoredBlock | null {
   let core = 0;
   for (const day of parsed.days) {
     if (!isRecord(day) || typeof day.title !== 'string') continue;
-    if (!/^bonus(\s|$)/i.test(day.title.trim())) core += 1;
+    // "Bonus", or "Bônus" in a pt-BR block (coach/i18n/), as `isBonusDay` reads it in the app.
+    if (!/^b[oô]nus(\s|$)/i.test(day.title.trim())) core += 1;
     const daySlots = (Array.isArray(day.exercises) ? day.exercises : []).flatMap((e): StoredSlot[] =>
       isRecord(e) && typeof e.id === 'string' && e.id !== '' ? [{ id: e.id, dayIndex: index(e.day_index), slotIndex: index(e.slot_index) }] : [],
     );

@@ -6,7 +6,7 @@ import { brand } from '../../brand.ts'
 import { plural } from '../format.ts'
 
 // ---------- the profile form: the first-run steps, "Edit my answers" and Preferences ----------
-// The equipment names, categories and presets are the catalogue's (data/equipment.json) and are not here.
+// The equipment names and categories are the catalogue's (data/equipment.json, translated in data/i18n/) and are not here.
 
 /** pt-BR gives 0 the "one" form: 0 reads "0 dias". */
 const days = (n: number) =>
@@ -100,6 +100,8 @@ export const titleFirst = 'Configure seu treino'
 export const descriptionUpdate =
   'Revise e atualize suas preferências abaixo. Vamos usá-las para montar seu próximo bloco.'
 export const descriptionFirst = 'Conte sobre seu treino para montarmos seu primeiro bloco.'
+/** On the first run, under the description: `language` names the deployment's language in itself (`LANGUAGE_NAMES`). */
+export const programLanguage = (language: string) => `Seu programa será escrito em ${language}.`
 export const saving = 'Salvando…'
 export const noChanges = 'Nenhuma alteração'
 export const updatePreferences = 'Atualizar preferências'
@@ -143,6 +145,12 @@ export const haveIt = 'Tenho'
 export const neverUse = 'Nunca usar'
 export const quickStart = 'Início rápido'
 export const presetHint = 'Comece com um modelo pronto e ajuste abaixo.'
+/** The equipment presets, by key (`EQUIPMENT_PRESETS` in constants/equipment.ts). */
+export const presets = {
+  commercial_gym: 'Academia completa',
+  home_dumbbells: 'Em casa: halteres e banco',
+  bodyweight: 'Só peso do corpo',
+}
 export const categoryNone = 'Nenhum'
 export const categoryAll = 'Todos'
 /** An item's state, for a screen reader, by state. */

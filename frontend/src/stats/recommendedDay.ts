@@ -29,8 +29,8 @@ export const LONG_BREAK_DAYS = 14
 /** The one rule for "a long time ago": this many days or more (Today's hero and the day status). */
 export const isLongBreak = (days: number): boolean => days >= LONG_BREAK_DAYS
 
-/** The coach's optional extra session is titled "Bonus". */
-export const isBonusDay = (day: DayLike): boolean => /^bonus(\s|$)/i.test(day.title.trim())
+/** The coach's optional extra session is titled "Bonus" ("Bônus" in pt-BR, coach/i18n/). */
+export const isBonusDay = (day: DayLike): boolean => /^b[oô]nus(\s|$)/i.test(day.title.trim())
 
 /**
  * The rule:

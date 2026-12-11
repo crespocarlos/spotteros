@@ -114,6 +114,8 @@ export interface Schedule {
   schema_version?: number
   /** What the coach used for this block (`CoachInputs` in coach/run/schedule.ts). Absent on older blocks. */
   inputs?: CoachInputs
+  /** The language the coach wrote the block in (the deployment's `language` then). Absent: English. */
+  language?: string
 }
 
 /** The reasons a person can give when asking for a new block (`request_new_block`). */

@@ -5,12 +5,15 @@
  * the template's file as it is. An overlay that breaks a rule throws with every problem it has: nothing reads half of one.
  *
  * An overlay is `{ "add": [entries], "override": { "<id or key>": { fields } } }`. `add` appends whole new entries;
- * `override` replaces the listed fields of a template entry. A template entry cannot be removed. The bank's full rules
+ * `override` replaces the listed fields of a template entry. A template entry cannot be removed. Before the overlay, a
+ * deployment in another language gets the template's translation of its words (`data/i18n/<language>/`, `translate`). The bank's full rules
  * (vocabulary, cue length, guidance) are checked on the merged bank by `validateBank` (scripts/exercises/validate.ts),
  * which the coach and `npm run validate:exercises` run; the equipment list has no other check, so it is checked here.
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { type Language, loadLanguage } from '../../frontend/brand-config.ts';
 
 const ROOT = join(import.meta.dirname, '..', '..');
 
@@ -139,15 +142,83 @@ export const mergeOverlay = (name: Overlay, template: readonly object[], overlay
 /** Whether the deployment has this overlay. */
 export const overlayExists = (name: Overlay, instanceRoot: string = INSTANCE_ROOT): boolean => existsSync(join(instanceRoot, name));
 
-function load<T extends object>(name: Overlay, spec: Spec, instanceRoot: string | null): T[] {
-  const template = readJson(join(ROOT, 'data', name)) as T[];
-  if (instanceRoot === null || !overlayExists(name, instanceRoot)) return template;
-  const path = join(instanceRoot, name);
-  return merge(template, readJson(path), spec, shown(path));
+/**
+ * The words of a guidance a translation may replace, each a text or a list of texts. The rest of a guidance (status,
+ * search terms, alternatives, videos) is the template's in every language.
+ */
+export const GUIDANCE_TEXT_FIELDS = ['summary', 'setup', 'steps', 'mistakes', 'breathing', 'safety', 'find_it'] as const;
+
+const textOrTexts: Check = (v) => (text(v) === null || (Array.isArray(v) && v.length > 0 && v.every((x) => text(x) === null)) ? null : 'must be a non-empty string or list of strings');
+
+/**
+ * The template's list in the deployment's language: `data/i18n/<language>/<name>`, an object keyed by id (or key) whose
+ * entries replace the words of a template entry and nothing else. Every problem throws at once, as for an overlay: an
+ * unknown id, a field that is not words (only the fields an override may set; for a guidance, `GUIDANCE_TEXT_FIELDS`),
+ * or a guidance where the template entry has none. A guidance is merged field by field, so its ids and videos stay.
+ */
+function translate<T extends object>(template: readonly T[], translation: unknown, spec: Spec, file: string): T[] {
+  const { idField } = spec;
+  if (!isObject(translation)) throw new Error(`${file}: must be an object keyed by ${idField}`);
+  const byId = new Map(template.map((entry) => [String((entry as Record<string, unknown>)[idField]), entry as Record<string, unknown>]));
+  const errors: string[] = [];
+  for (const [id, fields] of Object.entries(translation)) {
+    const entry = byId.get(id);
+    if (entry === undefined) errors.push(`"${id}": no template entry has this ${idField}`);
+    if (!isObject(fields)) {
+      errors.push(`"${id}": must be an object of ${Object.keys(spec.overrides).join(', ')}`);
+      continue;
+    }
+    for (const [field, value] of Object.entries(fields)) {
+      const check = spec.overrides[field];
+      if (field === 'guidance') {
+        if (!isObject(value)) errors.push(`"${id}": "guidance" must be an object`);
+        else if (entry !== undefined && !isObject(entry.guidance)) errors.push(`"${id}": "guidance" given, but the template entry has none`);
+        else
+          for (const [key, words] of Object.entries(value)) {
+            if (!(GUIDANCE_TEXT_FIELDS as readonly string[]).includes(key)) errors.push(`"${id}": "guidance.${key}" is not translated (only ${GUIDANCE_TEXT_FIELDS.join(', ')})`);
+            else if (textOrTexts(words) !== null) errors.push(`"${id}": "guidance.${key}" ${textOrTexts(words)}`);
+          }
+      } else if (check === undefined) errors.push(`"${id}": "${field}" is not translated (only ${Object.keys(spec.overrides).join(', ')})`);
+      else if (check(value) !== null) errors.push(`"${id}": "${field}" ${check(value)}`);
+    }
+  }
+  if (errors.length > 0) throw new Error(errors.map((e) => `${file}: ${e}`).join('\n'));
+  return template.map((entry) => {
+    const fields = translation[String((entry as Record<string, unknown>)[idField])] as Record<string, unknown> | undefined;
+    if (fields === undefined) return entry;
+    const own = entry as Record<string, unknown>;
+    const guidance = isObject(fields.guidance) ? { guidance: { ...(own.guidance as Record<string, unknown>), ...fields.guidance } } : {};
+    return { ...entry, ...fields, ...guidance };
+  });
 }
 
-/** The exercise bank: `data/exercises.json` with `instance/exercises.json` applied (`null`: the template's alone). */
+/** `translate` without reading a file, for the tests: the template list `template` in the words of `translation`. */
+export const translateList = (name: Overlay, template: readonly object[], translation: unknown, file = `data/i18n/<language>/${name}`): object[] =>
+  translate(template, translation, name === 'exercises.json' ? BANK : EQUIPMENT, file);
+
+/** The deployment's language (`language` of `instance/spotter.config.json`, read as the build reads it); English for `null`. */
+export const catalogLanguage = (instanceRoot: string | null): Language => (instanceRoot === null ? 'en' : loadLanguage(pathToFileURL(`${instanceRoot}/`)));
+
+/** The template's translation of a list into `language`, or null for English (the template's own words). */
+export const translationPath = (name: Overlay, language: Language): string | null => (language === 'en' ? null : join(ROOT, 'data', 'i18n', language, name));
+
+/**
+ * The list as a deployment reads it: the template's, then its translation into the deployment's language, then the
+ * deployment's own overlay, which wins. `null` reads the template's list alone, in English: what generated files and the
+ * template's own syncs are made from.
+ */
+function load<T extends object>(name: Overlay, spec: Spec, instanceRoot: string | null): T[] {
+  const template = readJson(join(ROOT, 'data', name)) as T[];
+  if (instanceRoot === null) return template;
+  const translation = translationPath(name, catalogLanguage(instanceRoot));
+  const translated = translation === null ? template : translate(template, readJson(translation), spec, shown(translation));
+  if (!overlayExists(name, instanceRoot)) return translated;
+  const path = join(instanceRoot, name);
+  return merge(translated, readJson(path), spec, shown(path));
+}
+
+/** The exercise bank: `data/exercises.json` in the deployment's language, with `instance/exercises.json` applied (`null`: the template's alone). */
 export const loadBank = (instanceRoot: string | null = INSTANCE_ROOT): BankRow[] => load<BankRow>('exercises.json', BANK, instanceRoot);
 
-/** The equipment list: `data/equipment.json` with `instance/equipment.json` applied (`null`: the template's alone). */
+/** The equipment list: `data/equipment.json` in the deployment's language, with `instance/equipment.json` applied (`null`: the template's alone). */
 export const loadEquipment = (instanceRoot: string | null = INSTANCE_ROOT): EquipmentItem[] => load<EquipmentItem>('equipment.json', EQUIPMENT, instanceRoot);

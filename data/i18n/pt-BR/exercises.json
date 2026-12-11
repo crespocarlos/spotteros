@@ -1,0 +1,2899 @@
+{
+  "assisted-dip": {
+    "name": "Paralelas Assistidas",
+    "aliases": [
+      "Mergulho Assistido",
+      "Assisted Dip"
+    ],
+    "cues": "Escolha uma assistência que permita controlar toda a amplitude. Incline-se um pouco à frente para usar mais o peito. Desça até os braços ficarem quase paralelos ao chão.",
+    "guidance": {
+      "summary": "Paralela em máquina que tira parte do peso do corpo, para você treinar o movimento com controle.",
+      "setup": [
+        "Escolha a carga no pino: mais peso na pilha significa mais ajuda.",
+        "Suba na plataforma ou no apoio e segure as alças com os braços estendidos."
+      ],
+      "steps": [
+        "Incline-se um pouco à frente e dobre os cotovelos para descer com controle.",
+        "Pare quando os braços estiverem quase paralelos ao chão.",
+        "Empurre de volta até os braços ficarem quase estendidos.",
+        "Mantenha a mesma velocidade lenta na subida e na descida."
+      ],
+      "mistakes": [
+        "Escolher pouca ajuda e cair rápido.",
+        "Encolher os ombros em direção às orelhas."
+      ],
+      "breathing": "Inspire ao descer e expire ao empurrar.",
+      "safety": "Pare se sentir dor aguda no ombro ou no peito. Desça só até onde for confortável.",
+      "find_it": "Máquina de barra e paralela assistida: pilha de pesos com pino, apoio para os joelhos e duas alças paralelas no alto."
+    }
+  },
+  "close-grip-barbell-bench-press": {
+    "name": "Supino Fechado com Barra",
+    "aliases": [
+      "Supino Pegada Fechada",
+      "Close Grip Barbell Bench Press"
+    ],
+    "cues": "Mãos na largura dos ombros, cotovelos junto ao corpo. Desça até a parte baixa do peito. Estenda os braços e contraia o tríceps.",
+    "guidance": {
+      "summary": "Supino com pegada mais fechada que põe mais trabalho no tríceps, com ajuda do peito.",
+      "setup": [
+        "Deite no banco com os olhos sob a barra e os pés apoiados no chão.",
+        "Segure a barra um pouco por dentro da largura dos ombros.",
+        "Envolva a barra com os polegares.",
+        "Tire a barra do suporte com os braços estendidos."
+      ],
+      "steps": [
+        "Desça a barra até a parte baixa do peito com os cotovelos junto ao corpo.",
+        "Pause rapidamente sem quicar a barra.",
+        "Empurre a barra até os braços ficarem estendidos.",
+        "Mantenha os punhos retos acima dos cotovelos."
+      ],
+      "mistakes": [
+        "Fechar tanto a pegada que os punhos dobram para trás.",
+        "Tirar o quadril do banco para empurrar mais peso."
+      ],
+      "breathing": "Inspire ao descer e expire ao empurrar.",
+      "safety": "Só faça com ajudante ou travas de segurança. Pare se sentir dor aguda no ombro, cotovelo ou punho.",
+      "find_it": "Estação de supino ou gaiola com banco reto; a barra fica nos ganchos acima do peito. Deixe o banco reto."
+    }
+  },
+  "decline-barbell-bench-press": {
+    "name": "Supino Declinado com Barra",
+    "aliases": [
+      "Decline Barbell Bench Press"
+    ],
+    "cues": "Prenda as pernas e desça a barra até a parte baixa do peito. Mantenha os punhos sobre os cotovelos. Empurre até estender os braços.",
+    "guidance": {
+      "summary": "Supino com barra em banco inclinado para baixo, que põe mais trabalho na parte baixa do peito.",
+      "setup": [
+        "Sente no banco declinado e prenda as pernas sob os apoios antes de deitar.",
+        "Segure a barra um pouco mais aberto que os ombros.",
+        "Envolva a barra com os polegares.",
+        "Tire a barra do suporte com os braços estendidos."
+      ],
+      "steps": [
+        "Desça a barra até a parte baixa do peito, cotovelos a uns 45 graus do corpo.",
+        "Encoste de leve, sem quicar.",
+        "Empurre a barra numa linha firme até estender os braços.",
+        "Recoloque a barra no suporte antes de soltar as pernas."
+      ],
+      "mistakes": [
+        "Não prender as pernas antes de deitar.",
+        "Deixar a barra ir em direção ao rosto."
+      ],
+      "breathing": "Inspire ao descer e expire ao empurrar.",
+      "safety": "Só faça com ajudante ou travas de segurança. Pare se sentir dor aguda no ombro ou tontura.",
+      "find_it": "Banco declinado com apoio para as pernas, em geral com barra nos ganchos. Nem toda academia tem; pergunte à equipe."
+    }
+  },
+  "decline-dumbbell-press": {
+    "name": "Supino Declinado com Halteres",
+    "aliases": [
+      "Decline Dumbbell Press"
+    ],
+    "cues": "Desça os halteres até a parte baixa do peito, cotovelos a uns 45 graus do tronco. Empurre para cima e um pouco para dentro. Controle os halteres o tempo todo."
+  },
+  "dumbbell-floor-press": {
+    "name": "Supino no Chão com Halteres",
+    "aliases": [
+      "Floor Press com Halteres",
+      "Dumbbell Floor Press"
+    ],
+    "cues": "Deite no colchonete com os joelhos dobrados. Desça até os braços tocarem o chão e pause. Empurre sem quicar."
+  },
+  "flat-barbell-bench-press": {
+    "name": "Supino Reto com Barra",
+    "aliases": [
+      "Supino Reto",
+      "Flat Barbell Bench Press"
+    ],
+    "cues": "Retraia as escápulas e firme os pés. Desça até o meio do peito com os antebraços na vertical. Empurre a barra para cima e um pouco para trás.",
+    "guidance": {
+      "summary": "O supino clássico: deitado no banco reto, trabalha peito, frente dos ombros e tríceps.",
+      "setup": [
+        "Deite no banco com os olhos sob a barra e os pés apoiados no chão.",
+        "Pegada um pouco mais aberta que os ombros; leve as escápulas para trás e para baixo.",
+        "Envolva a barra com os polegares.",
+        "Tire a barra do suporte com os braços estendidos sobre os ombros."
+      ],
+      "steps": [
+        "Desça a barra até o meio do peito, cotovelos a uns 45 graus do corpo.",
+        "Encoste de leve, sem quicar.",
+        "Empurre a barra numa linha firme até estender os braços.",
+        "Recoloque a barra no suporte com os braços estendidos antes de soltar."
+      ],
+      "mistakes": [
+        "Quicar a barra no peito.",
+        "Tirar o quadril ou os pés do lugar para subir o peso."
+      ],
+      "breathing": "Inspire ao descer e expire ao empurrar.",
+      "safety": "Só faça com ajudante ou travas de segurança. Pare se sentir dor aguda no ombro ou no peito.",
+      "find_it": "Gaiola ou estação de supino, barra nos ganchos acima do peito. Ajuste as travas logo acima do peito deitado, para a barra passar."
+    }
+  },
+  "flat-dumbbell-bench-press": {
+    "name": "Supino Reto com Halteres",
+    "aliases": [
+      "Flat Dumbbell Bench Press"
+    ],
+    "cues": "Desça os halteres até a altura do peito, cotovelos a uns 45 graus do tronco. Empurre para cima e um pouco para dentro. Mantenha os punhos sobre os cotovelos.",
+    "guidance": {
+      "summary": "Supino deitado com halteres que trabalha peito, frente dos ombros e tríceps, cada braço por si.",
+      "setup": [
+        "Sente no banco com os halteres nas coxas, deite e leve-os até o peito.",
+        "Firme os pés e aproxime as escápulas."
+      ],
+      "steps": [
+        "Empurre os halteres até os braços ficarem estendidos sobre o peito.",
+        "Desça devagar até os braços ficarem quase na altura do banco.",
+        "Mantenha os antebraços na vertical e os cotovelos a uns 45 graus do corpo.",
+        "Pause e empurre de novo sem deixar os halteres se afastarem."
+      ],
+      "mistakes": [
+        "Deixar os halteres abrirem demais ou baterem um no outro.",
+        "Escolher um peso que você não consegue posicionar com segurança."
+      ],
+      "breathing": "Inspire ao descer e expire ao empurrar.",
+      "safety": "Pare se sentir dor aguda. Se falhar na série, leve os pesos para os lados, nunca sobre o rosto.",
+      "find_it": "Banco reto (encosto deitado) perto do suporte de halteres. Pegue o par no suporte e leve até o banco."
+    }
+  },
+  "incline-barbell-bench-press": {
+    "name": "Supino Inclinado com Barra",
+    "aliases": [
+      "Incline Barbell Bench Press"
+    ],
+    "cues": "Ajuste o banco a uns 30 graus. Desça até a parte alta do peito com controle. Mantenha as escápulas presas para trás.",
+    "guidance": {
+      "summary": "Supino com barra em banco inclinado, com mais trabalho na parte alta do peito e na frente dos ombros.",
+      "setup": [
+        "Incline o banco a uns 30 graus e deite com os olhos sob a barra.",
+        "Segure a barra um pouco mais aberto que os ombros.",
+        "Envolva a barra com os polegares.",
+        "Tire a barra do suporte com os braços estendidos."
+      ],
+      "steps": [
+        "Desça a barra até a parte alta do peito, abaixo da clavícula.",
+        "Mantenha os cotovelos a uns 45 graus do corpo.",
+        "Empurre a barra para cima e um pouco para trás até estender os braços.",
+        "Recoloque a barra no suporte com os braços estendidos antes de soltar."
+      ],
+      "mistakes": [
+        "Inclinar tanto o banco que vira um desenvolvimento.",
+        "Quicar a barra no peito."
+      ],
+      "breathing": "Inspire ao descer e expire ao empurrar.",
+      "safety": "Só faça com ajudante ou travas de segurança. Pare se sentir dor aguda no ombro ou no peito.",
+      "find_it": "Banco ajustável pouco inclinado sob uma barra nos ganchos, ou estação de supino inclinado na área das gaiolas."
+    }
+  },
+  "incline-dumbbell-bench-press": {
+    "name": "Supino Inclinado com Halteres",
+    "aliases": [
+      "Incline Dumbbell Bench Press"
+    ],
+    "cues": "Banco a uns 30 graus. Cotovelos a uns 45 graus do tronco. Alongue bem embaixo e empurre sem abrir os cotovelos.",
+    "guidance": {
+      "summary": "Supino com halteres em banco inclinado que trabalha parte alta do peito, frente dos ombros e tríceps.",
+      "setup": [
+        "Incline o banco a uns 30 graus.",
+        "Sente com os halteres nas coxas, deite e leve-os até o peito."
+      ],
+      "steps": [
+        "Empurre os halteres até os braços ficarem estendidos sobre a parte alta do peito.",
+        "Desça devagar até os cotovelos passarem um pouco da linha do banco.",
+        "Mantenha os punhos sobre os cotovelos.",
+        "Empurre de novo sem deixar os halteres baterem."
+      ],
+      "mistakes": [
+        "Inclinar demais o banco.",
+        "Abrir os cotovelos totalmente para os lados."
+      ],
+      "breathing": "Inspire ao descer e expire ao empurrar.",
+      "safety": "Pare se sentir dor aguda. Se falhar na série, leve os pesos para os lados, nunca sobre o rosto.",
+      "find_it": "Banco ajustável perto do suporte de halteres. Puxe o pino ou a alavanca e deixe o encosto pouco inclinado."
+    }
+  },
+  "incline-push-up": {
+    "name": "Flexão de Braço Inclinada",
+    "aliases": [
+      "Flexão no Banco",
+      "Incline Push-up"
+    ],
+    "cues": "Mãos no banco, corpo reto. Desça o peito até a borda do banco. É mais fácil que no chão, então use para muitas repetições."
+  },
+  "machine-chest-press": {
+    "name": "Supino na Máquina",
+    "aliases": [
+      "Chest Press",
+      "Machine Chest Press"
+    ],
+    "cues": "Ajuste o banco para as alças ficarem no meio do peito. Empurre sem encolher os ombros. Volte devagar até um leve alongamento.",
+    "guidance": {
+      "summary": "Supino sentado na máquina que trabalha peito, frente dos ombros e tríceps num trajeto guiado.",
+      "setup": [
+        "Ajuste o banco para as alças ficarem na altura do meio do peito.",
+        "Sente com as escápulas no encosto e os pés apoiados."
+      ],
+      "steps": [
+        "Empurre as alças até os braços ficarem quase estendidos.",
+        "Pause rapidamente sem travar os cotovelos com força.",
+        "Volte as alças devagar até sentir um leve alongamento no peito.",
+        "Mantenha as costas no encosto o tempo todo."
+      ],
+      "mistakes": [
+        "Banco tão baixo que os ombros rolam para a frente.",
+        "Deixar a pilha de pesos bater no fim."
+      ],
+      "breathing": "Inspire ao voltar e expire ao empurrar.",
+      "safety": "Pare se sentir dor aguda. Não deixe as alças puxarem os ombros muito para trás do corpo.",
+      "find_it": "Máquina sentada com duas alças na altura do peito, pilha de pesos com pino e alavanca ou pino para a altura do banco."
+    }
+  },
+  "machine-incline-chest-press": {
+    "name": "Supino Inclinado na Máquina",
+    "aliases": [
+      "Machine Incline Chest Press"
+    ],
+    "cues": "Se a máquina tiver ajuste de inclinação ou alças anguladas, use para focar a parte alta do peito. Empurre para cima e à frente com as escápulas para trás. Controle a volta.",
+    "guidance": {
+      "summary": "Supino sentado na máquina em ângulo para cima, para parte alta do peito, frente dos ombros e tríceps.",
+      "setup": [
+        "Ajuste o banco para as alças começarem perto da parte alta do peito.",
+        "Sente com as escápulas no encosto e os pés apoiados."
+      ],
+      "steps": [
+        "Empurre as alças para cima e à frente até os braços ficarem quase estendidos.",
+        "Pause rapidamente sem travar os cotovelos com força.",
+        "Volte devagar até sentir um leve alongamento na parte alta do peito.",
+        "Mantenha a cabeça e as costas no encosto."
+      ],
+      "mistakes": [
+        "Banco tão alto que os ombros encolhem.",
+        "Deixar a pilha de pesos bater no fim."
+      ],
+      "breathing": "Inspire ao voltar e expire ao empurrar.",
+      "safety": "Pare se sentir dor aguda no ombro. Não deixe as alças puxarem os ombros muito para trás do corpo.",
+      "find_it": "Máquina de supino sentada com alças apontando para cima em ângulo, ou banco com trajeto inclinado; veja a figura na máquina."
+    }
+  },
+  "neutral-grip-dumbbell-press": {
+    "name": "Supino com Halteres Pegada Neutra",
+    "aliases": [
+      "Supino Martelo",
+      "Neutral Grip Dumbbell Press"
+    ],
+    "cues": "Palmas viradas uma para a outra o tempo todo. Mantenha os cotovelos junto ao corpo. Desça devagar e empurre sem deixar os halteres se afastarem."
+  },
+  "parallel-bar-dip": {
+    "name": "Paralelas",
+    "aliases": [
+      "Mergulho nas Paralelas",
+      "Parallel Bar Dip"
+    ],
+    "cues": "Ombros baixos, longe das orelhas. Desça até os braços ficarem quase paralelos ao chão. Empurre até estender os braços.",
+    "guidance": {
+      "summary": "Mergulho com o peso do corpo entre duas barras paralelas que trabalha tríceps, peito e frente dos ombros.",
+      "setup": [
+        "Segure as duas barras paralelas e suba até estender os braços.",
+        "Cruze os tornozelos atrás e incline-se um pouco à frente."
+      ],
+      "steps": [
+        "Dobre os cotovelos e desça o corpo devagar.",
+        "Pare quando os braços estiverem quase paralelos ao chão.",
+        "Empurre de volta até os braços ficarem quase estendidos.",
+        "Mantenha os ombros baixos, longe das orelhas."
+      ],
+      "mistakes": [
+        "Descer tanto que os ombros ficam forçados.",
+        "Balançar as pernas para subir."
+      ],
+      "breathing": "Inspire ao descer e expire ao empurrar.",
+      "safety": "Pare se sentir dor aguda no ombro ou no peito. Use a máquina assistida ou um elástico até ter controle.",
+      "find_it": "Estação de barra e paralelas: duas alças paralelas que você segura de braços estendidos, muitas vezes com barra fixa no alto."
+    }
+  },
+  "push-up": {
+    "name": "Flexão de Braço",
+    "aliases": [
+      "Flexão",
+      "Push-up",
+      "Push-ups"
+    ],
+    "cues": "Mãos um pouco mais abertas que os ombros, corpo em linha reta. Desça até o peito quase tocar o chão. Empurre sem deixar o quadril cair.",
+    "guidance": {
+      "summary": "Empurrar o chão com o peso do corpo, para peito, frente dos ombros e tríceps, com o tronco firme.",
+      "setup": [
+        "Apoie as mãos no chão um pouco mais abertas que os ombros, abaixo deles.",
+        "Leve os pés para trás até o corpo formar uma linha reta da cabeça aos calcanhares."
+      ],
+      "steps": [
+        "Dobre os cotovelos e desça o peito em direção ao chão.",
+        "Mantenha os cotovelos a uns 45 graus do corpo.",
+        "Empurre o chão até estender os braços.",
+        "Mantenha o quadril alinhado, sem cair nem subir."
+      ],
+      "mistakes": [
+        "Deixar o quadril cair em direção ao chão.",
+        "Abrir os cotovelos totalmente para os lados."
+      ],
+      "breathing": "Inspire ao descer e expire ao empurrar.",
+      "safety": "Pare se sentir dor aguda nos punhos ou ombros. Se preciso, faça apoiado num banco ou de joelhos.",
+      "find_it": "Sem equipamento: qualquer espaço livre no chão ou um colchonete. Um banco ou superfície firme elevada deixa mais fácil."
+    }
+  },
+  "single-arm-dumbbell-press": {
+    "name": "Supino Unilateral com Halter",
+    "aliases": [
+      "Single-Arm Dumbbell Press"
+    ],
+    "cues": "Firme o tronco para não girar para o lado que trabalha. Desça com controle até a altura do peito. Empurre e termine a série antes de trocar de braço."
+  },
+  "single-arm-machine-chest-press": {
+    "name": "Supino Unilateral na Máquina",
+    "aliases": [
+      "Single-Arm Machine Chest Press"
+    ],
+    "cues": "Empurre uma alça por vez sem girar o tronco. Contraia o peito com o braço estendido. Termine um lado antes de trocar."
+  },
+  "smith-machine-bench-press": {
+    "name": "Supino Reto no Smith",
+    "aliases": [
+      "Supino na Máquina Smith",
+      "Smith Machine Bench Press"
+    ],
+    "cues": "Posicione o banco para a barra descer no meio do peito. Escápulas para trás e para baixo. Empurre até estender sem quicar no peito.",
+    "guidance": {
+      "summary": "Supino no Smith, com a barra presa em trilhos fixos, que trabalha peito, ombros e tríceps.",
+      "setup": [
+        "Coloque um banco reto sob a barra para ela ficar sobre a parte baixa do peito.",
+        "Firme os pés e segure a barra um pouco mais aberto que os ombros.",
+        "Envolva a barra com os polegares.",
+        "Gire a barra para soltá-la dos ganchos."
+      ],
+      "steps": [
+        "Desça a barra até o meio do peito, cotovelos a uns 45 graus do corpo.",
+        "Encoste de leve, sem quicar.",
+        "Empurre a barra até estender os braços.",
+        "Gire os ganchos de volta sobre os encaixes para travar a barra."
+      ],
+      "mistakes": [
+        "Posicionar o banco de modo que a barra desça no pescoço ou na barriga.",
+        "Esquecer de girar os ganchos para travar a barra."
+      ],
+      "breathing": "Inspire ao descer e expire ao empurrar.",
+      "safety": "Ajuste as travas de segurança logo acima do peito. Pare se sentir dor aguda no ombro ou no peito.",
+      "find_it": "Smith: barra presa em trilhos verticais numa estrutura, com ganchos que giram para travar. Use um banco ajustável reto."
+    }
+  },
+  "smith-machine-incline-press": {
+    "name": "Supino Inclinado no Smith",
+    "aliases": [
+      "Smith Machine Incline Press"
+    ],
+    "cues": "Banco a uns 30 graus com a barra sobre a parte alta do peito. Desça com controle e cotovelos um pouco fechados. Empurre até estender.",
+    "guidance": {
+      "summary": "Supino inclinado no Smith, que guia a barra e trabalha parte alta do peito, ombros e tríceps.",
+      "setup": [
+        "Incline pouco o banco e posicione-o com a barra sobre a parte alta do peito.",
+        "Firme os pés e segure um pouco mais aberto que os ombros.",
+        "Envolva a barra com os polegares.",
+        "Gire a barra para soltá-la dos ganchos."
+      ],
+      "steps": [
+        "Desça a barra até a parte alta do peito, abaixo da clavícula.",
+        "Encoste de leve, sem quicar.",
+        "Empurre a barra até estender os braços.",
+        "Gire os ganchos de volta sobre os encaixes para travar a barra."
+      ],
+      "mistakes": [
+        "Posicionar o banco de modo que a barra desça no pescoço.",
+        "Inclinar demais o banco."
+      ],
+      "breathing": "Inspire ao descer e expire ao empurrar.",
+      "safety": "Ajuste as travas de segurança logo acima do peito. Pare se sentir dor aguda no ombro ou no peito.",
+      "find_it": "Smith com banco ajustável pouco inclinado sob a barra; a barra corre em trilhos fixos e os ganchos giram para travar."
+    }
+  },
+  "standing-cable-chest-press": {
+    "name": "Supino em Pé na Polia",
+    "aliases": [
+      "Chest Press na Polia",
+      "Standing Cable Chest Press"
+    ],
+    "cues": "Pés afastados, um à frente, com as alças na altura do peito. Empurre à frente e um pouco para dentro sem encolher os ombros. Volte devagar até um leve alongamento."
+  },
+  "suspension-push-up": {
+    "name": "Flexão de Braço Suspensa",
+    "aliases": [
+      "Flexão na Fita de Suspensão",
+      "Suspension Push-up"
+    ],
+    "cues": "Mãos nas alças abaixo dos ombros e corpo reto. Desça o peito entre as alças. Empurre sem abrir os cotovelos."
+  },
+  "tempo-push-up": {
+    "name": "Flexão de Braço com Cadência",
+    "aliases": [
+      "Flexão Lenta",
+      "Tempo Push-up",
+      "Push-up - tempo"
+    ],
+    "cues": "Leve três segundos para descer e pause um segundo embaixo. Mantenha o corpo rígido da cabeça aos calcanhares. Empurre de forma suave."
+  },
+  "arnold-press": {
+    "name": "Desenvolvimento Arnold",
+    "aliases": [
+      "Arnold Press"
+    ],
+    "cues": "Comece com as palmas viradas para você na altura do queixo. Gire as palmas para a frente ao empurrar. Inverta o giro na descida."
+  },
+  "front-raise-with-dumbbells": {
+    "name": "Elevação Frontal com Halteres",
+    "aliases": [
+      "Front Raise with Dumbbells"
+    ],
+    "cues": "Eleve os halteres à frente até a altura dos olhos, cotovelos levemente dobrados. Não balance o tronco. Desça devagar."
+  },
+  "kettlebell-overhead-press": {
+    "name": "Desenvolvimento com Kettlebell",
+    "aliases": [
+      "Kettlebell Overhead Press"
+    ],
+    "cues": "Apoie o kettlebell no ombro com o punho reto. Empurre para cima contraindo os glúteos. Desça de volta ao ombro.",
+    "guidance": {
+      "summary": "Desenvolvimento unilateral com kettlebell para ombros e tríceps, com o tronco firme.",
+      "setup": [
+        "Leve o kettlebell ao ombro com a alça na mão fechada e o cotovelo junto ao corpo.",
+        "Fique com os pés na largura do quadril e contraia os glúteos."
+      ],
+      "steps": [
+        "Empurre o kettlebell para cima, passando pelo rosto, até estender o braço.",
+        "Mantenha as costelas baixas e o punho reto.",
+        "Desça o kettlebell de volta ao ombro com controle.",
+        "Faça todas as repetições de um lado, depois troque."
+      ],
+      "mistakes": [
+        "Inclinar o corpo para trás para subir o peso.",
+        "Dobrar o punho e deixar o kettlebell cair para trás."
+      ],
+      "breathing": "Inspire com o peso no ombro e expire ao empurrar.",
+      "safety": "Pare se sentir dor aguda no ombro. Evite exercícios acima da cabeça se não erguer os braços com conforto.",
+      "find_it": "Suporte ou prateleira de kettlebells na área de peso livre ou funcional; ficam em fileiras por peso em quilos."
+    }
+  },
+  "landmine-press": {
+    "name": "Desenvolvimento Landmine",
+    "aliases": [
+      "Supino Landmine",
+      "Landmine Press"
+    ],
+    "cues": "Segure a ponta da barra no ombro com as costelas baixas. Empurre para cima e um pouco à frente, seguindo o arco da barra. Desça com controle.",
+    "guidance": {
+      "summary": "Empurrar unilateral em ângulo com a barra presa numa ponta; confortável para o ombro e bom para a parte alta do peito.",
+      "setup": [
+        "Encaixe a ponta da barra no suporte landmine ou num canto e coloque anilhas na outra.",
+        "Fique perto da ponta com carga e segure-a no ombro com uma mão."
+      ],
+      "steps": [
+        "Empurre a ponta da barra para cima e à frente até o braço ficar quase estendido.",
+        "Mantenha as costelas baixas e o quadril de frente.",
+        "Desça a barra de volta ao ombro com controle.",
+        "Faça todas as repetições de um lado, depois troque."
+      ],
+      "mistakes": [
+        "Girar o tronco para empurrar a barra.",
+        "Ficar longe demais, de modo que o movimento vira um alcance."
+      ],
+      "breathing": "Inspire com a barra no ombro e expire ao empurrar.",
+      "safety": "Pare se sentir dor aguda no ombro. Comece leve e mantenha a ponta da barra presa no suporte.",
+      "find_it": "Suporte landmine ou canto da área das gaiolas onde a ponta da barra fica encaixada; as anilhas vão na ponta livre."
+    }
+  },
+  "machine-shoulder-press-neutral": {
+    "name": "Desenvolvimento na Máquina (Pegada Neutra)",
+    "aliases": [
+      "Machine Shoulder Press (Neutral Grip)"
+    ],
+    "cues": "Ajuste o banco para as alças começarem na altura dos ombros. Empurre sem encolher os ombros. Desça devagar até logo acima dos ombros.",
+    "guidance": {
+      "summary": "Desenvolvimento sentado na máquina com palmas viradas uma para a outra, para ombros e tríceps num trajeto guiado.",
+      "setup": [
+        "Ajuste o banco para as alças começarem na altura dos ombros.",
+        "Sente com as costas no encosto e os pés apoiados."
+      ],
+      "steps": [
+        "Empurre as alças para cima até os braços ficarem quase estendidos.",
+        "Mantenha as costelas baixas e o pescoço relaxado.",
+        "Desça as alças devagar até a altura dos ombros.",
+        "Não deixe a pilha de pesos descansar entre as repetições."
+      ],
+      "mistakes": [
+        "Banco baixo demais, com as alças começando abaixo dos ombros.",
+        "Arquear a lombar para empurrar."
+      ],
+      "breathing": "Inspire ao descer e expire ao empurrar.",
+      "safety": "Pare se sentir dor aguda no ombro. Evite exercícios acima da cabeça se não erguer os braços com conforto.",
+      "find_it": "Máquina de desenvolvimento sentada com alças viradas uma para a outra; pilha de pesos com pino e ajuste de altura do banco."
+    }
+  },
+  "machine-shoulder-press-pronated": {
+    "name": "Desenvolvimento na Máquina (Pegada Pronada)",
+    "aliases": [
+      "Machine Shoulder Press (Pronated Grip)"
+    ],
+    "cues": "Segure com as palmas para a frente e mantenha as costelas baixas. Empurre até os braços ficarem quase estendidos. Controle a descida até a altura dos ombros.",
+    "guidance": {
+      "summary": "Desenvolvimento sentado na máquina com palmas para a frente, para ombros e tríceps num trajeto guiado.",
+      "setup": [
+        "Ajuste o banco para as alças começarem na altura dos ombros.",
+        "Sente com as costas no encosto e os pés apoiados."
+      ],
+      "steps": [
+        "Segure as alças com as palmas para a frente e empurre até os braços ficarem quase estendidos.",
+        "Mantenha as costelas baixas e o pescoço relaxado.",
+        "Desça as alças devagar até a altura dos ombros.",
+        "Não deixe a pilha de pesos descansar entre as repetições."
+      ],
+      "mistakes": [
+        "Banco baixo demais, com as alças começando abaixo dos ombros.",
+        "Arquear a lombar para empurrar."
+      ],
+      "breathing": "Inspire ao descer e expire ao empurrar.",
+      "safety": "Pare se sentir dor aguda no ombro. Evite exercícios acima da cabeça se não erguer os braços com conforto.",
+      "find_it": "Máquina de desenvolvimento sentada com alças retas, pegada com palmas à frente; pilha de pesos com pino e ajuste do banco."
+    }
+  },
+  "seated-dumbbell-shoulder-press": {
+    "name": "Desenvolvimento Sentado com Halteres",
+    "aliases": [
+      "Seated Dumbbell Shoulder Press"
+    ],
+    "cues": "Banco na vertical, costas apoiadas. Empurre os halteres para cima e um pouco para dentro. Desça até a altura das orelhas sem levar os cotovelos muito para trás.",
+    "guidance": {
+      "summary": "Desenvolvimento sentado com halteres para ombros e tríceps, com as costas apoiadas no banco.",
+      "setup": [
+        "Deixe o encosto quase na vertical e sente com as costas apoiadas nele.",
+        "Leve os halteres à altura dos ombros, palmas para a frente e pés apoiados."
+      ],
+      "steps": [
+        "Empurre os halteres até os braços ficarem quase estendidos.",
+        "Mantenha os punhos acima dos cotovelos.",
+        "Desça os halteres devagar até a altura dos ombros.",
+        "Mantenha as costelas baixas e a lombar no encosto."
+      ],
+      "mistakes": [
+        "Arquear as costas para subir os pesos.",
+        "Deixar os halteres irem para a frente do rosto."
+      ],
+      "breathing": "Inspire ao descer e expire ao empurrar.",
+      "safety": "Pare se sentir dor aguda no ombro. Evite exercícios acima da cabeça se não erguer os braços com conforto.",
+      "find_it": "Banco ajustável perto do suporte de halteres; puxe o pino ou a alavanca e deixe o encosto quase na vertical."
+    }
+  },
+  "seated-front-raise-with-dumbbells": {
+    "name": "Elevação Frontal Sentado com Halteres",
+    "aliases": [
+      "Seated Front Raise with Dumbbells"
+    ],
+    "cues": "Sente ereto com as costas apoiadas. Eleve os halteres até a altura dos olhos sem balançar. Desça com controle."
+  },
+  "smith-machine-shoulder-press": {
+    "name": "Desenvolvimento no Smith",
+    "aliases": [
+      "Smith Machine Shoulder Press"
+    ],
+    "cues": "Banco na vertical, posicionado para a barra passar logo à frente do rosto. Empurre até estender sem arquear. Desça até a altura do queixo.",
+    "guidance": {
+      "summary": "Desenvolvimento no Smith, com a barra em trilhos fixos, que trabalha ombros e tríceps.",
+      "setup": [
+        "Coloque um banco quase vertical dentro da estrutura, com a barra na altura do rosto.",
+        "Segure a barra um pouco mais aberto que os ombros.",
+        "Envolva a barra com os polegares.",
+        "Gire a barra para soltá-la dos ganchos."
+      ],
+      "steps": [
+        "Empurre a barra para cima até os braços ficarem quase estendidos.",
+        "Desça a barra devagar até a altura do queixo.",
+        "Mantenha as costelas baixas e as costas no encosto.",
+        "Gire os ganchos de volta sobre os encaixes para travar a barra."
+      ],
+      "mistakes": [
+        "Posicionar o banco de modo que a barra passe na frente do rosto num ângulo ruim.",
+        "Esquecer de travar a barra após a última repetição."
+      ],
+      "breathing": "Inspire ao descer e expire ao empurrar.",
+      "safety": "Ajuste as travas de segurança abaixo da barra. Pare se sentir dor aguda no ombro.",
+      "find_it": "Smith: barra presa em trilhos verticais numa estrutura, ganchos giram para travar. Use um banco ajustável quase vertical."
+    }
+  },
+  "standing-barbell-overhead-press": {
+    "name": "Desenvolvimento Militar com Barra",
+    "aliases": [
+      "Desenvolvimento em Pé com Barra",
+      "Standing Barbell Overhead Press"
+    ],
+    "cues": "Contraia os glúteos e mantenha as costelas baixas. Leve a cabeça para trás, empurre a barra reto para cima e traga a cabeça de volta. Desça até a clavícula.",
+    "guidance": {
+      "summary": "Desenvolvimento em pé com barra, dos ombros até acima da cabeça, para ombros, tríceps e tronco.",
+      "setup": [
+        "Ajuste a barra na altura da parte alta do peito e segure um pouco mais aberto que os ombros.",
+        "Envolva a barra com os polegares.",
+        "Tire a barra, dê um passo atrás e fique com os pés na largura do quadril e glúteos firmes."
+      ],
+      "steps": [
+        "Empurre a barra reto para cima, levando a cabeça um pouco para trás para a barra passar.",
+        "Traga a cabeça para a frente, sob a barra, quando ela passar acima da cabeça.",
+        "Desça a barra devagar até a parte alta do peito.",
+        "Mantenha as costelas baixas e as pernas estendidas, sem travar."
+      ],
+      "mistakes": [
+        "Inclinar para trás e arquear a lombar.",
+        "Empurrar a barra para a frente em vez de reto para cima."
+      ],
+      "breathing": "Inspire e firme o tronco nos ombros, depois expire ao empurrar.",
+      "safety": "Pare se sentir dor aguda no ombro ou na lombar. Use carga leve o bastante para manter as costelas baixas.",
+      "find_it": "Gaiola ou rack de agachamento com a barra na altura da parte alta do peito; prenda as anilhas igualmente dos dois lados."
+    }
+  },
+  "standing-dumbbell-shoulder-press": {
+    "name": "Desenvolvimento em Pé com Halteres",
+    "aliases": [
+      "Standing Dumbbell Shoulder Press"
+    ],
+    "cues": "Pés na largura do quadril, glúteos firmes, costelas baixas. Empurre reto para cima sem inclinar para trás. Desça até a altura dos ombros com controle.",
+    "guidance": {
+      "summary": "Desenvolvimento em pé com halteres para ombros e tríceps, com o tronco mantendo você estável.",
+      "setup": [
+        "Leve os halteres à altura dos ombros, palmas à frente e cotovelos abaixo dos punhos.",
+        "Fique com os pés na largura do quadril e contraia os glúteos."
+      ],
+      "steps": [
+        "Empurre os halteres até os braços ficarem quase estendidos.",
+        "Mantenha as costelas baixas e os punhos acima dos cotovelos.",
+        "Desça os halteres devagar até a altura dos ombros.",
+        "Fique ereto, sem inclinar para trás."
+      ],
+      "mistakes": [
+        "Inclinar para trás para subir os pesos.",
+        "Começar com os cotovelos muito à frente do corpo."
+      ],
+      "breathing": "Inspire com os pesos nos ombros e expire ao empurrar.",
+      "safety": "Pare se sentir dor aguda no ombro ou nas costas. Evite exercícios acima da cabeça se não erguer os braços com folga.",
+      "find_it": "Suporte de halteres na área de peso livre; você precisa de um espaço livre no chão e acima da cabeça."
+    }
+  },
+  "cable-fly-high-to-low": {
+    "name": "Crucifixo na Polia (Alto para Baixo)",
+    "aliases": [
+      "Crossover Alto",
+      "Cable Fly (High to Low)"
+    ],
+    "cues": "Dê um passo à frente com as polias no alto. Leve as mãos para baixo e juntas, em arco. Contraia embaixo e volte devagar."
+  },
+  "cable-fly-low-to-high": {
+    "name": "Crucifixo na Polia (Baixo para Cima)",
+    "aliases": [
+      "Crossover Baixo",
+      "Cable Fly (Low to High)"
+    ],
+    "cues": "Polias embaixo, tronco levemente à frente. Leve as mãos para cima e juntas até a altura do peito. Mantenha os cotovelos levemente flexionados."
+  },
+  "cable-fly-mid-height": {
+    "name": "Crucifixo na Polia (Altura Média)",
+    "aliases": [
+      "Crossover Médio",
+      "Cable Fly (Mid-Height)",
+      "Cable Fly Machine"
+    ],
+    "cues": "Polias na altura do peito e um pé à frente. Junte as mãos na frente do peito. Pause um instante e abra de volta com controle."
+  },
+  "decline-dumbbell-fly": {
+    "name": "Crucifixo Declinado com Halteres",
+    "aliases": [
+      "Decline Dumbbell Fly"
+    ],
+    "cues": "Mantenha os cotovelos levemente flexionados e fixos. Abra os braços até sentir o peito alongar. Junte os halteres em arco."
+  },
+  "dumbbell-fly": {
+    "name": "Crucifixo Reto com Halteres",
+    "aliases": [
+      "Crucifixo com Halteres",
+      "Dumbbell Fly"
+    ],
+    "cues": "Mantenha os cotovelos levemente flexionados e fixos. Abra os braços até sentir o peito alongar, sem descer mais. Junte os halteres em arco."
+  },
+  "incline-dumbbell-fly": {
+    "name": "Crucifixo Inclinado com Halteres",
+    "aliases": [
+      "Incline Dumbbell Fly"
+    ],
+    "cues": "Banco com inclinação baixa. Abra os braços em arco largo, cotovelos levemente flexionados. Contraia o peito para juntá-los de novo."
+  },
+  "pec-deck-fly": {
+    "name": "Voador",
+    "aliases": [
+      "Peck Deck",
+      "Crucifixo na Máquina",
+      "Pec Deck Fly"
+    ],
+    "cues": "Ajuste o banco para as pegadas ficarem na altura do peito. Junte os braços usando o peito, não as mãos. Volte devagar sem encostar as placas."
+  },
+  "band-seated-row": {
+    "name": "Remada Sentada com Elástico",
+    "aliases": [
+      "Band Seated Row"
+    ],
+    "cues": "Sente com as pernas estendidas e o elástico nos pés. Puxe as pegadas até as costelas e junte as escápulas. Volte devagar."
+  },
+  "bent-over-barbell-row": {
+    "name": "Remada Curvada com Barra",
+    "aliases": [
+      "Bent-Over Barbell Row"
+    ],
+    "cues": "Incline o tronco a cerca de 45 graus com a coluna neutra. Puxe a barra até a parte baixa das costelas. Não use impulso do quadril.",
+    "guidance": {
+      "summary": "Remada com barra e tronco inclinado que trabalha dorsais, parte alta das costas e braços.",
+      "setup": [
+        "Barra sobre o meio dos pés: leve o quadril para trás e segure a barra por fora dos joelhos.",
+        "Envolva a barra com os polegares.",
+        "Levante a barra com as costas retas e mantenha o tronco a cerca de 45 graus."
+      ],
+      "steps": [
+        "Puxe a barra até a parte baixa das costelas, guiando com os cotovelos.",
+        "Junte as escápulas no alto.",
+        "Desça a barra devagar até estender os braços.",
+        "Mantenha o quadril e o tronco parados."
+      ],
+      "mistakes": [
+        "Levantar o tronco e dar tranco com o quadril.",
+        "Arredondar a lombar."
+      ],
+      "breathing": "Solte o ar ao puxar e inspire ao voltar.",
+      "safety": "Pare se sentir dor aguda na lombar. Mantenha as costas retas e use um peso que você controle.",
+      "find_it": "Uma barra no chão ou no rack da área de pesos livres; coloque as anilhas iguais dos dois lados e prenda-as."
+    }
+  },
+  "chest-supported-dumbbell-row": {
+    "name": "Remada com Halteres Apoiada no Banco",
+    "aliases": [
+      "Remada Apoiada com Halteres",
+      "Chest-Supported Dumbbell Row"
+    ],
+    "cues": "Deite de bruços num banco inclinado. Puxe os dois halteres em direção ao quadril, cotovelos junto ao corpo. Contraia e desça por completo.",
+    "guidance": {
+      "summary": "Remada com halteres deitado de bruços num banco inclinado, que poupa a lombar.",
+      "setup": [
+        "Ajuste o banco com inclinação baixa e deite de bruços, pés no chão.",
+        "Segure um halter em cada mão com os braços estendidos para baixo."
+      ],
+      "steps": [
+        "Puxe os dois halteres em direção ao quadril, guiando com os cotovelos.",
+        "Junte as escápulas por um instante.",
+        "Desça os pesos devagar até estender os braços.",
+        "Mantenha o peito no apoio o tempo todo."
+      ],
+      "mistakes": [
+        "Tirar o peito do apoio para balançar os pesos.",
+        "Encolher os ombros em vez de levar os cotovelos para trás."
+      ],
+      "breathing": "Solte o ar ao puxar e inspire ao voltar.",
+      "safety": "Pare se sentir dor aguda. Mantenha a cabeça alinhada à coluna e escolha um peso que você controle.",
+      "find_it": "Banco ajustável perto do rack de halteres, com inclinação baixa. Deite de bruços com o peito no apoio."
+    }
+  },
+  "kettlebell-row": {
+    "name": "Remada com Kettlebell",
+    "aliases": [
+      "Kettlebell Row"
+    ],
+    "cues": "Incline o tronco com as costas retas e uma mão apoiada na coxa. Puxe o kettlebell até o quadril. Desça até alongar por completo."
+  },
+  "landmine-row": {
+    "name": "Remada Landmine",
+    "aliases": [
+      "Landmine Row"
+    ],
+    "cues": "Fique com a barra entre as pernas e incline o tronco com as costas retas. Puxe a pegada até a parte baixa do peito. Desça até estender os braços.",
+    "guidance": {
+      "summary": "Remada com a barra presa numa ponta que trabalha dorsais e parte alta das costas com pegada neutra.",
+      "setup": [
+        "Encaixe uma ponta da barra no suporte landmine e coloque as anilhas na outra.",
+        "Fique sobre a barra, leve o quadril para trás e segure a ponta ou uma pegada com as duas mãos."
+      ],
+      "steps": [
+        "Puxe a ponta com carga até a parte baixa do peito, guiando com os cotovelos.",
+        "Junte as escápulas.",
+        "Desça a barra devagar até estender os braços.",
+        "Mantenha as costas retas e o quadril parado."
+      ],
+      "mistakes": [
+        "Arredondar a lombar.",
+        "Levantar o tronco para dar tranco no peso."
+      ],
+      "breathing": "Solte o ar ao puxar e inspire ao voltar.",
+      "safety": "Pare se sentir dor aguda na lombar. Mantenha as costas retas e comece com pouca carga.",
+      "find_it": "Um suporte landmine ou um canto com a ponta da barra num encaixe; peça uma pegada em V ou segure a ponta da barra."
+    }
+  },
+  "machine-row-neutral-grip": {
+    "name": "Remada na Máquina (Pegada Neutra)",
+    "aliases": [
+      "Machine Row (Neutral Grip)"
+    ],
+    "cues": "Peito no apoio e ombros baixos. Leve os cotovelos para trás além do tronco. Controle a volta até as escápulas abrirem.",
+    "guidance": {
+      "summary": "Remada sentada na máquina com as palmas uma de frente para a outra, para dorsais, costas e bíceps.",
+      "setup": [
+        "Ajuste o banco para as pegadas ficarem na altura do peito.",
+        "Sente com o peito no apoio e segure as pegadas com os braços estendidos."
+      ],
+      "steps": [
+        "Puxe as pegadas em direção ao corpo, guiando com os cotovelos.",
+        "Junte as escápulas.",
+        "Deixe as pegadas voltarem devagar até estender os braços.",
+        "Mantenha o peito no apoio."
+      ],
+      "mistakes": [
+        "Jogar o tronco para trás para puxar o peso.",
+        "Encolher os ombros."
+      ],
+      "breathing": "Solte o ar ao puxar e inspire ao voltar.",
+      "safety": "Pare se sentir dor aguda. No fim, não deixe as placas puxarem os ombros muito para a frente.",
+      "find_it": "Máquina de remada sentada com apoio de peito e pegadas paralelas, placas com pino e ajuste de altura do banco."
+    }
+  },
+  "machine-row-pronated-grip": {
+    "name": "Remada na Máquina (Pegada Pronada)",
+    "aliases": [
+      "Machine Row (Pronated Grip)"
+    ],
+    "cues": "Pegada pronada com os cotovelos levemente abertos. Leve os cotovelos para trás e contraia a parte alta das costas. Não encolha os ombros.",
+    "guidance": {
+      "summary": "Remada sentada na máquina com as palmas para baixo, para costas, ombros posteriores e dorsais.",
+      "setup": [
+        "Ajuste o banco para as pegadas ficarem perto da altura do alto do peito.",
+        "Sente com o peito no apoio e segure as pegadas com as palmas para baixo."
+      ],
+      "steps": [
+        "Puxe as pegadas em direção ao corpo com os cotovelos abertos para os lados.",
+        "Junte as escápulas.",
+        "Deixe as pegadas voltarem devagar até estender os braços.",
+        "Mantenha o peito no apoio."
+      ],
+      "mistakes": [
+        "Jogar o tronco para trás para puxar o peso.",
+        "Encolher os ombros."
+      ],
+      "breathing": "Solte o ar ao puxar e inspire ao voltar.",
+      "safety": "Pare se sentir dor aguda no ombro. Não deixe as placas puxarem os ombros muito para a frente.",
+      "find_it": "Máquina de remada sentada com apoio de peito e pegadas pronadas; placas com pino e ajuste do banco."
+    }
+  },
+  "one-arm-dumbbell-row": {
+    "name": "Remada Unilateral com Halter",
+    "aliases": [
+      "Serrote",
+      "One-Arm Dumbbell Row"
+    ],
+    "cues": "Uma mão e um joelho no banco, costas retas. Puxe o halter em direção ao quadril, não ao ombro. Desça até alongar por completo.",
+    "guidance": {
+      "summary": "Remada com um braço, mão e joelho apoiados no banco, que trabalha dorsais e costas um lado por vez.",
+      "setup": [
+        "Apoie uma mão e o joelho do mesmo lado num banco reto, com as costas retas.",
+        "Segure um halter na outra mão com o braço estendido para baixo."
+      ],
+      "steps": [
+        "Puxe o halter em direção ao quadril, guiando com o cotovelo.",
+        "Leve a escápula em direção à coluna.",
+        "Desça o halter devagar até estender o braço.",
+        "Faça todas as repetições de um lado e depois troque."
+      ],
+      "mistakes": [
+        "Girar o tronco para balançar o peso.",
+        "Puxar com a mão em vez do cotovelo."
+      ],
+      "breathing": "Solte o ar ao puxar e inspire ao voltar.",
+      "safety": "Pare se sentir dor aguda na lombar. Mantenha as costas retas e evite girar o tronco.",
+      "find_it": "Banco reto perto do rack de halteres. Pegue um halter e apoie uma mão e um joelho no banco."
+    }
+  },
+  "seated-cable-row-neutral-grip": {
+    "name": "Remada Baixa (Pegada Neutra)",
+    "aliases": [
+      "Remada Baixa com Triângulo",
+      "Remada Sentada na Polia",
+      "Seated Cable Row (Neutral Grip)",
+      "Low Row with Triangle"
+    ],
+    "cues": "Sente ereto com o peito aberto e puxe a pegada até a parte baixa das costelas. Junte as escápulas no fim. Estenda os braços por completo sem curvar o tronco.",
+    "guidance": {
+      "summary": "Remada sentada na polia baixa com triângulo que trabalha dorsais, costas e bíceps.",
+      "setup": [
+        "Prenda o triângulo na polia baixa e sente com os pés no apoio e os joelhos levemente flexionados.",
+        "Segure a pegada com os braços estendidos e sente ereto."
+      ],
+      "steps": [
+        "Puxe a pegada em direção ao umbigo, guiando com os cotovelos.",
+        "Junte as escápulas.",
+        "Volte devagar até estender os braços.",
+        "Mantenha o tronco ereto, sem balançar."
+      ],
+      "mistakes": [
+        "Balançar o tronco para frente e para trás para mover o peso.",
+        "Curvar as costas na volta da pegada."
+      ],
+      "breathing": "Solte o ar ao puxar e inspire ao voltar.",
+      "safety": "Pare se sentir dor aguda na lombar. Mantenha o tronco ereto e evite balançar.",
+      "find_it": "Estação de remada baixa: polia perto do chão, apoio para os pés e banco; prenda o triângulo (pegada neutra fechada)."
+    }
+  },
+  "seated-cable-row-wide-grip": {
+    "name": "Remada Baixa (Pegada Aberta)",
+    "aliases": [
+      "Seated Cable Row (Wide Grip)"
+    ],
+    "cues": "Use uma barra longa e puxe em direção ao alto do abdômen. Os cotovelos vão para fora e para trás. Pause um instante com as escápulas juntas."
+  },
+  "single-arm-cable-row": {
+    "name": "Remada Unilateral na Polia",
+    "aliases": [
+      "Single-Arm Cable Row"
+    ],
+    "cues": "Em pé ou sentado, de frente para a polia, puxe a pegada até o quadril. Não gire o tronco. No fim, estenda o braço à frente para alongar."
+  },
+  "smith-machine-inverted-row": {
+    "name": "Remada Invertida no Smith",
+    "aliases": [
+      "Smith Machine Inverted Row"
+    ],
+    "cues": "Coloque a barra perto da altura da cintura e fique pendurado embaixo com o corpo reto. Puxe o peito até a barra. Desça com controle."
+  },
+  "smith-machine-row": {
+    "name": "Remada Curvada no Smith",
+    "aliases": [
+      "Smith Machine Row"
+    ],
+    "cues": "Incline o tronco com as costas retas e segure a barra com pegada pronada. Puxe até a parte baixa das costelas. Desça com controle.",
+    "guidance": {
+      "summary": "Remada no Smith que trabalha dorsais e parte alta das costas com a barra guiada em trilhos.",
+      "setup": [
+        "Coloque a barra perto da altura dos joelhos e fique próximo dela.",
+        "Leve o quadril para trás e segure a barra por fora dos joelhos.",
+        "Envolva a barra com os polegares.",
+        "Gire a barra para soltá-la dos ganchos."
+      ],
+      "steps": [
+        "Puxe a barra até a parte baixa das costelas, guiando com os cotovelos.",
+        "Junte as escápulas.",
+        "Desça a barra devagar até estender os braços.",
+        "Gire os ganchos de volta sobre as travas para prender a barra."
+      ],
+      "mistakes": [
+        "Arredondar a lombar.",
+        "Levantar o tronco para dar tranco na barra."
+      ],
+      "breathing": "Solte o ar ao puxar e inspire ao voltar.",
+      "safety": "Pare se sentir dor aguda na lombar. Mantenha as costas retas e use um peso que você controle.",
+      "find_it": "Smith: barra fixa em trilhos verticais numa estrutura; coloque a barra baixa e gire os ganchos para prendê-la."
+    }
+  },
+  "suspension-row": {
+    "name": "Remada na Fita Suspensa",
+    "aliases": [
+      "Remada Suspensa",
+      "Suspension Row"
+    ],
+    "cues": "Incline o corpo para trás em linha reta e puxe o peito até as pegadas. Junte as escápulas e desça com controle. Aproxime os pés para dificultar.",
+    "guidance": {
+      "summary": "Remada com peso do corpo em fitas: incline para trás e puxe o peito até as pegadas, para dorsais e costas.",
+      "setup": [
+        "Segure as pegadas com os braços estendidos e incline para trás com o corpo em linha reta.",
+        "Leve os pés à frente para dificultar, ou para trás para facilitar."
+      ],
+      "steps": [
+        "Puxe o peito em direção às pegadas, guiando com os cotovelos.",
+        "Junte as escápulas.",
+        "Desça devagar até estender os braços.",
+        "Mantenha o corpo em linha reta."
+      ],
+      "mistakes": [
+        "Deixar o quadril cair.",
+        "Encolher os ombros em direção às orelhas."
+      ],
+      "breathing": "Solte o ar ao puxar e inspire ao voltar.",
+      "safety": "Confira a ancoragem e as fitas antes. Pare se sentir dor aguda e leve os pés para trás para facilitar.",
+      "find_it": "Fitas de suspensão presas numa estrutura ou ponto alto da área funcional; ajuste o comprimento à sua altura."
+    }
+  },
+  "t-bar-row": {
+    "name": "Remada Cavalinho",
+    "aliases": [
+      "Remada T",
+      "T-Bar Row"
+    ],
+    "cues": "Incline o tronco com as costas retas e o peito aberto. Puxe a pegada até a parte baixa do peito. Desça com controle sem perder a inclinação.",
+    "guidance": {
+      "summary": "Remada com a barra presa numa ponta e anilhas na outra, que trabalha dorsais e o meio das costas.",
+      "setup": [
+        "Fique sobre a barra com os pés na largura dos ombros e leve o quadril para trás.",
+        "Segure firme a pegada e levante a barra com as costas retas."
+      ],
+      "steps": [
+        "Puxe a pegada em direção ao peito, guiando com os cotovelos.",
+        "Junte as escápulas.",
+        "Desça o peso devagar até estender os braços.",
+        "Mantenha o quadril e o tronco parados."
+      ],
+      "mistakes": [
+        "Arredondar a lombar.",
+        "Levantar o tronco para dar tranco no peso."
+      ],
+      "breathing": "Solte o ar ao puxar e inspire ao voltar.",
+      "safety": "Pare se sentir dor aguda na lombar. Mantenha as costas retas e comece com pouca carga.",
+      "find_it": "Estação de remada cavalinho na área de anilhas: barra articulada com pegada numa ponta e anilhas na outra, às vezes com apoio de peito."
+    }
+  },
+  "assisted-pull-up": {
+    "name": "Barra Fixa Assistida",
+    "aliases": [
+      "Barra Fixa na Máquina",
+      "Assisted Pull-up"
+    ],
+    "cues": "Escolha uma assistência que permita a amplitude completa. Leve os cotovelos para baixo e mantenha o peito aberto. Controle a descida.",
+    "guidance": {
+      "summary": "Barra fixa numa máquina que tira parte do peso do corpo, para você evoluir até a barra completa.",
+      "setup": [
+        "Escolha o peso no pino: mais peso nas placas significa mais ajuda.",
+        "Ajoelhe no apoio ou suba no degrau e segure a barra com os braços estendidos."
+      ],
+      "steps": [
+        "Puxe o peito em direção à barra, guiando com os cotovelos.",
+        "Suba até o queixo ficar perto da altura da barra.",
+        "Desça devagar até estender os braços.",
+        "Mantenha a mesma velocidade lenta na subida e na descida."
+      ],
+      "mistakes": [
+        "Usar ajuda demais e balançar.",
+        "Encolher os ombros em vez de puxar para baixo com os braços."
+      ],
+      "breathing": "Solte o ar ao puxar e inspire ao voltar.",
+      "safety": "Pare se sentir dor aguda no ombro ou cotovelo. Evite se não conseguir ficar pendurado com os braços no alto.",
+      "find_it": "Máquina de barra e paralela assistida: placas com pino, apoio de joelho ou degrau e barra no alto com pegada aberta e fechada."
+    }
+  },
+  "band-assisted-pull-up": {
+    "name": "Barra Fixa com Elástico",
+    "aliases": [
+      "Barra Fixa Assistida com Elástico",
+      "Band-Assisted Pull-up"
+    ],
+    "cues": "Prenda o elástico na barra e coloque um pé ou joelho nele. Puxe o peito em direção à barra. Desça com controle.",
+    "guidance": {
+      "summary": "Barra fixa com um elástico preso na barra, que ajuda mais na parte de baixo.",
+      "setup": [
+        "Passe um elástico grosso pela barra e uma ponta por dentro da outra para prendê-lo.",
+        "Coloque um pé ou joelho na alça e segure a barra com os braços estendidos."
+      ],
+      "steps": [
+        "Puxe o peito em direção à barra, guiando com os cotovelos.",
+        "Suba até o queixo ficar perto da altura da barra.",
+        "Desça devagar até estender os braços.",
+        "Use um elástico mais grosso se não controlar a descida."
+      ],
+      "mistakes": [
+        "Quicar no elástico na parte de baixo.",
+        "Balançar as pernas para subir."
+      ],
+      "breathing": "Solte o ar ao puxar e inspire ao voltar.",
+      "safety": "Confira se o elástico tem rachaduras e se está bem preso. Pare se sentir dor aguda no ombro ou cotovelo.",
+      "find_it": "Estação de barra e paralela ou a barra do rack; elásticos grossos ficam num suporte ou gancho perto da área de alongamento."
+    }
+  },
+  "chin-up": {
+    "name": "Barra Fixa Supinada",
+    "aliases": [
+      "Barra Supinada",
+      "Chin-up"
+    ],
+    "cues": "Pegada supinada na largura dos ombros. Suba até o queixo passar da barra sem esticar o pescoço. Desça devagar até ficar pendurado.",
+    "guidance": {
+      "summary": "Puxada com peso do corpo e palmas voltadas para você, que trabalha forte dorsais e bíceps.",
+      "setup": [
+        "Segure a barra com as palmas voltadas para você, na largura dos ombros.",
+        "Fique pendurado com os braços estendidos e cruze os tornozelos atrás."
+      ],
+      "steps": [
+        "Puxe o peito em direção à barra, guiando com os cotovelos.",
+        "Suba até o queixo passar da barra.",
+        "Desça devagar até estender os braços.",
+        "Mantenha o corpo parado, sem chutar."
+      ],
+      "mistakes": [
+        "Chutar ou balançar para subir.",
+        "Encurtar a descida."
+      ],
+      "breathing": "Solte o ar ao puxar e inspire ao voltar.",
+      "safety": "Pare se sentir dor aguda no ombro ou cotovelo. Evite se não conseguir ficar pendurado com os braços no alto.",
+      "find_it": "Estação de barra e paralela ou barra fixa no rack; use um degrau ou caixa se a barra for alta demais."
+    }
+  },
+  "close-grip-straight-bar-pulldown": {
+    "name": "Puxada Supinada Fechada",
+    "aliases": [
+      "Puxada Supinada",
+      "Close Grip Straight Bar Pulldown"
+    ],
+    "cues": "Pegada supinada, mãos na largura dos ombros e palmas para você. Puxe a barra até o alto do peito. Controle a subida sem encolher os ombros.",
+    "guidance": {
+      "summary": "Puxada com barra reta curta e pegada supinada fechada que trabalha dorsais e bíceps.",
+      "setup": [
+        "Ajuste o apoio das coxas bem justo e sente com os braços esticados até a barra.",
+        "Segure a barra com as palmas para você, mãos na largura dos ombros."
+      ],
+      "steps": [
+        "Puxe a barra até o alto do peito, guiando com os cotovelos.",
+        "Incline o tronco só um pouco para trás e mantenha o peito aberto.",
+        "Volte a barra devagar até estender os braços.",
+        "Não deixe as placas baterem."
+      ],
+      "mistakes": [
+        "Inclinar muito para trás para balançar o peso.",
+        "Puxar a barra atrás da cabeça."
+      ],
+      "breathing": "Solte o ar ao puxar e inspire ao voltar.",
+      "safety": "Pare se sentir dor aguda no ombro. Evite trabalho acima da cabeça se não erguer os braços com conforto.",
+      "find_it": "Puxador com banco, apoio de coxas e polia alta; use a barra reta curta (não a barra longa)."
+    }
+  },
+  "close-pronated-grip-straight-bar-pulldown": {
+    "name": "Puxada Pronada Fechada",
+    "aliases": [
+      "Close Pronated Grip Straight Bar Pulldown"
+    ],
+    "cues": "Pegada pronada com as mãos próximas. Leve os cotovelos para baixo em direção às costelas. Pause embaixo e deixe a barra subir devagar.",
+    "guidance": {
+      "summary": "Puxada com barra reta curta e pegada pronada fechada que trabalha dorsais e parte alta das costas.",
+      "setup": [
+        "Ajuste o apoio das coxas bem justo e sente com os braços esticados até a barra.",
+        "Segure a barra com as palmas para a frente, mãos um pouco mais fechadas que os ombros."
+      ],
+      "steps": [
+        "Puxe a barra até o alto do peito, guiando com os cotovelos.",
+        "Incline o tronco só um pouco para trás e mantenha o peito aberto.",
+        "Volte a barra devagar até estender os braços.",
+        "Não deixe as placas baterem."
+      ],
+      "mistakes": [
+        "Inclinar muito para trás para balançar o peso.",
+        "Puxar a barra atrás da cabeça."
+      ],
+      "breathing": "Solte o ar ao puxar e inspire ao voltar.",
+      "safety": "Pare se sentir dor aguda no ombro. Evite trabalho acima da cabeça se não erguer os braços com conforto.",
+      "find_it": "Puxador com banco, apoio de coxas e polia alta; use a barra reta curta."
+    }
+  },
+  "dumbbell-pullover": {
+    "name": "Pullover com Halter",
+    "aliases": [
+      "Dumbbell Pullover"
+    ],
+    "cues": "Deite no banco, atravessado ou ao comprido, com um halter sobre o peito. Leve-o atrás da cabeça, cotovelos levemente flexionados, até alongar. Volte usando as dorsais."
+  },
+  "neutral-grip-triangle-pulldown": {
+    "name": "Puxada com Triângulo",
+    "aliases": [
+      "Puxada Neutra",
+      "Neutral Grip Triangle Pulldown"
+    ],
+    "cues": "Palmas uma de frente para a outra no triângulo. Puxe até o alto do peito com os cotovelos junto ao corpo. Alongue por completo no alto de cada repetição.",
+    "guidance": {
+      "summary": "Puxada com triângulo e palmas uma de frente para a outra que trabalha dorsais e bíceps.",
+      "setup": [
+        "Ajuste o apoio das coxas, prenda o triângulo na polia alta e sente ereto.",
+        "Segure a pegada com as duas mãos, palmas uma de frente para a outra."
+      ],
+      "steps": [
+        "Puxe a pegada até o alto do peito, guiando com os cotovelos.",
+        "Incline o tronco só um pouco para trás e mantenha o peito aberto.",
+        "Volte a pegada devagar até estender os braços.",
+        "Não deixe as placas baterem."
+      ],
+      "mistakes": [
+        "Inclinar muito para trás para balançar o peso.",
+        "Encolher os ombros ao puxar."
+      ],
+      "breathing": "Solte o ar ao puxar e inspire ao voltar.",
+      "safety": "Pare se sentir dor aguda no ombro. Evite trabalho acima da cabeça se não erguer os braços com conforto.",
+      "find_it": "Puxador com banco, apoio de coxas e polia alta; prenda na polia um triângulo (V) do suporte ao lado."
+    }
+  },
+  "pull-up": {
+    "name": "Barra Fixa",
+    "aliases": [
+      "Barra Fixa Pronada",
+      "Pull-up"
+    ],
+    "cues": "Comece pendurado com os braços estendidos e os ombros baixos. Puxe o peito em direção à barra. Desça com controle até ficar pendurado.",
+    "guidance": {
+      "summary": "Puxada com peso do corpo, partindo de pendurado, que trabalha forte dorsais, costas e bíceps.",
+      "setup": [
+        "Segure a barra com as palmas para a frente, um pouco mais aberta que os ombros.",
+        "Fique pendurado com os braços estendidos e cruze os tornozelos atrás."
+      ],
+      "steps": [
+        "Puxe o peito em direção à barra, guiando com os cotovelos.",
+        "Suba até o queixo passar da barra.",
+        "Desça devagar até estender os braços.",
+        "Mantenha o corpo parado, sem chutar."
+      ],
+      "mistakes": [
+        "Chutar ou balançar para subir.",
+        "Encurtar a descida."
+      ],
+      "breathing": "Solte o ar ao puxar e inspire ao voltar.",
+      "safety": "Pare se sentir dor aguda no ombro ou cotovelo. Evite se não conseguir ficar pendurado com os braços no alto.",
+      "find_it": "Estação de barra e paralela ou barra fixa no rack; use um degrau ou caixa se a barra for alta demais."
+    }
+  },
+  "single-arm-cable-pulldown": {
+    "name": "Puxada Unilateral na Polia",
+    "aliases": [
+      "Single-Arm Cable Pulldown"
+    ],
+    "cues": "Ajoelhe ou sente de frente para a polia alta. Leve o cotovelo para baixo até as costelas. Estenda o braço para alongar a dorsal entre as repetições."
+  },
+  "straight-arm-pulldown": {
+    "name": "Pulldown com Braços Estendidos",
+    "aliases": [
+      "Puxada com Braços Retos",
+      "Straight Arm Pulldown"
+    ],
+    "cues": "Incline levemente o tronco com os braços quase retos. Leve a barra até as coxas usando as dorsais. Volte devagar até alongar por completo."
+  },
+  "wide-grip-articulated-pulldown": {
+    "name": "Puxada Articulada Aberta",
+    "aliases": [
+      "Puxada Articulada",
+      "Wide Grip Articulated Pulldown"
+    ],
+    "cues": "Incline levemente o tronco para trás e leve os cotovelos para baixo e para fora. Contraia as dorsais embaixo. Deixe os braços subirem até alongar.",
+    "guidance": {
+      "summary": "Puxada na máquina com dois braços móveis e pegada aberta que trabalha dorsais e parte alta das costas.",
+      "setup": [
+        "Ajuste o apoio das coxas para prender bem as pernas ao sentar.",
+        "Estenda os braços e segure as pegadas abertas."
+      ],
+      "steps": [
+        "Puxe as pegadas até os lados do alto do peito, guiando com os cotovelos.",
+        "Mantenha o peito aberto e incline só um pouco para trás.",
+        "Volte as pegadas devagar até estender os braços.",
+        "Deixe os braços da máquina seguirem o próprio trajeto, sem forçar."
+      ],
+      "mistakes": [
+        "Inclinar muito para trás para mover o peso.",
+        "Encolher os ombros ao puxar."
+      ],
+      "breathing": "Solte o ar ao puxar e inspire ao voltar.",
+      "safety": "Pare se sentir dor aguda no ombro. Evite trabalho acima da cabeça se não erguer os braços com conforto.",
+      "find_it": "Puxador com dois braços separados num eixo, banco e apoio de coxas; pode ser de anilhas ou de placas."
+    }
+  },
+  "band-face-pull": {
+    "name": "Face Pull com Elástico",
+    "aliases": [
+      "Band Face Pull"
+    ],
+    "cues": "Prenda o elástico na altura do rosto e puxe em direção à testa com os cotovelos altos. No fim, gire as mãos para fora. Volte devagar."
+  },
+  "band-pull-apart": {
+    "name": "Abertura com Elástico",
+    "aliases": [
+      "Pull-Apart com Elástico",
+      "Band Pull-Apart"
+    ],
+    "cues": "Segure o elástico na altura do peito com os braços estendidos. Abra até as mãos ficarem na linha dos ombros. Volte devagar."
+  },
+  "bent-over-dumbbell-rear-delt-fly": {
+    "name": "Crucifixo Invertido Curvado com Halteres",
+    "aliases": [
+      "Crucifixo Inverso com Halteres",
+      "Bent-Over Dumbbell Rear Delt Fly"
+    ],
+    "cues": "Incline o tronco com as costas retas e deixe os halteres pendurados. Erga-os para os lados com os cotovelos levemente flexionados. Contraia no alto e desça devagar."
+  },
+  "cable-face-pull": {
+    "name": "Face Pull na Polia",
+    "aliases": [
+      "Cable Face Pull"
+    ],
+    "cues": "Coloque a corda na altura do rosto e puxe em direção à testa com os cotovelos altos. No fim, gire as mãos para fora. Mantenha as costelas baixas."
+  },
+  "cable-rear-delt-row": {
+    "name": "Remada para Deltoide Posterior na Polia",
+    "aliases": [
+      "Cable Rear Delt Row"
+    ],
+    "cues": "Puxe a corda ou pegada até o alto do peito com os cotovelos bem abertos. Contraia o deltoide posterior no fim. Volte devagar."
+  },
+  "chest-supported-rear-delt-raise": {
+    "name": "Crucifixo Invertido Apoiado no Banco",
+    "aliases": [
+      "Chest-Supported Rear Delt Raise"
+    ],
+    "cues": "Deite de bruços num banco inclinado com os braços pendurados. Erga os halteres para os lados até a altura dos ombros. Pause no alto e desça devagar."
+  },
+  "rear-delt-fly-cable": {
+    "name": "Crucifixo Invertido na Polia",
+    "aliases": [
+      "Rear Delt Fly (Cable)",
+      "Rear Delt Fly (Cable or Dumbbell)"
+    ],
+    "cues": "Cruze os cabos e abra os braços na altura dos ombros. Guie com os cotovelos, levemente flexionados. Volte devagar sem deixar o peso descansar."
+  },
+  "reverse-pec-deck": {
+    "name": "Voador Invertido",
+    "aliases": [
+      "Crucifixo Invertido na Máquina",
+      "Reverse Pec Deck"
+    ],
+    "cues": "De frente para o apoio, peito apoiado e pegadas na altura dos ombros. Leve os braços para trás sem encolher os ombros. Volte com controle."
+  },
+  "suspension-face-pull": {
+    "name": "Face Pull na Fita Suspensa",
+    "aliases": [
+      "Suspension Face Pull"
+    ],
+    "cues": "Incline para trás e puxe as pegadas em direção ao rosto com os cotovelos altos. No fim, gire as mãos para fora. Desça com controle."
+  },
+  "cable-lateral-raise": {
+    "name": "Elevação Lateral na Polia",
+    "aliases": [
+      "Cable Lateral Raise"
+    ],
+    "cues": "Fique de lado para a polia baixa e erga o braço mais distante até a altura do ombro. Mantenha a tensão em toda a amplitude. Desça devagar."
+  },
+  "lateral-raise-with-dumbbells": {
+    "name": "Elevação Lateral com Halteres",
+    "aliases": [
+      "Lateral Raise with Dumbbells"
+    ],
+    "cues": "Erga os braços para os lados até a altura dos ombros, cotovelos levemente flexionados. Guie com os cotovelos, não com as mãos. Desça devagar sem balançar."
+  },
+  "leaning-single-arm-dumbbell-lateral-raise": {
+    "name": "Elevação Lateral Unilateral Inclinada com Halter",
+    "aliases": [
+      "Leaning Single-Arm Dumbbell Lateral Raise"
+    ],
+    "cues": "Segure um apoio fixo e incline o corpo para longe dele, com o braço já afastado do corpo. Erga o halter até a altura do ombro. Desça com controle."
+  },
+  "machine-lateral-raise": {
+    "name": "Elevação Lateral na Máquina",
+    "aliases": [
+      "Machine Lateral Raise"
+    ],
+    "cues": "Ajuste o banco para os apoios ficarem logo acima dos cotovelos. Erga os braços até a altura dos ombros. Desça devagar sem deixar as placas descansarem."
+  },
+  "seated-lateral-raise-with-dumbbells": {
+    "name": "Elevação Lateral Sentado com Halteres",
+    "aliases": [
+      "Seated Lateral Raise with Dumbbells"
+    ],
+    "cues": "Sente ereto para as pernas não ajudarem. Erga os halteres até a altura dos ombros, cotovelos levemente flexionados. Desça com controle."
+  },
+  "side-lying-dumbbell-lateral-raise": {
+    "name": "Elevação Lateral Deitado de Lado com Halter",
+    "aliases": [
+      "Side-Lying Dumbbell Lateral Raise"
+    ],
+    "cues": "Deite de lado num banco reto com o braço que trabalha por cima. Erga o halter em arco até perto da altura do ombro. Desça devagar."
+  },
+  "45-degree-leg-press": {
+    "name": "Leg Press 45°",
+    "aliases": [
+      "Leg Press",
+      "45-Degree Leg Press"
+    ],
+    "cues": "Pés na largura dos ombros na plataforma e lombar no encosto. Desça até os joelhos chegarem a cerca de 90 graus sem o quadril sair. Empurre sem travar os joelhos.",
+    "guidance": {
+      "summary": "Leg press num trenó a 45 graus que trabalha quadríceps e glúteos com as costas apoiadas.",
+      "setup": [
+        "Encoste no apoio e coloque os pés na largura dos ombros, no meio da plataforma.",
+        "Saiba onde ficam as travas antes de começar. Solte-as e segure as pegadas laterais."
+      ],
+      "steps": [
+        "Flexione os joelhos para descer a plataforma até as coxas ficarem a cerca de 90 graus.",
+        "Mantenha o quadril e as costas no encosto.",
+        "Empurre com o pé inteiro até as pernas ficarem quase estendidas."
+      ],
+      "mistakes": [
+        "Descer tanto que o quadril sai do encosto.",
+        "Travar os joelhos com força no alto."
+      ],
+      "breathing": "Inspire ao descer e solte o ar ao empurrar.",
+      "safety": "Ao fim da série, trave as travas de novo antes de sair. Pare se sentir dor aguda no joelho ou na lombar.",
+      "find_it": "Máquina grande com banco inclinado para trás, plataforma em trilhos e anilhas nas laterais; travas ao lado do banco."
+    }
+  },
+  "barbell-back-squat": {
+    "name": "Agachamento Livre com Barra",
+    "aliases": [
+      "Agachamento Livre",
+      "Agachamento com Barra nas Costas",
+      "Barbell Back Squat"
+    ],
+    "cues": "Barra no alto das costas, pés na largura dos ombros, peito aberto. Desça para trás até as coxas ficarem ao menos paralelas. Suba com os joelhos alinhados aos pés.",
+    "guidance": {
+      "summary": "Agachamento com a barra no alto das costas que trabalha quadríceps, glúteos e tronco.",
+      "setup": [
+        "Ajuste a barra no rack na altura do alto do peito e entre embaixo dela.",
+        "Apoie a barra no alto das costas, segure logo fora dos ombros e tire do rack.",
+        "Dê um passo para trás e afaste os pés na largura dos ombros."
+      ],
+      "steps": [
+        "Contraia o tronco e flexione joelhos e quadril para descer.",
+        "Mantenha os joelhos alinhados com a ponta dos pés.",
+        "Desça até as coxas ficarem ao menos paralelas ao chão, ou o quanto for confortável com as costas retas.",
+        "Empurre com o pé inteiro para subir."
+      ],
+      "mistakes": [
+        "Deixar os joelhos caírem para dentro.",
+        "Arredondar a lombar embaixo."
+      ],
+      "breathing": "Inspire ao descer e expire ao subir.",
+      "safety": "Ajuste as travas de segurança abaixo do seu ponto mais baixo. Pare se sentir dor aguda no joelho ou nas costas.",
+      "find_it": "Rack de agachamento ou power rack com a barra na altura do alto do peito e travas ou pinos dos dois lados."
+    }
+  },
+  "barbell-front-squat": {
+    "name": "Agachamento Frontal com Barra",
+    "aliases": [
+      "Agachamento Frontal",
+      "Barbell Front Squat"
+    ],
+    "cues": "Barra na frente dos ombros com os cotovelos altos. Mantenha o tronco ereto e agache fundo. Suba levando os cotovelos em direção ao teto.",
+    "guidance": {
+      "summary": "Agachamento com a barra na frente dos ombros que mantém o tronco ereto e trabalha quadríceps e tronco.",
+      "setup": [
+        "Ajuste a barra no rack na altura do alto do peito e apoie na frente dos ombros.",
+        "Eleve os cotovelos até os braços ficarem quase paralelos ao chão, tire do rack e recue."
+      ],
+      "steps": [
+        "Contraia o tronco e flexione joelhos e quadril para descer.",
+        "Mantenha os cotovelos altos e o peito aberto.",
+        "Desça até as coxas ficarem ao menos paralelas ao chão, ou o quanto for confortável com as costas retas.",
+        "Empurre com o pé inteiro para subir."
+      ],
+      "mistakes": [
+        "Deixar os cotovelos caírem e a barra rolar para frente.",
+        "Arredondar o alto das costas."
+      ],
+      "breathing": "Inspire ao descer e expire ao subir.",
+      "safety": "Ajuste as travas abaixo do seu ponto mais baixo. Pare se sentir dor aguda no punho, joelho ou costas.",
+      "find_it": "Rack de agachamento ou power rack com a barra na altura do alto do peito e travas ou pinos dos dois lados."
+    }
+  },
+  "bodyweight-squat": {
+    "name": "Agachamento com Peso do Corpo",
+    "aliases": [
+      "Agachamento Livre sem Carga",
+      "Bodyweight Squat"
+    ],
+    "cues": "Pés na largura dos ombros, pontas levemente para fora. Desça para trás até as coxas ficarem ao menos paralelas. Suba empurrando com o pé inteiro."
+  },
+  "box-jump": {
+    "name": "Salto na Caixa",
+    "aliases": [
+      "Salto no Caixote",
+      "Box Jump"
+    ],
+    "cues": "Balance os braços, salte e aterrisse suave com o pé inteiro na caixa e os joelhos flexionados. Fique totalmente em pé. Desça andando, sem pular."
+  },
+  "dumbbell-bench-squat": {
+    "name": "Agachamento no Banco com Halteres",
+    "aliases": [
+      "Dumbbell Bench Squat"
+    ],
+    "cues": "Segure os halteres ao lado do corpo e desça para trás até tocar o banco de leve. Não se jogue nele. Suba sem dar impulso."
+  },
+  "dumbbell-sumo-squat": {
+    "name": "Agachamento Sumô com Halter",
+    "aliases": [
+      "Agachamento Sumô",
+      "Dumbbell Sumo Squat"
+    ],
+    "cues": "Base larga, pontas dos pés para fora e um halter entre as pernas. Mantenha o tronco ereto e desça reto entre os joelhos. Suba contraindo os glúteos."
+  },
+  "goblet-box-squat": {
+    "name": "Agachamento Goblet na Caixa",
+    "aliases": [
+      "Goblet Box Squat"
+    ],
+    "cues": "Segure um halter no peito e desça para trás até tocar a caixa. Pause de leve sem relaxar. Suba empurrando com o pé inteiro."
+  },
+  "goblet-squat": {
+    "name": "Agachamento Goblet",
+    "aliases": [
+      "Agachamento Taça",
+      "Goblet Squat"
+    ],
+    "cues": "Segure um halter junto ao peito com os cotovelos para baixo. Agache entre os joelhos com o tronco ereto. Suba empurrando o chão.",
+    "guidance": {
+      "summary": "Agachamento com um halter no peito que trabalha quadríceps e glúteos e mantém o tronco ereto.",
+      "setup": [
+        "Segure uma ponta do halter na vertical contra o peito, com as duas mãos.",
+        "Fique com os pés um pouco além da largura dos ombros e pontas levemente para fora."
+      ],
+      "steps": [
+        "Flexione joelhos e quadril para descer entre as pernas.",
+        "Mantenha o halter perto do corpo e o peito aberto.",
+        "Desça o quanto for confortável com os calcanhares no chão e as costas retas.",
+        "Empurre com o pé inteiro para subir."
+      ],
+      "mistakes": [
+        "Tirar os calcanhares do chão.",
+        "Deixar os joelhos caírem para dentro."
+      ],
+      "breathing": "Inspire ao descer e expire ao subir.",
+      "safety": "Pare se sentir dor aguda no joelho ou nas costas. Desça só o quanto for confortável, com as costas retas.",
+      "find_it": "O suporte de halteres na área de peso livre; pegue um halter e procure um espaço livre no chão."
+    }
+  },
+  "hack-squat": {
+    "name": "Agachamento Hack",
+    "aliases": [
+      "Hack Machine",
+      "Hack Squat"
+    ],
+    "cues": "Costas e ombros bem apoiados nas almofadas. Desça com controle até uma profundidade boa e confortável. Suba empurrando com o meio do pé.",
+    "guidance": {
+      "summary": "Agachamento na máquina inclinada, com costas e ombros apoiados, que trabalha quadríceps e glúteos.",
+      "setup": [
+        "Suba na plataforma com os pés na largura dos ombros.",
+        "Coloque os ombros sob as almofadas e as costas no encosto.",
+        "Saiba onde ficam as alavancas de segurança antes de começar. Solte-as."
+      ],
+      "steps": [
+        "Flexione os joelhos e desça até as coxas ficarem quase paralelas à plataforma.",
+        "Mantenha costas e quadril no encosto.",
+        "Empurre com o pé inteiro até as pernas ficarem quase estendidas.",
+        "Não trave os joelhos com força no alto."
+      ],
+      "mistakes": [
+        "Descer tanto que o quadril sai do encosto.",
+        "Pés baixos demais, com os joelhos muito à frente."
+      ],
+      "breathing": "Inspire ao descer e expire ao subir.",
+      "safety": "Ao fim da série, trave as alavancas de segurança antes de sair. Pare se sentir dor aguda no joelho ou nas costas.",
+      "find_it": "Máquina de anilhas ou de placas com encosto inclinado, apoios de ombro e plataforma inclinada; travas perto dos ombros."
+    }
+  },
+  "horizontal-leg-press": {
+    "name": "Leg Press Horizontal",
+    "aliases": [
+      "Leg Press Sentado",
+      "Horizontal Leg Press"
+    ],
+    "cues": "Pés na largura dos ombros, apoiados na plataforma. Desça até os joelhos chegarem a uns 90 graus sem tirar o quadril. Empurre sem travar os joelhos.",
+    "guidance": {
+      "summary": "Leg press sentado que empurra a plataforma na horizontal e trabalha quadríceps e glúteos.",
+      "setup": [
+        "Ajuste o banco para os joelhos ficarem a uns 90 graus com os pés na plataforma.",
+        "Pés na largura dos ombros no meio da plataforma; segure as pegadas laterais.",
+        "Saiba onde ficam as alavancas de segurança antes de começar."
+      ],
+      "steps": [
+        "Empurre com o pé inteiro até as pernas ficarem quase estendidas.",
+        "Volte devagar até os joelhos ficarem a uns 90 graus.",
+        "Mantenha quadril e costas apoiados no encosto."
+      ],
+      "mistakes": [
+        "Deixar o quadril sair do encosto embaixo.",
+        "Travar os joelhos com força no alto."
+      ],
+      "breathing": "Inspire ao descer e expire ao empurrar.",
+      "safety": "Ao fim da série, trave as alavancas de segurança antes de sair. Pare se sentir dor aguda no joelho ou nas costas.",
+      "find_it": "Leg press sentado com plataforma que se move na horizontal, placas ou anilhas e ajuste de posição do banco."
+    }
+  },
+  "kettlebell-goblet-squat": {
+    "name": "Agachamento Goblet com Kettlebell",
+    "aliases": [
+      "Kettlebell Goblet Squat"
+    ],
+    "cues": "Segure o kettlebell pelas alças junto ao peito. Mantenha o peito alto e agache fundo. Suba de forma contínua.",
+    "guidance": {
+      "summary": "Agachamento com kettlebell no peito que trabalha quadríceps e glúteos e mantém o tronco ereto.",
+      "setup": [
+        "Segure o kettlebell pelas alças contra o peito, com as duas mãos.",
+        "Fique com os pés um pouco além da largura dos ombros e pontas levemente para fora."
+      ],
+      "steps": [
+        "Flexione joelhos e quadril para descer entre as pernas.",
+        "Mantenha o kettlebell perto do corpo e o peito aberto.",
+        "Desça o quanto for confortável com os calcanhares no chão e as costas retas.",
+        "Empurre com o pé inteiro para subir."
+      ],
+      "mistakes": [
+        "Tirar os calcanhares do chão.",
+        "Deixar os joelhos caírem para dentro."
+      ],
+      "breathing": "Inspire ao descer e expire ao subir.",
+      "safety": "Pare se sentir dor aguda no joelho ou nas costas. Desça só o quanto for confortável, com as costas retas.",
+      "find_it": "O suporte de kettlebells na área de peso livre ou funcional; escolha um peso que dê para segurar no peito."
+    }
+  },
+  "landmine-goblet-squat": {
+    "name": "Agachamento Goblet no Landmine",
+    "aliases": [
+      "Landmine Goblet Squat"
+    ],
+    "cues": "Segure a ponta da barra junto ao peito. Agache fundo com o tronco ereto. Suba de forma contínua."
+  },
+  "smith-machine-squat": {
+    "name": "Agachamento no Smith",
+    "aliases": [
+      "Agachamento no Smith Machine",
+      "Smith Machine Squat"
+    ],
+    "cues": "Pés um pouco à frente da barra. Desça até as coxas ficarem quase paralelas, com o tronco firme. Suba empurrando igual com os dois pés.",
+    "guidance": {
+      "summary": "Agachamento no Smith, com a barra em trilhos fixos, que trabalha quadríceps e glúteos.",
+      "setup": [
+        "Ajuste a barra na altura do alto do peito e entre embaixo, com ela no alto das costas.",
+        "Pés um pouco à frente da linha da barra; gire a barra para soltar dos ganchos."
+      ],
+      "steps": [
+        "Flexione joelhos e quadril para descer com as costas retas.",
+        "Mantenha os calcanhares no chão e o peito aberto.",
+        "Desça até as coxas ficarem quase paralelas ao chão, ou o quanto for confortável.",
+        "Empurre com o pé inteiro para subir e gire os ganchos para prender a barra."
+      ],
+      "mistakes": [
+        "Pés logo abaixo da barra, jogando os joelhos para frente.",
+        "Arredondar a lombar embaixo."
+      ],
+      "breathing": "Inspire ao descer e expire ao subir.",
+      "safety": "Ajuste os batentes de segurança abaixo do seu ponto mais baixo. Pare se sentir dor aguda no joelho ou nas costas.",
+      "find_it": "Smith: barra fixa em trilhos verticais numa estrutura com ganchos giratórios e batentes de segurança ajustáveis."
+    }
+  },
+  "back-extension": {
+    "name": "Extensão Lombar",
+    "aliases": [
+      "Hiperextensão Lombar",
+      "Back Extension"
+    ],
+    "cues": "Quadril apoiado e corpo em linha reta. Desça com as costas retas e suba até a posição neutra, não além. Contraia os glúteos no alto."
+  },
+  "banded-glute-bridge": {
+    "name": "Ponte de Glúteos com Elástico",
+    "aliases": [
+      "Elevação Pélvica com Mini Band",
+      "Banded Glute Bridge"
+    ],
+    "cues": "Elástico acima dos joelhos e pés apoiados. Eleve o quadril empurrando os joelhos para fora contra o elástico. Contraia no alto e desça devagar."
+  },
+  "barbell-good-morning": {
+    "name": "Good Morning com Barra",
+    "aliases": [
+      "Bom Dia com Barra",
+      "Barbell Good Morning"
+    ],
+    "cues": "Barra baixa no alto das costas, joelhos levemente flexionados. Leve o quadril para trás até o tronco ficar quase paralelo, coluna neutra. Avance o quadril para subir."
+  },
+  "barbell-hip-thrust": {
+    "name": "Elevação Pélvica com Barra",
+    "aliases": [
+      "Hip Thrust com Barra",
+      "Barbell Hip Thrust"
+    ],
+    "cues": "Alto das costas no banco e barra sobre o quadril com almofada. Eleve o quadril até o tronco ficar reto. Queixo recolhido e costelas para baixo.",
+    "guidance": {
+      "summary": "Elevação pélvica com barra e o alto das costas no banco, um exercício direto para glúteos.",
+      "setup": [
+        "Sente no chão com o alto das costas no banco e role a barra até o quadril, com almofada.",
+        "Pés na largura do quadril, joelhos a uns 90 graus no alto."
+      ],
+      "steps": [
+        "Empurre com os pés e eleve o quadril até o corpo formar uma linha reta dos joelhos aos ombros.",
+        "Contraia os glúteos por um instante no alto.",
+        "Desça o quadril devagar sem tocar o chão.",
+        "Mantenha o queixo levemente recolhido e as costelas para baixo."
+      ],
+      "mistakes": [
+        "Arquear a lombar no alto.",
+        "Empurrar com a ponta dos pés e tirar os calcanhares."
+      ],
+      "breathing": "Inspire embaixo e expire ao subir o quadril.",
+      "safety": "Use uma almofada na barra. Pare se sentir dor aguda na lombar ou no quadril.",
+      "find_it": "Banco reto contra a parede ou um bloco firme, mais barra e almofada do suporte; alguns lugares têm banco de hip thrust."
+    }
+  },
+  "barbell-rack-pull": {
+    "name": "Rack Pull com Barra",
+    "aliases": [
+      "Levantamento Terra Parcial",
+      "Barbell Rack Pull"
+    ],
+    "cues": "Barra nos pinos na altura dos joelhos. Contraia o tronco, costas retas, e leve o quadril à frente para subir. Desça com controle até os pinos.",
+    "guidance": {
+      "summary": "Levantamento terra com início elevado no rack que trabalha glúteos, posteriores e alto das costas.",
+      "setup": [
+        "Barra nos pinos do rack na altura dos joelhos; fique com a barra sobre o meio do pé.",
+        "Leve o quadril para trás, segure a barra logo fora das pernas e deixe as costas retas.",
+        "Envolva a barra com os polegares."
+      ],
+      "steps": [
+        "Empurre os pés contra o chão e erga a barra ficando em pé.",
+        "Mantenha a barra perto das pernas.",
+        "Fique ereto e contraia os glúteos no alto.",
+        "Desça a barra até os pinos com as costas retas."
+      ],
+      "mistakes": [
+        "Arredondar a lombar.",
+        "Arrancar a barra dos pinos com tranco."
+      ],
+      "breathing": "Inspire e contraia o tronco antes de subir; expire no alto.",
+      "safety": "Pare se sentir dor aguda na lombar. Mantenha as costas retas e use uma carga que você controle.",
+      "find_it": "Power rack com a barra nos pinos na altura dos joelhos; mude os pinos ou travas passando o pino pelos furos."
+    }
+  },
+  "barbell-romanian-deadlift": {
+    "name": "Levantamento Terra Romeno com Barra",
+    "aliases": [
+      "Stiff Romeno",
+      "Terra Romeno",
+      "Barbell Romanian Deadlift"
+    ],
+    "cues": "Joelhos levemente flexionados e barra perto das pernas. Leve o quadril para trás até alongar os posteriores, coluna neutra. Avance o quadril para subir.",
+    "guidance": {
+      "summary": "Flexão de quadril com barra que trabalha posteriores e glúteos com as pernas quase estendidas.",
+      "setup": [
+        "Tire a barra do rack e fique com os pés na largura do quadril.",
+        "Segure a barra nas coxas com pegada pronada e joelhos levemente flexionados.",
+        "Envolva a barra com os polegares."
+      ],
+      "steps": [
+        "Leve o quadril para trás e deslize a barra pelas coxas.",
+        "Desça a barra até logo abaixo dos joelhos com as costas retas.",
+        "Sinta o alongamento nos posteriores e avance o quadril para ficar ereto.",
+        "Mantenha a barra perto das pernas o tempo todo."
+      ],
+      "mistakes": [
+        "Arredondar a lombar para descer mais.",
+        "Flexionar tanto os joelhos que vira agachamento."
+      ],
+      "breathing": "Inspire ao levar o quadril para trás e expire ao subir.",
+      "safety": "Pare se sentir dor aguda na lombar. Mantenha as costas retas e desça só até onde os posteriores permitem.",
+      "find_it": "Barra no rack na altura do quadril, ou no chão da área de peso livre; prenda as anilhas igualmente nos dois lados."
+    }
+  },
+  "cable-pull-through": {
+    "name": "Pull-Through na Polia",
+    "aliases": [
+      "Extensão de Quadril na Polia",
+      "Cable Pull-Through"
+    ],
+    "cues": "De costas para a polia baixa, corda entre as pernas. Leve o quadril para trás com a coluna reta e avance-o para subir. Contraia os glúteos no alto."
+  },
+  "dumbbell-glute-bridge": {
+    "name": "Ponte de Glúteos com Halter",
+    "aliases": [
+      "Dumbbell Glute Bridge"
+    ],
+    "cues": "Deite de costas com o halter sobre o quadril e os pés apoiados. Eleve o quadril até o corpo ficar em linha. Contraia e desça devagar."
+  },
+  "dumbbell-hip-thrust": {
+    "name": "Elevação Pélvica com Halter",
+    "aliases": [
+      "Hip Thrust com Halter",
+      "Dumbbell Hip Thrust"
+    ],
+    "cues": "Alto das costas no banco e um halter apoiado no quadril. Eleve o quadril até o tronco ficar reto. Queixo recolhido; desça devagar.",
+    "guidance": {
+      "summary": "Elevação pélvica com halter no quadril que trabalha glúteos e posteriores.",
+      "setup": [
+        "Sente no chão com o alto das costas no banco e um halter sobre o quadril.",
+        "Pés na largura do quadril, joelhos a uns 90 graus no alto."
+      ],
+      "steps": [
+        "Empurre com os pés e eleve o quadril até o corpo formar uma linha reta dos joelhos aos ombros.",
+        "Contraia os glúteos por um instante no alto.",
+        "Desça o quadril devagar.",
+        "Mantenha o queixo levemente recolhido e as costelas para baixo."
+      ],
+      "mistakes": [
+        "Arquear a lombar no alto.",
+        "Empurrar com a ponta dos pés e tirar os calcanhares."
+      ],
+      "breathing": "Inspire embaixo e expire ao subir o quadril.",
+      "safety": "Pare se sentir dor aguda na lombar ou no quadril. Segure o halter com as duas mãos.",
+      "find_it": "Banco reto contra a parede ou um bloco firme, e um halter do suporte; use uma toalha ou almofada sob o halter."
+    }
+  },
+  "dumbbell-romanian-deadlift": {
+    "name": "Levantamento Terra Romeno com Halteres",
+    "aliases": [
+      "Stiff com Halteres",
+      "Dumbbell Romanian Deadlift"
+    ],
+    "cues": "Segure os halteres na frente das coxas. Leve o quadril para trás, joelhos soltos, até alongar os posteriores. Avance o quadril para subir.",
+    "guidance": {
+      "summary": "Flexão de quadril com halteres que trabalha posteriores e glúteos com as pernas quase estendidas.",
+      "setup": [
+        "Fique com os pés na largura do quadril e um halter em cada mão nas coxas.",
+        "Flexione levemente os joelhos."
+      ],
+      "steps": [
+        "Leve o quadril para trás e deslize os halteres pelas coxas.",
+        "Desça até logo abaixo dos joelhos com as costas retas.",
+        "Sinta o alongamento nos posteriores e avance o quadril para ficar ereto.",
+        "Mantenha os halteres perto das pernas."
+      ],
+      "mistakes": [
+        "Arredondar a lombar para descer mais.",
+        "Flexionar tanto os joelhos que vira agachamento."
+      ],
+      "breathing": "Inspire ao levar o quadril para trás e expire ao subir.",
+      "safety": "Pare se sentir dor aguda na lombar. Mantenha as costas retas e desça só até onde os posteriores permitem.",
+      "find_it": "O suporte de halteres na área de peso livre; você precisa de um espaço livre no chão com folga à frente."
+    }
+  },
+  "dumbbell-sumo-deadlift": {
+    "name": "Levantamento Terra Sumô com Halter",
+    "aliases": [
+      "Terra Sumô com Halter",
+      "Dumbbell Sumo Deadlift"
+    ],
+    "cues": "Base larga, um halter entre as pernas e costas retas. Leve o quadril para trás com as canelas quase verticais, carregando os posteriores. Avance o quadril para subir.",
+    "guidance": {
+      "summary": "Levantamento terra com base larga e um halter que trabalha glúteos, coxas e posteriores.",
+      "setup": [
+        "Pés afastados e pontas para fora, segurando uma ponta do halter com as duas mãos.",
+        "Deixe o halter pendurado entre as pernas."
+      ],
+      "steps": [
+        "Flexione quadril e joelhos para descer o halter com as costas retas.",
+        "Mantenha os joelhos alinhados com a ponta dos pés.",
+        "Empurre com os pés para ficar ereto.",
+        "Contraia os glúteos no alto."
+      ],
+      "mistakes": [
+        "Deixar os joelhos caírem para dentro.",
+        "Arredondar a lombar."
+      ],
+      "breathing": "Inspire ao levar o quadril para trás e expire ao subir.",
+      "safety": "Pare se sentir dor aguda na lombar ou no quadril. Mantenha as costas retas e reduza a carga se arredondar.",
+      "find_it": "O suporte de halteres na área de peso livre; escolha um halter pesado e procure um espaço livre no chão."
+    }
+  },
+  "ghd-back-extension": {
+    "name": "Extensão Lombar no GHD",
+    "aliases": [
+      "GHD Back Extension"
+    ],
+    "cues": "Apoio na altura do quadril e corpo em linha. Desça com as costas retas e suba até a posição neutra, não além. Contraia os glúteos no alto."
+  },
+  "glute-bridge": {
+    "name": "Ponte de Glúteos",
+    "aliases": [
+      "Elevação Pélvica no Solo",
+      "Glute Bridge"
+    ],
+    "cues": "Deite de costas com joelhos flexionados e pés apoiados. Eleve o quadril até o corpo ficar em linha dos ombros aos joelhos. Contraia os glúteos no alto e desça devagar."
+  },
+  "kettlebell-swing": {
+    "name": "Swing com Kettlebell",
+    "aliases": [
+      "Balanço com Kettlebell",
+      "Kettlebell Swing"
+    ],
+    "cues": "Leve o kettlebell para trás entre as pernas e projete o quadril à frente. Os braços só guiam até a altura do peito. Costas retas na descida.",
+    "guidance": {
+      "summary": "Flexão de quadril explosiva que balança o kettlebell até o peito e trabalha glúteos e posteriores.",
+      "setup": [
+        "Fique com os pés um pouco além dos ombros e o kettlebell no chão à sua frente.",
+        "Leve o quadril para trás e segure a alça com as duas mãos."
+      ],
+      "steps": [
+        "Lance o kettlebell para trás entre as pernas.",
+        "Projete o quadril à frente e fique ereto para balançar o kettlebell até o peito.",
+        "Deixe o kettlebell cair e leve o quadril para trás quando ele voltar.",
+        "Braços relaxados; deixe o quadril fazer o trabalho."
+      ],
+      "mistakes": [
+        "Puxar o kettlebell com os braços.",
+        "Agachar em vez de levar o quadril para trás."
+      ],
+      "breathing": "Inspire quando o kettlebell vai para trás e expire ao projetar o quadril.",
+      "safety": "Pare se sentir dor aguda na lombar. Comece leve e mantenha as costas retas.",
+      "find_it": "O suporte de kettlebells na área funcional ou de peso livre, e um espaço aberto com folga à frente."
+    }
+  },
+  "machine-hip-thrust": {
+    "name": "Elevação Pélvica na Máquina",
+    "aliases": [
+      "Hip Thrust na Máquina",
+      "Machine Hip Thrust"
+    ],
+    "cues": "Alto das costas no encosto e cinto sobre o quadril. Eleve o quadril até o tronco ficar reto e contraia os glúteos. Desça devagar.",
+    "guidance": {
+      "summary": "Elevação pélvica na máquina que carrega os glúteos com almofada ou cinto sobre o quadril.",
+      "setup": [
+        "Sente na máquina com o alto das costas no encosto e o cinto ou almofada sobre o quadril.",
+        "Pés na plataforma, na largura do quadril."
+      ],
+      "steps": [
+        "Empurre com os pés e eleve o quadril até o corpo formar uma linha reta dos joelhos aos ombros.",
+        "Contraia os glúteos por um instante no alto.",
+        "Desça o quadril devagar.",
+        "Mantenha o queixo levemente recolhido e as costelas para baixo."
+      ],
+      "mistakes": [
+        "Arquear a lombar no alto.",
+        "Empurrar com a ponta dos pés e tirar os calcanhares."
+      ],
+      "breathing": "Inspire embaixo e expire ao subir o quadril.",
+      "safety": "Pare se sentir dor aguda na lombar ou no quadril. Comece leve até a almofada assentar bem.",
+      "find_it": "Máquina de hip thrust: assento tipo banco com cinto ou braço sobre o quadril e plataforma; perto das máquinas de perna."
+    }
+  },
+  "single-leg-dumbbell-romanian-deadlift": {
+    "name": "Levantamento Terra Romeno Unilateral com Halter",
+    "aliases": [
+      "Stiff Unilateral",
+      "Single-Leg Dumbbell Romanian Deadlift"
+    ],
+    "cues": "Equilibre-se numa perna e incline o tronco estendendo a outra para trás. Mantenha o quadril nivelado. Volte e faça todas as repetições antes de trocar."
+  },
+  "smith-machine-hip-thrust": {
+    "name": "Elevação Pélvica no Smith",
+    "aliases": [
+      "Hip Thrust no Smith",
+      "Smith Machine Hip Thrust"
+    ],
+    "cues": "Alto das costas no banco e barra sobre o quadril com almofada. Suba até o tronco ficar reto. Desça devagar.",
+    "guidance": {
+      "summary": "Elevação pélvica com a barra do Smith sobre o quadril que trabalha glúteos e posteriores.",
+      "setup": [
+        "Sente com o alto das costas no banco sob a barra e role-a até o quadril, com almofada.",
+        "Pés na largura do quadril; gire os ganchos para soltar a barra."
+      ],
+      "steps": [
+        "Empurre com os pés e eleve o quadril até o corpo formar uma linha reta dos joelhos aos ombros.",
+        "Contraia os glúteos por um instante no alto.",
+        "Desça o quadril devagar.",
+        "Ao terminar, gire os ganchos para prender a barra."
+      ],
+      "mistakes": [
+        "Arquear a lombar no alto.",
+        "Posicionar o banco com a barra na barriga, não no quadril."
+      ],
+      "breathing": "Inspire embaixo e expire ao subir o quadril.",
+      "safety": "Use almofada na barra e batentes baixos. Pare se sentir dor aguda na lombar ou no quadril.",
+      "find_it": "Smith: barra fixa em trilhos verticais com ganchos giratórios, e um banco reto para encaixar sob a barra."
+    }
+  },
+  "smith-machine-romanian-deadlift": {
+    "name": "Levantamento Terra Romeno no Smith",
+    "aliases": [
+      "Stiff no Smith",
+      "Smith Machine Romanian Deadlift"
+    ],
+    "cues": "Barra na altura do meio da coxa. Leve o quadril para trás, joelhos soltos, até alongar os posteriores. Avance o quadril para subir.",
+    "guidance": {
+      "summary": "Flexão de quadril com a barra do Smith que trabalha posteriores e glúteos num trajeto fixo.",
+      "setup": [
+        "Barra na altura do quadril; fique perto dela com os pés na largura do quadril.",
+        "Segure a barra com pegada pronada.",
+        "Envolva a barra com os polegares.",
+        "Gire-a para soltar dos ganchos e flexione levemente os joelhos."
+      ],
+      "steps": [
+        "Leve o quadril para trás e deslize a barra pelas coxas.",
+        "Desça a barra até logo abaixo dos joelhos com as costas retas.",
+        "Sinta o alongamento nos posteriores e avance o quadril para ficar ereto.",
+        "Ao terminar, gire os ganchos para prender a barra."
+      ],
+      "mistakes": [
+        "Arredondar a lombar para descer mais.",
+        "Ficar longe demais da barra."
+      ],
+      "breathing": "Inspire ao levar o quadril para trás e expire ao subir.",
+      "safety": "Pare se sentir dor aguda na lombar. Mantenha as costas retas e desça só até onde os posteriores permitem.",
+      "find_it": "Smith: barra fixa em trilhos verticais numa estrutura com ganchos giratórios e batentes de segurança ajustáveis."
+    }
+  },
+  "trap-bar-deadlift": {
+    "name": "Levantamento Terra com Trap Bar",
+    "aliases": [
+      "Terra com Barra Hexagonal",
+      "Trap Bar Deadlift"
+    ],
+    "cues": "Fique no centro da barra com peito aberto e costas retas. Empurre o chão e fique ereto. Desça levando o quadril para trás primeiro.",
+    "guidance": {
+      "summary": "Levantamento terra dentro da barra hexagonal que trabalha glúteos, coxas, posteriores e costas.",
+      "setup": [
+        "Fique no meio da trap bar com os pés na largura do quadril.",
+        "Desça, segure as alças e deixe as costas retas e o peito aberto."
+      ],
+      "steps": [
+        "Empurre os pés contra o chão e suba com a barra.",
+        "Mantenha a barra perto do corpo e as costas retas.",
+        "Fique ereto e contraia os glúteos no alto.",
+        "Desça a barra com as costas retas."
+      ],
+      "mistakes": [
+        "Arredondar a lombar.",
+        "Arrancar a barra do chão com tranco."
+      ],
+      "breathing": "Inspire e contraia o tronco antes de subir; expire no alto.",
+      "safety": "Pare se sentir dor aguda na lombar. Mantenha as costas retas e use uma carga que você controle.",
+      "find_it": "Trap bar (barra hexagonal), em que você fica dentro, perto das barras ou da plataforma de terra; carregue igual."
+    }
+  },
+  "barbell-reverse-lunge": {
+    "name": "Afundo Reverso com Barra",
+    "aliases": [
+      "Recuo com Barra",
+      "Barbell Reverse Lunge"
+    ],
+    "cues": "Tire a barra do rack e dê um passo para trás no afundo, tronco ereto. Desça o joelho de trás rumo ao chão. Empurre com o pé da frente para voltar.",
+    "guidance": {
+      "summary": "Afundo com barra dando o passo para trás que trabalha quadríceps e glúteos uma perna por vez.",
+      "setup": [
+        "Ajuste a barra no rack na altura do alto do peito e apoie no alto das costas.",
+        "Tire do rack, recue dois passos, pés na largura do quadril."
+      ],
+      "steps": [
+        "Dê um passo para trás e desça até o joelho de trás quase tocar o chão.",
+        "Mantenha o calcanhar da frente no chão e o tronco ereto.",
+        "Empurre com o pé da frente para voltar.",
+        "Alterne as pernas ou faça todas as repetições de um lado."
+      ],
+      "mistakes": [
+        "Passo curto demais, com o joelho da frente muito à frente.",
+        "Inclinar o tronco para frente."
+      ],
+      "breathing": "Inspire ao descer e expire ao subir.",
+      "safety": "Use uma barra leve até ter equilíbrio firme. Pare se sentir dor aguda no joelho ou nas costas.",
+      "find_it": "Rack de agachamento ou power rack com a barra na altura do alto do peito; deixe espaço livre atrás de você."
+    }
+  },
+  "bodyweight-reverse-lunge": {
+    "name": "Afundo Reverso com Peso do Corpo",
+    "aliases": [
+      "Afundo Reverso",
+      "Recuo",
+      "Bodyweight Reverse Lunge"
+    ],
+    "cues": "Dê um passo para trás e desça o joelho de trás rumo ao chão. Mantenha a canela da frente quase vertical. Empurre com o pé da frente para voltar."
+  },
+  "box-step-up": {
+    "name": "Subida na Caixa",
+    "aliases": [
+      "Subida no Banco",
+      "Box Step-up"
+    ],
+    "cues": "Pé inteiro na caixa; suba usando a perna da frente. Desça devagar sem dar impulso com o pé de trás. Faça todas as repetições de um lado antes de trocar."
+  },
+  "bulgarian-split-squat": {
+    "name": "Agachamento Búlgaro",
+    "aliases": [
+      "Afundo Búlgaro",
+      "Bulgarian Split Squat"
+    ],
+    "cues": "Pé de trás no banco e o da frente longe o bastante para o calcanhar ficar no chão. Desça reto. Empurre com o pé da frente.",
+    "guidance": {
+      "summary": "Agachamento unilateral com o pé de trás elevado no banco que trabalha quadríceps e glúteos.",
+      "setup": [
+        "Fique uns dois passos à frente de um banco e apoie o peito de um pé nele, atrás.",
+        "Segure um halter em cada mão ao lado do corpo."
+      ],
+      "steps": [
+        "Flexione o joelho da frente e desça reto.",
+        "Mantenha o tronco ereto e o calcanhar da frente no chão.",
+        "Desça até a coxa da frente ficar quase paralela ao chão.",
+        "Empurre com o pé da frente para subir e faça todas as repetições de um lado."
+      ],
+      "mistakes": [
+        "Ficar perto demais do banco, com o joelho muito à frente.",
+        "Deixar o joelho da frente cair para dentro."
+      ],
+      "breathing": "Inspire ao descer e expire ao subir.",
+      "safety": "Pare se sentir dor aguda no joelho ou nas costas. Desça só o quanto for confortável, com as costas retas.",
+      "find_it": "Banco reto perto do suporte de halteres. Posicione onde houver espaço para o passo e área livre à frente."
+    }
+  },
+  "dumbbell-reverse-lunge": {
+    "name": "Afundo Reverso com Halteres",
+    "aliases": [
+      "Avanço para Trás com Halteres",
+      "Dumbbell Reverse Lunge"
+    ],
+    "cues": "Segure um halter em cada mão e dê um passo para trás no afundo. Mantenha o tronco ereto e o calcanhar da frente no chão. Suba com força e alterne as pernas.",
+    "guidance": {
+      "summary": "Afundo com passo para trás e halteres que trabalha quadríceps e glúteos, uma perna por vez.",
+      "setup": [
+        "Segure um halter em cada mão ao lado do corpo, em pé, com os pés na largura do quadril.",
+        "Garanta espaço livre no chão atrás de você."
+      ],
+      "steps": [
+        "Dê um passo para trás e desça até o joelho de trás quase tocar o chão.",
+        "Mantenha o calcanhar da frente no chão e o tronco ereto.",
+        "Empurre com o pé da frente para voltar à posição inicial.",
+        "Alterne as pernas ou faça todas as repetições de um lado."
+      ],
+      "mistakes": [
+        "Dar um passo curto demais, levando o joelho da frente muito à frente.",
+        "Inclinar o tronco para a frente."
+      ],
+      "breathing": "Inspire ao descer e expire ao subir.",
+      "safety": "Pare se sentir dor aguda no joelho ou nas costas. Desça só até onde for confortável, com as costas retas.",
+      "find_it": "Suporte de halteres na área de peso livre; você precisa de uma faixa de chão livre de uns três passos."
+    }
+  },
+  "dumbbell-step-up": {
+    "name": "Subida no Banco com Halteres",
+    "aliases": [
+      "Step-up com Halteres",
+      "Dumbbell Step-up"
+    ],
+    "cues": "Apoie o pé inteiro no banco e suba usando só a perna da frente. Desça devagar, sem despencar. Faça todas as repetições de uma perna antes de trocar."
+  },
+  "dumbbell-walking-lunge": {
+    "name": "Afundo Caminhando com Halteres",
+    "aliases": [
+      "Passada com Halteres",
+      "Dumbbell Walking Lunge"
+    ],
+    "cues": "Dê um passo longo e desça o joelho de trás em direção ao chão. Mantenha o tronco ereto. Empurre com o pé da frente para o próximo passo.",
+    "guidance": {
+      "summary": "Afundo com passo à frente a cada repetição, com halteres, para quadríceps e glúteos em movimento.",
+      "setup": [
+        "Segure um halter em cada mão ao lado do corpo e fique em pé, ereto.",
+        "Libere uma faixa de chão de pelo menos cinco ou seis passos."
+      ],
+      "steps": [
+        "Dê um passo à frente e desça até o joelho de trás quase tocar o chão.",
+        "Mantenha o tronco ereto e o calcanhar da frente no chão.",
+        "Empurre com o pé da frente e traga o pé de trás para o próximo passo.",
+        "Continue caminhando e vire no fim da faixa."
+      ],
+      "mistakes": [
+        "Dar passos tão curtos que o joelho da frente vai muito à frente.",
+        "Deixar o joelho da frente cair para dentro."
+      ],
+      "breathing": "Inspire ao descer e expire ao subir.",
+      "safety": "Pare se sentir dor aguda no joelho ou nas costas. Desça só até onde for confortável, com as costas retas.",
+      "find_it": "Suporte de halteres na área de peso livre e uma faixa longa de chão livre, muitas vezes de grama sintética."
+    }
+  },
+  "single-leg-45-degree-leg-press": {
+    "name": "Leg Press 45° Unilateral",
+    "aliases": [
+      "Single-Leg 45-Degree Leg Press"
+    ],
+    "cues": "Um pé centralizado na plataforma. Desça com controle, mantendo o quadril apoiado. Empurre sem deixar o joelho cair para dentro."
+  },
+  "smith-machine-split-squat": {
+    "name": "Afundo Estático no Smith",
+    "aliases": [
+      "Agachamento Afundo no Smith",
+      "Smith Machine Split Squat"
+    ],
+    "cues": "Pés afastados sob a barra, um à frente e outro atrás, com o calcanhar da frente no chão. Desça reto até o joelho de trás quase tocar o chão. Suba empurrando com o pé da frente.",
+    "guidance": {
+      "summary": "Afundo estático no Smith, com a barra guiada por trilhos, para quadríceps e glúteos, uma perna por vez.",
+      "setup": [
+        "Ajuste a barra na altura do peito alto e posicione-a sobre a parte alta das costas.",
+        "Leve um pé à frente e outro atrás e gire a barra para destravá-la."
+      ],
+      "steps": [
+        "Dobre os dois joelhos e desça reto até o joelho de trás quase tocar o chão.",
+        "Mantenha o tronco ereto e o calcanhar da frente no chão.",
+        "Empurre com o pé da frente para subir.",
+        "Gire os ganchos para travar a barra ao terminar as repetições de um lado."
+      ],
+      "mistakes": [
+        "Pôr o pé da frente perto demais, levando o joelho muito à frente.",
+        "Inclinar o tronco para a frente."
+      ],
+      "breathing": "Inspire ao descer e expire ao subir.",
+      "safety": "Use carga leve até ter equilíbrio firme. Pare se sentir dor aguda no joelho ou nas costas.",
+      "find_it": "Smith: barra presa a trilhos verticais numa estrutura, com ganchos giratórios e travas de segurança ajustáveis."
+    }
+  },
+  "suspension-split-squat": {
+    "name": "Afundo com Fita de Suspensão",
+    "aliases": [
+      "Suspension Split Squat"
+    ],
+    "cues": "Pé de trás na alça e o da frente longe o bastante para manter o calcanhar no chão. Desça reto. Suba empurrando com o pé da frente."
+  },
+  "unilateral-horizontal-leg-press": {
+    "name": "Leg Press Horizontal Unilateral",
+    "aliases": [
+      "Unilateral Horizontal Leg Press"
+    ],
+    "cues": "Um pé centralizado na plataforma. Desça até o joelho chegar a uns 90 graus, com o quadril apoiado. Empurre sem deixar o joelho cair para dentro."
+  },
+  "leg-extension": {
+    "name": "Cadeira Extensora",
+    "aliases": [
+      "Extensora",
+      "Leg Extension"
+    ],
+    "cues": "Alinhe o joelho com o eixo da máquina e apoie as costas no encosto. Estenda até as pernas ficarem retas e contraia. Desça devagar."
+  },
+  "reverse-nordic-curl": {
+    "name": "Nórdico Reverso",
+    "aliases": [
+      "Flexão Nórdica Reversa",
+      "Reverse Nordic Curl"
+    ],
+    "cues": "Ajoelhe no colchonete com o corpo ereto. Incline para trás devagar até onde tiver controle, com o quadril estendido. Volte usando as coxas."
+  },
+  "sissy-squat": {
+    "name": "Agachamento Sissy",
+    "aliases": [
+      "Sissy Squat"
+    ],
+    "cues": "Segure algo firme, como a estrutura de uma máquina ou rack, suba na ponta dos pés e leve os joelhos à frente enquanto o tronco inclina para trás. Desça só até onde controlar. Volte ereto."
+  },
+  "unilateral-leg-extension": {
+    "name": "Cadeira Extensora Unilateral",
+    "aliases": [
+      "Unilateral Leg Extension"
+    ],
+    "cues": "Trabalhe uma perna por vez com o quadril colado no banco. Estenda totalmente e pause. Desça com controle."
+  },
+  "dumbbell-leg-curl": {
+    "name": "Flexora com Halter",
+    "aliases": [
+      "Mesa Flexora com Halter",
+      "Dumbbell Leg Curl"
+    ],
+    "cues": "Deite de bruços com os joelhos logo após a borda do banco e um halter preso entre os pés. Leve o peso em direção aos glúteos. Desça devagar."
+  },
+  "glute-ham-raise": {
+    "name": "Glute-Ham Raise no GHD",
+    "aliases": [
+      "Flexão de Joelhos no GHD",
+      "Glute-Ham Raise"
+    ],
+    "cues": "Desça devagar com o corpo em linha reta dos joelhos à cabeça. Suba contraindo os posteriores de coxa. Use as mãos para ajudar quando não conseguir terminar.",
+    "guidance": {
+      "summary": "Exercício de posteriores de coxa no GHD: você inclina o corpo à frente e volta flexionando os joelhos.",
+      "setup": [
+        "Ajuste o apoio dos pés e a almofada para os joelhos ficarem logo atrás dela.",
+        "Prenda os pés e comece ereto, com os braços cruzados no peito."
+      ],
+      "steps": [
+        "Incline o tronco para a frente devagar, mantendo o corpo em linha reta.",
+        "Desça até onde tiver controle.",
+        "Dobre os joelhos e suba puxando com os posteriores de coxa e os glúteos.",
+        "Empurre a almofada com as mãos se precisar de ajuda."
+      ],
+      "mistakes": [
+        "Dobrar na cintura em vez de manter o corpo reto.",
+        "Cair rápido, sem controle."
+      ],
+      "breathing": "Inspire ao descer e expire ao subir.",
+      "safety": "Pare se sentir dor aguda atrás do joelho ou na coxa. Comece com repetições parciais e use as mãos para ajudar.",
+      "find_it": "GHD (glute-ham developer): estrutura tipo banco com apoio para os pés e almofada para as coxas; às vezes vira banco de lombar."
+    }
+  },
+  "leg-curl": {
+    "name": "Mesa Flexora",
+    "aliases": [
+      "Flexora",
+      "Leg Curl"
+    ],
+    "cues": "Alinhe o joelho com o eixo e mantenha o quadril colado na almofada. Leve os calcanhares em direção aos glúteos. Desça devagar em toda a amplitude."
+  },
+  "stability-ball-hamstring-curl": {
+    "name": "Flexão de Joelhos na Bola Suíça",
+    "aliases": [
+      "Flexora na Bola",
+      "Stability Ball Hamstring Curl"
+    ],
+    "cues": "Deite de costas com os calcanhares na bola e o quadril elevado. Role a bola para perto dobrando os joelhos. Mantenha o quadril alto e estenda devagar."
+  },
+  "suspension-hamstring-curl": {
+    "name": "Flexão de Joelhos na Fita de Suspensão",
+    "aliases": [
+      "Suspension Hamstring Curl"
+    ],
+    "cues": "Calcanhares nas alças e quadril elevado. Leve os calcanhares em direção aos glúteos mantendo o quadril alto. Estenda devagar."
+  },
+  "unilateral-leg-curl": {
+    "name": "Mesa Flexora Unilateral",
+    "aliases": [
+      "Unilateral Leg Curl"
+    ],
+    "cues": "Trabalhe uma perna por vez e mantenha o quadril apoiado. Flexione de forma suave e segure por um instante. Desça com controle."
+  },
+  "45-degree-leg-press-calf-raise": {
+    "name": "Panturrilha no Leg Press 45°",
+    "aliases": [
+      "45-Degree Leg Press Calf Raise"
+    ],
+    "cues": "Ponta dos pés na borda inferior da plataforma, pernas quase retas. Empurre o mais alto possível e pause. Desça até alongar totalmente."
+  },
+  "dumbbell-calf-raise": {
+    "name": "Panturrilha em Pé com Halter",
+    "aliases": [
+      "Elevação de Panturrilha com Halter",
+      "Dumbbell Calf Raise"
+    ],
+    "cues": "Segure um halter ao lado do corpo e suba na ponta dos pés. Pause no alto. Desça até alongar totalmente."
+  },
+  "leg-press-calf-raise": {
+    "name": "Panturrilha no Leg Press",
+    "aliases": [
+      "Leg Press Calf Raise"
+    ],
+    "cues": "Apoie a ponta dos pés na borda inferior da plataforma, pernas quase retas. Empurre com a ponta dos pés o máximo que puder. Volte até alongar totalmente."
+  },
+  "seated-calf-raise": {
+    "name": "Panturrilha Sentado",
+    "aliases": [
+      "Gêmeos Sentado",
+      "Seated Calf Raise"
+    ],
+    "cues": "Ponta dos pés na plataforma e joelhos sob a almofada. Desça os calcanhares até alongar totalmente. Suba o mais alto possível e pause."
+  },
+  "single-leg-bodyweight-calf-raise": {
+    "name": "Panturrilha Unilateral com Peso do Corpo",
+    "aliases": [
+      "Single-Leg Bodyweight Calf Raise"
+    ],
+    "cues": "Fique em um pé só, com um apoio leve para equilíbrio. Suba na ponta do pé e pause. Desça devagar até alongar totalmente."
+  },
+  "smith-machine-calf-raise": {
+    "name": "Panturrilha no Smith",
+    "aliases": [
+      "Smith Machine Calf Raise"
+    ],
+    "cues": "Barra sobre os ombros e a ponta dos pés no chão, ou num step baixo ou anilha, se tiver. Suba o mais alto possível e pause. Desça até alongar totalmente."
+  },
+  "standing-calf-raise": {
+    "name": "Panturrilha em Pé na Máquina",
+    "aliases": [
+      "Gêmeos em Pé",
+      "Standing Calf Raise"
+    ],
+    "cues": "Ombros sob as almofadas e joelhos quase retos. Desça até alongar bem. Suba na ponta dos pés e pause no alto."
+  },
+  "banded-lateral-walk": {
+    "name": "Caminhada Lateral com Elástico",
+    "aliases": [
+      "Passada Lateral com Miniband",
+      "Banded Lateral Walk"
+    ],
+    "cues": "Elástico nas coxas ou tornozelos, joelhos levemente dobrados. Dê passos laterais mantendo o elástico tenso. Mantenha as pontas dos pés para a frente."
+  },
+  "cable-hip-abduction": {
+    "name": "Abdução de Quadril na Polia",
+    "aliases": [
+      "Cable Hip Abduction"
+    ],
+    "cues": "Prenda a polia baixa ao tornozelo com a tornozeleira da estação e segure a estrutura de leve para equilíbrio. Leve a perna de trabalho para o lado, com o tronco parado. Desça devagar."
+  },
+  "glute-kickback-machine": {
+    "name": "Coice de Glúteo na Máquina",
+    "aliases": [
+      "Glúteo na Máquina",
+      "Glute Kickback Machine"
+    ],
+    "cues": "Apoie-se na almofada e empurre o pé para trás e um pouco para fora. Contraia o glúteo no final. Volte devagar sem arquear a lombar."
+  },
+  "hip-abduction-machine": {
+    "name": "Cadeira Abdutora",
+    "aliases": [
+      "Abdutora",
+      "Hip Abduction Machine"
+    ],
+    "cues": "Sente com as almofadas na parte de fora dos joelhos. Afaste as pernas e pause. Volte com controle."
+  },
+  "hip-adduction-machine": {
+    "name": "Cadeira Adutora",
+    "aliases": [
+      "Adutora",
+      "Hip Adduction Machine"
+    ],
+    "cues": "Sente ereto com as almofadas na parte interna das coxas. Junte as pernas de forma suave. Abra devagar, sem deixar o peso bater."
+  },
+  "side-lying-hip-abduction": {
+    "name": "Abdução de Quadril Deitado de Lado",
+    "aliases": [
+      "Side-Lying Hip Abduction"
+    ],
+    "cues": "Deite de lado com as pernas retas e o quadril alinhado. Eleve a perna de cima sem rolar para trás. Desça devagar."
+  },
+  "band-biceps-curl": {
+    "name": "Rosca Bíceps com Elástico",
+    "aliases": [
+      "Band Biceps Curl"
+    ],
+    "cues": "Pise no elástico com os cotovelos junto ao corpo. Suba e contraia no alto. Desça devagar contra a resistência."
+  },
+  "cable-curl": {
+    "name": "Rosca Bíceps na Polia",
+    "aliases": [
+      "Rosca na Polia Baixa",
+      "Cable Curl"
+    ],
+    "cues": "Polia baixa com barra reta ou W. Mantenha os cotovelos fixos e suba até os ombros. Mantenha a tensão na descida."
+  },
+  "cable-rope-hammer-curl": {
+    "name": "Rosca Martelo na Polia com Corda",
+    "aliases": [
+      "Cable Rope Hammer Curl"
+    ],
+    "cues": "Polia baixa com corda e palmas voltadas uma para a outra. Mantenha os cotovelos fixos e suba em direção aos ombros. Desça devagar."
+  },
+  "concentration-curl": {
+    "name": "Rosca Concentrada",
+    "aliases": [
+      "Concentration Curl"
+    ],
+    "cues": "Sente no banco e apoie o cotovelo na parte interna da coxa. Suba em direção ao ombro e contraia. Desça devagar até estender totalmente."
+  },
+  "dumbbell-curl": {
+    "name": "Rosca Direta com Halteres",
+    "aliases": [
+      "Dumbbell Curl"
+    ],
+    "cues": "Cotovelos colados ao corpo. Suba girando as palmas para os ombros. Desça devagar sem balançar."
+  },
+  "incline-dumbbell-curl": {
+    "name": "Rosca no Banco Inclinado com Halteres",
+    "aliases": [
+      "Rosca Inclinada",
+      "Incline Dumbbell Curl"
+    ],
+    "cues": "Deite no banco inclinado com os braços pendurados atrás do tronco. Suba sem levar os cotovelos à frente. Desça até alongar totalmente."
+  },
+  "machine-biceps-curl": {
+    "name": "Rosca Bíceps na Máquina",
+    "aliases": [
+      "Machine Biceps Curl"
+    ],
+    "cues": "Alinhe os cotovelos com o eixo da máquina e mantenha os braços na almofada. Suba e contraia. Desça devagar."
+  },
+  "reverse-ez-bar-curl": {
+    "name": "Rosca Inversa com Barra W",
+    "aliases": [
+      "Reverse EZ-Bar Curl"
+    ],
+    "cues": "Pegada pronada nas partes anguladas. Suba com os punhos neutros e os cotovelos parados. Desça devagar."
+  },
+  "scott-curl-with-w-bar": {
+    "name": "Rosca Scott com Barra W",
+    "aliases": [
+      "Scott Curl with W-Bar"
+    ],
+    "cues": "Braços apoiados na almofada e peito encostado nela. Suba e contraia. Desça devagar, parando pouco antes de travar os cotovelos."
+  },
+  "seated-alternating-hammer-curl-with-dumbbells": {
+    "name": "Rosca Martelo Alternada Sentado",
+    "aliases": [
+      "Seated Alternating Hammer Curl with Dumbbells"
+    ],
+    "cues": "Sente ereto com as palmas voltadas uma para a outra. Suba um halter por vez sem girar o punho. Mantenha os cotovelos perto do tronco."
+  },
+  "spider-curl": {
+    "name": "Rosca Spider",
+    "aliases": [
+      "Rosca Aranha",
+      "Spider Curl"
+    ],
+    "cues": "Deite de bruços no banco inclinado com os braços pendurados retos. Suba sem mover os braços. Desça até alongar totalmente."
+  },
+  "standing-ez-bar-curl": {
+    "name": "Rosca Direta com Barra W",
+    "aliases": [
+      "Standing EZ-Bar Curl"
+    ],
+    "cues": "Segure nas partes anguladas com os cotovelos junto ao corpo. Suba sem jogar o corpo para trás. Desça com controle."
+  },
+  "standing-hammer-curl": {
+    "name": "Rosca Martelo em Pé",
+    "aliases": [
+      "Standing Hammer Curl"
+    ],
+    "cues": "Palmas voltadas uma para a outra, cotovelos junto ao corpo. Suba sem balançar. Desça devagar."
+  },
+  "suspension-biceps-curl": {
+    "name": "Rosca Bíceps na Fita de Suspensão",
+    "aliases": [
+      "Suspension Biceps Curl"
+    ],
+    "cues": "Incline o corpo para trás com os braços retos e as palmas para cima. Leve as mãos em direção à testa. Desça devagar."
+  },
+  "band-triceps-pushdown": {
+    "name": "Tríceps Pulley com Elástico",
+    "aliases": [
+      "Band Triceps Pushdown"
+    ],
+    "cues": "Prenda o elástico no alto e mantenha os cotovelos fixos. Empurre para baixo até estender totalmente. Volte devagar."
+  },
+  "bench-dip": {
+    "name": "Tríceps no Banco",
+    "aliases": [
+      "Mergulho no Banco",
+      "Bench Dip"
+    ],
+    "cues": "Mãos no banco atrás de você e pernas estendidas à frente. Desça até os cotovelos chegarem a uns 90 graus. Suba mantendo os ombros longe das orelhas."
+  },
+  "cable-triceps-kickback": {
+    "name": "Tríceps Coice na Polia",
+    "aliases": [
+      "Cable Triceps Kickback"
+    ],
+    "cues": "Incline o tronco à frente com o braço paralelo ao chão. Estenda o cotovelo totalmente e contraia. Volte devagar sem mover o ombro."
+  },
+  "dumbbell-lying-triceps-extension": {
+    "name": "Tríceps Testa com Halteres",
+    "aliases": [
+      "Dumbbell Lying Triceps Extension"
+    ],
+    "cues": "Deite no banco com os halteres sobre o peito e os braços na vertical. Dobre só os cotovelos para descer os halteres ao lado da cabeça. Estenda de volta."
+  },
+  "dumbbell-overhead-triceps-extension": {
+    "name": "Tríceps Francês com Halter",
+    "aliases": [
+      "Dumbbell Overhead Triceps Extension"
+    ],
+    "cues": "Segure um halter com as duas mãos acima da cabeça. Desça atrás da cabeça com os cotovelos apontando para cima. Estenda de volta ao alto."
+  },
+  "ez-bar-skull-crusher": {
+    "name": "Tríceps Testa com Barra W",
+    "aliases": [
+      "EZ-Bar Skull Crusher"
+    ],
+    "cues": "Deite no banco com a barra sobre a testa e os braços na vertical. Desça dobrando só os cotovelos. Estenda de volta sem deixar os cotovelos abrirem."
+  },
+  "french-tricep-pushdown-with-rope": {
+    "name": "Tríceps Corda",
+    "aliases": [
+      "Tríceps Pulley com Corda",
+      "French Tricep Pushdown with Rope"
+    ],
+    "cues": "Incline um pouco à frente com os cotovelos junto ao corpo. Empurre a corda para baixo e afaste as pontas no final. Volte devagar."
+  },
+  "overhead-tricep-extension-with-rope": {
+    "name": "Tríceps Francês na Polia com Corda",
+    "aliases": [
+      "Overhead Tricep Extension with Rope"
+    ],
+    "cues": "De costas para a polia, com a corda atrás da cabeça. Estenda os braços à frente e para cima sem abrir os cotovelos. Volte até alongar bem."
+  },
+  "seated-dip-machine": {
+    "name": "Mergulho Sentado na Máquina",
+    "aliases": [
+      "Paralela na Máquina",
+      "Seated Dip Machine"
+    ],
+    "cues": "Mantenha os ombros baixos e empurre as alças em direção ao quadril. Estenda totalmente e contraia o tríceps. Volte devagar."
+  },
+  "seated-triceps-extension-machine": {
+    "name": "Tríceps na Máquina Sentado",
+    "aliases": [
+      "Seated Triceps Extension Machine"
+    ],
+    "cues": "Braços na almofada e cotovelos alinhados com o eixo. Estenda totalmente e contraia. Volte devagar."
+  },
+  "suspension-triceps-extension": {
+    "name": "Tríceps Testa na Fita de Suspensão",
+    "aliases": [
+      "Suspension Triceps Extension"
+    ],
+    "cues": "Incline à frente com os braços acima da cabeça, segurando as alças. Dobre só os cotovelos para levar a cabeça entre as mãos. Estenda de volta."
+  },
+  "tricep-pushdown-w-bar": {
+    "name": "Tríceps Pulley com Barra W",
+    "aliases": [
+      "Tricep Pushdown W-Bar"
+    ],
+    "cues": "Cotovelos colados ao corpo. Empurre até estender totalmente e contraia. Deixe a barra subir só até a altura do peito."
+  },
+  "tricep-pushdown-with-v-bar": {
+    "name": "Tríceps Pulley com Barra V",
+    "aliases": [
+      "Tricep Pushdown with V-Bar"
+    ],
+    "cues": "Fique perto da pilha de pesos com o peito aberto. Empurre até os braços ficarem retos. Controle a volta sem levantar os cotovelos."
+  },
+  "unilateral-tricep-pushdown-high-pulley-neutral-grip": {
+    "name": "Tríceps Unilateral na Polia Alta (Pegada Neutra)",
+    "aliases": [
+      "Unilateral Tricep Pushdown High Pulley (Neutral Grip)"
+    ],
+    "cues": "Pegador único na polia alta com a palma para dentro. Mantenha o braço parado e empurre para baixo. Termine um lado antes de trocar."
+  },
+  "bicycle-crunch": {
+    "name": "Abdominal Bicicleta",
+    "aliases": [
+      "Bicycle Crunch"
+    ],
+    "cues": "Leve o cotovelo em direção ao joelho oposto enquanto a outra perna estende. Gire pelas costelas, sem puxar o pescoço. Mantenha um ritmo lento e constante."
+  },
+  "cable-crunch": {
+    "name": "Abdominal na Polia",
+    "aliases": [
+      "Abdominal Ajoelhado na Polia",
+      "Cable Crunch"
+    ],
+    "cues": "Ajoelhe de frente para a pilha com a corda junto às orelhas. Leve as costelas em direção ao quadril sem sentar para trás. Volte devagar."
+  },
+  "captains-chair-knee-raise": {
+    "name": "Elevação de Joelhos na Cadeira Romana",
+    "aliases": [
+      "Elevação de Joelhos na Cadeira do Capitão",
+      "Captain's Chair Knee Raise"
+    ],
+    "cues": "Antebraços nos apoios e costas no encosto. Leve os joelhos ao peito inclinando a pelve. Desça devagar sem balançar."
+  },
+  "captains-chair-leg-raise": {
+    "name": "Elevação de Pernas na Cadeira Romana",
+    "aliases": [
+      "Elevação de Pernas na Cadeira do Capitão",
+      "Captain's Chair Leg Raise"
+    ],
+    "cues": "Mantenha as costas no encosto e eleve as pernas retas até a altura do quadril ou mais. Desça com controle. Dobre os joelhos se a lombar descolar."
+  },
+  "crunch": {
+    "name": "Abdominal Supra",
+    "aliases": [
+      "Abdominal Crunch",
+      "Crunch"
+    ],
+    "cues": "Deite de costas com os joelhos dobrados e as mãos junto à cabeça. Leve as costelas em direção ao quadril e pause. Desça devagar sem puxar o pescoço."
+  },
+  "decline-sit-up": {
+    "name": "Abdominal no Banco Declinado",
+    "aliases": [
+      "Decline Sit-up"
+    ],
+    "cues": "Prenda os pés sob os apoios com os braços cruzados. Suba uma vértebra por vez. Desça devagar sem despencar."
+  },
+  "ghd-sit-up": {
+    "name": "Abdominal no GHD",
+    "aliases": [
+      "GHD Sit-up"
+    ],
+    "cues": "Desça só até onde tiver controle. Suba usando o abdômen, sem embalo. Comece com repetições parciais se for novo no exercício."
+  },
+  "hanging-knee-raise": {
+    "name": "Elevação de Joelhos na Barra",
+    "aliases": [
+      "Hanging Knee Raise"
+    ],
+    "cues": "Pendure-se com os ombros ativos. Suba os joelhos inclinando a pelve, não só erguendo as coxas. Desça sem balançar."
+  },
+  "hanging-leg-raise": {
+    "name": "Elevação de Pernas na Barra",
+    "aliases": [
+      "Hanging Leg Raise"
+    ],
+    "cues": "Pendure-se com os ombros ativos e eleve as pernas retas até a altura do quadril ou mais. Enrole a pelve no alto. Desça sem balançar."
+  },
+  "jackknife-sit-up": {
+    "name": "Abdominal Canivete",
+    "aliases": [
+      "Abdominal V",
+      "Jackknife Sit-up"
+    ],
+    "cues": "Deite com os braços estendidos acima da cabeça. Eleve braços e pernas juntos até as mãos alcançarem as canelas. Desça com controle."
+  },
+  "lower-abs-with-legs-extended": {
+    "name": "Abdominal Infra com Pernas Estendidas",
+    "aliases": [
+      "Elevação de Pernas Deitado",
+      "Lower Abs with Legs Extended"
+    ],
+    "cues": "Deite de costas com as pernas retas e a lombar no chão. Eleve as pernas até a vertical e desça devagar. Pare antes de a lombar arquear."
+  },
+  "machine-crunch": {
+    "name": "Abdominal na Máquina",
+    "aliases": [
+      "Machine Crunch"
+    ],
+    "cues": "Segure os pegadores e leve as costelas em direção ao quadril. Expire no ponto mais baixo. Volte devagar sem deixar o peso bater."
+  },
+  "reverse-crunch": {
+    "name": "Abdominal Reverso",
+    "aliases": [
+      "Abdominal Infra",
+      "Reverse Crunch"
+    ],
+    "cues": "Deite de costas com os joelhos sobre o quadril. Tire a pelve do chão levando-a em direção às costelas. Desça devagar sem balançar as pernas."
+  },
+  "rowing-sit-up": {
+    "name": "Abdominal Remador",
+    "aliases": [
+      "Rowing Sit-up"
+    ],
+    "cues": "Suba trazendo os joelhos e puxando os braços para trás, como um remo. Estenda de novo com controle. Mantenha o movimento suave."
+  },
+  "ab-wheel-rollout-with-support": {
+    "name": "Roda Abdominal com Apoio dos Joelhos",
+    "aliases": [
+      "Ab Wheel Rollout with Support"
+    ],
+    "cues": "Joelhos no colchonete e costelas para baixo. Role à frente até onde mantiver as costas retas. Volte usando o abdômen."
+  },
+  "dead-bug": {
+    "name": "Dead Bug",
+    "aliases": [
+      "Inseto Morto"
+    ],
+    "cues": "Deite de costas com os braços para cima e os joelhos a 90 graus. Desça braço e perna opostos com a lombar no chão. Alterne os lados devagar."
+  },
+  "hollow-body-hold": {
+    "name": "Canoinha",
+    "aliases": [
+      "Prancha Canoa",
+      "Hollow Body Hold"
+    ],
+    "cues": "Pressione a lombar no chão e eleve um pouco os ombros e as pernas retas. Segure a posição sem arquear. Para facilitar, dobre os joelhos."
+  },
+  "plank": {
+    "name": "Prancha",
+    "aliases": [
+      "Prancha Abdominal",
+      "Plank"
+    ],
+    "cues": "Antebraços no chão, corpo em linha reta da cabeça aos calcanhares. Contraia os glúteos e mantenha as costelas para baixo. Segure sem deixar a lombar ceder."
+  },
+  "stability-ball-plank-rocking": {
+    "name": "Prancha na Bola Suíça com Balanço",
+    "aliases": [
+      "Prancha Isométrica na Bola",
+      "Stability Ball Plank (Rocking)",
+      "Isometric Plank on Ball - back and forth"
+    ],
+    "cues": "Antebraços na bola e corpo alinhado. Balance alguns centímetros para a frente e para trás sem deixar o quadril cair. Respire de forma constante."
+  },
+  "suspension-body-saw": {
+    "name": "Serrote na Fita de Suspensão",
+    "aliases": [
+      "Suspension Body Saw"
+    ],
+    "cues": "Pés nas alças, em prancha sobre os antebraços. Deslize o corpo para trás e para a frente alguns centímetros. Mantenha o quadril nivelado e as costelas para baixo."
+  },
+  "band-pallof-press": {
+    "name": "Pallof Press com Elástico",
+    "aliases": [
+      "Band Pallof Press"
+    ],
+    "cues": "Fique de lado para a ancoragem, com o elástico na altura do peito. Empurre as mãos à frente e resista à rotação. Traga de volta e repita; depois troque de lado."
+  },
+  "bird-dog": {
+    "name": "Perdigueiro",
+    "aliases": [
+      "Quatro Apoios com Extensão",
+      "Bird Dog"
+    ],
+    "cues": "Em quatro apoios, estenda braço e perna opostos juntos. Mantenha o quadril nivelado como se equilibrasse um copo nas costas. Volte e alterne."
+  },
+  "half-kneeling-pallof-press": {
+    "name": "Pallof Press Semiajoelhado",
+    "aliases": [
+      "Half-Kneeling Pallof Press"
+    ],
+    "cues": "Ajoelhe no colchonete com o joelho de dentro no chão. Empurre o pegador à frente e segure um segundo. Mantenha quadril e ombros de frente."
+  },
+  "pallof-press": {
+    "name": "Pallof Press na Polia",
+    "aliases": [
+      "Pallof Press"
+    ],
+    "cues": "Fique de lado para a polia com o pegador no peito. Estenda os braços à frente e resista à rotação. Traga as mãos de volta e repita; depois troque de lado."
+  },
+  "renegade-row": {
+    "name": "Remada Renegada",
+    "aliases": [
+      "Renegade Row"
+    ],
+    "cues": "Faça prancha sobre os halteres com os pés afastados. Reme um halter até as costelas sem girar o quadril. Desça e alterne."
+  },
+  "cable-side-bend": {
+    "name": "Flexão Lateral na Polia",
+    "aliases": [
+      "Inclinação Lateral na Polia",
+      "Cable Side Bend"
+    ],
+    "cues": "Polia baixa ao seu lado com pegador único. Incline para o lado oposto à pilha e volte com controle. Não gire o tronco."
+  },
+  "dumbbell-side-bend": {
+    "name": "Flexão Lateral com Halter",
+    "aliases": [
+      "Dumbbell Side Bend"
+    ],
+    "cues": "Segure um halter ao lado do corpo e desça reto pela lateral. Volte à posição ereta usando os oblíquos. Mantenha o quadril de frente."
+  },
+  "low-side-plank": {
+    "name": "Prancha Lateral no Antebraço",
+    "aliases": [
+      "Prancha Lateral",
+      "Low Side Plank"
+    ],
+    "cues": "Antebraço sob o ombro e corpo em linha reta. Eleve o quadril e segure. Mantenha o quadril de cima alinhado sobre o de baixo."
+  },
+  "side-plank-hip-dip": {
+    "name": "Prancha Lateral com Descida de Quadril",
+    "aliases": [
+      "Side Plank with Hip Dip"
+    ],
+    "cues": "Comece em prancha lateral no antebraço. Desça o quadril em direção ao chão e suba de novo. Mova devagar e termine um lado antes de trocar."
+  },
+  "dumbbell-farmers-carry": {
+    "name": "Caminhada do Fazendeiro com Halteres",
+    "aliases": [
+      "Dumbbell Farmer's Carry"
+    ],
+    "cues": "Segure um halter pesado em cada mão com os ombros para trás. Caminhe com passos curtos e firmes e postura ereta. Coloque os pesos no chão com controle."
+  },
+  "kettlebell-farmers-carry": {
+    "name": "Caminhada do Fazendeiro com Kettlebell",
+    "aliases": [
+      "Kettlebell Farmer's Carry"
+    ],
+    "cues": "Segure as alças dos kettlebells e fique ereto. Caminhe sem inclinar nem balançar. Mantenha os ombros nivelados."
+  },
+  "sled-backward-drag": {
+    "name": "Arrasto de Trenó para Trás",
+    "aliases": [
+      "Sled Backward Drag"
+    ],
+    "cues": "De frente para o trenó, caminhe para trás com as alças tensas. Mantenha o peito aberto e passos firmes. Controle o ritmo e a respiração."
+  },
+  "sled-push": {
+    "name": "Empurrada de Trenó",
+    "aliases": [
+      "Empurrar Trenó",
+      "Sled Push"
+    ],
+    "cues": "Incline-se nas alças em linha reta da cabeça aos calcanhares. Avance com passos curtos e fortes. Mantenha o quadril baixo."
+  },
+  "suitcase-carry": {
+    "name": "Caminhada com Mala",
+    "aliases": [
+      "Carregamento Unilateral",
+      "Suitcase Carry"
+    ],
+    "cues": "Carregue um halter pesado de um lado e não deixe o corpo inclinar para ele. Caminhe com as costelas alinhadas sobre o quadril. Troque de mão e repita."
+  },
+  "trap-bar-carry": {
+    "name": "Caminhada com Barra Hexagonal",
+    "aliases": [
+      "Carregamento com Trap Bar",
+      "Trap Bar Carry"
+    ],
+    "cues": "Levante a barra com o tronco firme e as costas retas. Caminhe ereto com passos controlados. Para pousar, leve o quadril para trás primeiro."
+  }
+}

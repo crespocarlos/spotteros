@@ -74,7 +74,7 @@ Names are 1 to 40 characters with no `<`, `>`, `&` or `"`.
 
 ## Language
 
-The optional `language` key sets the language of every screen and of the privacy notice, at build time:
+The optional `language` key sets the language of the whole app: every screen and the privacy notice at build time, the exercise and equipment catalogue, and what the coach writes in each new block:
 
 ```json
 {
@@ -82,7 +82,7 @@ The optional `language` key sets the language of every screen and of the privacy
 }
 ```
 
-The accepted codes are the ones the template has dictionaries for: `en` (the default) and `pt-BR` (Brazilian Portuguese). A language other than English enters the notice version like an operator fact, so switching asks everyone to accept the notice again. The Portuguese privacy notice is a draft translation: have it reviewed legally before launch ([docs/privacy-review.md](../docs/privacy-review.md#translations); `npm run doctor` reminds you). The notice prints `operator.description` as written: with `pt-BR`, write it in Portuguese (for example `"um pequeno app de treino, só por convite, mantido por uma pessoa para os amigos"`), or the default English phrase lands inside a Portuguese sentence. The coach's exercise names, notes and guidance, what the model writes, and the equipment labels are not translated and stay in English: change the catalogue's with the overlays below. How the dictionaries work and how a language is added: [docs/i18n.md](../docs/i18n.md).
+The accepted codes are the ones the template has dictionaries for: `en` (the default) and `pt-BR` (Brazilian Portuguese). A language other than English enters the notice version like an operator fact, so switching asks everyone to accept the notice again. The Portuguese privacy notice is a draft translation: have it reviewed legally before launch ([docs/privacy-review.md](../docs/privacy-review.md#translations); `npm run doctor` reminds you). The notice prints `operator.description` as written: with `pt-BR`, write it in Portuguese (for example `"um pequeno app de treino, só por convite, mantido por uma pessoa para os amigos"`), or the default English phrase lands inside a Portuguese sentence. The catalogue comes from the template's translation (`data/i18n/pt-BR/`); your overlays below apply on top of it and still win. A language change needs a guidance sync of yours (`node db/gen-guidance-migration.ts --next`; `npm run migrate` refuses until it is written), and a person's current block keeps its language until their next one. The steps, and how a language is added: [docs/i18n.md](../docs/i18n.md#switching-a-deployments-language).
 
 ## Your own migrations
 

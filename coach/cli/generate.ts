@@ -3,6 +3,7 @@ import { loadLocalEnv } from '../../lib/env/load-env.ts';
 import { resolveUser, shortId } from '../../lib/identity/resolve.ts';
 import { loadCases } from '../evals/cases.ts';
 import { planCase } from '../evals/generate.ts';
+import { coachWords, dayTitle, deploymentLanguage } from '../i18n/index.ts';
 import { defaultModelOf, modelSetupProblem, providerOf } from '../model/provider.ts';
 import { buildForUser } from '../run/run.ts';
 import type { Db, Plan, Skeleton } from '../types.ts';
@@ -54,11 +55,12 @@ function parseArgs(argv: string[]): Args {
   return { user, profile, fallbackOnly, model };
 }
 
-/** The plan as a reader wants it: per day, each slot with the exercise chosen. */
+/** The plan as a reader wants it: per day, each slot with the exercise chosen. The title is the one the person sees, in the deployment's language. */
 function describePlan(skeleton: Skeleton, plan: Plan, names: Map<string, string>) {
+  const words = coachWords(deploymentLanguage());
   return skeleton.days.map((day) => ({
     index: day.index,
-    title: day.title,
+    title: dayTitle(day.title, words),
     kind: day.kind,
     estimatedMinutes: Math.round(day.estimatedMinutes * 10) / 10,
     brief: plan.briefs?.[day.index] ?? null,
@@ -95,6 +97,9 @@ function runProfile(name: string): void {
         blockNumber: c.blockNumber,
         phase: c.phase,
         adjustments: g.adjustments,
+        // What the person reads at the start of the block ("What changed and why"), in the block's language.
+        language: g.schedule.language,
+        whatChanged: (g.schedule.adaptations ?? []).map((a) => a.text),
         mode: 'fallback-only',
         fallbackUsed: true,
         fallbackReason: 'requested with --fallback-only',

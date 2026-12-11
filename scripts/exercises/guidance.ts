@@ -134,6 +134,11 @@ interface Context {
   contra: unknown;
   /** Every bank id with its equipment, pattern and contra tags. */
   bank: ReadonlyMap<string, BankInfo>;
+  /**
+   * False for a bank in another language (`data/i18n/<language>/exercises.json` applied): the rules that read English
+   * words (safety-stop, safety-area, no-template-cues) are left out, as the template's English text already passed them.
+   */
+  english?: boolean;
 }
 
 const checkText = (value: unknown, field: string, max: number, err: Err): value is string => {
@@ -241,7 +246,7 @@ export function validateGuidance(guidance: unknown, ctx: Context, err: Err): voi
 
   // An entry that carries a contra tag says when to stop and names the body area of each tag.
   const contra = Array.isArray(ctx.contra) ? ctx.contra.map(String) : [];
-  if (safety !== null && contra.length > 0) {
+  if (ctx.english !== false && safety !== null && contra.length > 0) {
     if (!STOP.test(safety)) e('safety', 'rule safety-stop: an exercise with contra tags must say when to stop ("Stop if ...")');
     for (const tag of contra) {
       const area = SAFETY_AREAS[tag];
@@ -251,7 +256,7 @@ export function validateGuidance(guidance: unknown, ctx: Context, err: Err): voi
   }
 
   // Guidance adds to the cues; it does not repeat the three-sentence template or nearly all its words.
-  if (isString(ctx.cues)) {
+  if (ctx.english !== false && isString(ctx.cues)) {
     const cueLines = new Set(sentences(ctx.cues).map(norm));
     const cueWords = new Set(words(ctx.cues));
     const repeats = (text: string): boolean => {

@@ -1,0 +1,202 @@
+{
+  "dumbbells": {
+    "label": "Halteres",
+    "category": "Pesos livres e barras"
+  },
+  "barbell": {
+    "label": "Barra",
+    "category": "Pesos livres e barras"
+  },
+  "ez_bar": {
+    "label": "Barra W / EZ",
+    "category": "Pesos livres e barras"
+  },
+  "kettlebells": {
+    "label": "Kettlebells",
+    "category": "Pesos livres e barras"
+  },
+  "trap_bar": {
+    "label": "Trap bar / Barra hexagonal",
+    "category": "Pesos livres e barras"
+  },
+  "squat_rack": {
+    "label": "Rack de agachamento / Power rack",
+    "category": "Pesos livres e barras"
+  },
+  "landmine": {
+    "label": "Landmine (suporte de barra)",
+    "category": "Pesos livres e barras"
+  },
+  "smith_machine": {
+    "label": "Smith",
+    "category": "Máquinas"
+  },
+  "leg_press": {
+    "label": "Leg press horizontal",
+    "category": "Máquinas"
+  },
+  "hack_squat_machine": {
+    "label": "Hack (máquina de agachamento)",
+    "category": "Máquinas"
+  },
+  "leg_extension": {
+    "label": "Cadeira extensora",
+    "category": "Máquinas"
+  },
+  "leg_curl": {
+    "label": "Mesa ou cadeira flexora",
+    "category": "Máquinas"
+  },
+  "seated_calf_raise": {
+    "label": "Panturrilha sentado (máquina)",
+    "category": "Máquinas"
+  },
+  "standing_calf_raise": {
+    "label": "Panturrilha em pé (máquina)",
+    "category": "Máquinas"
+  },
+  "adductor_abductor": {
+    "label": "Cadeira adutora / abdutora",
+    "category": "Máquinas"
+  },
+  "machine_shoulder_press": {
+    "label": "Desenvolvimento na máquina",
+    "category": "Máquinas"
+  },
+  "pec_deck": {
+    "label": "Voador / Peck deck",
+    "category": "Máquinas"
+  },
+  "pulldown_machine": {
+    "label": "Puxada articulada",
+    "category": "Máquinas"
+  },
+  "machine_row": {
+    "label": "Remada na máquina",
+    "category": "Máquinas"
+  },
+  "t_bar_row": {
+    "label": "Remada cavalinho (com anilhas)",
+    "category": "Máquinas"
+  },
+  "cable_crossover": {
+    "label": "Crossover",
+    "category": "Máquinas"
+  },
+  "assisted_pullup_dip": {
+    "label": "Barra e paralela assistidas (máquina)",
+    "category": "Máquinas"
+  },
+  "glute_kickback": {
+    "label": "Glúteo na máquina (coice)",
+    "category": "Máquinas"
+  },
+  "chest_press_machine": {
+    "label": "Supino na máquina",
+    "category": "Máquinas"
+  },
+  "leg_press_45": {
+    "label": "Leg press 45°",
+    "category": "Máquinas"
+  },
+  "hip_thrust_machine": {
+    "label": "Elevação pélvica na máquina",
+    "category": "Máquinas"
+  },
+  "lateral_raise_machine": {
+    "label": "Elevação lateral na máquina",
+    "category": "Máquinas"
+  },
+  "ab_crunch_machine": {
+    "label": "Abdominal na máquina",
+    "category": "Máquinas"
+  },
+  "biceps_curl_machine": {
+    "label": "Rosca bíceps na máquina",
+    "category": "Máquinas"
+  },
+  "triceps_extension_machine": {
+    "label": "Tríceps na máquina / Paralela sentado",
+    "category": "Máquinas"
+  },
+  "cable_system": {
+    "label": "Polia (alta e baixa)",
+    "category": "Polias"
+  },
+  "adjustable_bench": {
+    "label": "Banco regulável",
+    "category": "Bancos e peso do corpo"
+  },
+  "preacher_curl": {
+    "label": "Banco Scott",
+    "category": "Bancos e peso do corpo"
+  },
+  "back_extension_bench": {
+    "label": "Banco de lombar (cadeira romana)",
+    "category": "Bancos e peso do corpo"
+  },
+  "pullup_dip_station": {
+    "label": "Barra fixa / Paralelas",
+    "category": "Bancos e peso do corpo"
+  },
+  "floor_mat": {
+    "label": "Espaço no chão / Colchonete",
+    "category": "Bancos e peso do corpo"
+  },
+  "decline_bench": {
+    "label": "Banco declinado",
+    "category": "Bancos e peso do corpo"
+  },
+  "plyo_box": {
+    "label": "Caixa de salto / Step",
+    "category": "Bancos e peso do corpo"
+  },
+  "ghd": {
+    "label": "GHD (Glute-Ham Developer)",
+    "category": "Bancos e peso do corpo"
+  },
+  "captains_chair": {
+    "label": "Cadeira romana para elevação de pernas",
+    "category": "Bancos e peso do corpo"
+  },
+  "ab_wheel": {
+    "label": "Roda abdominal",
+    "category": "Acessórios"
+  },
+  "stability_ball": {
+    "label": "Bola suíça",
+    "category": "Acessórios"
+  },
+  "resistance_bands": {
+    "label": "Elásticos (faixas de resistência)",
+    "category": "Acessórios"
+  },
+  "suspension_trainer": {
+    "label": "Fita de suspensão (TRX)",
+    "category": "Acessórios"
+  },
+  "sled": {
+    "label": "Trenó / Prowler",
+    "category": "Acessórios"
+  },
+  "no_equipment": {
+    "label": "Sem equipamento / Só peso do corpo",
+    "category": "Outros"
+  },
+  "treadmill": {
+    "label": "Esteira",
+    "category": "Cardio"
+  },
+  "stationary_bike": {
+    "label": "Bicicleta ergométrica",
+    "category": "Cardio"
+  },
+  "rowing_machine": {
+    "label": "Remo ergômetro",
+    "category": "Cardio"
+  },
+  "elliptical": {
+    "label": "Elíptico",
+    "category": "Cardio"
+  }
+}

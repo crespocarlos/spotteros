@@ -107,6 +107,17 @@ export function loadInstance(dir: URL): Instance {
   return checkInstance(readConfig(dir))
 }
 
+/**
+ * The deployment's language, for the Node side (the coach, the catalogue loader): `loadInstance(dir).language`, so it
+ * is read and checked as the build reads it. A folder with neither config file (a test's scratch folder) is English.
+ */
+export function loadLanguage(dir: URL): Language {
+  const any = ['spotter.config.json', 'spotter.config.example.json'].some((name) =>
+    existsSync(new URL(name, dir)),
+  )
+  return any ? loadInstance(dir).language : DEFAULT_LANGUAGE
+}
+
 function checkInstance(raw: unknown): Instance {
   const brand = parseBrand(raw)
   const root = raw as Record<string, unknown>

@@ -36,6 +36,8 @@ A schedule is JSON text in `schedules.content`. The `Schedule`, `Day` and `Exerc
 
 `coach/config.ts` owns every number: block length, splits' limits, rep and rest tables, time budget, volume bands (`data/coach-bands.json`, also read by the Progress charts through `frontend/src/stats/bands.ts`; `coach/config.test.ts` and `frontend/src/stats/bands.test.ts` fail when the two disagree), adherence and effort thresholds, retry and token limits. Change a rule there, not in the modules.
 
+The coach writes each block in the deployment's `language`: the model's briefs and note, the day titles and reasons (`coach/i18n/`) and the exercise names (the translated catalogue), and stamps it with that `language` ([i18n.md](i18n.md)).
+
 Code decides, the model chooses:
 
 1. **Facts** (`history/facts.ts`). Read from real logs of the stored, ending block, not the plan. Adherence is workouts logged in the block over planned ones (`days_min`..`days_max` clamped, times the weeks that ran). Skip rates come from `sessions.exercises_done`; a workout with no `exercises_done` is never counted as a skip. Durations of 0 or over 6 hours are excluded, as in the app. Without a stored block the last 28 days count against `days_min` a week.

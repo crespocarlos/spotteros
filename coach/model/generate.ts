@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import type { Language } from '../../frontend/brand-config.ts';
 import {
   CHARS_PER_TOKEN,
   DEFAULT_BLOCK_WEEKS,
@@ -16,6 +17,7 @@ import {
 } from '../config.ts';
 import type { Preferences } from '../history/choices.ts';
 import type { LoadedFacts } from '../history/facts.ts';
+import { deploymentLanguage } from '../i18n/index.ts';
 import { skeletonWeeks } from '../plan/phase.ts';
 import { chooseDeterministic } from '../select/fallback.ts';
 import { repairDisliked } from '../select/preferences.ts';
@@ -39,17 +41,40 @@ const LENGTH_PHRASES: readonly [phrase: string, fill: (word: string) => string][
   ['all four weeks', (word) => `all ${word} weeks`],
 ];
 
+/** How the language section names each language other than English, and how the athlete is addressed in it. */
+const PROMPT_LANGUAGES: Record<Exclude<Language, 'en'>, string> = {
+  'pt-BR': 'Brazilian Portuguese (pt-BR), addressing the athlete as "você"',
+};
+
 /**
- * The system prompt for a block of `weeks` weeks. `prompts/system.md` is written for four weeks, so a
- * four-week block sends it as it is; any other length gets its number in those two phrases.
+ * The section appended to the system prompt of a deployment in another language: the briefs and the note are what the
+ * athlete reads in the app, so they follow its language; everything the code reads stays as it is. English adds
+ * nothing, so an English deployment sends `prompts/system.md` byte for byte.
  */
-export function systemPromptFor(weeks: number, system: string = SYSTEM_PROMPT): string {
-  if (weeks === DEFAULT_BLOCK_WEEKS) return system;
-  const word = NUMBER_WORDS[weeks] ?? String(weeks);
-  return LENGTH_PHRASES.reduce((text, [phrase, fill]) => {
-    if (!text.includes(phrase)) throw new Error(`the system prompt no longer says "${phrase}": update LENGTH_PHRASES in coach/model/generate.ts`);
-    return text.replace(phrase, fill(word));
-  }, system);
+export function languageSection(language: Language): string {
+  if (language === 'en') return '';
+  return [
+    '## Language',
+    '',
+    `Write every brief and the block note in ${PROMPT_LANGUAGES[language]}: the athlete reads them in an app whose screens are in that language. Use the exercise names as the candidate lists give them. Keep everything the program reads exactly as it is: field names, slot keys, exercise ids and flag codes. Write the flag sentences in English, because they go to the app's owner, not to the athlete. The athlete's notes may be in any language; read them as they are. The brief and note limits above still apply.`,
+  ].join('\n');
+}
+
+/**
+ * The system prompt for a block of `weeks` weeks in `language`. `prompts/system.md` is written for four weeks, so a
+ * four-week block sends it as it is; any other length gets its number in those two phrases. A language other than
+ * English appends `languageSection`.
+ */
+export function systemPromptFor(weeks: number, system: string = SYSTEM_PROMPT, language: Language = 'en'): string {
+  const section = languageSection(language);
+  const sized =
+    weeks === DEFAULT_BLOCK_WEEKS
+      ? system
+      : LENGTH_PHRASES.reduce((text, [phrase, fill]) => {
+          if (!text.includes(phrase)) throw new Error(`the system prompt no longer says "${phrase}": update LENGTH_PHRASES in coach/model/generate.ts`);
+          return text.replace(phrase, fill(NUMBER_WORDS[weeks] ?? String(weeks)));
+        }, system);
+  return section === '' ? sized : `${sized}\n\n${section}`;
 }
 
 export interface GenerateResult {
@@ -221,7 +246,7 @@ export async function generateBlock({
   seed,
   sleep = sleepFor,
   maxAttempts = MAX_ATTEMPTS,
-  systemPrompt = systemPromptFor(skeletonWeeks(skeleton)),
+  systemPrompt = systemPromptFor(skeletonWeeks(skeleton), SYSTEM_PROMPT, deploymentLanguage()),
   lastTime = {},
   userMessage,
   preferences = new Map(),
@@ -239,7 +264,7 @@ export async function generateBlock({
   seed: number;
   sleep?: (ms: number) => Promise<void>;
   maxAttempts?: number;
-  /** The system prompt to send; the one in `prompts/system.md` unless an eval compares two. */
+  /** The system prompt to send; `prompts/system.md` in the deployment's language (`systemPromptFor`) unless an eval compares two. */
   systemPrompt?: string;
   /** What the athlete did last time per exercise id, for the prompt (`lastTimeFor` in `coach/history/sets.ts`). */
   lastTime?: Record<string, string>;

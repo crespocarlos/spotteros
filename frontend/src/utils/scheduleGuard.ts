@@ -132,6 +132,7 @@ export function parseSchedule(value: unknown): ParsedSchedule {
   keep(out, 'week_plan', isWeekPlan, repairs)
   // Its fields are read one by one where it is shown (BlockRequestSheet), so only its kind is checked here.
   keep(out, 'inputs', isRec, repairs)
+  keep(out, 'language', isText, repairs)
   keep(out, 'schema_version', (v) => Number.isInteger(v) && (v as number) >= 0, repairs)
   out.days = (out.days as Rec[]).map((d, i) => repairDay(d, i, repairs))
   if (repairs.length > 0) warnOnce([...new Set(repairs)].sort().join(', '))

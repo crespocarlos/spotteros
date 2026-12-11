@@ -13,6 +13,7 @@ import { LANGUAGES } from '../../brand-config.ts'
 import { DEFAULT_OPERATOR } from '../operatorFacts.ts'
 import type * as account from './en/account.ts'
 import type * as app from './en/app.ts'
+import { LANGUAGE_NAMES } from './format.ts'
 import type { ParityCheck } from './types.ts'
 
 type App = typeof app
@@ -136,6 +137,12 @@ function parityIssues(source: string, area: string): string[] {
     issues.push('has a `@ts-` directive, which could silence its parity line')
   return issues
 }
+
+test('every language has its own name, for "Your program will be written in …"', () => {
+  for (const language of LANGUAGES)
+    assert.ok(LANGUAGE_NAMES[language], `${language} has no name in LANGUAGE_NAMES (format.ts)`)
+  assert.deepEqual(Object.keys(LANGUAGE_NAMES).sort(), [...LANGUAGES].sort())
+})
 
 test('a parity line that is commented out or silenced does not count', () => {
   const good = `export const title = 'Title'\n\n${parityLines('auth').join('\n')}\n`

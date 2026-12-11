@@ -342,6 +342,9 @@ export const headlineDaysLeft = (n: number) =>
 /** "Jun 1 → Jun 28 · 4 workouts" (the count is not pluralised). */
 export const dates = (from: string, to: string, workouts: number) =>
   `${from} → ${to} · ${workouts} workouts`
+/** A block written before the deployment's language changed; `language` is named in itself. */
+export const blockLanguage = (language: string) =>
+  `This block was written in ${language}. The next one follows the app's language.`
 export const weeksTitle = (weeks: number) =>
   weeks === 1 ? 'The week' : `The ${WEEK_WORDS[weeks] ?? weeks} weeks`
 export const week = (n: number) => `Week ${n}`
