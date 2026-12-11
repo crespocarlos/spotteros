@@ -181,6 +181,77 @@ describe('the plan and its swaps', () => {
     }
   })
 
+  describe("this week's sets from how last week went", () => {
+    // Week 1 of the block is Nov 1 to 7; today, Nov 12, is in week 2.
+    const lastWeek = (id: number, date: string, effort: number): SessionRow => ({
+      ...row(id, effort),
+      workout: 'Workout 30',
+      day: 'Push',
+      logged_at: `${date}T12:00:00.000Z`,
+      exercises_done: ['bench'],
+    })
+    const hardWeek = [lastWeek(1, '2026-11-03', 5), lastWeek(2, '2026-11-05', 5)]
+    const sets = (): string | undefined => api.schedule?.days[0]?.exercises[0]?.prescription
+    const startedToday = new Date(2026, 10, 12, 11).getTime()
+
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['Date'] })
+      vi.setSystemTime(new Date(2026, 10, 12, 12))
+      loadSchedule.mockResolvedValue({
+        ok: true,
+        data: { schedule: plan('bench'), fromCache: false },
+      })
+    })
+    afterEach(() => vi.useRealTimers())
+
+    it('a hard last week takes one set off, only once the history is read; the storage key stays', async () => {
+      const history = deferred()
+      loadSessions.mockReturnValue(history.promise)
+      render(<Harness />)
+      await settle()
+      expect(sets(), 'planned sets while the history loads').toBe('3 / 8')
+      expect(api.weekAdjustment).toBe('none')
+      history.resolve(ok(hardWeek))
+      await settle()
+      expect(sets()).toBe('2 / 8')
+      expect(api.weekAdjustment).toBe('fewer')
+      expect(api.storageKey).toBe('workout_30')
+    })
+
+    it('a running workout keeps the adjustment it started with when the reloaded history is empty', async () => {
+      writeActiveWorkout('workout_30', { day: 0, startedAt: startedToday, adjustment: 'fewer' })
+      loadSessions.mockResolvedValue(ok([]))
+      render(<Harness />)
+      await settle()
+      expect(sets()).toBe('2 / 8')
+      expect(api.weekAdjustment).toBe('fewer')
+    })
+
+    it('rating a workout of last week does not change the sets of a running workout', async () => {
+      writeActiveWorkout('workout_30', { day: 0, startedAt: startedToday, adjustment: 'none' })
+      loadSessions.mockResolvedValue(
+        ok([lastWeek(1, '2026-11-03', 3), lastWeek(2, '2026-11-05', 3)]),
+      )
+      render(<Harness />)
+      await settle()
+      act(() => {
+        api.setEffort(1, 5)
+        api.setEffort(2, 5)
+      })
+      expect(sets()).toBe('3 / 8')
+      expect(api.weekAdjustment).toBe('none')
+    })
+
+    it('a running workout stored before the adjustment existed reads as no adjustment', async () => {
+      writeActiveWorkout('workout_30', { day: 0, startedAt: startedToday })
+      loadSessions.mockResolvedValue(ok(hardWeek))
+      render(<Harness />)
+      await settle()
+      expect(sets()).toBe('3 / 8')
+      expect(api.weekAdjustment).toBe('none')
+    })
+  })
+
   it('counts each load whose swaps could not be read, so the app can say so', async () => {
     loadSessions.mockResolvedValue(ok([]))
     loadSchedule.mockResolvedValue({
