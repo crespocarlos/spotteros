@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks'
 import type { AuthData } from '../auth'
 import { type DataFailure, data, newClientId } from '../data'
+import * as app from '../i18n/en/app'
 import { logger } from '../logger'
 import { adoptEntry, hasEntry, onPopped, pushEntry, releaseEntry } from '../nav'
 import { openSheet } from '../sheets'
@@ -306,14 +307,14 @@ export const useActiveWorkout = ({
         : {}
     // Retry belongs to this workout: after it ended or another day started, it does nothing.
     const retry = {
-      label: 'Retry',
+      label: app.retry,
       run: () => {
         if (capturedDayIdx === null || activeDayRef.current !== capturedDayIdx) return
         void handleDoneRef.current(dayTitle, durationSeconds, withoutSets)
       },
     }
     const saveWithoutSets = {
-      label: 'Save without sets',
+      label: app.saveWithoutSets,
       run: () => {
         if (capturedDayIdx === null || activeDayRef.current !== capturedDayIdx) return
         void handleDoneRef.current(dayTitle, durationSeconds, true)
@@ -372,18 +373,18 @@ export const useActiveWorkout = ({
         })
       } catch (error) {
         logger.error('save', error)
-        flash('Failed to save the workout — it is still here', retry)
+        flash(app.saveFailed, retry)
         return
       }
       if (!res.ok) {
         if (res.error.kind === 'sets_conflict') {
-          flash('This workout could not be saved as is. Save without sets?', saveWithoutSets)
+          flash(app.saveConflict, saveWithoutSets)
         } else if (handleFailure(res.error)) {
-          flash('Could not save yet — your workout is still here', retry)
+          flash(app.saveNotYet, retry)
         } else if (res.error.kind === 'offline') {
-          flash('No connection — workout not saved, it is still here', retry)
+          flash(app.saveOffline, retry)
         } else {
-          flash('Failed to save the workout — it is still here', retry)
+          flash(app.saveFailed, retry)
         }
         return
       }
@@ -413,11 +414,9 @@ export const useActiveWorkout = ({
       afterSave('end the workout', endWorkout)
       afterSave('dismiss the toast', dismissToast)
       if (res.data.created === false)
-        afterSave('say the earlier save was kept', () => flash('Your earlier save was kept'))
+        afterSave('say the earlier save was kept', () => flash(app.saveEarlierKept))
       else if (keyless && !withoutSets) {
-        afterSave('say sets were left out', () =>
-          flash('Workout saved. Some sets could not be saved without a connection.'),
-        )
+        afterSave('say sets were left out', () => flash(app.saveSetsLeftOut))
       }
       afterSave('open the effort prompt', () =>
         openSheet('effort', {

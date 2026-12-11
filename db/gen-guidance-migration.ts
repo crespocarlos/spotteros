@@ -82,7 +82,7 @@ export function guidanceRows(entries: readonly BankEntry[] = loadBank(null)): Gu
 }
 
 /** A short hash of one row. */
-export const rowVersion = (r: GuidanceRow): string => createHash('sha256').update(`${r.exercise_id}\n${r.content}\n`).digest('hex').slice(0, 16);
+const rowVersion = (r: GuidanceRow): string => createHash('sha256').update(`${r.exercise_id}\n${r.content}\n`).digest('hex').slice(0, 16);
 
 /** A short hash of every row: changes whenever any guidance text changes, one value for the whole table. */
 export function contentVersion(rows: readonly GuidanceRow[] = guidanceRows()): string {

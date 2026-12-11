@@ -1,4 +1,5 @@
 import type { JSX } from 'preact'
+import * as progress from '../i18n/en/progress'
 import { ChartShell, type ChartTable, type Column } from './ChartShell'
 import { LABEL, niceMax, PAD_TOP, PLOT_H, STEP, ticks, yOf } from './layout'
 import { INK, type Tone, toneInk } from './palette'
@@ -46,7 +47,7 @@ export const BarChart = ({
   const base = yOf(0, 0, top)
   const width = Math.max(data.length, 1) * STEP
   const table: ChartTable = {
-    head: ['Column', valueHead, 'Detail'],
+    head: [progress.chartColumn, valueHead, progress.chartDetail],
     rows: data.map((d) => ({ key: d.key, cells: [d.label, String(d.value), d.detail] })),
   }
   return (

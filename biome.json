@@ -85,6 +85,38 @@
       "linter": { "rules": { "correctness": { "usePlaywrightValidDescribeCallback": "off" } } }
     },
     {
+      "includes": ["frontend/src/**/*.tsx", "!frontend/src/**/*.test.tsx", "!frontend/src/i18n/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noJsxLiterals": {
+              "level": "error",
+              "options": {
+                "allowedStrings": [
+                  "×",
+                  "·",
+                  "–",
+                  "—",
+                  "→",
+                  "★",
+                  "/",
+                  "%",
+                  "+",
+                  ":",
+                  "(",
+                  ")",
+                  "…",
+                  "•",
+                  "kg",
+                  "lb"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
       "includes": ["coach/**", "lib/**", "db/**", "scripts/**"],
       "formatter": {
         "lineWidth": 200

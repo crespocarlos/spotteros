@@ -1,12 +1,13 @@
 import type { JSX } from 'preact'
+import * as app from '../i18n/en/app'
 import { StatusScreen } from '../ui/StatusScreen'
 
 export const PreferencesError = ({ onRetry }: { onRetry: () => void }): JSX.Element => (
   <StatusScreen
-    title="Your preferences did not load."
-    action={{ label: 'Retry', onClick: onRetry }}
-    support="Preferences did not load"
+    title={app.preferencesErrorTitle}
+    action={{ label: app.retry, onClick: onRetry }}
+    support={app.preferencesErrorSubject}
   >
-    <p class="text-sm">Couldn't load your preferences.</p>
+    <p class="text-sm">{app.preferencesErrorBody}</p>
   </StatusScreen>
 )

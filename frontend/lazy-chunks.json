@@ -17,7 +17,6 @@
   "operator",
   "accountApi",
   "AdminPage",
-  "adminApi",
   "exerciseApi",
   "ExerciseOptionsSheet",
   "Crash",
@@ -26,5 +25,13 @@
   "CoachNoteBody",
   "WeightUnitField",
   "NewRecord",
-  "workbox-window"
+  "workbox-window",
+  "i18n-session",
+  "i18n-onboarding",
+  "i18n-account",
+  "AuthGate",
+  "SettingsSheet",
+  "NotEnrolled",
+  "PreferencesHolding",
+  "EffortPrompt"
 ]

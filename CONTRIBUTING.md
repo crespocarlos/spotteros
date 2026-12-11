@@ -15,6 +15,8 @@ npm run knip                                        # unused files, exports, dep
 npm run build -w frontend && npm run check:budget   # run if you touch frontend/
 ```
 
+The budget check needs a build with the Supabase client: with no `.env.local`, build with placeholders (`VITE_SUPABASE_URL=https://x.supabase.co VITE_SUPABASE_ANON_KEY=x`), as CI does.
+
 Run the first three checks before you open a PR.
 
 ## Rules
