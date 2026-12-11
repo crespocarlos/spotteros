@@ -5,14 +5,15 @@
  *
  * `EXPECTED` is the contract the migrations in db/migrations/ implement. Changing it is a
  * deliberate act: the diff of this file is the diff of what the Data API can do. A deployment's own
- * migrations add theirs in instance/rls-expected.json (`withInstanceExpected`), never here.
+ * migrations add theirs in instance/rls-expected.json (`instanceContract`), never here.
  */
 
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { createdTables, DEFAULT_DIR } from '../migration-files.ts';
 import type { Row, ScratchDb } from '../testing/scratch.ts';
 
-interface Expected {
+export interface Expected {
   policies: string[];
   columns: Record<string, Record<string, '*' | string[]>>;
   tableGrants: string[];
@@ -99,25 +100,59 @@ const EXPECTED: Expected = {
   authAdminFunctions: ['hook_before_user_created(jsonb)'],
 };
 
+type ListKey = Exclude<keyof Expected, 'columns'>;
+const LIST_KEYS: readonly ListKey[] = ['policies', 'tableGrants', 'authenticatedFunctions', 'anonFunctions', 'authAdminFunctions'];
+const FUNCTION_KEYS: readonly ListKey[] = ['authenticatedFunctions', 'anonFunctions', 'authAdminFunctions'];
+
+/** A deployment's contract: EXPECTED plus its own entries, and the smoke-test arguments of its own functions. */
+interface InstanceContract {
+  expected: Expected;
+  rpcArgs: Record<string, Record<string, unknown>>;
+}
+
+const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+
 /**
- * EXPECTED plus the entries of the JSON file at `path` (the same keys, each optional), when it exists. An unknown
- * key, or a table in `columns` the template already lists, is refused rather than ignored.
+ * EXPECTED plus the entries of the JSON file at `path` (the keys of EXPECTED, each optional, and `rpcArgs`: the
+ * argument names and values scripts/smoke.ts sends each function of yours), when it exists. It can only add: a
+ * policy, grant or columns entry on a template table, or a function the template already lists, is refused, as are
+ * an unknown key and a value of the wrong shape.
  */
-function withInstanceExpected(path: string = INSTANCE_EXPECTED): Expected {
-  if (!existsSync(path)) return EXPECTED;
-  const extra = JSON.parse(readFileSync(path, 'utf8')) as Partial<Expected>;
-  const unknown = Object.keys(extra).filter((k) => !(k in EXPECTED));
-  if (unknown.length > 0) throw new Error(`${path}: unknown key ${unknown.join(', ')}; allowed: ${Object.keys(EXPECTED).join(', ')}`);
-  const taken = Object.keys(extra.columns ?? {}).filter((t) => t in EXPECTED.columns);
-  if (taken.length > 0) throw new Error(`${path}: columns of a template table (${taken.join(', ')}) are the template's contract`);
-  const list = (k: Exclude<keyof Expected, 'columns'>): string[] => [...EXPECTED[k], ...(extra[k] ?? [])];
+function instanceContract(path: string = INSTANCE_EXPECTED): InstanceContract {
+  if (!existsSync(path)) return { expected: EXPECTED, rpcArgs: {} };
+  const extra: unknown = JSON.parse(readFileSync(path, 'utf8'));
+  const refuse = (why: string): never => {
+    throw new Error(`${path}: ${why}`);
+  };
+  if (!isObject(extra)) return refuse('not a JSON object');
+  const unknown = Object.keys(extra).filter((k) => !Object.hasOwn(EXPECTED, k) && k !== 'rpcArgs');
+  if (unknown.length > 0) refuse(`unknown key ${unknown.join(', ')}; allowed: ${[...Object.keys(EXPECTED), 'rpcArgs'].join(', ')}`);
+  const lists = Object.fromEntries(
+    LIST_KEYS.map((k) => {
+      const v = extra[k] ?? [];
+      if (!Array.isArray(v) || !v.every((s) => typeof s === 'string')) refuse(`${k} must be a list of strings`);
+      return [k, v as string[]];
+    }),
+  ) as Record<ListKey, string[]>;
+  const columns = extra.columns ?? {};
+  if (!isObject(columns) || !Object.values(columns).every(isObject)) refuse('columns must be an object of objects');
+  const rpcArgs = extra.rpcArgs ?? {};
+  if (!isObject(rpcArgs) || !Object.values(rpcArgs).every(isObject)) refuse('rpcArgs must be an object of objects');
+
+  const templateTables = new Set([...createdTables([DEFAULT_DIR]), ...Object.keys(EXPECTED.columns), ...[...EXPECTED.policies, ...EXPECTED.tableGrants].map((e) => e.split(':')[0])]);
+  const templateFunctions = new Set(FUNCTION_KEYS.flatMap((k) => EXPECTED[k]));
+  const widened = [
+    ...Object.keys(columns).filter((t) => templateTables.has(t)),
+    ...[...lists.policies, ...lists.tableGrants].filter((e) => templateTables.has(e.split(':')[0] ?? '')),
+    ...FUNCTION_KEYS.flatMap((k) => lists[k]).filter((f) => templateFunctions.has(f)),
+  ];
+  if (widened.length > 0) refuse(`${widened.join(', ')}: a template table or function is the template's contract; list only your own`);
   return {
-    policies: list('policies'),
-    columns: { ...EXPECTED.columns, ...extra.columns },
-    tableGrants: list('tableGrants'),
-    authenticatedFunctions: list('authenticatedFunctions'),
-    anonFunctions: list('anonFunctions'),
-    authAdminFunctions: list('authAdminFunctions'),
+    expected: {
+      ...(Object.fromEntries(LIST_KEYS.map((k) => [k, [...EXPECTED[k], ...lists[k]]])) as Record<ListKey, string[]>),
+      columns: { ...EXPECTED.columns, ...(columns as Expected['columns']) },
+    },
+    rpcArgs: rpcArgs as InstanceContract['rpcArgs'],
   };
 }
 
@@ -156,9 +191,12 @@ async function inventoryProblems(db: ScratchDb, expected: Expected = EXPECTED): 
       problems.push(`policy ${p.policyname} on ${p.tablename} is for roles {${p.roles}}, not only authenticated`);
     }
   }
-  const have = policies.map((p) => `${p.tablename}:${p.cmd}`).sort();
-  for (const want of expected.policies) if (!have.includes(want)) problems.push(`missing policy ${want}`);
-  for (const got of have) if (!expected.policies.includes(got)) problems.push(`unexpected policy ${got}`);
+  // Counted per table:command, so a second policy beside an expected one (policies of one command OR together) is caught.
+  const count = (keys: string[]): Map<string, number> => keys.reduce((m, k) => m.set(k, (m.get(k) ?? 0) + 1), new Map<string, number>());
+  const have = count(policies.map((p) => `${p.tablename}:${p.cmd}`));
+  const want = count(expected.policies);
+  for (const [key, n] of want) if ((have.get(key) ?? 0) < n) problems.push(`missing policy ${key}`);
+  for (const [key, n] of have) if (n > (want.get(key) ?? 0)) problems.push(`unexpected policy ${key}${want.has(key) ? ` (${n} policies, expected ${want.get(key)})` : ''}`);
 
   // --- anon: nothing ---
   for (const g of await q(`select table_name, privilege_type from information_schema.role_table_grants where grantee in ('anon', 'PUBLIC') and table_schema = 'public'`)) {
@@ -257,4 +295,4 @@ async function inventoryProblems(db: ScratchDb, expected: Expected = EXPECTED): 
   return problems;
 }
 
-export { EXPECTED, inventoryProblems, withInstanceExpected };
+export { EXPECTED, instanceContract, inventoryProblems };

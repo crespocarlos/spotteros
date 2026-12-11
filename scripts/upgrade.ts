@@ -18,7 +18,7 @@
  */
 import { execFileSync } from 'node:child_process';
 import { BASELINE, REPLACED_BY_BASELINE } from '../db/baseline.ts';
-import { nameProblems } from '../db/migration-files.ts';
+import { nameProblems, SQL_FILE } from '../db/migration-files.ts';
 import { UPSTREAM_REMOTE } from './upstream.ts';
 
 export interface UpgradeState {
@@ -73,10 +73,15 @@ const GENERATED: [RegExp, string][] = [
   [/_equipment_catalog\.sql$/, 'node db/gen-equipment-migration.ts --next'],
 ];
 
-/** How to take a file of this branch out of the template's way. */
-function fixFor(file: string): string {
+/**
+ * How to take a file of this branch out of the template's way. A generated file that has the template's name (`sameName`)
+ * is recorded under it wherever it ran, so the template's file would be skipped there until that row goes.
+ */
+function fixFor(file: string, sameName = false): string {
   const generated = GENERATED.find(([pattern]) => pattern.test(file));
-  return generated ? `delete db/migrations/${file}, merge, then run ${generated[1]}` : `move db/migrations/${file} to instance/migrations/`;
+  if (!generated) return `move db/migrations/${file} to instance/migrations/`;
+  const forget = sameName ? `, then on every database that applied it run \`delete from _migrations where name = '${file}'\` before the deploy (so the template's file runs)` : '';
+  return `delete db/migrations/${file}, merge${forget}, then run ${generated[1]}`;
 }
 
 /**
@@ -98,9 +103,9 @@ export function postMergeMigrationProblems({
   const yours = (file: string): boolean => !template.has(file) || differing.includes(file);
   const fixes = (files: readonly string[]): string => {
     const own = files.filter(yours);
-    return own.length > 0 ? `: ${own.map(fixFor).join('; ')}` : '';
+    return own.length > 0 ? `: ${own.map((f) => fixFor(f, differing.includes(f))).join('; ')}` : '';
   };
-  const { unnamed, duplicates } = nameProblems([...mine, ...incoming].filter((f) => f.endsWith('.sql')));
+  const { unnamed, duplicates } = nameProblems([...mine, ...incoming].filter((f) => SQL_FILE.test(f)));
   return [
     ...unnamed.map((file) => `${file} is not named NNN_description.sql${fixes([file])}`),
     ...duplicates.map((same) => `${same.length} files numbered ${same[0]?.slice(0, 3)} (${same.join(', ')})${fixes(same)}`),
@@ -261,20 +266,24 @@ function gather(): UpgradeState {
   } catch (error) {
     fail(`could not compare your changes with the template's: ${stderrOf(error)}`, 'run git fetch upstream and try again');
   }
-  const removed = new Set<string>();
-  for (const change of lines(git(['diff', '--name-status', '--no-renames', `HEAD...${UPSTREAM_REMOTE}/main`, '--', 'db/migrations']))) {
-    const [status, file] = change.split('\t');
-    if (!file) continue;
-    const name = file.replace('db/migrations/', '');
-    if (status === 'A') state.newMigrations.push(name);
-    else state.changedMigrations.push(name);
-    if (status === 'D') removed.add(name);
+  try {
+    const removed = new Set<string>();
+    for (const change of lines(git(['diff', '--name-status', '--no-renames', `HEAD...${UPSTREAM_REMOTE}/main`, '--', 'db/migrations']))) {
+      const [status, file] = change.split('\t');
+      if (!file) continue;
+      const name = file.replace('db/migrations/', '');
+      if (status === 'A') state.newMigrations.push(name);
+      else state.changedMigrations.push(name);
+      if (status === 'D') removed.add(name);
+    }
+    // The folder as the merge leaves it: this branch's files less the ones the template deletes, plus the ones it adds.
+    const kept = [...mine].filter((file) => !removed.has(file));
+    const blob = (rev: string, file: string): string => git(['rev-parse', `${rev}:db/migrations/${file}`]);
+    const differing = state.newMigrations.filter((file) => mine.has(file) && blob('HEAD', file) !== blob(`${UPSTREAM_REMOTE}/main`, file));
+    state.migrationProblems = postMergeMigrationProblems({ mine: kept, incoming: state.newMigrations, template: migrationsAt(`${UPSTREAM_REMOTE}/main`), differing });
+  } catch (error) {
+    fail(`could not compare your migrations with the template's: ${stderrOf(error)}`, 'run git fetch upstream and try again');
   }
-  // The folder as the merge leaves it: this branch's files less the ones the template deletes, plus the ones it adds.
-  const kept = [...mine].filter((file) => !removed.has(file));
-  const blob = (rev: string, file: string): string => git(['rev-parse', `${rev}:db/migrations/${file}`]);
-  const differing = state.newMigrations.filter((file) => mine.has(file) && blob('HEAD', file) !== blob(`${UPSTREAM_REMOTE}/main`, file));
-  state.migrationProblems = postMergeMigrationProblems({ mine: kept, incoming: state.newMigrations, template: migrationsAt(`${UPSTREAM_REMOTE}/main`), differing });
   return state;
 }
 

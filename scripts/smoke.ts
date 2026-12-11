@@ -20,10 +20,8 @@
  * key. `runSmoke` takes an injectable `fetch`, which is how the tests run it without a network.
  * Docs: docs/runbooks/smoke.md.
  */
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { DEFAULT_DIR, INSTANCE_DIR, migrationFiles } from '../db/migration-files.ts';
-import { EXPECTED } from '../db/tests/inventory-lib.ts';
+import { createdTables, DEFAULT_DIR, INSTANCE_DIR } from '../db/migration-files.ts';
+import { EXPECTED, type Expected, instanceContract } from '../db/tests/inventory-lib.ts';
 
 /** Answers that mean "refused": not allowed. PostgREST also words it as code 42501 in the body. */
 const REFUSED = new Set([401, 403]);
@@ -40,19 +38,16 @@ export interface Check {
 
 /** The tables created by the migrations (`create table [public.]name`), the template's and the deployment's own, plus the runner's own `_migrations`, sorted. */
 export function tablesFromMigrations(dirs: readonly string[] = [DEFAULT_DIR, INSTANCE_DIR]): string[] {
-  const names = new Set<string>(['_migrations']);
-  for (const path of dirs.flatMap((dir) => migrationFiles(dir).map((file) => join(dir, file)))) {
-    const sql = readFileSync(path, 'utf8').replace(/--[^\n]*/g, '');
-    for (const m of sql.matchAll(/create\s+table\s+(?:if\s+not\s+exists\s+)?(?:public\.)?"?([a-z_][a-z0-9_]*)"?/gi)) names.add(String(m[1]));
-  }
-  return [...names].sort();
+  return [...new Set(['_migrations', ...createdTables(dirs)])].sort();
 }
 
 /**
  * The names of the functions a signed-in person may call, less the ones anon may call too
- * (`EXPECTED.anonFunctions`: reserve_invite, which runs before sign-up). Anon must be refused on all of these.
+ * (`anonFunctions`: reserve_invite, which runs before sign-up), the deployment's own (instance/rls-expected.json)
+ * included. Anon must be refused on all of these.
  */
-export const callableFunctions = (): string[] => EXPECTED.authenticatedFunctions.filter((sig) => !EXPECTED.anonFunctions.includes(sig)).map((sig) => sig.slice(0, sig.indexOf('(')));
+export const callableFunctions = (expected: Pick<Expected, 'authenticatedFunctions' | 'anonFunctions'> = instanceContract().expected): string[] =>
+  expected.authenticatedFunctions.filter((sig) => !expected.anonFunctions.includes(sig)).map((sig) => sig.slice(0, sig.indexOf('(')));
 
 /**
  * The JSON body that sends each function the argument NAMES it really has (PostgREST resolves `/rpc/<name>` by
@@ -127,7 +122,7 @@ export async function runSmoke({
   tables = tablesFromMigrations(),
   functions = callableFunctions(),
   mustExist = Object.keys(EXPECTED.columns),
-  args = RPC_ARGS,
+  args = { ...RPC_ARGS, ...instanceContract().rpcArgs },
 }: SmokeOptions): Promise<Check[]> {
   const base = projectUrl(url);
   const checks: Check[] = [];

@@ -7,7 +7,7 @@
  *   2. the deployment's own, `instance/migrations/NNN_name.sql`, recorded as `instance/NNN_name.sql`, so its numbers
  *      never meet the template's. The template ships no such folder; a missing folder holds nothing.
  */
-import { existsSync, readdirSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 /** The template's migrations. */
@@ -21,6 +21,9 @@ const INSTANCE_PREFIX = 'instance/';
 
 /** A migration file name: three digits, an underscore, a description. */
 const NAME = /^(\d{3})_[\w.-]+\.sql$/;
+
+/** A file the checks look at: any case of `.sql`, so `001_x.SQL` is refused by NAME instead of skipped. */
+export const SQL_FILE = /\.sql$/i;
 
 /** Of a set of `.sql` names: those not named `NNN_description.sql`, and each group of two or more sharing a number (sorted). */
 export function nameProblems(names: readonly string[]): { unnamed: string[]; duplicates: string[][] } {
@@ -36,10 +39,10 @@ export function nameProblems(names: readonly string[]): { unnamed: string[]; dup
  * number (a merge that brought the template's next migration next to a deployment's own). A missing directory
  * holds nothing; other files (a README) are ignored. Gaps are allowed: the baseline leaves 001 to 018 unused.
  */
-export function migrationFiles(dir: string): string[] {
+function migrationFiles(dir: string): string[] {
   if (!existsSync(dir)) return [];
   const files = readdirSync(dir)
-    .filter((f) => f.endsWith('.sql'))
+    .filter((f) => SQL_FILE.test(f))
     .sort();
   const { unnamed, duplicates } = nameProblems(files);
   const problems = [
@@ -52,6 +55,16 @@ export function migrationFiles(dir: string): string[] {
     );
   }
   return files;
+}
+
+/** The tables the migrations of `dirs` create (`create table [if not exists] [public.]name`, comments left out), sorted. */
+export function createdTables(dirs: readonly string[]): string[] {
+  const names = new Set<string>();
+  for (const path of dirs.flatMap((dir) => migrationFiles(dir).map((file) => join(dir, file)))) {
+    const sql = readFileSync(path, 'utf8').replace(/--[^\n]*/g, '');
+    for (const m of sql.matchAll(/create\s+table\s+(?:if\s+not\s+exists\s+)?(?:public\.)?"?([a-z_][a-z0-9_]*)"?/gi)) names.add(String(m[1]));
+  }
+  return [...names].sort();
 }
 
 /** One migration to apply: the file on disk and the name `_migrations` records it under. */

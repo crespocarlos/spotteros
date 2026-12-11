@@ -35,13 +35,11 @@ import { BASELINE, REPLACED_BY_BASELINE } from './baseline.ts';
 import type { MigrationFile } from './migration-files.ts';
 import { DEFAULT_DIR, INSTANCE_DIR, plannedMigrations } from './migration-files.ts';
 
-/** Where the migrations come from: `dir`, then `instanceDir` (null: none; left out: instance/migrations/ with the default directory only). */
+/** Where the migrations come from: `dir`, then `instanceDir` when given. Only the command (`main`) passes instance/migrations/. */
 interface Sources {
-  dir?: string;
-  instanceDir?: string | null | undefined;
+  dir?: string | undefined;
+  instanceDir?: string | undefined;
 }
-
-const instanceFor = ({ dir = DEFAULT_DIR, instanceDir }: Sources): string | null => (instanceDir !== undefined ? instanceDir : dir === DEFAULT_DIR ? INSTANCE_DIR : null);
 
 // Held for the length of each migration transaction, so two builds that overlap apply a file once.
 const LOCK_KEY = 727274;
@@ -89,7 +87,7 @@ async function recordBaselineIfReplaced(db: Db, done: ReadonlySet<string>, log: 
  */
 async function migrate(db: Db, { dir = DEFAULT_DIR, instanceDir, log = () => {} }: Sources & { log?: (message: string) => void } = {}): Promise<string[]> {
   // Read and check the files before writing anything, even the _migrations table.
-  const files = plannedMigrations(dir, instanceFor({ dir, instanceDir }));
+  const files = plannedMigrations(dir, instanceDir ?? null);
   // _migrations is public too, so it gets the same lock-down as the app's tables.
   await db.tx(async (c) => {
     await c.query('SELECT pg_advisory_xact_lock($1)', [LOCK_KEY]);
@@ -146,7 +144,7 @@ async function migrate(db: Db, { dir = DEFAULT_DIR, instanceDir, log = () => {} 
 
 /** The migrations that `_migrations` does not record, in order, and what it does record. Only reads: a database never migrated has no table yet. */
 async function pendingMigrations(db: Db, sources: Sources): Promise<{ pending: MigrationFile[]; done: Set<string> }> {
-  const files = plannedMigrations(sources.dir ?? DEFAULT_DIR, instanceFor(sources));
+  const files = plannedMigrations(sources.dir ?? DEFAULT_DIR, sources.instanceDir ?? null);
   const table = await db.query("SELECT to_regclass('public._migrations') IS NOT NULL AS present");
   const done = new Set<string>();
   if (table.rows[0]?.present === true) for (const r of (await db.query('SELECT name FROM _migrations')).rows) done.add(String(r.name));
@@ -199,7 +197,7 @@ async function main() {
 
   const db = createDb(url);
   try {
-    process.exitCode = await runMigrations(db, { url, yes, dir, instanceDir: process.env.MIGRATIONS_DIR ? null : undefined, log: console.log });
+    process.exitCode = await runMigrations(db, { url, yes, dir, instanceDir: process.env.MIGRATIONS_DIR ? undefined : INSTANCE_DIR, log: console.log });
   } finally {
     await db.close();
   }

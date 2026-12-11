@@ -60,7 +60,7 @@ async function run(target: PGlite | Transaction, sql: string, params?: readonly 
  * installed first. `auth: "full"` adds auth.users and auth.identities too (the RLS tests); the
  * default leaves them out, so the older fixtures can use ids that are not auth users.
  */
-async function makeScratchDb({ dir, instanceDir = null, auth = 'minimal' }: { dir?: string; instanceDir?: string | null; auth?: 'minimal' | 'full' } = {}): Promise<ScratchDb> {
+async function makeScratchDb({ dir, instanceDir, auth = 'minimal' }: { dir?: string; instanceDir?: string; auth?: 'minimal' | 'full' } = {}): Promise<ScratchDb> {
   const pglite = new PGlite({ parsers: { 20: AS_STRING, 1700: AS_STRING } });
   await installAuthStub(pglite, { full: auth === 'full' });
   const db: ScratchDb = {
@@ -69,7 +69,7 @@ async function makeScratchDb({ dir, instanceDir = null, auth = 'minimal' }: { di
     close: () => pglite.close(),
     pglite,
   };
-  await migrate(db, { ...(dir ? { dir } : {}), instanceDir });
+  await migrate(db, { dir, instanceDir });
   return db;
 }
 

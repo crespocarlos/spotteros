@@ -11,7 +11,7 @@ import { INSTANCE_DIR } from '../migration-files.ts';
 import type { Row, ScratchDb } from '../testing/scratch.ts';
 import { makeScratchDb } from '../testing/scratch.ts';
 import { makeRlsDb } from './fixtures.ts';
-import { inventoryProblems, withInstanceExpected } from './inventory-lib.ts';
+import { instanceContract, inventoryProblems } from './inventory-lib.ts';
 
 let db: ScratchDb;
 test.before(async () => {
@@ -78,6 +78,7 @@ const MUTATIONS: [label: string, sql: string, expected: RegExp][] = [
   ],
   ['a dropped policy', 'drop policy sessions_select_own on sessions;', /missing policy sessions:SELECT/],
   ['an extra policy', 'create policy extra on blocks for select to authenticated using (true);', /unexpected policy blocks:SELECT/],
+  ['a second permissive policy beside an expected one', 'create policy extra on sessions for select to authenticated using (true);', /unexpected policy sessions:SELECT \(2 policies, expected 1\)/],
   ['a policy for anon', 'create policy anon_read on sessions for select to anon using (true);', /anon_read.*not only authenticated|unexpected policy/],
   ['a policy for public', 'create policy pub on schedules for select using (true);', /pub on schedules is for roles/],
   ['a table grant to anon', 'grant select on sessions to anon;', /anon can select sessions|anon\/public holds SELECT on sessions/],
@@ -137,7 +138,7 @@ test('the mutation harness leaves the database untouched', async () => {
 async function instanceInventory(instanceDir: string, expectedPath?: string): Promise<string[]> {
   const own = await makeScratchDb({ auth: 'full', instanceDir });
   try {
-    return await inventoryProblems(own, withInstanceExpected(expectedPath));
+    return await inventoryProblems(own, instanceContract(expectedPath).expected);
   } finally {
     await own.close();
   }
@@ -164,15 +165,25 @@ test('an instance table with a grant and a policy passes only when instance/rls-
     assert.ok(missing.includes(problem), problem);
 });
 
-test('instance/rls-expected.json may not use an unknown key or redefine a template table', () => {
+test('instance/rls-expected.json can only add: it may not widen a template table or function, or take another shape', () => {
   const dir = mkdtempSync(join(tmpdir(), 'rls-bad-'));
-  const cases: { json: object; error: RegExp }[] = [
-    { json: { tables: [] }, error: /unknown key tables/ },
-    { json: { columns: { sessions: { select: '*' } } }, error: /columns of a template table \(sessions\)/ },
+  const CONTRACT = /the template's contract/;
+  const cases: { name: string; json: unknown; error: RegExp }[] = [
+    { name: 'unknown key', json: { tables: [] }, error: /unknown key tables/ },
+    { name: 'columns of a template table', json: { columns: { sessions: { select: '*' } } }, error: CONTRACT },
+    { name: 'a policy on a template table', json: { policies: ['sessions:SELECT'] }, error: CONTRACT },
+    { name: 'a grant on a template table with no grant of its own', json: { tableGrants: ['allowed_users:SELECT'] }, error: CONTRACT },
+    { name: 'a template function for authenticated', json: { authenticatedFunctions: ['enrollment()'] }, error: CONTRACT },
+    { name: 'a template function for anon', json: { anonFunctions: ['reserve_invite(text, text)'] }, error: CONTRACT },
+    { name: 'a list that is not a list', json: { policies: 'own:SELECT' }, error: /policies must be a list of strings/ },
+    { name: 'a list of non-strings', json: { tableGrants: [1] }, error: /tableGrants must be a list of strings/ },
+    { name: 'columns that are not objects', json: { columns: { own: ['x'] } }, error: /columns must be an object of objects/ },
+    { name: 'rpcArgs that are not objects', json: { rpcArgs: { own_fn: [] } }, error: /rpcArgs must be an object of objects/ },
+    { name: 'not an object', json: [], error: /not a JSON object/ },
   ];
-  for (const [i, { json, error }] of cases.entries()) {
+  for (const [i, { name, json, error }] of cases.entries()) {
     const path = join(dir, `${i}.json`);
     writeFileSync(path, JSON.stringify(json));
-    assert.throws(() => withInstanceExpected(path), error);
+    assert.throws(() => instanceContract(path), error, name);
   }
 });

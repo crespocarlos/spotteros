@@ -18,7 +18,7 @@ function folder(files: Record<string, string>): string {
 }
 
 /** A database with an empty `_migrations` table and nothing else. */
-const emptyDb = (): Promise<ScratchDb> => makeScratchDb({ dir: folder({}), instanceDir: null });
+const emptyDb = (): Promise<ScratchDb> => makeScratchDb({ dir: folder({}) });
 const recorded = async (db: ScratchDb): Promise<string[]> => (await db.query('select name from _migrations order by applied_at, name')).rows.map((r) => String(r.name));
 const tables = async (db: ScratchDb): Promise<string[]> =>
   (await db.query("select tablename from pg_tables where schemaname = 'public' and tablename <> '_migrations' order by 1")).rows.map((r) => String(r.tablename));
@@ -68,7 +68,7 @@ test('the plan lists the instance migrations after the template ones, labelled, 
   }
 });
 
-test('a directory other than the default (MIGRATIONS_DIR) brings no instance migrations unless asked', async () => {
+test('migrate() applies no instance migrations unless instanceDir is given (only the command passes instance/migrations/)', async () => {
   const db = await emptyDb();
   try {
     assert.deepEqual(await migrate(db, { dir: folder({ '019_a.sql': 'create table a (id int);' }) }), ['019_a.sql']);
@@ -93,9 +93,9 @@ const REFUSED: { name: string; dir: Record<string, string>; instance: Record<str
   },
   {
     name: 'a .sql file not named NNN_description.sql',
-    dir: { '019_a.sql': 'create table a (id int);', 'add_table.sql': 'create table c (id int);', '21_short.sql': 'create table d (id int);' },
+    dir: { '019_a.sql': 'create table a (id int);', 'add_table.sql': 'create table c (id int);', '21_short.sql': 'create table d (id int);', '022_upper.SQL': 'create table e (id int);' },
     instance: {},
-    error: /not named NNN_description\.sql: 21_short\.sql, add_table\.sql/,
+    error: /not named NNN_description\.sql: 022_upper\.SQL, 21_short\.sql, add_table\.sql/,
   },
 ];
 

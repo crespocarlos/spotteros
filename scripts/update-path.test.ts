@@ -62,7 +62,9 @@ test('upgrade runs the migration runner checks on db/migrations/ as the merge wo
       name: 'a generated sync of the same name, other content',
       mine: [...base, '020_guidance_sync.sql'],
       differing: ['020_guidance_sync.sql'],
-      problems: ["your 020_guidance_sync.sql differs from the template's file of that name: delete db/migrations/020_guidance_sync.sql, merge, then run node db/gen-guidance-migration.ts --next"],
+      problems: [
+        "your 020_guidance_sync.sql differs from the template's file of that name: delete db/migrations/020_guidance_sync.sql, merge, then on every database that applied it run `delete from _migrations where name = '020_guidance_sync.sql'` before the deploy (so the template's file runs), then run node db/gen-guidance-migration.ts --next",
+      ],
     },
     {
       name: 'a generated equipment sync with the next number',
@@ -247,7 +249,10 @@ test('bridge needs --yes, then a later apply merges only what the template chang
     commit(template, 'three');
     const blocked = upgrade(mine);
     assert.match(blocked.out, /2 files numbered 004 \(004_mine\.sql, 004_theirs\.sql\): move db\/migrations\/004_mine\.sql to instance\/migrations\//);
-    assert.match(blocked.out, /your 005_guidance_sync\.sql differs .*: delete db\/migrations\/005_guidance_sync\.sql, merge, then run node db\/gen-guidance-migration\.ts --next/);
+    assert.match(
+      blocked.out,
+      /your 005_guidance_sync\.sql differs .*: delete db\/migrations\/005_guidance_sync\.sql, merge, then .*delete from _migrations where name = '005_guidance_sync\.sql'.*, then run node db\/gen-guidance-migration\.ts --next/,
+    );
     assert.doesNotMatch(blocked.out, /new commit/);
   } finally {
     rmSync(root, { recursive: true, force: true });
