@@ -65,18 +65,24 @@ export const currentDeload = (schedule: Schedule, today: string): Deload | null 
   }
 }
 
-const scaleExercise = (exercise: Exercise, multiplier: number): Exercise => {
+/**
+ * The exercise (and each of its swap options) with its sets passed through `change`: `sets` and the
+ * leading number of the prescription. An exercise whose sets are unknown keeps them.
+ */
+export const mapSets = (exercise: Exercise, change: (sets: number) => number): Exercise => {
   const parsed = parsePrescription(exercise.prescription)
   const base = exercise.sets ?? parsed?.sets
   const out: Exercise = { ...exercise }
-  if (exercise.swapOptions)
-    out.swapOptions = exercise.swapOptions.map((o) => scaleExercise(o, multiplier))
+  if (exercise.swapOptions) out.swapOptions = exercise.swapOptions.map((o) => mapSets(o, change))
   if (base === undefined) return out
-  const sets = scaleSets(base, multiplier)
+  const sets = change(base)
   out.sets = sets
   if (parsed) out.prescription = exercise.prescription.replace(LEADING_SETS, `$1${sets}`)
   return out
 }
+
+const scaleExercise = (exercise: Exercise, multiplier: number): Exercise =>
+  mapSets(exercise, (sets) => scaleSets(sets, multiplier))
 
 /** The schedule with every exercise's (and swap option's) sets scaled; the same object at a multiplier of 1. */
 export const applySetsMultiplier = (schedule: Schedule, multiplier: number): Schedule => {

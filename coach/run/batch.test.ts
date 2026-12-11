@@ -114,6 +114,28 @@ test('a model run consumes the newest notes it was shown and leaves older ones f
   assert.equal(notes.filter((n) => n.consumed_at !== null).length, 10);
 });
 
+test('a person who asked for a new block gets one from the daily run: it starts today, the model is told the reason, and the request is closed on the block', async () => {
+  const db = await world();
+  await db.query("UPDATE preferences SET block_request_at = '2026-11-30 18:00:00', block_request_reason = 'too_hard' WHERE user_id = $1", [id(4)]);
+  const { client, calls } = firstChoice();
+  const summary = await runBatch(db, { ...base, fallbackOnly: false, model: 'stub-model', client });
+  assert.ok(people(summary.saved).includes(personOf('later')), 'due because they asked, though their block runs to 2026-12-20');
+  const live = (await db.query('SELECT from_date, content FROM schedules WHERE user_id = $1', [id(4)])).rows[0];
+  assert.equal(live?.from_date, TODAY, 'the new block replaces the current one today');
+  const { inputs } = JSON.parse(String(live?.content));
+  const saved = (await db.query('SELECT goal, days_min, days_max FROM preferences WHERE user_id = $1', [id(4)])).rows[0];
+  assert.deepEqual([inputs.planner, inputs.request], ['model', { reason: 'too_hard' }], 'what the coach used: the model, and the reason');
+  assert.deepEqual([inputs.profile.goal, inputs.profile.days_min, inputs.profile.days_max], [saved?.goal, saved?.days_min, saved?.days_max]);
+  const asked = calls.filter((c) => JSON.stringify(c).includes('asked to replace their current block'));
+  assert.equal(asked.length, 1, 'only the person who asked has the line, once');
+  assert.match(JSON.stringify(asked[0]), /felt too hard/);
+  const block = (await db.query("SELECT requested_at, request_reason FROM blocks WHERE user_id = $1 AND status = 'active'", [id(4)])).rows[0];
+  assert.deepEqual(block, { requested_at: '2026-11-30 18:00:00', request_reason: 'too_hard' });
+  assert.equal((await db.query('SELECT block_request_at FROM preferences WHERE user_id = $1', [id(4)])).rows[0]?.block_request_at, null);
+  const second = await runBatch(db, { ...base, fallbackOnly: false, model: 'stub-model', client });
+  assert.deepEqual(second.saved, [], 'fulfilled: not due again');
+});
+
 test('--user builds for a person who is not due', async () => {
   const db = await world();
   const summary = await runBatch(db, { ...base, allExpired: false, personId: personIdOf('later') });
@@ -173,6 +195,28 @@ test('when the model fails, cannot be reached or is refused, the fallback plan i
     assert.equal(summary.saved[0]?.fallbackUsed, true, name);
     assert.match(String(summary.saved[0]?.fallbackReason), reason, name);
     assert.equal((await db.query('SELECT COUNT(*) AS n FROM blocks WHERE user_id = $1 AND number = 23', [id(3)])).rows[0]?.n, '1', name);
+  }
+});
+
+test('a requester skipped because the model is down keeps their block; the skip alerts once the request is more than 2 days old', async () => {
+  const down: ModelClient = {
+    async createMessage() {
+      throw Object.assign(new Error('connect ECONNREFUSED 10.0.0.1:443'), { code: 'ECONNREFUSED' });
+    },
+  };
+  for (const [askedAt, urgent] of [
+    ['2026-12-01 06:00:00', false],
+    ['2026-11-27 06:00:00', true],
+  ] as const) {
+    const db = await world();
+    await db.query('UPDATE preferences SET block_request_at = $2 WHERE user_id = $1', [id(4), askedAt]);
+    const summary = await runBatch(db, { ...base, fallbackOnly: false, client: down });
+    const skip = summary.skipped.find((s) => s.person === personOf('later'));
+    assert.match(skip?.reason ?? '', /runs until 2026-12-20/, askedAt);
+    assert.equal(skip?.urgent, urgent, askedAt);
+    const reason = buildAlert(summary).reasons.find((r) => r.person === personOf('later'));
+    assert.equal(reason?.info, urgent ? undefined : true, `${askedAt}: an old request alerts`);
+    assert.equal((await db.query('SELECT block_request_at FROM preferences WHERE user_id = $1', [id(4)])).rows[0]?.block_request_at, askedAt, 'the request stays open');
   }
 });
 
@@ -291,6 +335,43 @@ test('when the time budget cannot cover another worst-case person, the rest are 
   assert.equal(JSON.stringify((await db.query('SELECT content, to_date FROM schedules WHERE user_id = $1', [id(1)])).rows), expiredBefore, 'a deferred person keeps the expired block');
   assert.match(renderSummary(summary), new RegExp(`Deferred to the next run \\(time budget\\): 2: ${personOf('expired')}, ${personOf('ends_tomorrow')}\\.`));
   assert.equal(buildAlert(summary).alert, true, 'the expired person was already due on the previous run');
+});
+
+test('a requester is ordered by when they asked and deferred as a requester: informational until the request is more than 2 days old', async () => {
+  for (const [askedAt, expected] of [
+    [
+      '2026-12-01 06:00:00',
+      [
+        { person: personOf('expired'), urgent: true },
+        { person: personOf('later'), urgent: false, requested: true },
+        { person: personOf('ends_tomorrow'), urgent: false },
+      ],
+    ],
+    [
+      '2026-11-27 06:00:00',
+      [
+        { person: personOf('later'), urgent: true, requested: true },
+        { person: personOf('expired'), urgent: true },
+        { person: personOf('ends_tomorrow'), urgent: false },
+      ],
+    ],
+  ] as const) {
+    const db = await world();
+    await db.query('UPDATE preferences SET block_request_at = $2 WHERE user_id = $1', [id(4), askedAt]);
+    let now = 0;
+    const build: BatchOptions['build'] = async (d, o) => {
+      const built = await buildForUser(d, o);
+      now += 5000;
+      return built;
+    };
+    const summary = await runBatch(db, { ...base, build, clock: () => now, deadline: PERSON_RESERVE_MS + 1000 });
+    assert.deepEqual(people(summary.saved), [personOf('fresh')], askedAt);
+    assert.deepEqual(summary.deferred, expected, askedAt);
+    const reason = buildAlert(summary).reasons.find((r) => r.person === personOf('later'));
+    assert.match(reason?.detail ?? '', /asked for a new block/, askedAt);
+    const urgent = expected.find((d) => d.person === personOf('later'))?.urgent;
+    assert.equal(reason?.info, urgent ? undefined : true, askedAt);
+  }
 });
 
 test('a budget that runs out between two model attempts defers that person and saves nothing for them: it is not an outage', async () => {
@@ -541,7 +622,7 @@ test('--all-expired refuses to start above the limit and builds nothing; at the 
   const before = await state(db);
   await assert.rejects(
     runBatch(db, { ...base, maxUsers: 2 }),
-    (e: unknown) => e instanceof RunLimitError && /3 people are due, above COACH_MAX_USERS_PER_RUN=2/.test(e.message) && e.message.includes(personOf('expired')),
+    (e: unknown) => e instanceof RunLimitError && /3 people are due \(0 of them asked for a new block\), above COACH_MAX_USERS_PER_RUN=2/.test(e.message) && e.message.includes(personOf('expired')),
   );
   assert.equal(await state(db), before, 'nothing was saved');
   const summary = await runBatch(db, { ...base, maxUsers: 3 });

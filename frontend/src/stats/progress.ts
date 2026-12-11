@@ -8,6 +8,7 @@ import { displayWeight, formatLoad, formatWeight, type WeightUnit } from '../uti
 import { type Band, EFFORT_HIGH, EFFORT_LOW, EFFORT_RECENT, groupOfMuscle } from './bands.ts'
 import { durationStats, isCountedDuration } from './duration.ts'
 import { localDay } from './localDay.ts'
+import { countedE1rm } from './records.ts'
 import { shiftDay, weekStart } from './weeks.ts'
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
@@ -24,8 +25,6 @@ const WEEKS_SHOWN = 12
 const WORKOUTS_SHOWN = 30
 /** Workouts (or rated workouts) a chart needs before it draws a trend: below it the tab says how many are missing. */
 export const MIN_FOR_TREND = 3
-/** Epley's estimate is only trusted up to this many reps; a longer set says more about endurance. */
-const E1RM_MAX_REPS = 12
 const DAY_MS = 86_400_000
 
 /** What the charts need of a workout. */
@@ -200,10 +199,6 @@ export const durationTakeaway = (points: readonly DurationPoint[]): string => {
 
 // ---------- estimated one-rep max ----------
 
-/** Epley's estimate: `weight × (1 + reps / 30)`, and the weight itself for a single. */
-export const epley = (weightKg: number, reps: number): number =>
-  reps <= 1 ? weightKg : weightKg * (1 + reps / 30)
-
 const round1 = (n: number): number => Math.round(n * 10) / 10
 
 export interface E1rmPoint {
@@ -246,10 +241,10 @@ const humanizeKey = (key: string): string => {
 }
 
 /**
- * The estimated 1RM of every exercise with at least one counted set (weight above 0, 1 to 12 reps),
- * best of each workout, oldest first, with the workouts that set a record marked. Only weight and
- * reps sets count: bodyweight reps and holds have their own view (`bodyProgress`). The values are
- * kilograms; `unit` is only the one the `detail` sentences are written in.
+ * The estimated 1RM of every exercise with at least one counted set (`countedE1rm`: weight above 0,
+ * 1 to 12 reps), best of each workout, oldest first, with the workouts that set a record marked. Only
+ * weight and reps sets count: bodyweight reps and holds have their own view (`bodyProgress`). The
+ * values are kilograms; `unit` is only the one the `detail` sentences are written in.
  */
 export const exerciseProgress = (
   sets: readonly SetRow[],
@@ -260,19 +255,10 @@ export const exerciseProgress = (
   const days = sessionDays(sessions)
   const best = new Map<string, Map<number, number>>()
   for (const s of sets) {
-    if (
-      s.weight_kg <= 0 ||
-      s.reps === null ||
-      s.reps < 1 ||
-      s.reps > E1RM_MAX_REPS ||
-      !days.has(s.session_id)
-    )
-      continue
+    const value = countedE1rm(s)
+    if (value === null || !days.has(s.session_id)) continue
     const bySession = best.get(s.exercise_key) ?? new Map<number, number>()
-    bySession.set(
-      s.session_id,
-      Math.max(bySession.get(s.session_id) ?? 0, epley(s.weight_kg, s.reps)),
-    )
+    bySession.set(s.session_id, Math.max(bySession.get(s.session_id) ?? 0, value))
     best.set(s.exercise_key, bySession)
   }
   const out: ExerciseProgress[] = []
@@ -282,7 +268,7 @@ export const exerciseProgress = (
       .map(([sessionId, value]) => ({
         sessionId,
         day: days.get(sessionId) ?? '',
-        value: round1(value),
+        value,
       }))
       .sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : a.sessionId - b.sessionId))
     let top = 0
