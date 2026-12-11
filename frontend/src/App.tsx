@@ -4,7 +4,7 @@ import { AuthGate } from './components/AuthGate'
 import { PlanView } from './components/PlanView'
 import { SheetHost } from './components/SheetHost'
 import type { TermsGateProps } from './components/TermsGate'
-import { TERMS_VERSION } from './constants/copy'
+import { TERMS_VERSION, termsOutdated } from './constants/copy'
 import { useActiveWorkout } from './hooks/useActiveWorkout'
 import { useAppData } from './hooks/useAppData'
 import { useAuthSession } from './hooks/useAuthSession'
@@ -102,12 +102,15 @@ export const App = (): JSX.Element => {
     }
 
     // Everyone on the list accepts the privacy notice once per version (the server keeps which). The
-    // gate asks when the stored version is OLDER than the app's (never on a different one: a newer
-    // stored version is a person who already accepted more), and never in the middle of a workout: it
-    // appears after the workout ends.
+    // gate asks when the stored version is not the app's (`termsOutdated`: an earlier month, or other
+    // operator facts in the same month; never a later month), and never in the middle of a workout:
+    // it appears after the workout ends.
     const { termsVersion } = enrollmentState
-    const termsOutdated = !termsVersion || termsVersion < TERMS_VERSION
-    if (termsOutdated && !termsAccepted && !readActiveWorkout(d.storageKey)) {
+    if (
+      termsOutdated(termsVersion, TERMS_VERSION) &&
+      !termsAccepted &&
+      !readActiveWorkout(d.storageKey)
+    ) {
       return screen(
         route === 'privacy' ? (
           <PublicPrivacy onBack={() => setRoute('today')} />

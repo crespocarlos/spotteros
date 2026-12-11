@@ -11,8 +11,10 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { blockWeeks, MAX_BLOCK_WEEKS, MIN_BLOCK_WEEKS } from '../coach/config.ts';
-import { loadBrand } from '../frontend/brand-config.ts';
+import { loadBrand, loadOperator } from '../frontend/brand-config.ts';
+import { DEFAULT_OPERATOR, type Operator } from '../frontend/src/operatorFacts.ts';
 import { loadLocalEnv } from '../lib/env/load-env.ts';
+import { type IconSource, iconSource } from './icons.ts';
 import { UPSTREAM_REMOTE } from './upstream.ts';
 
 export type Level = 'ok' | 'warn' | 'fail';
@@ -25,8 +27,8 @@ export interface Check {
 export interface DoctorInput {
   nodeVersion: string;
   env: Record<string, string | undefined>;
-  /** The brand and where it came from, or the message of the error that stopped loading it. */
-  instance: { brand: string; source: 'own file' | 'template example' } | { error: string };
+  /** The brand, the operator facts the privacy notice states and where they came from, or the message of the error that stopped loading them. */
+  instance: { brand: string; operator: Operator; source: 'own file' | 'template example'; icons: IconSource } | { error: string };
   /** The git remotes, or null when this is not a git checkout. */
   remotes: string[] | null;
 }
@@ -57,6 +59,31 @@ export function diagnose(input: DoctorInput): Check[] {
     checks.push({ level: 'fail', name: 'instance config', detail: input.instance.error });
   } else {
     checks.push({ level: 'ok', name: 'instance config', detail: `brand "${input.instance.brand}" from the ${input.instance.source}` });
+    // A deployment with its own config and no logo of its own gets the template's example icons: advice, the build still works.
+    const exampleIcons = input.instance.source === 'own file' && input.instance.icons === 'example';
+    checks.push({
+      level: exampleIcons ? 'warn' : 'ok',
+      name: 'icons',
+      detail: exampleIcons
+        ? "rendered from the template's example logo: add instance/logo.svg, or a ready-made set in instance/icons/ (instance/README.md)"
+        : { prebuilt: 'the ready-made set in instance/icons/', logo: 'rendered from instance/logo.svg', example: "rendered from the template's example logo" }[input.instance.icons],
+    });
+    const { model, hosting, database, mailProvider, backups } = input.instance.operator;
+    checks.push({
+      level: 'ok',
+      name: 'operator',
+      detail: `the privacy notice names: model ${model.company}${model.product ? ` (${model.product})` : ''}, hosting ${hosting}, database ${database}, sign-in email by ${mailProvider || database}, ${backups.enabled ? `own backup kept ${backups.retentionDays} days` : 'no own backup'}`,
+    });
+    // The notice must name the company that receives people's answers. Only a variable set here is seen: one set
+    // as a GitHub repository variable alone is not.
+    const provider = (input.env.COACH_PROVIDER ?? '').trim();
+    if (provider !== '' && provider !== 'anthropic' && model.company === DEFAULT_OPERATOR.model.company) {
+      checks.push({
+        level: 'fail',
+        name: 'operator.model.company',
+        detail: `COACH_PROVIDER is not anthropic, but the privacy notice still says ${model.company} runs the model: set operator.model.company (and operator.model.product) in instance/spotter.config.json (instance/README.md)`,
+      });
+    }
   }
 
   for (const [name, consequence] of BUILD_ENV) {
@@ -115,7 +142,7 @@ function gatherInstance(): DoctorInput['instance'] {
   const dir = new URL('../instance/', import.meta.url);
   try {
     const brand = loadBrand(dir);
-    return { brand: brand.name, source: existsSync(new URL('spotter.config.json', dir)) ? 'own file' : 'template example' };
+    return { brand: brand.name, operator: loadOperator(dir).facts, source: existsSync(new URL('spotter.config.json', dir)) ? 'own file' : 'template example', icons: iconSource(dir) };
   } catch (error) {
     return { error: (error as Error).message };
   }

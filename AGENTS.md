@@ -57,6 +57,8 @@ Deployment settings live in `instance/` ([instance/README.md](instance/README.md
 
 - Brand: `loadBrand` in `frontend/brand-config.ts`, reached in the app as `brand` from `frontend/src/brand.ts`. Never write the product name as a literal in the app or e2e. Component tests use a fixed "Spotter" brand (`vitest.config.ts`) and may write it.
 - Theme: `loadTheme` in `frontend/theme-config.ts`; the `theme-tokens` plugin in `vite.config.ts` rewrites token values in `src/index.css` and checks contrast.
+- Operator facts (who runs the app, model company, host, database company, mail provider, backups): `loadOperator`/`parseOperator` in `frontend/operator-config.ts`, reached in the app as `operator` from `frontend/src/operator.ts` (a lazy chunk). The privacy notice and the delete sheet state them from there: never write a company name or a backup promise as a literal in the notice. A printed fact that differs from `DEFAULT_OPERATOR` enters the digest in `TERMS_VERSION` (`printedFacts`/`factsDigest`), so a changed fact asks everyone again with nothing to set.
+- Icons: `ensureIcons` in `scripts/icons.ts`, called by `vite.config.ts`, fills the ignored `frontend/.generated/public/` (Vite's public directory): the files of `instance/icons/` as they are when that folder exists, else the set rendered from `instance/logo.svg` (else the example). No icon is tracked, and a non-empty `frontend/public/` stops the build. A new static file needs another home.
 - Node-run modules reached from `*.test.ts` import it with the `.ts` extension.
 
 ## Environment variables
@@ -106,7 +108,7 @@ The Netlify production command is `npm ci && npm run migrate && npm run build -w
 - `logger.error` also reports through the lazy `clientOps.ts` (`report_error`).
 - Every `ui/` component has a test. Charts are hand-built SVG, no chart library, each `role="img"` with `<title>`/`<desc>`.
 - Blocked and error screens are built on `StatusScreen`: one next step and an "Email support" `mailto:` from `utils/support.ts`.
-- `constants/copy.ts`: `TERMS_VERSION` is `YYYY-MM`; `DELETION_RETENTION` is the one backup sentence, tested against the notice and the delete sheet; docs/privacy-review.md quotes it, so change both together.
+- `constants/copy.ts`: `TERMS_VERSION` is `TEMPLATE_TERMS_VERSION` (`YYYY-MM`), plus `.<8 hex>` when the build's printed operator facts differ from the defaults. `accept_terms` stores either form and refuses only an earlier month; the gate asks through `termsOutdated`. A changed notice wording or `DEFAULT_OPERATOR` fact needs a `TEMPLATE_TERMS_VERSION` bump (`termsText.test.tsx` asks for it or a new hash); a new defaulted operator key needs nothing. `DELETION_RETENTION` (`frontend/src/operator.ts`) is the one backup sentence, in the notice and the delete sheet; it promises the owner's backup only when `operator.backups.enabled`.
 - The YouTube embed is `youtube-nocookie.com`, tap to play; `utils/youtube.ts` accepts only https YouTube hosts.
 - `exerciseApi.ts` reaches tables through `data.query`, `accountApi.ts` through `data.rpc`; both are lazy chunks. `utils/applySwaps.ts` runs in the entry.
 - `release.ts`, `purge.ts`, `admin.ts grant|revoke` and `people.ts set-email|remove` are a dry run unless `--yes`; they print the database host first.

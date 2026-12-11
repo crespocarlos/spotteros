@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import test from 'node:test';
+import { pathToFileURL } from 'node:url';
 import { Resvg } from '@resvg/resvg-js';
-import { checkLogo, ico, onBackground, renderIcons } from './icons.ts';
+import { checkLogo, ensureIcons, ICON_NAMES, ico, onBackground, refuseLeftoverPublic, renderIcons } from './icons.ts';
 
 const EXAMPLE = readFileSync(new URL('../instance/logo.example.svg', import.meta.url), 'utf8');
 
@@ -28,9 +31,86 @@ test('a logo must be a square SVG that draws everything itself', () => {
   for (const [svg, message] of bad) assert.throws(() => checkLogo(svg), message);
 });
 
-test('the icon set has every file the manifest and the page name, at the right sizes', () => {
+// The icons are not tracked: the build renders them. A name the manifest, the page or a screen asks for that the
+// generator does not produce would be a 404 seen only on a phone.
+test('every icon the manifest, index.html and the app name is one the generator produces', () => {
+  const frontend = new URL('../frontend/', import.meta.url);
+  const sources = readdirSync(new URL('src/', frontend), { recursive: true, encoding: 'utf8' })
+    .filter((file) => /\.tsx?$/.test(file) && !/\.test\./.test(file))
+    .map((file) => `src/${file}`);
+  const named = new Set<string>();
+  for (const file of ['vite.config.ts', 'index.html', ...sources]) {
+    for (const m of readFileSync(new URL(file, frontend), 'utf8').matchAll(/['"]\/?([\w.-]+\.(?:png|ico))['"]/g)) named.add(String(m[1]));
+  }
+  assert.ok(
+    named.has('favicon.ico') && named.has('icon-192x192.png') && [...named].some((name) => name.startsWith('maskable-icon-512')),
+    `the page and the manifest name their icons (found ${[...named].join(', ')})`,
+  );
+  for (const name of named) assert.ok(ICON_NAMES.includes(name), `${name} is named by the app but scripts/icons.ts does not produce it`);
+});
+
+test('icons are rendered once: again only when the logo or the accent changed, or a file is missing', () => {
+  const root = mkdtempSync(join(tmpdir(), 'icons-'));
+  const instance = pathToFileURL(`${root}/instance/`);
+  const out = pathToFileURL(`${root}/generated/public/`);
+  mkdirSync(instance);
+  writeFileSync(new URL('spotter.config.example.json', instance), JSON.stringify({ brand: { name: 'x', shortName: 'x' } }));
+  writeFileSync(new URL('logo.example.svg', instance), EXAMPLE);
+  assert.equal(ensureIcons(instance, out)?.files, ICON_NAMES.length);
+  for (const name of ICON_NAMES) assert.ok(existsSync(new URL(name, out)), name);
+  assert.equal(ensureIcons(instance, out), null, 'up to date: nothing rendered');
+
+  const before = readFileSync(new URL('icon-192x192.png', out));
+  writeFileSync(new URL('logo.svg', instance), EXAMPLE.replaceAll('#6366f1', '#0f766e'));
+  assert.equal(ensureIcons(instance, out)?.source, 'instance/logo.svg', "the deployment's own logo wins and renders again");
+  assert.notDeepEqual(readFileSync(new URL('icon-192x192.png', out)), before);
+  writeFileSync(new URL('spotter.config.json', instance), JSON.stringify({ brand: { name: 'x', shortName: 'x' }, theme: { accent: '#0f766e' } }));
+  assert.equal(ensureIcons(instance, out)?.accent, '#0f766e');
+  rmSync(new URL('favicon.ico', out));
+  assert.notEqual(ensureIcons(instance, out), null, 'a missing file is rendered again');
+  assert.deepEqual(readdirSync(out).sort(), [...ICON_NAMES].sort(), 'only the icons are in the served folder');
+});
+
+test('a ready-made set in instance/icons/ is served as it is, a missing file stops with its name, and files no longer produced are removed', () => {
+  const root = mkdtempSync(join(tmpdir(), 'icons-'));
+  const instance = pathToFileURL(`${root}/instance/`);
+  const out = pathToFileURL(`${root}/generated/public/`);
+  const own = new URL('icons/', instance);
+  mkdirSync(own, { recursive: true });
+  writeFileSync(new URL('spotter.config.example.json', instance), JSON.stringify({ brand: { name: 'x', shortName: 'x' } }));
+  // A logo that could not even be rendered: with a ready-made set it is never read.
+  writeFileSync(new URL('logo.svg', instance), 'not an svg');
+  for (const name of ICON_NAMES) writeFileSync(new URL(name, own), `bytes of ${name}`);
+  mkdirSync(out, { recursive: true });
+  writeFileSync(new URL('icon-64x64.png', out), 'left by an older set');
+
+  assert.equal(ensureIcons(instance, out)?.source, 'instance/icons/');
+  assert.deepEqual(readdirSync(out).sort(), [...ICON_NAMES].sort());
+  assert.equal(readFileSync(new URL('maskable-icon-512x512.png', out), 'utf8'), 'bytes of maskable-icon-512x512.png');
+  assert.equal(ensureIcons(instance, out), null, 'up to date');
+  writeFileSync(new URL('favicon.ico', own), 'a new favicon');
+  assert.notEqual(ensureIcons(instance, out), null, 'a changed file is copied again');
+  assert.equal(readFileSync(new URL('favicon.ico', out), 'utf8'), 'a new favicon');
+
+  rmSync(new URL('icon-192x192.png', own));
+  rmSync(new URL('favicon.ico', own));
+  assert.throws(() => ensureIcons(instance, out), /instance\/icons\/ is missing icon-192x192\.png, favicon\.ico/);
+});
+
+test('files left in the old frontend/public/ stop the build: nothing there is served any more', () => {
+  const dir = pathToFileURL(`${mkdtempSync(join(tmpdir(), 'public-'))}/`);
+  assert.doesNotThrow(() => refuseLeftoverPublic(new URL('absent/', dir)));
+  writeFileSync(new URL('.DS_Store', dir), '');
+  assert.doesNotThrow(() => refuseLeftoverPublic(dir));
+  mkdirSync(new URL('.well-known/', dir));
+  assert.throws(() => refuseLeftoverPublic(dir), /holds 1 file \(\.well-known\)/, 'a dot folder was served too');
+  rmSync(new URL('.well-known/', dir), { recursive: true });
+  writeFileSync(new URL('icon-192x192.png', dir), 'x');
+  assert.throws(() => refuseLeftoverPublic(dir), /frontend\/public\/ holds 1 file \(icon-192x192\.png\).*instance\/logo\.svg.*instance\/icons\/.*CHANGELOG\.md/s);
+});
+
+test('each icon is rendered at the size its name says', () => {
   const files = renderIcons(EXAMPLE, '#0a0f0e');
-  for (const name of ['icon-192x192.png', 'icon-512x512.png', 'maskable-icon-512x512.png', 'apple-touch-icon-180x180.png', 'favicon.ico']) assert.ok(files.has(name), name);
   assert.equal(widthOf(files.get('icon-72x72.png') as Buffer), 72);
   assert.equal(widthOf(files.get('maskable-icon-384x384.png') as Buffer), 384);
   assert.equal(widthOf(files.get('apple-touch-icon-167x167.png') as Buffer), 167);

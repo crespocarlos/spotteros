@@ -2,8 +2,10 @@
 
 import { cleanup, render, screen } from '@testing-library/preact'
 import { afterEach, describe, expect, it } from 'vitest'
-import { COACH_DISCLAIMER, DELETION_RETENTION } from '../constants/copy'
-import { PRIVACY_SECTIONS } from '../content/privacy'
+import { COACH_DISCLAIMER } from '../constants/copy'
+import { PRIVACY_SECTIONS, privacySections } from '../content/privacy'
+import { DELETION_RETENTION } from '../operator'
+import { DEFAULT_OPERATOR, type Operator } from '../operatorFacts'
 import type { Schedule } from '../types'
 import { CoachBrief } from './CoachBriefSheet'
 import { PlanTab } from './PlanTab'
@@ -58,9 +60,29 @@ describe('the privacy text', () => {
     ]) {
       expect(text, word).toContain(word)
     }
-    expect(text).toContain('an encrypted weekly backup for 30 days')
   })
-  it('the backup sentence is one constant: in the notice and in the delete sheet (the checklist is copyDocs.test.ts)', async () => {
+  it("states the operator's facts from the instance config: another model company replaces the template's, and no backup is promised when there is none", () => {
+    const textOf = (op: Operator): string =>
+      privacySections(op)
+        .flatMap((s) => s.body)
+        .join('\n')
+    const own = textOf({
+      ...DEFAULT_OPERATOR,
+      model: { company: 'Mistral AI', product: '' },
+      mailProvider: 'Resend',
+      backups: { enabled: false, retentionDays: 30 },
+    })
+    expect(own).toContain('Mistral AI runs the AI model that writes your block')
+    expect(own).not.toContain('Anthropic')
+    expect(own).toContain('sent through Resend')
+    expect(own).not.toMatch(/weekly backup|owner's backup/)
+    expect(own).toContain('Supabase keeps its own backups')
+
+    const kept = textOf({ ...DEFAULT_OPERATOR, backups: { enabled: true, retentionDays: 14 } })
+    expect(kept).toContain('an encrypted weekly backup for 14 days')
+    expect(kept).toContain("in the owner's backup, for up to 14 days")
+  })
+  it('the backup sentence is one constant: in the notice and in the delete sheet', async () => {
     expect(text).toContain(DELETION_RETENTION)
     const { AccountData } = await import('./AccountData')
     const view = render(

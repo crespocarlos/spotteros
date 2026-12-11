@@ -10,6 +10,7 @@
   "TermsGate",
   "InviteRedeem",
   "AccountData",
+  "operator",
   "accountApi",
   "AdminPage",
   "adminApi",

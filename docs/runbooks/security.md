@@ -49,7 +49,7 @@ The code assumes a `SECURITY DEFINER` function owned by `postgres` on Supabase m
 
 ### Backups
 
-The notice says only that Supabase keeps its own backups and that copies of deleted data may remain for a limited time set by Supabase's plan (`DELETION_RETENTION` in `constants/copy.ts`). It promises no number of days until the owner has run the restore drill ([restore.md](restore.md)). The pending edit is in [../privacy-review.md](../privacy-review.md).
+The notice and the delete sheet say one sentence about backups (`deletionRetention` in `frontend/src/operatorFacts.ts`). It always says Supabase keeps its own backups, for a time set by Supabase's plan. With `operator.backups.enabled` true (the default) it also says the owner keeps an encrypted weekly backup for `operator.backups.retentionDays` days; set it to `false` in `instance/spotter.config.json` when you do not run `backup.yml`. The restore drill is still pending ([restore.md](restore.md), [../privacy-review.md](../privacy-review.md)).
 
 ## Block run cost guard
 

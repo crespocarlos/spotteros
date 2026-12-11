@@ -6,16 +6,24 @@ What a deployment may change without conflicting with a template update.
 
 | Path | What it is |
 |---|---|
-| `instance/spotter.config.json` | Name, short name, theme. Schema: `instance/spotter.config.schema.json` |
-| `instance/logo.svg` | Your logo; `npm run icons` (or `npm run customize`) renders the icon set from it |
-| `.env`, repository and Netlify variables | Keys, database, Supabase project, support address |
+| `instance/spotter.config.json` | Name, short name, theme, and the operator facts the privacy notice states (model company, host, backups). Keys: [instance/README.md](../instance/README.md). Schema: `instance/spotter.config.schema.json` |
+| `instance/logo.svg` | Your logo. The build and the dev server render the icon set and favicon from it into `frontend/.generated/`, which git ignores |
+| `instance/icons/` | Optional: a ready-made icon set, for a deployment with no SVG logo. Used as it is instead of rendering |
+| `.env`, `.env.local` | Local keys, database and Supabase project. In production the same names are repository and Netlify variables |
 | `docs/drafts/` | Ignored notes |
 
-The template ships `*.example.*` files and does not track these, so a merge never touches them.
+The template ships `*.example.*` files and does not track these, so a merge never touches them. `SURFACE` in `scripts/upgrade.ts` is the list `npm run upgrade` uses; a test keeps this table equal to it.
 
-## Yours, but tracked by the template (can conflict)
+## What is supported
 
-`frontend/public/` holds the icon set and favicon, regenerated from your logo; you commit the result. The template tracks its own icons there, so a template change conflicts. Keep yours: `git checkout --ours frontend/public`.
+| Group | What | How |
+|---|---|---|
+| Configurable | Name, theme, logo, operator facts in the privacy notice | `instance/` ([instance/README.md](../instance/README.md)) |
+| Configurable | Model provider, model, block length, support email, sign-in code length | Variables: `COACH_PROVIDER`, `COACH_MODEL`, `COACH_BLOCK_WEEKS`, `VITE_SUPPORT_EMAIL`, `VITE_OTP_LENGTH` ([AGENTS.md](../AGENTS.md#environment-variables)) |
+| Patch and expect conflicts | On-screen copy, the exercise bank, equipment, onboarding questions | Edit tracked files (`frontend/src/`, `data/exercises.json`, `data/equipment.json`); each template change to the same file can conflict |
+| Not supported | Other languages, lb units, other sign-in providers, hosts other than Netlify, databases other than Supabase | No setting, and the code assumes the one choice |
+
+`operator.hosting` and `operator.database` change the names the notice prints. They do not make another host or database work.
 
 ## Supported but shared
 
@@ -27,5 +35,7 @@ Editing any other file makes your repository diverge, and each template change t
 
 ## Rules for the template
 
-- A new thing a deployment must own goes under `instance/` with an example file, a schema entry and a `customize` field. Never edit a tracked file for it.
-- A change to `instance/spotter.config.schema.json` or to this list is a CHANGELOG entry.
+- A new thing a deployment must own goes under `instance/` with an example file and a schema entry, and a `customize` field when the page can edit it. Never edit a tracked file for it.
+- A fact the privacy notice states about a deployment is an `operator` key, never a literal in `frontend/src/content/privacy.ts`.
+- The terms version is `TEMPLATE_TERMS_VERSION` plus a digest of the printed operator facts that differ from `DEFAULT_OPERATOR`. A change to the notice's wording, or to a DEFAULT fact, needs a `TEMPLATE_TERMS_VERSION` bump (a changed default would otherwise change what default deployments say with nobody asked, and shift the digests of the others). A new `operator` key with a default every deployment then has needs nothing: only differing facts enter a digest. A new printed fact goes into `printedFacts` (`frontend/operator-config.ts`).
+- A change to `instance/spotter.config.schema.json` or to `SURFACE` is a CHANGELOG entry.
