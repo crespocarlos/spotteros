@@ -68,6 +68,27 @@ jobs:
       - name: Bundle budget
         run: npm run check:budget
 
+  # A deployment on the previous release (own config, logo and one data patch) merges this commit: zero conflicts
+  # and a green build, or the change broke the downstream contract (docs/runbooks/releases.md). The full history
+  # and the tags are needed to find that release.
+  # Deployments never run it: it checks the template's contract.
+  downstream:
+    name: Downstream merge
+    if: github.repository == 'crespocarlos/spotteros'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - name: Simulate a downstream merge
+        run: node scripts/ci/downstream-sim.ts
+
   ui:
     name: UI tests
     runs-on: ubuntu-latest
