@@ -7,6 +7,7 @@ import { PRIVACY_SECTIONS, privacySections } from '../content/privacy'
 import { DELETION_RETENTION } from '../operator'
 import { DEFAULT_OPERATOR, type Operator } from '../operatorFacts'
 import type { Schedule } from '../types'
+import { localToday } from '../utils/dates'
 import { CoachBrief } from './CoachBriefSheet'
 import { PlanTab } from './PlanTab'
 import { WhatChangedCard } from './WhatChangedCard'
@@ -31,6 +32,7 @@ describe('the disclaimer beside the coach notes', () => {
         activeDay={null}
         startDisabled={false}
         nextBlockLate={false}
+        weekDay={localToday()}
         onStartDay={() => {}}
       />,
     )
@@ -52,6 +54,7 @@ describe('the disclaimer beside the coach notes', () => {
         activeDay={null}
         startDisabled={false}
         nextBlockLate={false}
+        weekDay={localToday()}
         onStartDay={() => {}}
       />,
     )

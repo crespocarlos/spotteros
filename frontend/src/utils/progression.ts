@@ -5,7 +5,8 @@
 //   a deload week                                         the working weight x the week's load multiplier,
 //                                                         rounded down to a plate mark; the top of the range
 //   first time after the previous block's lighter weeks   back to the heaviest weight of the workouts before
-//                                                         them, when that is heavier; the top of the range
+//                                                         them, when that is heavier; the reps as for the same
+//                                                         weight (below) on the sets of the workout that held it
 //   every working set reached the top of the rep range   the next weight up (+2.5 kg, or the next 5 lb mark);
 //                                                         the bottom of the range
 //   any working set fell below the bottom of the range    the same weight; the bottom of the range
@@ -66,17 +67,29 @@ const RESTORE_LOOKBACK = 3
 export const afterDeload = (lastDay: string, blockFrom: string): boolean =>
   lastDay !== '' && lastDay < blockFrom && lastDay >= shiftDay(blockFrom, -DELOAD_WINDOW_DAYS)
 
-/** The heaviest weight in the (up to 3) workouts of one exercise before `lastSessionId`; 0 with none. */
-const heaviestBefore = (rows: readonly SetRow[], lastSessionId: number): number => {
+/**
+ * The heaviest weight in the (up to 3) workouts of one exercise before `lastSessionId`, and the reps of the
+ * sets at it in the newest of those workouts that holds it; null with none.
+ */
+const heaviestBefore = (
+  rows: readonly SetRow[],
+  lastSessionId: number,
+): { weightKg: number; reps: number[] } | null => {
   const before = rows.filter((r) => r.session_id < lastSessionId)
   const sessions = [...new Set(before.map((r) => r.session_id))]
     .sort((a, b) => b - a)
     .slice(0, RESTORE_LOOKBACK)
-  return Math.max(
-    0,
-    ...before.filter((r) => sessions.includes(r.session_id)).map((r) => r.weight_kg),
-  )
+  const looked = before.filter((r) => sessions.includes(r.session_id))
+  if (looked.length === 0) return null
+  const weightKg = Math.max(...looked.map((r) => r.weight_kg))
+  const atWeight = looked.filter((r) => r.weight_kg === weightKg)
+  const holder = Math.max(...atWeight.map((r) => r.session_id))
+  return { weightKg, reps: atWeight.filter((r) => r.session_id === holder).map((r) => r.reps ?? 0) }
 }
+
+/** The reps to aim for at the same weight: the bottom after a set below it, else the top. */
+const aimFor = (reps: readonly number[], min: number, max: number): number =>
+  reps.some((r) => r < min) ? min : max
 
 const deloadReason = (multiplier: number): string =>
   multiplier < 1 ? `Deload: ${Math.round(multiplier * 100)}%` : 'Deload: same weight'
@@ -115,11 +128,12 @@ export const suggestLoad = ({
   }
   if (earlier && afterDeload(lastDay, blockFrom)) {
     const before = heaviestBefore(earlier, last[0]?.session_id ?? 0)
-    if (before > workingKg) {
+    if (before && before.weightKg > workingKg) {
+      // The same-weight rule, on the sets of the workout that held that weight.
       return {
-        weightKg: before,
-        reps: max,
-        reason: `Back to ${formatWeight(before, unit)} after the deload`,
+        weightKg: before.weightKg,
+        reps: aimFor(before.reps, min, max),
+        reason: `Back to ${formatWeight(before.weightKg, unit)} after the deload`,
       }
     }
   }
@@ -132,6 +146,6 @@ export const suggestLoad = ({
       reason: `+${added} ${unit}: you hit ${max} reps on every set, now aim for ${min}`,
     }
   }
-  const aim = reps.some((r) => r < min) ? min : max
+  const aim = aimFor(reps, min, max)
   return { weightKg: workingKg, reps: aim, reason: `Same weight: aim for ${aim} reps` }
 }

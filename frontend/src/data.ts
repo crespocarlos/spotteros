@@ -658,22 +658,30 @@ export function createData(getClient: () => DataClient, storage: StorageLike | n
   }
 
   /**
-   * The latest sets of these exercises, newest session first (at most 30 rows per key): what the
-   * suggested weight looks back over after a deload (`utils/progression.ts`).
+   * The latest sets of these exercises, newest session first, at most 30 rows per key (one request
+   * per key, together): what the suggested weight looks back over after a deload
+   * (`utils/progression.ts`). The first failure is returned.
    */
   const loadRecentSets = async (keys: readonly string[]): Promise<Result<SetRow[]>> => {
     const asked = [...new Set(keys.filter((k) => k !== ''))].slice(0, MAX_LAST_SETS_KEYS)
-    if (asked.length === 0) return ok([])
-    const res = await attempt<SetDbRow[]>((c) =>
-      c
-        .from('session_sets')
-        .select('exercise_key, session_id, set_index, weight_kg, reps, seconds, rpe')
-        .in('exercise_key', asked)
-        .order('session_id', { ascending: false })
-        .limit(asked.length * RECENT_ROWS_PER_KEY),
+    const answers = await Promise.all(
+      asked.map((key) =>
+        attempt<SetDbRow[]>((c) =>
+          c
+            .from('session_sets')
+            .select('exercise_key, session_id, set_index, weight_kg, reps, seconds, rpe')
+            .eq('exercise_key', key)
+            .order('session_id', { ascending: false })
+            .limit(RECENT_ROWS_PER_KEY),
+        ),
+      ),
     )
-    if (!res.ok) return res
-    return ok((res.data ?? []).map(toSetRow))
+    const rows: SetRow[] = []
+    for (const res of answers) {
+      if (!res.ok) return res
+      rows.push(...(res.data ?? []).map(toSetRow))
+    }
+    return ok(rows)
   }
 
   /** Every set of one session, in exercise and set order. */

@@ -51,7 +51,6 @@ function stub({
       'range',
       'eq',
       'is',
-      'in',
       'limit',
       'maybeSingle',
       'single',
@@ -949,25 +948,54 @@ test('loadLastSets sends nothing for no keys, caps the keys at 100, and maps fai
   assert.equal((await odd.data.loadLastSets(['a'])).ok, false)
 })
 
-test('loadRecentSets reads the newest sets of the distinct keys, 30 rows a key, and sends nothing for none', async () => {
-  const row = { exercise_key: 'bench', session_id: 8, set_index: 1, weight_kg: '62.5', reps: 8 }
-  const t = make({ answers: [{ data: [row], error: null }] })
-  const res = await t.data.loadRecentSets(['bench', 'row', 'bench', ''])
-  const call = at(t.calls, 0)
-  assert.equal(call.name, 'session_sets')
-  assert.deepEqual(
-    call.steps.filter((s) => s.method !== 'select'),
-    [
-      { method: 'in', args: ['exercise_key', ['bench', 'row']] },
-      { method: 'order', args: ['session_id', { ascending: false }] },
-      { method: 'limit', args: [60] },
+test('loadRecentSets reads the newest 30 sets of each distinct key, one request a key, and sends nothing for none', async () => {
+  const row = (exercise_key: string, weight_kg: number | string) => ({
+    exercise_key,
+    session_id: 8,
+    set_index: 1,
+    weight_kg,
+    reps: 8,
+  })
+  const t = make({
+    answers: [
+      { data: [row('bench', '62.5')], error: null },
+      { data: [row('row', 50)], error: null },
     ],
+  })
+  const res = await t.data.loadRecentSets(['bench', 'row', 'bench', ''])
+  assert.equal(t.calls.length, 2)
+  const asked = t.calls.map((call) => {
+    assert.equal(call.name, 'session_sets')
+    const steps = call.steps.filter((s) => s.method !== 'select')
+    assert.deepEqual(steps.slice(1), [
+      { method: 'order', args: ['session_id', { ascending: false }] },
+      { method: 'limit', args: [30] },
+    ])
+    return steps[0]
+  })
+  assert.deepEqual(
+    asked.map((s) => s?.args).sort(),
+    [
+      ['exercise_key', 'bench'],
+      ['exercise_key', 'row'],
+    ],
+    'each request filters on its own key',
   )
   assert.ok(res.ok)
-  assert.equal(res.data[0]?.weight_kg, 62.5, 'numbers as numbers')
+  assert.deepEqual(res.data.map((s) => [s.exercise_key, s.weight_kg]).sort(), [
+    ['bench', 62.5],
+    ['row', 50],
+  ])
   const none = make()
   assert.deepEqual(await none.data.loadRecentSets(['']), { ok: true, data: [] })
   assert.equal(none.calls.length, 0)
+  const off = make({ answers: [{ data: [], error: null }, new TypeError('Failed to fetch')] })
+  const failed = await off.data.loadRecentSets(['bench', 'row'])
+  assert.equal(
+    failed.ok === false && failed.error.kind,
+    'offline',
+    'one failed request fails the read',
+  )
 })
 
 test('loadSets reads one session’s sets in order, and refuses a bad id without a request', async () => {

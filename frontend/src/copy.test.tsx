@@ -110,6 +110,7 @@ const SCREENS: [string, () => JSX.Element][] = [
         activeDay={null}
         startDisabled={false}
         nextBlockLate
+        weekDay={localToday()}
         onStartDay={noop}
       />
     ),
@@ -198,6 +199,7 @@ describe('the words on every screen', () => {
           activeDay={null}
           startDisabled={false}
           nextBlockLate={false}
+          weekDay={localToday()}
           onStartDay={noop}
         />
       </>,

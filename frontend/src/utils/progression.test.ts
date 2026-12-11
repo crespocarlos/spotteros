@@ -124,6 +124,17 @@ test('suggestLoad: double progression from last time, a deload, and nothing with
       want: { weightKg: 62.5, reps: 8, reason: 'Back to 62.5 kg after the deload' },
     },
     {
+      name: 'week 1 after a deload, 62.5 x 6, 6, 5 before it: back to 62.5, aiming for the bottom',
+      in: {
+        ...AFTER_DELOAD,
+        earlier: [
+          ...workout(7, 55, 55),
+          ...workout(6, 62.5, 62.5, 62.5).map((s, i) => ({ ...s, reps: [6, 6, 5][i] ?? 6 })),
+        ],
+      },
+      want: { weightKg: 62.5, reps: 6, reason: 'Back to 62.5 kg after the deload' },
+    },
+    {
       name: 'week 1 after a deload, last time already the heaviest: double progression as usual',
       in: { ...AFTER_DELOAD, earlier: [...workout(7, 55, 55), ...workout(6, 52.5, 52.5)] },
       want: { weightKg: 57.5, reps: 6, reason: `+2.5 kg: ${UP}` },

@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/preact'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Schedule } from '../types'
+import { localToday } from '../utils/dates'
 import { DELOAD_LINE } from './BlockWeekLine'
 import { PlanTab } from './PlanTab'
 
@@ -21,6 +22,7 @@ const view = (props: Partial<Parameters<typeof PlanTab>[0]> = {}) => (
     activeDay={null}
     startDisabled={false}
     nextBlockLate={false}
+    weekDay={localToday()}
     onStartDay={onStartDay}
     {...props}
   />
@@ -44,6 +46,15 @@ describe('Plan', () => {
     expect(screen.getByText('Jun 1 → Jun 28 · 2 workouts')).toBeTruthy()
     expect(screen.getByText('Day 10 of 28')).toBeTruthy()
     expect(screen.getByText('18 days left')).toBeTruthy()
+  })
+
+  it('reads the week line for the workout’s day, like Today, and the headline for today', () => {
+    // A workout started on the last day of week 3, still running after midnight.
+    today(2026, 6, 22)
+    render(view({ weekDay: '2026-06-21' }))
+    expect(screen.getByText('Week 3 of 4')).toBeTruthy()
+    expect(screen.queryByText(DELOAD_LINE)).toBeNull()
+    expect(screen.getByText('Day 22 of 28')).toBeTruthy()
   })
 
   it('counts the last evening of the block as its last day', () => {
