@@ -71,8 +71,10 @@ jobs:
   # A deployment on the previous release (own config, logo and one data patch) merges this commit: zero conflicts
   # and a green build, or the change broke the downstream contract (docs/runbooks/releases.md). The full history
   # and the tags are needed to find that release.
+  # Deployments never run it: it checks the template's contract.
   downstream:
     name: Downstream merge
+    if: github.repository == 'crespocarlos/spotteros'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

@@ -8,14 +8,28 @@ import { pathToFileURL } from 'node:url';
 import { loadInstance } from '../../frontend/brand-config.ts';
 import { validateBank } from '../exercises/validate.ts';
 import { checkLogo } from '../icons.ts';
-import { describeConflicts, patchKept, previousReleaseTag, SIM_CONFIG, SIM_CUES, SIM_EXERCISE_ID, SIM_LOGO, setCues, simulateMerge, surfaceDecision } from './downstream-sim.ts';
+import { describeConflicts, gitEnv, patchKept, previousReleaseTag, SIM_CONFIG, SIM_CUES, SIM_EXERCISE_ID, SIM_LOGO, setCues, simulateMerge, trackedSurface } from './downstream-sim.ts';
 
-const ROOT = join(import.meta.dirname, '..', '..');
-const EXERCISES = readFileSync(join(ROOT, 'data', 'exercises.json'), 'utf8');
-/** No variables a git hook sets (a pre-commit run of the tests), so each git call acts on the repository of its cwd. */
-const cleanGitEnv = Object.fromEntries(
-  Object.entries(process.env).filter(([name]) => !['GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE', 'GIT_COMMON_DIR', 'GIT_OBJECT_DIRECTORY', 'GIT_PREFIX'].includes(name)),
-);
+// A fixture bank in the file's own layout, not the checkout's data/exercises.json, which a deployment may edit.
+const entry = { aliases: [], pattern: 'horizontal-push', secondary: ['Front-Delts'], fatigue: 2, unilateral: false, video_id: null };
+const EXERCISES = `${JSON.stringify(
+  [
+    {
+      id: 'parallel-bar-dip',
+      name: 'Parallel Bar Dip',
+      ...entry,
+      primary: ['Triceps'],
+      equipment: ['pullup_dip_station'],
+      roles: ['accessory'],
+      variation: ['dip'],
+      contra: [],
+      cues: 'Lower slowly.',
+    },
+    { id: SIM_EXERCISE_ID, name: 'Push-up', ...entry, primary: ['Chest'], equipment: [], roles: ['accessory'], variation: ['bodyweight'], contra: [], cues: 'Body in one line.' },
+  ],
+  null,
+  2,
+)}\n`;
 
 test('the previous release is the highest vX.Y.Z in version order; pre-releases and other tags do not count', () => {
   assert.equal(previousReleaseTag(['v0.3.0', 'v0.10.0', 'v0.9.1', 'v1.0.0-rc.1', 'nightly', '']), 'v0.10.0');
@@ -55,8 +69,8 @@ test("the simulated deployment's files pass the checks the build and the bank va
     rmSync(dir, { recursive: true, force: true });
   }
   assert.doesNotThrow(() => checkLogo(SIM_LOGO));
-  const equipment = (JSON.parse(readFileSync(join(ROOT, 'data', 'equipment.json'), 'utf8')) as { key: string }[]).map((e) => e.key);
-  assert.deepEqual(validateBank(JSON.parse(setCues(EXERCISES, SIM_EXERCISE_ID, SIM_CUES)), equipment), []);
+  assert.deepEqual(validateBank(JSON.parse(EXERCISES), ['pullup_dip_station']), [], 'the fixture is valid');
+  assert.deepEqual(validateBank(JSON.parse(setCues(EXERCISES, SIM_EXERCISE_ID, SIM_CUES)), ['pullup_dip_station']), []);
 });
 
 test('a conflict on a file the deployment owns reads as a broken contract, one on the patched data file as a patch hit', () => {
@@ -73,7 +87,7 @@ test('simulateMerge: a clean template change or an edit to another exercise merg
   const git = (...args: string[]): string =>
     execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.invalid', '-c', 'commit.gpgsign=false', '-c', 'tag.gpgsign=false', '-c', 'core.hooksPath=/dev/null', ...args], {
       cwd: repo,
-      env: cleanGitEnv,
+      env: gitEnv(),
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'pipe'],
     }).trim();
@@ -144,16 +158,15 @@ test('the merged bank passes when it parses and keeps the cues of SIM_EXERCISE_I
   assert.match(patchKept('[{').join(''), /no longer parses/);
 });
 
-test('the base decides deployment (skip); a change that starts tracking a surface file fails; otherwise the simulation runs', () => {
-  const template = ['README.md', 'instance/spotter.config.example.json', 'instance/README.md', 'data/exercises.json'];
-  const config = 'instance/spotter.config.json';
-  const icon = 'instance/icons/favicon.ico';
-  const cases: [string, string[] | null, string[], ReturnType<typeof surfaceDecision>][] = [
-    ['neither tracks', template, template, { action: 'run' }],
-    ['no parent, HEAD clean', null, template, { action: 'run' }],
-    ['base tracks', [...template, config], [...template, config], { action: 'skip', files: [config] }],
-    ['only HEAD tracks', template, [...template, icon, config, ''], { action: 'fail', files: [icon, config] }],
-    ['no parent, HEAD tracks', null, [...template, config], { action: 'fail', files: [config] }],
+test('HEAD tracking a surface file fails the run; the example files do not', () => {
+  const template = ['README.md', 'instance/spotter.config.example.json', 'instance/logo.example.svg', 'instance/README.md', 'data/exercises.json', ''];
+  const cases: [string[], string[]][] = [
+    [template, []],
+    [[...template, 'instance/spotter.config.json'], ['instance/spotter.config.json']],
+    [
+      [...template, 'instance/logo.svg', 'instance/icons/favicon.ico'],
+      ['instance/logo.svg', 'instance/icons/favicon.ico'],
+    ],
   ];
-  for (const [name, base, head, expected] of cases) assert.deepEqual(surfaceDecision(base, head), expected, name);
+  for (const [files, expected] of cases) assert.deepEqual(trackedSurface(files), expected);
 });

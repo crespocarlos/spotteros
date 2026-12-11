@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /**
  * Plays a deployment that took the previous release and now takes this commit: the evidence that a template change
- * keeps the downstream contract (docs/customization-surface.md). Run by the `downstream` job of ci.yml.
+ * keeps the downstream contract (docs/customization-surface.md). Run by the `downstream` job of ci.yml, in the template
+ * repository only: it is not meant for a deployment's own repository. HEAD tracking a surface file fails at once.
  *
  *   node scripts/ci/downstream-sim.ts                 # the newest v* tag before HEAD, merged with HEAD
  *   node scripts/ci/downstream-sim.ts --tag v0.3.0    # another starting release
@@ -12,7 +13,7 @@
  *  2. commit what a deployment typically owns or patches: its own `instance/spotter.config.json` (another name, a
  *     light theme, other operator facts), `instance/logo.svg`, and one exercise's cues in `data/exercises.json`;
  *  3. merge HEAD with `git merge --no-edit` (no rerere, no hooks, no signing) and require zero conflicts, a clean
- *     tree, and the deployment's files exactly as it wrote them;
+ *     tree, the `instance/` files exactly as written, and the deployment's cues kept;
  *  4. `npm ci`, the frontend build, the bundle budget, the exercise bank check, and `npm run doctor` with no
  *     environment file and a `gh` that is signed out (warnings only, no network): the build and doctor must show the
  *     deployment's name and logo.
@@ -106,25 +107,14 @@ export function patchKept(mergedBank: string): string[] {
   return row?.cues === SIM_CUES ? [] : [`error: the merge lost the deployment's cues on "${SIM_EXERCISE_ID}" in data/exercises.json without a conflict`];
 }
 
-const surfaceFiles = (files: string[]): string[] => files.filter((file) => SURFACE.some((p) => p.test(file)));
-
-/**
- * Whether to simulate, from the files the base (HEAD^) and HEAD track. A base that tracks a surface file is a
- * deployment's own repository (it keeps its config with `git add -f`): skip. A HEAD that starts tracking one is a
- * template change that breaks the contract: fail. A null base (no parent) never skips.
- */
-export function surfaceDecision(baseFiles: string[] | null, headFiles: string[]): { action: 'run' } | { action: 'skip' | 'fail'; files: string[] } {
-  const base = surfaceFiles(baseFiles ?? []);
-  if (base.length > 0) return { action: 'skip', files: base };
-  const head = surfaceFiles(headFiles);
-  return head.length > 0 ? { action: 'fail', files: head } : { action: 'run' };
-}
+/** The surface files among the files HEAD tracks: the template must track none (only the template runs this job). */
+export const trackedSurface = (files: string[]): string[] => files.filter((file) => SURFACE.some((p) => p.test(file)));
 
 export type MergeResult = { ok: true; tagCommit: string; mergeCommit: string; templateFiles: number } | { ok: false; errors: string[] };
 
 const GIT_CONFIG = ['-c', 'rerere.enabled=false', '-c', 'commit.gpgsign=false', '-c', 'core.hooksPath=/dev/null', '-c', 'user.name=downstream-sim', '-c', 'user.email=downstream-sim@example.invalid'];
 /** The environment without the variables a git hook sets, so each call acts on the repository of its `cwd`. */
-const gitEnv = (): NodeJS.ProcessEnv => {
+export const gitEnv = (): NodeJS.ProcessEnv => {
   const env = { ...process.env };
   for (const name of ['GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE', 'GIT_COMMON_DIR', 'GIT_OBJECT_DIRECTORY', 'GIT_PREFIX']) delete env[name];
   return env;
@@ -224,20 +214,9 @@ function main(): void {
   const { values } = parseArgs({ options: { tag: { type: 'string' }, keep: { type: 'boolean', default: false } } });
   const started = performance.now();
   const repo = git(process.cwd(), ['rev-parse', '--show-toplevel']);
-  const tree = (rev: string): string[] => git(repo, ['ls-tree', '-r', '--name-only', rev]).split('\n');
-  let baseFiles: string[] | null = null;
-  try {
-    baseFiles = tree('HEAD^');
-  } catch (error) {
-    console.log(`note: HEAD has no parent to tell a deployment from the template; running (${(error as Error).message.split('\n')[0]})`);
-  }
-  const surface = surfaceDecision(baseFiles, tree('HEAD'));
-  if (surface.action === 'skip') {
-    console.log(`skip: the base tracks ${surface.files.join(', ')}: a deployment, not the template; the simulation checks template changes only`);
-    return;
-  }
-  if (surface.action === 'fail') {
-    console.error(`error: this change tracks ${surface.files.join(', ')}: files a deployment owns; the template must not track them (docs/customization-surface.md)`);
+  const owned = trackedSurface(git(repo, ['ls-tree', '-r', '--name-only', 'HEAD']).split('\n'));
+  if (owned.length > 0) {
+    console.error(`error: HEAD tracks ${owned.join(', ')}: files a deployment owns; the template must not track them (docs/customization-surface.md)`);
     process.exit(1);
   }
   if (git(repo, ['rev-parse', '--is-shallow-repository']) === 'true') {
