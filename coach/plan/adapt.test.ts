@@ -177,7 +177,7 @@ const skeletonWith = (over: Partial<Skeleton>): Skeleton => ({
 });
 
 test('blockReasons: a plain block says only what its last week asks, derived from the week plan', () => {
-  assert.deepEqual(blockReasons(skeletonWith({})), [{ code: 'deload_week', text: 'Week 4: do about 3 of every 5 sets, a little lighter.' }]);
+  assert.deepEqual(blockReasons(skeletonWith({})), [{ code: 'deload_week', text: 'Week 4 lists fewer sets; use a little less weight.' }]);
   const early = blockReasons(
     skeletonWith({
       weeks: [
@@ -187,7 +187,7 @@ test('blockReasons: a plain block says only what its last week asks, derived fro
       ],
     }),
   );
-  assert.equal(early[0]?.text, 'Weeks 3 and 4: do about 3 of every 5 sets, a little lighter.');
+  assert.equal(early[0]?.text, 'Weeks 3 and 4 list fewer sets; use a little less weight.');
   assert.deepEqual(blockReasons(skeletonWith({ weeks: [] })), [], 'no week plan, no claim');
 });
 

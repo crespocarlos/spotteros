@@ -3,12 +3,26 @@ import { type AuthData, signOut } from '../auth'
 import { type DataFailure, data } from '../data'
 import { logger } from '../logger'
 import type { EnrollmentState, Profile, Schedule, SessionRow } from '../types'
-import { localToday } from '../utils/dates'
+import { readActiveWorkout } from '../utils/activeWorkout'
+import { localDate, localToday } from '../utils/dates'
 import { buildLog } from '../utils/statsUtils'
 import { hasStoredSession, USER_ID_KEY } from '../utils/userData'
 import { applySetsMultiplier, blockWeek } from '../utils/weekPlan'
 import { failureAction } from './failureAction'
 import type { AuthState } from './useAuthSession'
+
+/** The device storage key of a block: from its title, so it changes with each block. */
+const blockStorageKey = (title: string): string => title.replace(/\s+/g, '_').toLowerCase()
+
+/**
+ * The day whose week sets the sets shown: the start day of the workout running in this block (a
+ * workout that runs past midnight into the next week, or past the block's end, keeps its sets),
+ * else today.
+ */
+const prescriptionDay = (schedule: Schedule): string => {
+  const active = readActiveWorkout(blockStorageKey(schedule.title))
+  return active ? localDate(new Date(active.startedAt).toISOString()) : localToday()
+}
 
 /**
  * The plan saved on this device, read before the session is known: `spotter_user_id` names the
@@ -140,9 +154,10 @@ export const useAppData = (
   const foreign = auth !== null && scheduleOwner !== null && scheduleOwner !== auth.user.id
   const unconfirmedNoSession = authState === 'checking' && !hadStoredSession
   const shown = foreign || unconfirmedNoSession ? null : rawSchedule
-  // This week's sets, applied on read (`utils/weekPlan.ts`); keyed on the multiplier, not the day,
-  // so the schedule object changes only when the week's prescription does.
-  const setsMultiplier = shown ? (blockWeek(shown, localToday())?.setsMultiplier ?? 1) : 1
+  // The week's sets, applied on read (`utils/weekPlan.ts`) for the running workout's start day, else
+  // today; keyed on the multiplier, not the day, so the schedule object changes only when the
+  // prescription does. The key comes from the saved title, never from the scaled schedule.
+  const setsMultiplier = shown ? (blockWeek(shown, prescriptionDay(shown))?.setsMultiplier ?? 1) : 1
   const schedule = useMemo(
     () => (shown ? applySetsMultiplier(shown, setsMultiplier) : null),
     [shown, setsMultiplier],
@@ -153,10 +168,7 @@ export const useAppData = (
   const [scheduleTooNew, setScheduleTooNew] = useState(false)
   const [scheduleRetry, setScheduleRetry] = useState(0)
   const [swapsFailed, setSwapsFailed] = useState(0)
-  const storageKey = useMemo(
-    () => schedule?.title.replace(/\s+/g, '_').toLowerCase() ?? '',
-    [schedule],
-  )
+  const storageKey = useMemo(() => (schedule ? blockStorageKey(schedule.title) : ''), [schedule])
 
   // One place for what a data problem means, for every call in data.ts (which has already
   // refreshed the session once when the token was rejected). Returns true when the failure was one

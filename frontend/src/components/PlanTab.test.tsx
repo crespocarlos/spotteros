@@ -133,15 +133,21 @@ describe('Plan', () => {
 
   it("shows the coach's reasons with the note, the rest behind Show all when long", async () => {
     today(2026, 6, 10)
-    const adaptations = ['One day less.', 'Week 4: do about 3 of every 5 sets.'].map((text, i) => ({
+    const adaptations = ['One day less.', 'Fewer accessories.'].map((text, i) => ({
       code: `c${i}`,
       text,
     }))
-    render(view({ schedule: { ...schedule, adaptations } }))
+    // A stored deload ratio is left out once the app scales the sets itself (the week plan).
+    const stale = { code: 'deload_week', text: 'Week 4: do about 3 of every 5 sets.' }
+    const week_plan = [
+      { week: 4, kind: 'deload' as const, sets_multiplier: 0.6, load_multiplier: 0.9 },
+    ]
+    render(view({ schedule: { ...schedule, adaptations: [...adaptations, stale], week_plan } }))
     const more = await screen.findByRole('button', { name: 'Show all 3' })
     expect(more.getAttribute('aria-expanded')).toBe('false')
     fireEvent.click(more)
-    expect(screen.getByText('Week 4: do about 3 of every 5 sets.')).toBeTruthy()
+    expect(screen.getByText('Fewer accessories.')).toBeTruthy()
+    expect(screen.queryByText(stale.text)).toBeNull()
     expect(more.getAttribute('aria-expanded')).toBe('true')
   })
 

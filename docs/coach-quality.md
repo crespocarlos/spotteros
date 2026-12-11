@@ -40,7 +40,7 @@ The volume drop against earlier runs is deliberate: caps on sets per exercise, n
 - Selection ranks by novelty, rating and recency, then a seeded draw. `fatigue` and `unilateral` in the bank are read only for beginner and returning mains.
 - `experience` scales the volume bands only. Sets per exercise, rep ranges and exercise choice are the same for a beginner and an advanced lifter.
 - `NOVELTY_MIN` applies to everyone. Rotating most slots every block interrupts a beginner's practice of the main lifts. The product treats variety as a goal.
-- The coach computes no progression across weeks. The schedule carries the week-1 prescription and `week_plan`; the app does not read `week_plan`.
+- The coach computes no progression across weeks. The schedule carries the week-1 prescription and `week_plan`; the app scales the sets of a lighter week from it, and nothing raises them across build weeks.
 - The injury table is only as good as the bank's `contra` tags ([coach.md](coach.md) "Choosing exercises").
 - The deterministic fallback writes no briefs or note, cannot read free text, ignores favourites beyond ranking and breaks ties by a seeded draw. Those are the model's real contribution, so the prompt spends its words there.
 
@@ -101,7 +101,7 @@ Commit the files. Every offline `coach:eval`, the one CI runs, replays them thro
 
 In the order to do them.
 
-1. **Show and apply the week plan in the app.** Read `week_plan`, show the deload week as lighter, give each exercise a next-target line from the last logged set. Frontend work.
+1. **Show and apply the week plan in the app.** Done: the app scales each week's sets by `week_plan` and marks the deload week as lighter on Today and Plan (`frontend/src/utils/weekPlan.ts`). Still open: a next-target line per exercise from the last logged set.
 2. **Scale the bands with weekly time, or tell the person.** Product decision.
 3. **Trim protected slots for short sessions** when a day is still over after trimming (`plan/time.ts`). `skeleton.test.ts` pins the current overrun.
 4. **Bodyweight exercises in the bank:** a floor row variant, prone Y raise, Superman, reverse snow angel, Nordic curl negative, single-leg glute bridge. Then `npm run gen:exercise-ids`.

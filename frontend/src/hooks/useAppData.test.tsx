@@ -2,6 +2,7 @@ import { act, cleanup, render, screen } from '@testing-library/preact'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AuthData } from '../auth'
 import type { Schedule, SessionRow } from '../types'
+import { writeActiveWorkout } from '../utils/activeWorkout'
 import { type AppData, useAppData } from './useAppData'
 
 vi.mock('../auth', () => ({ signOut: vi.fn(async () => {}) }))
@@ -135,6 +136,49 @@ describe('the plan and its swaps', () => {
     vi.useRealTimers()
     expect(api.schedule?.days[0]?.exercises[0]?.prescription).toBe('2 / 8')
     expect(api.storageKey).toBe('workout_30')
+  })
+
+  it("a running workout keeps the sets of the week it started in, past midnight and past the block's end", async () => {
+    // Week 4 (Nov 22 to 28) is the deload of a block running Nov 1 to 28.
+    const weekPlan = [1, 2, 3, 4].map((week) => ({
+      week,
+      kind: week === 4 ? ('deload' as const) : ('build' as const),
+      sets_multiplier: week === 4 ? 0.6 : 1,
+      load_multiplier: week === 4 ? 0.9 : 1,
+    }))
+    const cases = [
+      {
+        name: 'started in week 3, now in the deload week',
+        start: new Date(2026, 10, 21, 23, 30),
+        now: new Date(2026, 10, 22, 0, 30),
+        want: '3 / 8',
+      },
+      {
+        name: 'started on the last day, now after to_date',
+        start: new Date(2026, 10, 28, 23, 30),
+        now: new Date(2026, 10, 29, 0, 30),
+        want: '2 / 8',
+      },
+    ]
+    loadSessions.mockResolvedValue(ok([]))
+    loadSchedule.mockResolvedValue({
+      ok: true,
+      data: { schedule: { ...plan('bench'), week_plan: weekPlan }, fromCache: false },
+    })
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try {
+      for (const c of cases) {
+        localStorage.clear()
+        writeActiveWorkout('workout_30', { day: 0, startedAt: c.start.getTime() })
+        vi.setSystemTime(c.now)
+        render(<Harness />)
+        await settle()
+        expect(api.schedule?.days[0]?.exercises[0]?.prescription, c.name).toBe(c.want)
+        cleanup()
+      }
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('counts each load whose swaps could not be read, so the app can say so', async () => {

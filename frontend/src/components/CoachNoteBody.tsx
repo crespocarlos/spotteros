@@ -5,6 +5,7 @@ import type { Schedule } from '../types'
 import { Button } from '../ui/Button'
 import { Card } from '../ui/Card'
 import { Collapsible, collapsibleTrigger } from '../ui/Collapsible'
+import { coachLines } from '../utils/coachLines'
 
 interface CoachNoteBodyProps {
   schedule: Schedule
@@ -16,26 +17,24 @@ const SHORT_CHARS = 280
 
 /**
  * Plan's card of what the coach wrote for the block: its note, then the reasons stored with it
- * (`schedule.adaptations`, which include what the deload week asks). Long, it shows the first line
+ * (`coachLines`, `utils/coachLines.ts`). Long, it shows the first line
  * and opens the rest. Nothing when the block has neither (a lazy chunk, `PlanTab`).
  */
 export const CoachNoteBody = ({ schedule }: CoachNoteBodyProps): JSX.Element | null => {
   const [open, setOpen] = useState(false)
   const panel = useId()
-  const lines = [
-    ...(schedule.coach_note ? [schedule.coach_note] : []),
-    ...(schedule.adaptations ?? []).map((a) => a.text),
-  ]
+  const lines = coachLines(schedule)
   if (lines.length === 0) return null
   const long =
     lines.length > SHORT_LINES || lines.reduce((n, line) => n + line.length, 0) > SHORT_CHARS
   const shown = long ? lines.slice(0, 1) : lines
   const rest = long ? lines.slice(1) : []
+  // Keyed by position: two reasons may carry the same text, and the list never reorders.
   return (
     <Card class="flex flex-col gap-1 p-4">
       <h2 class="text-base font-semibold text-text-primary">Coach's note</h2>
-      {shown.map((line) => (
-        <p key={line} class="text-sm text-text-secondary">
+      {shown.map((line, i) => (
+        <p key={i} class="text-sm text-text-secondary">
           {line}
         </p>
       ))}
@@ -43,8 +42,8 @@ export const CoachNoteBody = ({ schedule }: CoachNoteBodyProps): JSX.Element | n
         <>
           <Collapsible open={open} id={panel}>
             <div class="flex flex-col gap-1">
-              {rest.map((line) => (
-                <p key={line} class="text-sm text-text-secondary">
+              {rest.map((line, i) => (
+                <p key={i} class="text-sm text-text-secondary">
                   {line}
                 </p>
               ))}

@@ -92,7 +92,7 @@ test('every exercise carries the bank id, numeric sets, reps, rest and muscles, 
 });
 
 test('adaptation reasons are stored only when something changed, and block_id is left to the save', () => {
-  assert.deepEqual(convert().adaptations, [{ code: 'deload_week', text: 'Week 4: do about 3 of every 5 sets, a little lighter.' }], 'a plain block says only what its last week asks');
+  assert.deepEqual(convert().adaptations, [{ code: 'deload_week', text: 'Week 4 lists fewer sets; use a little less weight.' }], 'a plain block says only what its last week asks');
   assert.ok(!('block_id' in convert()));
   const s = planToSchedule({ skeleton: earlySkeleton, plan, bank, equipmentLabels: labels, fromDate: '2026-12-01', adjustments: { dropCandidates: [], forceRotate: [], earlyDeload: true } });
   assert.deepEqual(
@@ -106,8 +106,8 @@ test('adaptation reasons are stored only when something changed, and block_id is
     ['deload_week'],
     'nothing adapted: only the week plan line',
   );
-  assert.equal(none.adaptations?.[0]?.text, 'Week 4: do about 3 of every 5 sets, a little lighter.');
-  assert.equal(s.adaptations?.[1]?.text, 'Weeks 3 and 4: do about 3 of every 5 sets, a little lighter.');
+  assert.equal(none.adaptations?.[0]?.text, 'Week 4 lists fewer sets; use a little less weight.');
+  assert.equal(s.adaptations?.[1]?.text, 'Weeks 3 and 4 list fewer sets; use a little less weight.');
 });
 
 test('the first exercise carries the slot prescription, the equipment labels and the bank cues', () => {

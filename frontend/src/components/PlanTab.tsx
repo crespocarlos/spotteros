@@ -1,6 +1,7 @@
 import type { JSX } from 'preact'
 import type { Schedule } from '../types'
 import { Card } from '../ui/Card'
+import { coachLines } from '../utils/coachLines'
 import { blockProgress, blockWeekCount, formatDate, localToday } from '../utils/dates'
 import { lazyComponent } from '../utils/lazyComponent'
 import { blockWeek, deloadWeeks } from '../utils/weekPlan'
@@ -90,7 +91,7 @@ export const PlanTab = ({
   const weeks = blockWeekCount(progress.totalDays)
   const lighter = deloadWeeks(schedule, weeks)
   const thisWeek = blockWeek(schedule, today)
-  const hasNote = Boolean(schedule.coach_note) || (schedule.adaptations?.length ?? 0) > 0
+  const hasNote = coachLines(schedule).length > 0
   return (
     <>
       <Card class="flex flex-col gap-1 p-4">
