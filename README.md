@@ -30,11 +30,11 @@ nvm use                        # Node 22.18 or newer (.nvmrc)
 npm ci
 npm test                       # needs no database, key or env file
 npm run coach:generate -- --fallback-only --profile beginner-strength-3d-gym   # a sample plan, no account needed (`-- --profile list` names the others)
-cp .env.example .env.local     # fill the three VITE_* lines to run against your own Supabase project
+npm run setup                  # asks for your app's name and your Supabase values, writes instance/spotter.config.json and .env.local (or .env.production), prints what is left
 npm run dev                    # http://localhost:5173
 ```
 
-A deployment needs a Supabase project, a Netlify site and GitHub Actions, set up in order in [docs/self-hosting.md](docs/self-hosting.md#steps).
+A deployment needs a Supabase project, a Netlify site and GitHub Actions, set up in order in [docs/self-hosting.md](docs/self-hosting.md#steps). `npm run setup` does the local part of those steps (the name, the env file, a migrate after you confirm the host, `npm run doctor`) and prints the rest as a numbered checklist; it never replaces an env file and never prints a password or key. `--dry-run` writes nothing. The manual way still works: `cp .env.example .env.local` and fill it in.
 
 **The command-line tools read `.env.local` by default, and your production values only with `--prod`.** Keep a local or development database in `.env.local` and production in `.env.production`; `npm run migrate`, `coach:run` and the admin scripts reach production only when you type `--prod`, and `migrate` also asks for `--yes` before it writes to a database that is not on your machine. A variable already set in your shell wins over both files, so read the host each tool prints before you confirm. A plain `.env` stops every command until you rename it. `SPOTTER_NO_DOTENV=1` makes every command ignore the files.
 
