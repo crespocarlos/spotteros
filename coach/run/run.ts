@@ -232,7 +232,7 @@ export async function buildForUser(
   // The stalled list the person is told about is what the candidates really rotated (never an anchored main lift, capped).
   const applied: AdaptResult = { ...adjustments, forceRotate: prepared.rotatedStalled, ...(excluded.length > 0 ? { excluded } : {}) };
   const timezone = typeof row.timezone === 'string' && row.timezone !== '' ? row.timezone : null;
-  const request = readRequest(row);
+  const request = readRequest(row, warn);
   if (request) log('a new block was requested');
   const base = { person, userId, timezone, blockNumber, phase, bank, swap, request };
   const inputsFor = (planner: CoachInputs['planner']): CoachInputs => ({

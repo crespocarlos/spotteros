@@ -112,9 +112,10 @@ export interface Summary {
    * started and the budget ran out during their model calls (`fallbackCause: 'budget'`; nothing saved). Their block
    * stays as it is, so the next run reaches them first (`dueUsers` order).
    * `urgent`: the live block ends today or earlier, or there is none, so the person was already due on the
-   * previous daily run and is still waiting (an alert); otherwise only informational.
+   * previous daily run and is still waiting (an alert); otherwise only informational. `requested`: due because they
+   * asked for a new block; urgent then also when the request is more than 2 days old.
    */
-  deferred: { person: string; urgent: boolean }[];
+  deferred: { person: string; urgent: boolean; requested?: true }[];
 }
 
 /** One schedule enriched, as printed in the run's JSON summary. */
@@ -175,8 +176,20 @@ function costOf(model: string | null, inputTokens: number, outputTokens: number)
   }
 }
 
-/** A deferred person; urgent when the block ends on their today or earlier (or there is none): they were due on the previous daily run too. */
-const deferral = (p: DuePerson): Summary['deferred'][number] => ({ person: shortId(p.id), urgent: p.toDate === null || p.toDate <= p.today });
+/** How long a request for a new block may wait before a deferral of it alerts. */
+const REQUEST_URGENT_AFTER_DAYS = 2;
+
+/**
+ * A deferred person; urgent when the block ends on their today or earlier (or there is none): they were due on the
+ * previous daily run too. A person due because they asked for a new block keeps their current block meanwhile, so
+ * their deferral is urgent only once the request is more than `REQUEST_URGENT_AFTER_DAYS` old.
+ */
+const deferral = (p: DuePerson): Summary['deferred'][number] => {
+  const blockOver = p.toDate === null || p.toDate <= p.today;
+  if (p.requestedAt === null) return { person: shortId(p.id), urgent: blockOver };
+  const requestOld = p.requestedAt.slice(0, 10) < addDays(p.today, -REQUEST_URGENT_AFTER_DAYS);
+  return { person: shortId(p.id), urgent: blockOver || requestOld, requested: true };
+};
 
 /** Who this run builds for: nobody (enrich-only), the people waiting for a first block, everyone due, or the one person. */
 async function peopleToBuild(db: Db, args: BatchOptions, now: Date): Promise<DuePerson[]> {
@@ -184,7 +197,7 @@ async function peopleToBuild(db: Db, args: BatchOptions, now: Date): Promise<Due
   if (args.newOnly) return newUsers(db, now);
   if (args.allExpired) return dueUsers(db, args.today ?? now);
   // One `--user` person has no due date to read: if the budget ever deferred them, it is worth a look.
-  return [{ id: args.personId, toDate: null, today: '' }];
+  return [{ id: args.personId, toDate: null, today: '', requestedAt: null }];
 }
 
 export async function runBatch(db: Db, args: BatchOptions): Promise<Summary> {
@@ -211,7 +224,7 @@ export async function runBatch(db: Db, args: BatchOptions): Promise<Summary> {
   }
   if (everyone && ids.length > limit) {
     throw new RunLimitError(
-      `${ids.length} people are due, above COACH_MAX_USERS_PER_RUN=${limit}: nothing was built. If that many blocks are expected, run again with a higher limit; otherwise find out why so many schedules ended (due: ${dueList})`,
+      `${ids.length} people are due (${due.filter((p) => p.requestedAt !== null).length} of them asked for a new block), above COACH_MAX_USERS_PER_RUN=${limit}: nothing was built. If that many blocks are expected, run again with a higher limit; otherwise find out why so many schedules ended or so many people asked (due: ${dueList})`,
     );
   }
   if (everyone && ids.length === 0)
@@ -240,8 +253,10 @@ export async function runBatch(db: Db, args: BatchOptions): Promise<Summary> {
   };
 
   // Enrichment first: a live `Workout N` with no block row gets its `legacy` row before a due person's next block is
-  // numbered, so the history is recorded and the numbering continues after N. A new-only run skips it: the people it
-  // builds for have no schedule, and the daily run enriches the rest.
+  // numbered, so the history is recorded and the numbering continues after N. A new-only run skips it: a first block has
+  // no schedule to enrich, and a requester's live schedule was already enriched by a daily run (every daily run enriches
+  // every live schedule, and every block the coach saves has its row), so only a legacy schedule not yet seen by any
+  // daily run since the upgrade could be replaced without its `legacy` row (accepted: the window is one day, once).
   try {
     if (!args.newOnly) {
       await enrichSchedules(db, summary, { personId: args.allExpired || (args.enrichOnly && !args.personId) ? null : args.personId, dryRun: args.dryRun, labels, say, sayDetail });
@@ -317,7 +332,15 @@ export async function runBatch(db: Db, args: BatchOptions): Promise<Summary> {
         inputs: built.inputs,
       });
       if (!args.dryRun) {
-        await saveBlock(db, { userId: built.userId, skeleton: built.skeleton, plan: built.plan, schedule, result: built.result, noteIds: built.noteIds });
+        await saveBlock(db, {
+          userId: built.userId,
+          skeleton: built.skeleton,
+          plan: built.plan,
+          schedule,
+          result: built.result,
+          noteIds: built.noteIds,
+          requestAt: built.request?.at ?? null,
+        });
       }
       const r = built.result;
       summary.saved.push({

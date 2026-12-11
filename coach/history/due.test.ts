@@ -66,7 +66,8 @@ test('who is due, one reason per person, longest waiting first', async () => {
     { name: 'ends_today', toDate: '2026-12-01' },
     { name: 'ends_tomorrow', toDate: '2026-12-02' },
     { name: 'ends_later', toDate: '2026-12-03' },
-    { name: 'asked_for_new', toDate: '2026-12-20', requestedAt: '2026-11-30 18:00:00' },
+    { name: 'asked_for_new', toDate: '2026-12-20', requestedAt: '2026-11-25 18:00:00' },
+    { name: 'ended_then_asked', toDate: '2026-11-18', requestedAt: '2026-11-29 08:00:00' },
     { name: 'no_schedule' },
     { name: 'no_end_date', toDate: null },
     { name: 'removed', removed: true },
@@ -76,8 +77,14 @@ test('who is due, one reason per person, longest waiting first', async () => {
     { name: 'no_prefs', noPrefs: true },
   ]);
   // No end date (or no schedule) first, then the oldest end date: people a run deferred are reached first by the next one.
-  // A person who asked for a new block is due whatever their end date, after those whose block has ended.
-  assert.deepEqual(await dueUsers(db, TODAY), [...idsOf('no_end_date', 'no_schedule'), ...['expired', 'ended_yesterday', 'ends_today', 'ends_tomorrow', 'asked_for_new'].map(personIdOf)]);
+  // A person who asked for a new block is due whatever their end date, and has waited since the day they asked (or
+  // since their block ended, when that is earlier).
+  assert.deepEqual(await dueUsers(db, TODAY), [
+    ...idsOf('no_end_date', 'no_schedule'),
+    ...['ended_then_asked', 'expired', 'asked_for_new', 'ended_yesterday', 'ends_today', 'ends_tomorrow'].map(personIdOf),
+  ]);
+  const asked = (await dueOf(db, TODAY)).filter((p) => p.requestedAt !== null).map((p) => p.requestedAt);
+  assert.deepEqual(asked, ['2026-11-29 08:00:00', '2026-11-25 18:00:00'], 'the request time is kept for the deferral wording');
 });
 
 test('the cutoff moves with today, across a month end', async () => {

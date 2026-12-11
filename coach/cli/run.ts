@@ -8,6 +8,7 @@ import { defaultModelOf, modelSetupProblem, providerOf } from '../model/provider
 import { buildAlert, onboardedWithoutSchedule, renderSummary, unknownZones } from '../run/alerts.ts';
 import type { Summary } from '../run/batch.ts';
 import { messageOf, reasonOf, runBatch } from '../run/batch.ts';
+import { requireSchema } from '../run/schema.ts';
 
 /** The time budget counts from process start: the connection and the enrichment use the workflow step's time too. */
 const STARTED_AT = Date.now();
@@ -124,6 +125,8 @@ async function main(): Promise<void> {
   let noSchedule: string[] = [];
   let badZones: string[] = [];
   try {
+    // Before anyone is selected: a database behind the code fails every person on a missing column otherwise.
+    await requireSchema(db);
     const personId = args.user ? (await resolveUser(db, args.user)).id : '';
     // Read once, before anyone is planned: a bad COACH_BLOCK_WEEKS stops the run instead of failing every person. An enrich-only run builds no block.
     const weeks = args.enrichOnly ? undefined : blockWeeks(process.env.COACH_BLOCK_WEEKS);

@@ -14,6 +14,7 @@ import { shortId } from '../../lib/identity/resolve.ts';
 import { PROMPT_VERSION } from '../config.ts';
 import type { AlertPayload } from '../run/alerts.ts';
 import type { Summary } from '../run/batch.ts';
+import { REQUIRED_MIGRATION } from '../run/schema.ts';
 import { makeDb } from '../test-db.ts';
 import { insertLegacyBlocks, insertProfile, LEGACY_PROFILE, legacySchedule, personIdOf, personOf, seedPerson } from '../test-seed.ts';
 import type { Db } from '../types.ts';
@@ -556,6 +557,23 @@ test('coach:run alerts for a person who is onboarded with no schedule (a dry run
   assert.match(run.stderr, new RegExp(`onboarded without a schedule: ${personOf('due_b')}`));
 });
 
+test('coach:run stops before selecting anyone when the database lacks the migration the coach needs, and says what to run', async () => {
+  assert.ok(existsSync(fileURLToPath(new URL(`../../db/migrations/${REQUIRED_MIGRATION}`, import.meta.url))), 'the constant names a template migration');
+  const { db, url } = await world();
+  await db.query('DELETE FROM _migrations WHERE name = $1', [REQUIRED_MIGRATION]);
+  const before = await counts(db);
+  const dir = outDir();
+  const run = await runCli(['--all-expired', '--fallback-only', '--alert-file', join(dir, 'alert.json')], url);
+  assert.equal(run.status, 1);
+  assert.match(run.stderr, /migration 022_block_requests\.sql is not applied: run npm run migrate/);
+  assert.deepEqual(await counts(db), before, 'nothing was written');
+  const alert = JSON.parse(readFileSync(join(dir, 'alert.json'), 'utf8')) as AlertPayload;
+  assert.deepEqual(
+    alert.reasons.map((r) => [r.kind, r.detail]),
+    [['run_failed', `migration ${REQUIRED_MIGRATION} is not applied: run npm run migrate`]],
+  );
+});
+
 test('coach:run that stops before it has a summary (too many people due) still writes an alert', async () => {
   const { url } = await world();
   const dir = outDir();
@@ -564,7 +582,7 @@ test('coach:run that stops before it has a summary (too many people due) still w
   const alert = JSON.parse(readFileSync(join(dir, 'alert.json'), 'utf8')) as AlertPayload;
   assert.equal(alert.alert, true);
   assert.equal(alert.reasons[0]?.kind, 'run_failed');
-  assert.match(alert.reasons[0]?.detail ?? '', /2 people are due, above COACH_MAX_USERS_PER_RUN=1/);
+  assert.match(alert.reasons[0]?.detail ?? '', /2 people are due \(0 of them asked for a new block\), above COACH_MAX_USERS_PER_RUN=1/);
   assert.match(readFileSync(join(dir, 'summary.md'), 'utf8'), /stopped before it had a summary/);
 });
 

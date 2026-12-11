@@ -1,7 +1,7 @@
 // Plan, "Ask for a new block" (request_new_block, block_request_status) and "What the coach used for this block".
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/preact'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { BLOCK_REQUEST_REFUSED, BLOCK_REQUESTED } from '../constants/copy'
+import { BLOCK_REQUESTED, blockRequestRefused } from '../constants/copy'
 import {
   CoachInputsSheet,
   EXPERIENCE_LABELS,
@@ -50,17 +50,18 @@ it('shows the budget, sends the chosen reason once, then the pending state', asy
   expect(screen.queryByRole('button', { name: 'Ask for a new block' })).toBeNull()
 })
 
-it('a request already open shows the pending state with no picker; none left disables the button', async () => {
+it('a request already open shows the pending state with no picker; none left disables the button and says the server limit', async () => {
   answer({ open: true, left: 0 })
   await open()
   expect(screen.getByRole('status').textContent).toBe(BLOCK_REQUESTED)
   expect(screen.queryByRole('button', { name: 'Too hard' })).toBeNull()
   cleanup()
-  answer({ left: 0 })
+  answer({ left: 0, limit: 3 })
   await open()
   const ask = screen.getByRole('button', { name: 'Ask for a new block' }) as HTMLButtonElement
   expect(ask.disabled).toBe(true)
-  expect(screen.getByText(BLOCK_REQUEST_REFUSED.limit_reached ?? '')).toBeTruthy()
+  expect(screen.getByText('You can ask 3 times in 30 days. None left now.')).toBeTruthy()
+  expect(screen.getByText(/You have asked for 3 new blocks in the last 30 days/)).toBeTruthy()
 })
 
 it('a refusal is worded from the copy, and a refused person goes to handleFailure', async () => {
@@ -69,7 +70,7 @@ it('a refusal is worded from the copy, and a refused person goes to handleFailur
   fireEvent.click(screen.getByRole('button', { name: 'Ask for a new block' }))
   await flush()
   expect(rpc).toHaveBeenCalledWith('request_new_block', { reason: null })
-  expect(screen.getByRole('alert').textContent).toBe(BLOCK_REQUEST_REFUSED.limit_reached)
+  expect(screen.getByRole('alert').textContent).toBe(blockRequestRefused('limit_reached', 2))
   cleanup()
   const onFailure = vi.fn(() => true)
   rpc.mockResolvedValue({ ok: true, data: { ok: false, error: 'removed' } })
@@ -108,6 +109,12 @@ it('what the coach used: the answers in words, malformed values left out, the re
     'Exercises chosen byThe standard planner',
     'You asked for this blockBecause it was too easy',
   ])
+  // The standard planner never reads the notes: only the injuries, as filters.
+  expect(screen.getByText(/Your injuries were used too/)).toBeTruthy()
+  expect(screen.queryByText(/notes/)).toBeNull()
+  cleanup()
+  render(<CoachInputsSheet inputs={{ planner: 'model' }} onClose={() => {}} />)
+  expect(screen.getByText(/Your notes and injuries were used too/)).toBeTruthy()
 })
 
 it("the sheet's goal and experience words are the form's", () => {

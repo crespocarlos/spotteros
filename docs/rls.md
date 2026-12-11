@@ -49,7 +49,7 @@ The functions `authenticated` may execute are listed in `EXPECTED`. Rules that a
 - **Exercise choice functions** (`rate_exercise`, `exclude_exercise`, `include_exercise`, `swap_exercise`, `unswap_exercise`): `auth.uid()` only. Each answers `{ ok, error? }` and writes nothing on refusal. `swap_exercise` succeeds only for the current block, an existing slot, one of the slot's stored options, an id not excluded and not already on that day. Behavior and error names: [ux/exercise-options.md](ux/exercise-options.md).
 - **`set_timezone(tz)`**: stores `preferences.timezone` after checking the name against `pg_timezone_names`.
 - **`set_weight_unit(unit)`**: stores `preferences.weight_unit` (`kg`, the default, or `lb`) for an enrolled caller who has a `preferences` row. Errors are values: `not_signed_in`, `not_enrolled`, `invalid`, `not_found`. The app reads the column through `preferences_select_own`; no grant lets it write the table.
-- Internal, executable by the owner only: `validate_profile`, `jsonb_compact_bytes`, `profile_whole`, `profile_check_list`, `profile_is_blank`, `require_admin`, and the trigger functions.
+- Internal, executable by the owner only: `validate_profile`, `jsonb_compact_bytes`, `profile_whole`, `profile_check_list`, `profile_is_blank`, `require_admin`, `block_request_limit` (the new-block budget, one number), and the trigger functions.
 
 `equipment_catalog` holds the equipment keys `save_profile` accepts. After editing `data/equipment.json`, run `node db/gen-equipment-migration.ts --next` and apply it. A test fails while the two differ.
 

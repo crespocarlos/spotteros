@@ -315,6 +315,43 @@ test('when the time budget cannot cover another worst-case person, the rest are 
   assert.equal(buildAlert(summary).alert, true, 'the expired person was already due on the previous run');
 });
 
+test('a requester is ordered by when they asked and deferred as a requester: informational until the request is more than 2 days old', async () => {
+  for (const [askedAt, expected] of [
+    [
+      '2026-12-01 06:00:00',
+      [
+        { person: personOf('expired'), urgent: true },
+        { person: personOf('later'), urgent: false, requested: true },
+        { person: personOf('ends_tomorrow'), urgent: false },
+      ],
+    ],
+    [
+      '2026-11-27 06:00:00',
+      [
+        { person: personOf('later'), urgent: true, requested: true },
+        { person: personOf('expired'), urgent: true },
+        { person: personOf('ends_tomorrow'), urgent: false },
+      ],
+    ],
+  ] as const) {
+    const db = await world();
+    await db.query('UPDATE preferences SET block_request_at = $2 WHERE user_id = $1', [id(4), askedAt]);
+    let now = 0;
+    const build: BatchOptions['build'] = async (d, o) => {
+      const built = await buildForUser(d, o);
+      now += 5000;
+      return built;
+    };
+    const summary = await runBatch(db, { ...base, build, clock: () => now, deadline: PERSON_RESERVE_MS + 1000 });
+    assert.deepEqual(people(summary.saved), [personOf('fresh')], askedAt);
+    assert.deepEqual(summary.deferred, expected, askedAt);
+    const reason = buildAlert(summary).reasons.find((r) => r.person === personOf('later'));
+    assert.match(reason?.detail ?? '', /asked for a new block/, askedAt);
+    const urgent = expected.find((d) => d.person === personOf('later'))?.urgent;
+    assert.equal(reason?.info, urgent ? undefined : true, askedAt);
+  }
+});
+
 test('a budget that runs out between two model attempts defers that person and saves nothing for them: it is not an outage', async () => {
   const db = await world();
   const deadline = PERSON_RESERVE_MS + 1000;
@@ -563,7 +600,7 @@ test('--all-expired refuses to start above the limit and builds nothing; at the 
   const before = await state(db);
   await assert.rejects(
     runBatch(db, { ...base, maxUsers: 2 }),
-    (e: unknown) => e instanceof RunLimitError && /3 people are due, above COACH_MAX_USERS_PER_RUN=2/.test(e.message) && e.message.includes(personOf('expired')),
+    (e: unknown) => e instanceof RunLimitError && /3 people are due \(0 of them asked for a new block\), above COACH_MAX_USERS_PER_RUN=2/.test(e.message) && e.message.includes(personOf('expired')),
   );
   assert.equal(await state(db), before, 'nothing was saved');
   const summary = await runBatch(db, { ...base, maxUsers: 3 });

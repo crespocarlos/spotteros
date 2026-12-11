@@ -128,12 +128,18 @@ function alertReasons(summary: Summary | null, ctx: AlertContext = {}): AlertRea
   for (const s of summary?.skipped ?? []) reasons.push({ kind: 'skipped', person: cleanPerson(s.person), detail: clean(s.reason), ...(s.urgent === false ? { info: true } : {}) });
   // A first deferral is informational: the block runs past today and the next run takes them first. A person whose
   // block ends today or earlier (or who has none) was due on the previous daily run too and is still waiting: that alerts.
+  // A person who asked for a new block keeps their current one meanwhile: that alerts only once the request is old.
   for (const d of summary?.deferred ?? []) {
-    reasons.push(
-      d.urgent
-        ? { kind: 'deferred', person: cleanPerson(d.person), detail: 'their block ends today or earlier, or they have none: they were already due on the previous run' }
-        : { kind: 'deferred', person: cleanPerson(d.person), detail: 'their block runs past today; the next run takes them first', info: true },
-    );
+    const person = cleanPerson(d.person);
+    if (d.requested && d.urgent) {
+      reasons.push({ kind: 'deferred', person, detail: 'they asked for a new block more than 2 days ago, or their block has ended, and they are still waiting' });
+    } else if (d.requested) {
+      reasons.push({ kind: 'deferred', person, detail: 'they asked for a new block and keep their current one meanwhile; the next run takes them first', info: true });
+    } else if (d.urgent) {
+      reasons.push({ kind: 'deferred', person, detail: 'their block ends today or earlier, or they have none: they were already due on the previous run' });
+    } else {
+      reasons.push({ kind: 'deferred', person, detail: 'their block runs past today; the next run takes them first', info: true });
+    }
   }
   // A run with --fallback-only asked for the fallback; only a model run that fell back is a problem.
   for (const b of summary?.saved ?? []) {

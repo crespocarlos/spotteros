@@ -24,9 +24,20 @@ alter table blocks add column request_reason text
   check (request_reason is null or request_reason in ('too_hard', 'too_easy', 'wrong_equipment', 'other'));
 
 -- ---------------------------------------------------------------------------
+-- block_request_limit(): how many requests may be fulfilled in 30 days, the one place the number lives. Internal:
+-- nobody can execute it; the two functions below call it as its owner. The app words the limit from the status.
+-- ---------------------------------------------------------------------------
+create function public.block_request_limit() returns integer
+language sql immutable
+set search_path = ''
+as $$ select 2 $$;
+revoke all on function public.block_request_limit() from public, anon, authenticated;
+
+-- ---------------------------------------------------------------------------
 -- block_request_status(): { ok: true, open, requested_at, reason, left, limit } for the caller, or { ok: false,
 -- error: 'not_signed_in' | 'not_enrolled' | 'removed' }. `left` is how many more requests the 30-day budget allows:
--- `limit` (2) less the blocks that fulfilled a request in the last 30 days, less the open one. Read only.
+-- `limit` (block_request_limit()) less the blocks that fulfilled a request in the last 30 days, less the open one.
+-- Read only.
 -- ---------------------------------------------------------------------------
 create function public.block_request_status() returns jsonb
 language plpgsql stable security definer
@@ -34,7 +45,7 @@ set search_path = ''
 as $$
 declare
   me      uuid := (select auth.uid());
-  lim     constant integer := 2;
+  lim     constant integer := public.block_request_limit();
   since   text := to_char((now() - interval '30 days') at time zone 'utc', 'YYYY-MM-DD HH24:MI:SS');
   removed text;
   pref    record;
@@ -73,7 +84,7 @@ grant execute on function public.block_request_status() to authenticated;
 --   invalid                                a reason outside the list
 --   no_block                               no current block yet (the first one is still on its way)
 --   already_requested                      a request is open: the next run fulfils it
---   limit_reached                          2 requests were fulfilled in the last 30 days
+--   limit_reached                          block_request_limit() requests were fulfilled in the last 30 days
 -- Nothing is written on a refusal. The preferences row is locked, so two calls at once cannot both pass.
 -- ---------------------------------------------------------------------------
 create function public.request_new_block(reason text) returns jsonb
@@ -82,7 +93,7 @@ set search_path = ''
 as $$
 declare
   me      uuid := (select auth.uid());
-  lim     constant integer := 2;
+  lim     constant integer := public.block_request_limit();
   since   text := to_char((now() - interval '30 days') at time zone 'utc', 'YYYY-MM-DD HH24:MI:SS');
   removed text;
   pref    record;

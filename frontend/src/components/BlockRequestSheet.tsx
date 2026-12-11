@@ -3,7 +3,7 @@
 import type { JSX } from 'preact'
 import { useEffect, useState } from 'preact/hooks'
 import { type BlockRequestStatus, createBlockRequestApi } from '../blockRequestApi'
-import { BLOCK_REQUEST_REFUSED, BLOCK_REQUESTED } from '../constants/copy'
+import { BLOCK_REQUESTED, blockRequestRefused } from '../constants/copy'
 import { type DataFailure, data } from '../data'
 import { SHEET_TITLE_ID } from '../sheets'
 import type { BlockRequestReason, CoachInputs } from '../types'
@@ -78,6 +78,8 @@ export const NewBlockSheet = ({ onFailure, onClose }: NewBlockSheetProps): JSX.E
     void load()
   }, [])
 
+  // The limit the server reported when the sheet opened (only `ready` can send).
+  const limitNow = view.kind === 'ready' ? view.status.limit : 0
   const send = async (): Promise<void> => {
     setBusy(true)
     setError(null)
@@ -88,7 +90,7 @@ export const NewBlockSheet = ({ onFailure, onClose }: NewBlockSheetProps): JSX.E
       return
     }
     if (res.data.requested) setView({ kind: 'requested' })
-    else setError(BLOCK_REQUEST_REFUSED[res.data.refusal] ?? SEND_FAILED)
+    else setError(blockRequestRefused(res.data.refusal, limitNow) ?? SEND_FAILED)
   }
 
   const heading = (
@@ -164,7 +166,7 @@ export const NewBlockSheet = ({ onFailure, onClose }: NewBlockSheetProps): JSX.E
         </p>
       )}
       {left === 0 && !error && (
-        <p class="text-sm text-text-secondary">{BLOCK_REQUEST_REFUSED.limit_reached}</p>
+        <p class="text-sm text-text-secondary">{blockRequestRefused('limit_reached', limit)}</p>
       )}
       <Button full variant="primary" disabled={busy || left === 0} onClick={() => void send()}>
         {busy ? 'Sending…' : 'Ask for a new block'}
@@ -225,6 +227,11 @@ const inputLines = (inputs: CoachInputs): { term: string; value: string }[] => {
   return lines
 }
 
+// The notes reach only the model (the prompt); injuries filter the exercises for both the model and the planner.
+const MODEL_CAPTION = 'Your notes and injuries were used too, as you wrote them in your profile.'
+const PLANNER_CAPTION =
+  'Your injuries were used too, to leave out exercises that conflict with them.'
+
 /** "What the coach used for this block": the stored summary, in words. Nothing here is sent anywhere. */
 export const CoachInputsSheet = ({ inputs, onClose }: CoachInputsSheetProps): JSX.Element => {
   const lines = inputLines(inputs)
@@ -246,7 +253,7 @@ export const CoachInputsSheet = ({ inputs, onClose }: CoachInputsSheetProps): JS
         </dl>
       )}
       <p class="text-caption text-text-muted">
-        Your notes and injuries were used too, as you wrote them in your profile.
+        {inputs.planner === 'model' ? MODEL_CAPTION : PLANNER_CAPTION}
       </p>
       <Button full variant="secondary" onClick={onClose}>
         Close
