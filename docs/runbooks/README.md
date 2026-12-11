@@ -32,6 +32,7 @@ The scheduled runs of `generate-workout.yml`, `smoke.yml` and `backup.yml` stay 
 | `smoke.yml` | daily 06:15 UTC; manual. Mondays 06:20 UTC: `backup-check` | `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` | [smoke.md](smoke.md) |
 | `backup.yml` | Sundays 03:30 UTC; manual; environment `backup` | `BACKUP_DATABASE_URL`, `DATABASE_CA`, `BACKUP_AGE_PUBLIC_KEY` | [restore.md](restore.md) |
 | `e2e.yml` | manual | none | [e2e.md](../e2e.md) |
+| `e2e-supabase.yml` | manual; a local Supabase on the runner | none | [e2e.md](../e2e.md) |
 | `migrate.yml` | manual, `main` only, environment `production` | `DATABASE_URL_DIRECT`, `DATABASE_CA` | [migrations.md](migrations.md) |
 
 A red run emails the repository owner. The issues the jobs open are the durable record.

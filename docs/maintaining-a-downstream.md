@@ -25,7 +25,7 @@ Release notes are in [CHANGELOG.md](../CHANGELOG.md). Do a line headed "Required
 
 **The template owns dependency bumps; a deployment takes them with `npm run upgrade`.** Both repositories carry the same `.github/dependabot.yml`, and Dependabot has no setting that limits it to one repository, so it opens the same bump pull requests in both. A bump merged in the deployment then conflicts with the template's on the next upgrade, at least in `package-lock.json`.
 
-- In a deployment, the **Dependabot scope** workflow (`.github/workflows/dependabot-scope.yml`) closes each pull request Dependabot opens, with a comment pointing here. In the template it does not run (`github.repository` is the template's).
+- In a deployment, the **Dependabot scope** workflow (`.github/workflows/dependabot-scope.yml`) closes each pull request Dependabot opens, with a comment pointing here. In the template it does not run: the job checks the template's numeric repository id, which a rename or transfer keeps.
 - Keep Dependabot alerts on, and security updates off (they would be closed too): an alert tells you about an advisory, and the template's bump reaches you with the next upgrade.
 - To take a fix before the template has it, reopen the closed pull request and merge it: the workflow acts only when one is opened. Expect a conflict in `package-lock.json` on the next upgrade; take the template's side and run `npm ci`.
 

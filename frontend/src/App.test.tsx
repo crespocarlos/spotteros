@@ -9,6 +9,7 @@ import { resetEntries } from './nav'
 import { resetSheets } from './sheets'
 import { installFakeHistory, settle } from './testing/fakeHistory'
 import type { Schedule, SessionRow } from './types'
+import { updateGate, type WorkoutState } from './updateGate'
 
 const loadSession = vi.fn<() => Promise<AuthData | null>>()
 const onAuthChange = vi.fn<(cb: (a: AuthData | null) => void) => () => void>()
@@ -207,6 +208,25 @@ describe('cache-first start', () => {
     expect(screen.getByText(/1 workout ·/)).toBeTruthy()
   })
 
+  it('replaces the saved older plan with the too-new screen, whose Reload takes a waiting version', async () => {
+    loadSession.mockResolvedValue(auth())
+    loadEnrollment.mockResolvedValue({
+      ok: true,
+      data: { state: 'active', termsVersion: TERMS_VERSION },
+    })
+    loadSchedule.mockResolvedValue({ ok: false, error: { kind: 'schedule_too_new' } })
+    loadSessions.mockResolvedValue({ ok: true, data: logOf([]) })
+    render(<App />)
+    expect(screen.getByText('Push day')).toBeTruthy()
+    await flush()
+    expect(screen.getByText("This version of the app can't show your block.")).toBeTruthy()
+    expect(screen.queryByText('Push day')).toBeNull()
+    const applyWaiting = vi.spyOn(updateGate, 'applyWaiting').mockReturnValue(true)
+    fireEvent.click(screen.getByRole('button', { name: 'Reload' }))
+    expect(applyWaiting).toHaveBeenCalledTimes(1)
+    applyWaiting.mockRestore()
+  })
+
   it('does not show the saved plan of another person after sign-in', async () => {
     localStorage.setItem('spotter_user_id', 'other')
     readCachedSchedule.mockImplementation((id: string) => (id === 'other' ? schedule : null))
@@ -220,6 +240,77 @@ describe('cache-first start', () => {
     await flush()
     // ... and once it turns out to belong to someone else it is dropped at once.
     expect(screen.queryByText('Push day')).toBeNull()
+  })
+})
+
+describe('what the update gate hears off the plan', () => {
+  const pending = (): Promise<never> => new Promise(() => {})
+  it.each<{ name: string; setup: () => void; heard: WorkoutState }>([
+    {
+      name: 'a settled screen (block not ready): idle',
+      setup: () => {
+        // No saved plan, so the plan (and the workout hook's own report) never shows.
+        readCachedSchedule.mockReturnValue(null)
+        loadSession.mockResolvedValue(auth())
+        loadEnrollment.mockResolvedValue({
+          ok: true,
+          data: { state: 'active', termsVersion: TERMS_VERSION },
+        })
+        loadSchedule.mockResolvedValue({ ok: false, error: { kind: 'not_found' } })
+        loadSessions.mockReturnValue(pending())
+      },
+      heard: 'idle',
+    },
+    {
+      name: 'a removed account: idle',
+      setup: () => {
+        loadSession.mockResolvedValue(auth())
+        loadEnrollment.mockResolvedValue({ ok: true, data: { state: 'removed' } })
+        loadSchedule.mockReturnValue(pending())
+        loadSessions.mockReturnValue(pending())
+      },
+      heard: 'idle',
+    },
+    {
+      name: 'a settled screen with a workout stored: active',
+      setup: () => {
+        localStorage.setItem('workout_7::active', JSON.stringify({ day: 0, startedAt: Date.now() }))
+        loadSession.mockResolvedValue(auth())
+        loadEnrollment.mockResolvedValue({ ok: true, data: { state: 'removed' } })
+        loadSchedule.mockReturnValue(pending())
+        loadSessions.mockReturnValue(pending())
+      },
+      heard: 'active',
+    },
+    {
+      name: 'not enrolled (the invite code field): unknown',
+      setup: () => {
+        loadSession.mockResolvedValue(auth())
+        loadEnrollment.mockResolvedValue({ ok: true, data: { state: 'unknown' } })
+        loadSchedule.mockReturnValue(pending())
+        loadSessions.mockReturnValue(pending())
+      },
+      heard: 'unknown',
+    },
+    {
+      name: 'signed out (sign-in, the code step): unknown',
+      setup: () => {
+        localStorage.clear()
+        readCachedSchedule.mockReturnValue(null)
+        loadSession.mockResolvedValue(null)
+      },
+      heard: 'unknown',
+    },
+  ])('$name', async ({ setup, heard }) => {
+    const setWorkout = vi.spyOn(updateGate, 'setWorkout').mockImplementation(() => {})
+    try {
+      setup()
+      render(<App />)
+      await flush()
+      expect(setWorkout.mock.calls.at(-1)?.[0]).toBe(heard)
+    } finally {
+      setWorkout.mockRestore()
+    }
   })
 })
 

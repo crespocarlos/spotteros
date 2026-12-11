@@ -2,7 +2,7 @@
 
 What a template release may change under a deployment, and what it must announce. The version rules are in [runbooks/releases.md](runbooks/releases.md#versions): while the template is `0.x` or `1.x`, a breaking change ships as a **minor** bump with a line headed **Required action** in [CHANGELOG.md](../CHANGELOG.md). A patch never needs an action.
 
-"Required action" is a CHANGELOG convention, read by people: `npm run upgrade` does not gate on it. Each row says what enforces the promise, or that it is a policy.
+So a `1.x` minor can carry a Required action, and the version number alone is not the signal. The gate is the upgrade: `npm run upgrade -- --apply` stops on every Required action bullet between your version and the target until you pass `--ack-required` ([releases.md](runbooks/releases.md), "The CHANGELOG format that `npm run upgrade` reads"). Each row below says what enforces the promise, or that it is a policy.
 
 | Area | A release may, with no action | Needs Required action and a minor | Enforced by |
 |---|---|---|---|

@@ -19,7 +19,9 @@ permissions:
 jobs:
   close:
     name: Close a Dependabot pull request in a deployment
-    if: github.repository != 'crespocarlos/spotteros' && github.event.pull_request.user.login == 'dependabot[bot]'
+    # 1491154942 is the numeric repository id of the template (crespocarlos/spotteros). Unlike the name, it
+    # survives a rename or a transfer, so the template never closes its own bumps.
+    if: github.repository_id != 1491154942 && github.event.pull_request.user.login == 'dependabot[bot]'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

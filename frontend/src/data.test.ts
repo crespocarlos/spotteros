@@ -83,6 +83,7 @@ const memory = () => {
   return {
     getItem: (k: string) => m.get(k) ?? null,
     setItem: (k: string, v: string) => void m.set(k, v),
+    removeItem: (k: string) => void m.delete(k),
     dump: () => Object.fromEntries(m),
   }
 }
@@ -412,12 +413,25 @@ test('a saved schedule that is not the shape the app reads is invalid_schedule, 
   assert.equal(make({}, storage).data.readCachedSchedule('user-1'), null)
 })
 
-test('a saved schedule of a newer schema_version is schedule_too_new and is not cached', async () => {
+test('a saved schedule of a newer schema_version is schedule_too_new, is not cached, and removes the older device copy', async () => {
   const content = JSON.stringify({ ...SCHEDULE, schema_version: 99 })
   const t = make({ answers: [{ data: { content }, error: null }] })
   const res = await t.data.loadSchedule('user-1')
   assert.equal(res.ok === false && res.error.kind, 'schedule_too_new')
   assert.deepEqual(t.storage.dump(), {})
+
+  const storage = memory()
+  storage.setItem(scheduleCacheKey('user-1'), JSON.stringify(SCHEDULE))
+  storage.setItem('other', 'kept')
+  const cached = make({ answers: [{ data: { content }, error: null }] }, storage)
+  const again = await cached.data.loadSchedule('user-1')
+  assert.equal(again.ok === false && again.error.kind, 'schedule_too_new')
+  assert.deepEqual(storage.dump(), { other: 'kept' })
+  assert.equal(
+    cached.data.readCachedSchedule('user-1'),
+    null,
+    'an offline start finds no older block',
+  )
 })
 
 test('a legacy-shaped block (no rest, a null field) loads repaired and is cached repaired', async () => {

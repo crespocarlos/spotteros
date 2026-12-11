@@ -85,6 +85,7 @@ export type ProfileMode = 'submit' | 'update' | 'resubmit'
 export interface StorageLike {
   getItem(key: string): string | null
   setItem(key: string, value: string): void
+  removeItem(key: string): void
 }
 
 const ok = <T>(data: T): Result<T> => ({ ok: true, data })
@@ -368,6 +369,13 @@ export function createData(getClient: () => DataClient, storage: StorageLike | n
       /* private mode or a full disk: the cache is only a convenience */
     }
   }
+  const removeStorage = (key: string): void => {
+    try {
+      storage?.removeItem(key)
+    } catch (error) {
+      logger.warn('cache-d', error)
+    }
+  }
 
   /**
    * Run one request. A thrown error (a failed fetch) and a returned error both become a failure.
@@ -514,11 +522,12 @@ export function createData(getClient: () => DataClient, storage: StorageLike | n
       return fail('invalid_schedule', { message: 'the saved schedule is not valid JSON' })
     }
     const checked = parseSchedule(parsed)
-    if (!checked.ok) {
-      return fail(checked.tooNew ? 'schedule_too_new' : 'invalid_schedule', {
-        message: checked.message,
-      })
+    if (checked.ok === false && checked.tooNew) {
+      // The device copy is an older block: drop it, so an offline start cannot serve it for training.
+      removeStorage(scheduleCacheKey(userId))
+      return fail('schedule_too_new', { message: checked.message })
     }
+    if (!checked.ok) return fail('invalid_schedule', { message: checked.message })
     const saved = checked.schedule
     const blockId = saved.block_id
     if (typeof blockId !== 'number') {

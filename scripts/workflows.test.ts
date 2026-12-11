@@ -1,6 +1,7 @@
 // The workflow files are code that holds secrets. These checks guard what a wrong edit would turn into a leak or
 // a lost database, and nothing else: what runs is pinned, no job reads a secret it was not given on purpose, the
-// scheduled jobs stay off in a fork, the migration and the backup keep their safety properties, the block run's
+// scheduled jobs stay off in a fork, the migration and the backup keep their safety properties, the local-Supabase
+// e2e stays manual and local, the block run's
 // alert reaches its tested script whatever the generator did, with a gh-only fallback when that script cannot run.
 // Step names, inputs and the wording of scripts are not checked here; `actionlint` (the CI job) checks the syntax.
 // Text checks: no YAML parser is a direct dependency. The alert step's shell alone is also run, with a fake node and gh.
@@ -93,6 +94,25 @@ test('every job of a workflow with a schedule is gated on ENABLE_SCHEDULED for t
       // The gate is the whole condition, or the first operand of an `&&` (so it cannot be switched off by an `||` branch).
       assert.ok(cond === gate || cond.startsWith(`(${gate}) && `), `${f}: job ${name} needs the ENABLE_SCHEDULED gate`);
     }
+  }
+});
+
+test('the local-Supabase e2e starts only by hand, reads no secret or variable, and never forces a migration onto another host', () => {
+  const w = code('e2e-supabase.yml');
+  assert.deepEqual(triggers(w), ['workflow_dispatch'], 'not on a pull request, a push or a schedule');
+  assert.deepEqual([...namesUsed('e2e-supabase.yml', 'secrets'), ...namesUsed('e2e-supabase.yml', 'vars')], []);
+  assert.match(w, /supabase start --workdir e2e\/local-supabase /, 'the database is the one started on the runner');
+  assert.ok(!/--yes|--prod/.test(w), 'without --yes, `npm run migrate` refuses a host that is not local');
+});
+
+test("the Dependabot closer runs only outside the template, by the template's numeric id, and only on a Dependabot pull request", () => {
+  const w = code('dependabot-scope.yml');
+  assert.deepEqual(triggers(w), ['pull_request']);
+  const jobs = jobsOf(w);
+  assert.ok(jobs.length > 0, 'no jobs found');
+  for (const job of jobs) {
+    // The id (crespocarlos/spotteros) survives a rename or a transfer; a name check would start closing the template's own bumps.
+    assert.match(job, /^ {4}if: github\.repository_id != 1491154942 && github\.event\.pull_request\.user\.login == 'dependabot\[bot\]'$/m);
   }
 });
 

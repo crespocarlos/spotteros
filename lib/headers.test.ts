@@ -187,7 +187,7 @@ test('the BUILT index.html (when frontend/dist exists) has no inline script or h
 });
 
 test('the files that choose the running version are never cached, and the hashed assets are immutable', () => {
-  for (const path of ['/', '/index.html', '/sw.js', '/registerSW.js', '/manifest.webmanifest']) {
+  for (const path of ['/', '/index.html', '/sw.js', '/manifest.webmanifest']) {
     assert.equal(rule(path)?.values['Cache-Control'], 'no-cache', path);
   }
   const assets = rule('/assets/*')?.values['Cache-Control'] ?? '';

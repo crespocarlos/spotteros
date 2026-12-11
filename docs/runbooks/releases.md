@@ -10,7 +10,7 @@ A release is a **tag on `main`** plus a GitHub release. [CHANGELOG.md](../../CHA
 - **Minor**: something people can see (a screen, a rule); a new config key; a new expand-only migration.
 - **Patch**: fixes and operations.
 
-Every change to `instance/spotter.config.schema.json`, to [the customization surface](../customization-surface.md) or to a migration gets its own CHANGELOG line under the release it ships in. While the template is `0.x` or `1.x`, a change that would be Major ships as a minor bump with a "Required action" line in the CHANGELOG. What counts as breaking, area by area, and what enforces each promise: [compatibility.md](../compatibility.md).
+Every change to `instance/spotter.config.schema.json`, to [the customization surface](../customization-surface.md) or to a migration gets its own CHANGELOG line under the release it ships in. While the template is `0.x` or `1.x`, a change that would be Major ships as a minor bump with a "Required action" line in the CHANGELOG, so a `1.x` minor can carry one and `npm run upgrade -- --apply` stops on it whatever the version number ([compatibility.md](../compatibility.md)).
 
 ## The downstream merge check
 
