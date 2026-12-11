@@ -16,13 +16,17 @@ import type { AuthState } from './useAuthSession'
 const blockStorageKey = (title: string): string => title.replace(/\s+/g, '_').toLowerCase()
 
 /**
- * The day whose week sets the sets shown: the start day of the workout running in this block (a
- * workout that runs past midnight into the next week, or past the block's end, keeps its sets),
- * else today.
+ * What sets the sets shown. With a workout running in this block: its start day (a workout that runs
+ * past midnight into the next week, or past the block's end, keeps its sets) and the adjustment pinned
+ * at its Start (none in a record written before it). Else today, and no pinned adjustment.
  */
-const prescriptionDay = (schedule: Schedule): string => {
+const prescription = (schedule: Schedule): { day: string; pinned: WeekAdjustment | null } => {
   const active = readActiveWorkout(blockStorageKey(schedule.title))
-  return active ? localDate(new Date(active.startedAt).toISOString()) : localToday()
+  if (!active) return { day: localToday(), pinned: null }
+  return {
+    day: localDate(new Date(active.startedAt).toISOString()),
+    pinned: active.adjustment ?? 'none',
+  }
 }
 
 /**
@@ -163,11 +167,16 @@ export const useAppData = (
   // today, then adjusted from how the week before went (`utils/weekAdjust.ts`); keyed on the multiplier
   // and the adjustment, not the day or the history, so the schedule object changes only when the
   // prescription does. The key comes from the saved title, never from the scaled schedule. `weekDay` is
-  // returned so the week line, the adjustment line and the suggested weight read the same week.
-  const weekDay = shown ? prescriptionDay(shown) : localToday()
+  // returned so the week line, the adjustment line and the suggested weight read the same week. A
+  // running workout keeps the adjustment it started with; otherwise none until the history has been
+  // read, so the card never shows the planned sets and then one fewer.
+  const current = shown ? prescription(shown) : null
+  const weekDay = current?.day ?? localToday()
   const week = shown ? blockWeek(shown, weekDay) : null
   const setsMultiplier = week?.setsMultiplier ?? 1
-  const adjustment = shown ? weekAdjustment({ schedule: shown, sessions, week }) : 'none'
+  const adjustment: WeekAdjustment =
+    current?.pinned ??
+    (shown && sessionsReady ? weekAdjustment({ schedule: shown, sessions, week }) : 'none')
   const schedule = useMemo(
     () =>
       shown ? applyWeekAdjustment(applySetsMultiplier(shown, setsMultiplier), adjustment) : null,

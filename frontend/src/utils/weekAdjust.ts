@@ -2,12 +2,18 @@
 // swap (`applySwaps.ts`) and the week's multiplier (`weekPlan.ts`): the saved schedule is never edited.
 // Deterministic and local: it reads only the sessions already loaded, so it needs no request and no
 // database change. The coach still adapts the next block from the whole history.
+import { exercisesDoneCount } from '../stats/exercisesDone.ts'
 import type { Schedule, SessionRow } from '../types.ts'
 import { blockProgress, localDate } from './dates.ts'
 import { type BlockWeek, mapSets } from './weekPlan.ts'
 
 /** `fewer`: last week felt hard; `unfinished`: it was left undone; both take one set off. */
-export type WeekAdjustment = 'none' | 'fewer' | 'unfinished' | 'more'
+const WEEK_ADJUSTMENTS = ['none', 'fewer', 'unfinished', 'more'] as const
+export type WeekAdjustment = (typeof WEEK_ADJUSTMENTS)[number]
+
+/** A stored value (the `::active` record) that is one of the adjustments. */
+export const isWeekAdjustment = (value: unknown): value is WeekAdjustment =>
+  WEEK_ADJUSTMENTS.some((a) => a === value)
 
 export interface WeekAdjustmentInput {
   /** The block as saved (or with its swaps): only its dates, title and the exercises of each day are read. */
@@ -50,8 +56,7 @@ interface Completion {
 const completion = (session: SessionRow, schedule: Schedule): Completion | null => {
   const day = schedule.days.find((d) => d.title === session.day)
   if (!day || day.exercises.length === 0) return null
-  const ended = session.exercise_end_at ? Object.keys(session.exercise_end_at).length : null
-  const done = session.exercises_done?.length ?? ended
+  const done = exercisesDoneCount(session)
   if (done === null) return null
   return { done: Math.min(done, day.exercises.length), planned: day.exercises.length }
 }
