@@ -2,6 +2,8 @@
 
 You run your own copy: your database, your site, your model key. Nothing talks to anyone else's deployment. Plan on an afternoon the first time.
 
+To see the app before you create any account, run `npm run demo` after `npm ci`: the app on your machine, signed in, with a fallback block and some history, and no network ([README](../README.md#try-it-in-one-command)).
+
 ## You need
 
 | Service | For | Cost |
