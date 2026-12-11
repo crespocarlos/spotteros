@@ -105,8 +105,8 @@ export async function loadProfile(db: Db, userId: string, person: string): Promi
 }
 
 /**
- * Everything up to a plan for one person, with no write: the profile checks, the refusal for
- * history that was never imported, the block number and phase, the facts, the skeleton, the
+ * Everything up to a plan for one person, with no write: the profile checks, the block number
+ * (the highest `blocks.number` plus one) and phase, the facts, the skeleton, the
  * candidates, the pending notes, and then the model (or the deterministic fallback). Throws an
  * `Error` with a message fit to print when the person cannot be planned for.
  */
@@ -143,21 +143,6 @@ export async function buildForUser(
   if (userId === null) throw new Error(`"${person}" has not signed in yet; a block can only be generated after they have`);
 
   const { profile, row, saved } = await loadProfile(db, userId, person);
-
-  // Numbering continues the old "Workout N" titles, so history that was never imported would
-  // restart at 1 and reuse old localStorage keys and session names.
-  const known = await db.query(
-    `SELECT (SELECT COUNT(*) FROM blocks WHERE user_id = $1) AS blocks,
-            (SELECT COUNT(*) FROM schedules WHERE user_id = $1) AS schedules,
-            (SELECT COUNT(*) FROM schedule_history WHERE user_id = $1) AS history`,
-    [userId],
-  );
-  const counts = known.rows[0] ?? {};
-  if (Number(counts.blocks) === 0 && (Number(counts.schedules) > 0 || Number(counts.history) > 0)) {
-    throw new Error(
-      `"${person}" has a schedule or history but no imported blocks; run \`npm run backfill:blocks -- --user ${person} --dir <folder with their legacy history>\` first, so the numbering continues`,
-    );
-  }
 
   const bank = loadBank();
   const history = await loadBlockHistory(db, userId);

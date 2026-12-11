@@ -5,8 +5,10 @@ import { asUser } from '../db/testing/auth-stub.ts';
 import type { ScratchDb } from '../db/testing/scratch.ts';
 import { shortId } from '../lib/identity/resolve.ts';
 import { loadBank } from './bank.ts';
-import { insertBackfill, parseLegacyBlocks, planBackfill } from './history/legacy.ts';
+import { parseLegacyBlocks } from './fixtures/legacy/parse.ts';
+import { parsePrescription, parseRestSeconds, resolveExerciseId } from './history/legacy.ts';
 import type { ModelClient, ModelRequest } from './model/llm.ts';
+import type { Db } from './types.ts';
 
 export const PROFILE = {
   experience: 'intermediate',
@@ -36,6 +38,47 @@ export function personIdOf(name: string): string {
 /** The short id (`shortId`) the run summary, the alert and the logs show for the test person `name`. */
 export const personOf = (name: string): string => shortId(personIdOf(name));
 
+/**
+ * The blocks of `fixtures/legacy/past_workouts.md` (19, 21 and 22) as archived `legacy` blocks with phase `volume`,
+ * the way the original deployment's history was stored. Block 21 is in the file twice: the one with the later
+ * `From:` is kept. Throws on a name the bank does not resolve.
+ */
+export async function insertLegacyBlocks(db: Db, userId: string): Promise<void> {
+  const bank = loadBank();
+  const byId = new Map(bank.map((e) => [e.id, e]));
+  const latest = new Map<number, ReturnType<typeof parseLegacyBlocks>[number]>();
+  for (const block of parseLegacyBlocks(readFileSync(new URL('./fixtures/legacy/past_workouts.md', import.meta.url), 'utf8'))) {
+    const kept = latest.get(block.number);
+    if (!kept || block.fromDate > kept.fromDate) latest.set(block.number, block);
+  }
+  for (const block of [...latest.values()].sort((a, b) => a.number - b.number)) {
+    const header = await db.query(
+      "INSERT INTO blocks (user_id, number, phase, from_date, to_date, status, source, created_at) VALUES ($1, $2, 'volume', $3, $4, 'archived', 'legacy', 'now') RETURNING id::int AS id",
+      [userId, block.number, block.fromDate, block.toDate],
+    );
+    for (const [dayIndex, day] of block.days.entries()) {
+      for (const [slotIndex, ex] of day.exercises.entries()) {
+        const id = resolveExerciseId(bank, ex.name);
+        const entry = id ? byId.get(id) : undefined;
+        if (!id || !entry) throw new Error(`the legacy fixture names "${ex.name}", which the bank does not resolve`);
+        const p = parsePrescription(ex.prescription);
+        await db.query('INSERT INTO block_exercises (block_id, day_index, slot_index, exercise_id, role, pattern, sets, rep_min, rep_max, rest_s) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)', [
+          header.rows[0]?.id,
+          dayIndex,
+          slotIndex,
+          id,
+          entry.roles[0] ?? 'accessory',
+          entry.pattern,
+          p.sets,
+          p.repMin,
+          p.repMax,
+          parseRestSeconds(ex.rest),
+        ]);
+      }
+    }
+  }
+}
+
 /** A person for tests: enrolled and bound, with an optional profile and the legacy blocks (22 is the highest). Their id is `personIdOf(name)`. */
 export async function seedPerson(
   db: ScratchDb,
@@ -61,11 +104,7 @@ export async function seedPerson(
     await insertProfile(db, userId, profile);
   }
   if (removed) await db.query("UPDATE allowed_users SET removed_at = '2026-01-01' WHERE id = $1", [personIdOf(name)]);
-  if (legacy) {
-    const md = readFileSync(new URL('./fixtures/legacy/past_workouts.md', import.meta.url), 'utf8');
-    const plan = planBackfill({ blocks: parseLegacyBlocks(md), bank: loadBank(), existingNumbers: [] });
-    await insertBackfill(db, userId, plan.inserts, 'now');
-  }
+  if (legacy) await insertLegacyBlocks(db, userId);
   if (schedule) {
     await db.query('INSERT INTO schedules (user_id, content, from_date, to_date) VALUES ($1, \'{"title":"Workout 22"}\', \'2026-01-01\', $2)', [userId, schedule.toDate]);
   }

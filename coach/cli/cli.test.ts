@@ -11,13 +11,11 @@ import { after, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import type { ScratchDb } from '../../db/testing/scratch.ts';
 import { shortId } from '../../lib/identity/resolve.ts';
-import { loadBank } from '../bank.ts';
 import { PROMPT_VERSION } from '../config.ts';
-import { insertBackfill, parseLegacyBlocks, planBackfill } from '../history/legacy.ts';
 import type { AlertPayload } from '../run/alerts.ts';
 import type { Summary } from '../run/batch.ts';
 import { makeDb } from '../test-db.ts';
-import { insertProfile, LEGACY_PROFILE, legacySchedule, personIdOf, personOf, seedPerson } from '../test-seed.ts';
+import { insertLegacyBlocks, insertProfile, LEGACY_PROFILE, legacySchedule, personIdOf, personOf, seedPerson } from '../test-seed.ts';
 import type { Db } from '../types.ts';
 
 const CLI = fileURLToPath(new URL('./generate.ts', import.meta.url));
@@ -49,9 +47,7 @@ async function seed(profile: Record<string, unknown> | null = PROFILE) {
   if (profile) {
     await insertProfile(db, USER, profile);
   }
-  const md = readFileSync(new URL('../fixtures/legacy/past_workouts.md', import.meta.url), 'utf8');
-  const plan = planBackfill({ blocks: parseLegacyBlocks(md), bank: loadBank(), existingNumbers: [] });
-  await insertBackfill(db, USER, plan.inserts, 'now');
+  await insertLegacyBlocks(db, USER);
   await db.query("INSERT INTO session_notes (user_id, text, created_at) VALUES ($1, 'shoulder felt tight', '2026-11-01')", [USER]);
   return { db, url };
 }
@@ -96,7 +92,7 @@ test('--fallback-only prints a valid plan as JSON, uses no key, and writes nothi
   };
   assert.equal(out.mode, 'fallback-only');
   assert.equal(out.blockNumber, 23, 'the highest legacy block (22) plus one');
-  assert.equal(out.phase, 'intensity', 'the backfill is stored as volume, so the next phase is intensity');
+  assert.equal(out.phase, 'intensity', 'the legacy blocks are stored as volume, so the next phase is intensity');
   assert.equal(out.fallbackUsed, true);
   assert.equal(
     out.plan.slots.length,
@@ -346,7 +342,8 @@ test('coach:run --dry-run runs everything except the save and says so', async ()
 
 test('coach:run exits 1 only when someone failed, and the others are still saved', async () => {
   const { db, url } = await world(async (d) => {
-    await seedPerson(d, { name: 'unimported', userId: id(4), legacy: false, schedule: { toDate: '2000-01-01' } });
+    await seedPerson(d, { name: 'incomplete', userId: id(4), legacy: false, schedule: { toDate: '2000-01-01' } });
+    await d.query('UPDATE preferences SET goal = NULL WHERE user_id = $1', [id(4)]);
   });
   const run = await runCli(['--all-expired', '--fallback-only'], url);
   assert.equal(run.status, 1);
@@ -357,9 +354,9 @@ test('coach:run exits 1 only when someone failed, and the others are still saved
   );
   assert.deepEqual(
     out.failed.map((f) => f.person),
-    [personOf('unimported')],
+    [personOf('incomplete')],
   );
-  assert.match(out.failed[0]?.reason ?? '', new RegExp(`npm run backfill:blocks -- --user ${personOf('unimported')}`));
+  assert.match(out.failed[0]?.reason ?? '', /incomplete; missing: goal/);
   assert.equal((await db.query('SELECT 1 FROM blocks WHERE user_id = $1', [id(4)])).rows.length, 0);
 });
 
@@ -448,22 +445,22 @@ test('coach:run --enrich-only needs no key, builds no block, prints `enriched`; 
 
 test('coach:run --enrich-only exits 1 when a schedule was not enriched, and its alert names the person by short id', async () => {
   const { db, url } = await world(async (d) => {
-    await seedPerson(d, { name: 'unimported', userId: id(4), profile: LEGACY_PROFILE, legacy: false });
-    const legacy = legacySchedule();
-    await d.query('INSERT INTO schedules (user_id, content, from_date, to_date) VALUES ($1, $2, $3, $4)', [id(4), JSON.stringify(legacy), legacy.from_date, '2999-01-01']);
+    await seedPerson(d, { name: 'undated', userId: id(4), profile: LEGACY_PROFILE });
+    const { from_date: fromDate, to_date: _to, ...undated } = legacySchedule();
+    await d.query('INSERT INTO schedules (user_id, content, from_date, to_date) VALUES ($1, $2, $3, $4)', [id(4), JSON.stringify(undated), fromDate, '2999-01-01']);
   });
   const before = await counts(db);
   const dir = outDir();
   const run = await runCli(['--enrich-only', '--alert-file', join(dir, 'alert.json')], url);
   assert.equal(run.status, 1, run.stderr);
   const summary = JSON.parse(run.stdout) as Summary;
-  assert.deepEqual(summary.enrichSkipped, [{ person: personOf('unimported'), status: 'refused', reason: 'history not imported; run backfill:blocks first' }]);
-  assert.match(run.stderr, new RegExp(`not enriched \\(refused\\) ${personOf('unimported')}: history not imported`));
+  assert.deepEqual(summary.enrichSkipped, [{ person: personOf('undated'), status: 'refused', reason: 'the saved schedule has no dates' }]);
+  assert.match(run.stderr, new RegExp(`not enriched \\(refused\\) ${personOf('undated')}: the saved schedule has no dates`));
   const alert = JSON.parse(readFileSync(join(dir, 'alert.json'), 'utf8')) as AlertPayload;
   assert.equal(alert.alert, true);
   assert.deepEqual(
     alert.reasons.map((r) => [r.kind, r.person]),
-    [['not_enriched', personOf('unimported')]],
+    [['not_enriched', personOf('undated')]],
   );
   assert.equal(await counts(db), before, 'nothing written');
 });
@@ -480,7 +477,8 @@ const outDir = () => mkdtempSync(join(tmpdir(), 'coach-run-'));
 
 test('coach:run writes the markdown summary and the alert payload: a failed person alerts by short id, a clean run does not', async () => {
   const { url } = await world(async (d) => {
-    await seedPerson(d, { name: 'unimported', userId: id(4), legacy: false, schedule: { toDate: '2000-01-01' } });
+    await seedPerson(d, { name: 'quinn', userId: id(4), legacy: false, schedule: { toDate: '2000-01-01' } });
+    await d.query('UPDATE preferences SET goal = NULL WHERE user_id = $1', [id(4)]);
   });
   const dir = outDir();
   const files = ['--summary-file', join(dir, 'summary.md'), '--alert-file', join(dir, 'alert.json')];
@@ -490,10 +488,10 @@ test('coach:run writes the markdown summary and the alert payload: a failed pers
   assert.equal(alert.alert, true);
   assert.deepEqual(
     alert.reasons.map((r) => [r.kind, r.person]),
-    [['failed', personOf('unimported')]],
+    [['failed', personOf('quinn')]],
   );
   assert.ok(!alert.body.includes('@'));
-  assert.ok(!alert.body.includes('unimported'), 'no name in the public alert');
+  assert.ok(!alert.body.includes('quinn'), 'no name in the public alert');
   const md = readFileSync(join(dir, 'summary.md'), 'utf8');
   assert.match(md, /2 saved, 0 skipped, 1 failed/);
   assert.match(md, new RegExp(`\\| ${personOf('due_a')} \\| 23 `));

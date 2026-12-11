@@ -7,7 +7,7 @@ import { historyContext, slotKey } from './candidates.ts';
 
 /**
  * Whether choosing `id` in slot `key` counts as a change from the history: against the newest
- * `coach` block's exercise in that slot, or, when only backfilled blocks exist (their day layout
+ * `coach` block's exercise in that slot, or, when only `legacy` blocks exist (their day layout
  * differs), against the exercises used in the newest two blocks.
  */
 export function changedFromHistory(ctx: HistoryContext, key: string, id: string): boolean {

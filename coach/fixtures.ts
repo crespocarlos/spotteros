@@ -146,7 +146,7 @@ export function makeHistory(blocks: { number: number; source?: 'coach' | 'legacy
   }));
 }
 
-/** Ten blocks that all used the same 11 exercises (as the real backfill: `legacy`, day 0). */
+/** Ten blocks that all used the same 11 exercises (as legacy history is stored: `legacy`, day 0). */
 export function repeatedHistory(blocks = 10): BlockRecord[] {
   return makeHistory(Array.from({ length: blocks }, (_, i) => ({ number: blocks - i, source: 'legacy' as const, ids: [...REPEATED_EXERCISES] })));
 }

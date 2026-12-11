@@ -54,8 +54,8 @@ export interface Summary {
   /** Live schedules that got (or, in a dry run, would get) what a new block carries (`enrichForUser`). */
   enriched: EnrichedSchedule[];
   /**
-   * Schedules enrichment left alone: `refused` (`enrichForUser` found it unsafe: its block row differs, history is not
-   * imported, indexes are partly stored, no block number or dates) or `failed` (an error, including the step's own
+   * Schedules enrichment left alone: `refused` (`enrichForUser` found it unsafe: its block row differs, indexes are
+   * partly stored, no block number or dates) or `failed` (an error, including the step's own
    * setup, with person `''`). Each is an alert reason (`alerts.ts`).
    */
   enrichSkipped: { person: string; status: 'refused' | 'failed'; reason: string }[];

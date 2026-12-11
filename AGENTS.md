@@ -6,8 +6,6 @@ Personal fitness PWA with an AI workout generator. The product name is configura
 
 Vite, Preact, TypeScript, Tailwind CSS v4, `vite-plugin-pwa`. Biome at the root for every package (not ESLint or Prettier); `knip` for unused code. Supabase Auth (Google or an email code) and Postgres. The frontend talks to Supabase directly under row-level security, behind `frontend/src/supabase.ts`; the SQL functions `enrollment()` and `save_profile()` hold the rules. Node uses `pg`, tests PGlite. The `coach/` planner runs in a GitHub Action (`npm run coach:run`). Netlify serves a static build, production branch only, no functions. Workflows: [docs/runbooks/README.md](docs/runbooks/README.md). Actions are pinned by SHA.
 
-Legacy history is not in the repo: `backfill:blocks --dir <folder>` imports it from any folder.
-
 ## Commands
 
 One `npm ci` at the root installs every package. `frontend` is the one npm workspace; `coach/`, `lib/`, `db/` and `scripts/` belong to the root package. Node 22.18+ runs the `.ts` files directly ([docs/toolchain.md](docs/toolchain.md)). Script names are in `package.json`.
@@ -37,7 +35,6 @@ npm run coach:run -- --all-expired [--dry-run]       # what the Action runs; --s
 npm run coach:generate -- --user <id|prefix|email> [--fallback-only] [--model <id>]   # prints a plan, writes nothing
 npm run coach:eval                  # offline plan-quality eval, no key, no database
 npm run coach:eval -- --judge [--yes-spend --max-usd 2]   # spends money: prints an estimate, runs only with --yes-spend and a key in the shell
-npm run backfill:blocks -- --user <id|prefix|email> --dir <folder> [--dry-run]
 
 # Template setup and updates (docs/self-hosting.md)
 npm run doctor [-- --strict]        # read only: names of missing variables, never values
@@ -49,7 +46,7 @@ node scripts/admin/errors.ts list|summary [--days 7]  # read only, prints the ho
 VITE_SUPABASE_URL=... VITE_SUPABASE_ANON_KEY=... node scripts/smoke.ts   # live check, never reads .env
 ```
 
-The Node CLIs (`db/migrate.ts`, the admin scripts, `coach:*`, `backfill:blocks`) load the repo's `.env` themselves, so they act on the database named there from any directory. A variable already set in the shell wins. `SPOTTER_NO_DOTENV=1` skips the file. Tests never need a database or a key.
+The Node CLIs (`db/migrate.ts`, the admin scripts, `coach:*`) load the repo's `.env` themselves, so they act on the database named there from any directory. A variable already set in the shell wins. `SPOTTER_NO_DOTENV=1` skips the file. Tests never need a database or a key.
 
 ## Instance configuration
 

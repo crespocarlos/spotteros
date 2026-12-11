@@ -228,20 +228,6 @@ test('tokens spent on a person who then fails still count in the run total: no v
   assert.equal(two.usage.outputTokens, 30);
 });
 
-test('a person whose history was not imported fails with the backfill command; the others are saved', async () => {
-  const { db, close } = await makeDb();
-  closers.push(close);
-  await seedPerson(db, { name: 'unimported', userId: id(1), legacy: false, schedule: { toDate: '2026-11-30' } });
-  await seedPerson(db, { name: 'fine', userId: id(2), schedule: { toDate: '2026-11-30' } });
-  const before = JSON.stringify((await db.query('SELECT * FROM schedules WHERE user_id = $1', [id(1)])).rows);
-  const summary = await runBatch(db, base);
-  assert.deepEqual(people(summary.saved), [personOf('fine')]);
-  assert.deepEqual(people(summary.failed), [personOf('unimported')]);
-  assert.match(summary.failed[0]?.reason ?? '', new RegExp(`npm run backfill:blocks -- --user ${personOf('unimported')}`));
-  assert.equal(JSON.stringify((await db.query('SELECT * FROM schedules WHERE user_id = $1', [id(1)])).rows), before);
-  assert.equal(Number((await db.query('SELECT COUNT(*) AS n FROM blocks WHERE user_id = $1', [id(1)])).rows[0]?.n), 0);
-});
-
 test('a block number another run saved first is skipped, not failed, and changes nothing for that person', async () => {
   const db = await world();
   const build: BatchOptions['build'] = async (d, o) => {

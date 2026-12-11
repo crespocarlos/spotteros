@@ -10,7 +10,7 @@ import {
 } from './prescription.ts'
 
 // Every distinct shape found in the app's data: `formatPrescription` in coach/run/schedule.ts
-// ("S / R" and "S / A to B") and the strings in a backfilled history (`backfill:blocks --dir`).
+// ("S / R" and "S / A to B") and the strings in legacy schedules saved before the coach.
 const table: [string, ReturnType<typeof parsePrescription>, string][] = [
   ['4 / 8', { sets: 4, reps: 8 }, '4 × 8'],
   ['3 / 15', { sets: 3, reps: 15 }, '3 × 15'],

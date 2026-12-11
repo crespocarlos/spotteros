@@ -56,7 +56,7 @@ function idOf(e: Rec, bank: readonly BankEntry[]): string | null {
 /**
  * The slots of the content with an id, at their stored `day_index`/`slot_index` or, without them, their position
  * (`days[i].exercises[j]`, the convention new blocks use). Role and pattern are the bank's (the first role, as the
- * legacy backfill writes them); sets, reps and rest come from the exercise's numbers or its prescription text.
+ * legacy blocks hold them); sets, reps and rest come from the exercise's numbers or its prescription text.
  */
 export function contentSlots(content: Rec, bank: readonly BankEntry[]): ContentSlot[] {
   const byId = new Map(bank.map((e) => [e.id, e]));
@@ -147,7 +147,7 @@ export type EnrichOutcome =
   | { status: 'unchanged' }
   /** The content was (or, in a dry run, would be) updated; `insertedBlock` when a `blocks` row was added for it. */
   | { status: 'enriched'; title: string; blockId: number | null; insertedBlock: boolean; unresolved: string[] }
-  /** Enrichment cannot be done safely (the title's block row differs from the content, no imported history, indexes
+  /** Enrichment cannot be done safely (the title's block row differs from the content, indexes
    * stored on only some exercises, ...): nothing written. */
   | { status: 'refused'; reason: string };
 
@@ -163,9 +163,8 @@ const sameSlots = (a: readonly ContentSlot[], b: readonly Pick<ContentSlot, 'day
  * `slot_index` and id for every resolved exercise) and a stored `block_id` must be its id; otherwise nothing is
  * written and the outcome is `refused`. When none exists (and the content names no block), a `legacy` block is
  * inserted with status `active` (every other active block archived, as `saveBlock` does), the title's number, the
- * content's dates and its `block_exercises`, in the same transaction as the content update; only when the person
- * already has a `blocks` row (imported history), else `refused`, so `buildForUser` still asks for `backfill:blocks`.
- * A schedule whose `day_index`/`slot_index` are stored on only some exercises is `refused`. The update is `WHERE content = <the content read>`, so a schedule replaced
+ * content's dates and its `block_exercises`, in the same transaction as the content update; the next block is then
+ * numbered after it. A schedule whose `day_index`/`slot_index` are stored on only some exercises is `refused`. The update is `WHERE content = <the content read>`, so a schedule replaced
  * meanwhile is left alone (the insert rolls back and this throws). `dryRun` reads only.
  */
 export async function enrichForUser(
@@ -217,11 +216,6 @@ export async function enrichForUser(
     roles = saved;
   } else if (storedBlockId !== null) {
     return { status: 'refused', reason: `the schedule names block ${storedBlockId}, which is not block ${number}` };
-  } else {
-    // A legacy block row would end the backfill-first guard of `buildForUser` (the next block would be numbered
-    // from this one block alone): insert one only beside history that was already imported.
-    const imported = await db.query('SELECT 1 FROM blocks WHERE user_id = $1 LIMIT 1', [userId]);
-    if (imported.rows.length === 0) return { status: 'refused', reason: 'history not imported; run backfill:blocks first' };
   }
 
   const { profile } = await loadProfile(db, userId, person);

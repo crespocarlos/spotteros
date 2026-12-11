@@ -51,7 +51,7 @@ The person signs in with Google or an email code using that email, then complete
 
 ### Block cycle
 
-A GitHub Action runs daily and generates a block only for people whose schedule has expired or ends tomorrow. `npm run coach:run -- --all-expired` saves each plan in one transaction: the new block is live at once and the old one is archived. A person whose old history was not imported with `npm run backfill:blocks -- --user <person> --dir <folder>` is refused until it is.
+A GitHub Action runs daily and generates a block only for people whose schedule has expired or ends tomorrow. `npm run coach:run -- --all-expired` saves each plan in one transaction: the new block is live at once and the old one is archived.
 
 Run it by hand under **Actions, Generate Training Blocks, Run workflow** (`dry_run` saves nothing; `user` limits it to one person), or locally with `npm run coach:run -- --user <person> --dry-run`.
 

@@ -126,7 +126,6 @@ These hold for every saved block and are covered by tests.
 | Input too large (`MAX_RUN_INPUT_TOKENS`) | stops asking and falls back |
 | No valid plan under the hard rules | nothing saved for that person; reported as failed |
 | One person fails | the others still run |
-| Old schedule with no imported history | refused, naming the import command, so block numbers never restart |
 
 ### How it is checked
 

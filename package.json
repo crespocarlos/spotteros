@@ -19,7 +19,6 @@
     "validate:exercises": "node scripts/exercises/validate.ts",
     "test:coach": "node --test \"coach/**/*.test.ts\"",
     "test:frontend": "node --test \"frontend/src/**/*.test.ts\"",
-    "backfill:blocks": "node coach/cli/backfill-blocks.ts",
     "coach:generate": "node coach/cli/generate.ts",
     "coach:run": "node coach/cli/run.ts",
     "coach:eval": "node coach/evals/run.ts",

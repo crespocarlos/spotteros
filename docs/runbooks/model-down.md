@@ -16,12 +16,12 @@ People appear by short id only (`node scripts/admin/people.ts list --all` maps t
 
 | Line in the issue | Meaning | What to do |
 |---|---|---|
-| `<person> failed: no block was saved: ...` | No plan: incomplete profile, history never imported, no valid plan from the model or the fallback, or a database error. | `npm run coach:run -- --user <person> --dry-run` shows the reason with the full log (right database). Fix the cause, then run without `--dry-run`. |
+| `<person> failed: no block was saved: ...` | No plan: incomplete profile, no valid plan from the model or the fallback, or a database error. | `npm run coach:run -- --user <person> --dry-run` shows the reason with the full log (right database). Fix the cause, then run without `--dry-run`. |
 | `<person> skipped: the model is unavailable (...); the current block runs until <date>` | The model was down. The block has days left, so nothing was saved and tomorrow's run tries again. | Usually nothing. It opens the issue only when that block ends within 2 days. |
 | `<person> has a stored time zone this server does not know` | `preferences.timezone` holds a name Node does not format, so their days count in UTC. | Clear it in the SQL editor (`update preferences set timezone = null where ...`); the next launch sets it again. |
 | `<person> got a fallback plan (the model did not deliver)` | The run saved the deterministic plan (no coach briefs). | Nothing urgent; the plan is valid. If it repeats for everyone, see below. |
 | `<person> is onboarded but has no schedule` | No block after the run. | `npm run coach:run -- --user <person>`, or dispatch the workflow with that `user`. |
-| `<person> has a live schedule that was not enriched (...): refused: ...` or `failed: ...` | The run could not add ids, slots and swap options, so the block has no swaps. `refused` names why, for example `history not imported; run backfill:blocks first`. | For history: `npm run backfill:blocks -- --user <person> --dry-run`, then without it. For other reasons compare the schedule with its `blocks` row. Check with the workflow's `enrich_only` and `dry_run`. |
+| `<person> has a live schedule that was not enriched (...): refused: ...` or `failed: ...` | The run could not add ids, slots and swap options, so the block has no swaps. `refused` names why, for example `block 27 holds other exercises than the saved schedule`. | Compare the schedule with its `blocks` row. Check with the workflow's `enrich_only` and `dry_run`. |
 | `the enrichment of live schedules did not run: ...` | The step failed before anyone. | Read the reason. The next daily run tries again. |
 | `the run itself failed: ...` | No `DATABASE_URL`, a bad secret, or **more people due than `COACH_MAX_USERS_PER_RUN`**. | Read the reason. For the limit, find out why so many are due (deleted schedules?) before raising the variable. |
 

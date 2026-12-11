@@ -533,8 +533,8 @@ const enrichedBlock = (): Schedule => {
   }
 }
 
-/** The bank ids the legacy backfill wrote into `block_exercises` for the legacy block (every name it resolves). */
-const backfilledIds = (): string[] =>
+/** The bank ids `block_exercises` holds for the legacy block (every name the bank resolves). */
+const legacyBlockIds = (): string[] =>
   activeBlock()
     .days.flatMap((d) => d.exercises)
     .filter((e) => e.name !== UNKNOWN_NAME)
@@ -577,10 +577,10 @@ export const world = (persona: PersonaName): World => {
       // Saved before swap options: Feedback still rates and excludes, alternatives are not ready.
       return { ...base(), schedule: activeBlock() }
     case 'legacy':
-      // Saved before ids: the app rates by the id each name maps to, which the backfill wrote into block_exercises.
-      return { ...base(), schedule: legacyBlock(), blockExercises: backfilledIds() }
+      // Saved before ids: the app rates by the id each name maps to, which block_exercises holds for the legacy block.
+      return { ...base(), schedule: legacyBlock(), blockExercises: legacyBlockIds() }
     case 'legacy-enriched':
-      return { ...base(), schedule: enrichedBlock(), blockExercises: backfilledIds() }
+      return { ...base(), schedule: enrichedBlock(), blockExercises: legacyBlockIds() }
     case 'long-history': {
       const current: Schedule = {
         ...block,
