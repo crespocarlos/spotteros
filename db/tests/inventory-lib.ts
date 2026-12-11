@@ -90,6 +90,7 @@ const EXPECTED: Expected = {
     'reserve_invite(text, text)',
     'save_profile(text, jsonb)',
     'set_timezone(text)',
+    'set_weight_unit(text)',
     'swap_exercise(bigint, integer, integer, text)',
     'unswap_exercise(bigint, integer, integer)',
   ],

@@ -1,13 +1,14 @@
-// Two small jobs the app does after it is up, in one lazy chunk so none of this costs the entry:
-// sending an error report, and telling the server the device's time zone. Both are fire and forget:
-// they never throw, never block anything and send nothing while signed out.
+// Small jobs the app does after it is up, in one lazy chunk so none of this costs the entry: sending
+// an error report, telling the server the device's time zone, and reading or saving the person's weight
+// unit. They never throw, never block anything and send nothing while signed out.
 import { loadSession } from './auth'
 import { data } from './data'
 import { buildReport } from './errorReport'
 import { logger } from './logger'
 import { setDayZone } from './stats/localDay'
 import { readJson, writeJson } from './utils/storage'
-import { zoneKey, zoneRefusedKey } from './utils/userData'
+import { isWeightUnit, type WeightUnit } from './utils/units'
+import { unitKey, zoneKey, zoneRefusedKey } from './utils/userData'
 
 /** At most this many reports per page load, and the same one only once. */
 const MAX_PER_LOAD = 5
@@ -85,4 +86,33 @@ export const syncTimezone = async (): Promise<void> => {
   } else if (res.ok) {
     logger.warn('timezone', res.data?.error)
   }
+}
+
+/**
+ * The person's weight unit as the server holds it (`preferences.weight_unit`), remembered on this device for the
+ * next first render; null when it cannot be read (offline, no row yet), and the remembered one stays.
+ */
+export const syncWeightUnit = async (userId: string): Promise<WeightUnit | null> => {
+  const res = await data.query<{ weight_unit?: unknown }>((c) =>
+    c.from('preferences').select('weight_unit').maybeSingle(),
+  )
+  if (!res.ok) {
+    logger.warn('weight-unit', res.error.kind)
+    return null
+  }
+  const unit = res.data?.weight_unit
+  if (!isWeightUnit(unit)) return null
+  writeJson(unitKey(userId), unit)
+  return unit
+}
+
+/** Save the person's weight unit (`set_weight_unit`) and remember it on this device; false when it was not saved. */
+export const saveWeightUnit = async (userId: string, unit: WeightUnit): Promise<boolean> => {
+  const res = await data.rpc<{ ok?: boolean; error?: string }>('set_weight_unit', { unit })
+  if (res.ok && res.data?.ok) {
+    writeJson(unitKey(userId), unit)
+    return true
+  }
+  logger.warn('weight-unit', res.ok ? res.data?.error : res.error.kind)
+  return false
 }

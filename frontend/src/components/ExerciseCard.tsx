@@ -19,6 +19,7 @@
 import type { JSX } from 'preact'
 import { useEffect, useId, useRef } from 'preact/hooks'
 import { resolveControl, useControl, useSetsRow } from '../hooks/useSetsRow'
+import { useWeightUnit } from '../hooks/useWeightUnit'
 import { openSheet } from '../sheets'
 import type { Exercise, SetRow } from '../types'
 import { Button } from '../ui/Button'
@@ -258,11 +259,12 @@ const MetaLine = ({
 /** The small value pill: what the next set will use. 28 px drawn in a 44 px hit area; it opens the editor sheet. */
 const ValuePill = ({ exercise, sets }: { exercise: Exercise; sets: SetsConfig }): JSX.Element => {
   const { kind, ctl } = useControl(sets.storageKey, sets.rowKey, exercise, sets.last)
+  const unit = useWeightUnit()
   return (
     <button
       type="button"
       aria-haspopup="dialog"
-      aria-label={`Weight and reps for ${exercise.name}: ${spokenControl(kind, ctl)}`}
+      aria-label={`Weight and reps for ${exercise.name}: ${spokenControl(kind, ctl, unit)}`}
       data-pill
       onPointerDown={() => void import('./SetEditorSheet').catch(() => {})}
       onClick={() =>
@@ -279,7 +281,7 @@ const ValuePill = ({ exercise, sets }: { exercise: Exercise; sets: SetsConfig })
         aria-hidden="true"
         class="whitespace-nowrap rounded-pill bg-surface px-3 py-1 text-card-title font-semibold tabular-nums text-accent-hover transition-colors duration-(--duration-fast) ease-out"
       >
-        {chipLabel(kind, ctl)}
+        {chipLabel(kind, ctl, unit)}
       </span>
     </button>
   )

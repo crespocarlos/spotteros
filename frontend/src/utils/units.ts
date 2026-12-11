@@ -1,0 +1,36 @@
+// The weight unit a person reads and types in. Storage is always kilograms (`weight_kg`, 0.01 kg steps), and so
+// are the coach and every statistic: this module converts only at display, and converts a typed weight back.
+// A weight shown in pounds is rounded to 0.1 lb: 0.01 kg is 0.022 lb, so any weight typed to 0.1 lb comes back
+// as the same number after it is stored in kilograms.
+
+export type WeightUnit = 'kg' | 'lb'
+
+const LB_PER_KG = 2.2046226218
+
+const UNIT_NAMES: Record<WeightUnit, string> = { kg: 'kilograms', lb: 'pounds' }
+
+const roundTo = (n: number, places: number): number => {
+  const f = 10 ** places
+  return Math.round(n * f) / f
+}
+
+export const isWeightUnit = (v: unknown): v is WeightUnit => v === 'kg' || v === 'lb'
+
+/** A stored weight in the person's unit: kilograms as stored (0.01), pounds to 0.1. */
+export const displayWeight = (kg: number, unit: WeightUnit): number =>
+  unit === 'kg' ? roundTo(kg, 2) : roundTo(kg * LB_PER_KG, 1)
+
+/** A weight typed in the person's unit, in kilograms as stored (0.01). */
+export const kgFrom = (value: number, unit: WeightUnit): number =>
+  roundTo(unit === 'kg' ? value : value / LB_PER_KG, 2)
+
+/** "60 kg", "132.3 lb". */
+export const formatWeight = (kg: number, unit: WeightUnit): string =>
+  `${displayWeight(kg, unit)} ${unit}`
+
+/** A large total, whole and grouped: "12,400 kg", "27,337 lb". */
+export const formatLoad = (kg: number, unit: WeightUnit): string =>
+  `${Math.round(unit === 'kg' ? kg : kg * LB_PER_KG).toLocaleString('en-US')} ${unit}`
+
+/** "kilograms" or "pounds", for a screen reader and a chart summary. */
+export const unitName = (unit: WeightUnit): string => UNIT_NAMES[unit]

@@ -2,9 +2,11 @@ import type { JSX } from 'preact'
 import { useState } from 'preact/hooks'
 import { E1rmChart, EmptyChart } from '../charts/panels'
 import type { SetHistory } from '../hooks/useSetHistory'
+import { useWeightUnit } from '../hooks/useWeightUnit'
 import type { BodyProgress, ExerciseProgress } from '../stats/progress'
 import { Button } from '../ui/Button'
 import { Card } from '../ui/Card'
+import { formatWeight } from '../utils/units'
 
 const SHOWN = 5
 
@@ -18,6 +20,7 @@ interface ExercisesTabProps {
 /** The Exercises tab: how each lift is moving (estimated 1RM) and the personal bests. */
 export function ExercisesTab({ history, progress, body }: ExercisesTabProps): JSX.Element {
   const [all, setAll] = useState(false)
+  const unit = useWeightUnit()
   const title = 'Your lifts'
   if (history.status === 'loading') {
     return (
@@ -73,7 +76,7 @@ export function ExercisesTab({ history, progress, body }: ExercisesTabProps): JS
               <li key={e.key} class="flex min-h-11 items-center justify-between gap-3">
                 <span class="text-sm text-text-primary">{e.name}</span>
                 <span class="text-sm text-text-secondary">
-                  {e.best} kg
+                  {formatWeight(e.best, unit)}
                   {e.records > 0 ? ` · ${e.records} ${e.records === 1 ? 'record' : 'records'}` : ''}
                 </span>
               </li>

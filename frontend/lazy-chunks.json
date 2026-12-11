@@ -20,5 +20,6 @@
   "Crash",
   "clientOps",
   "PlanOverdueBody",
+  "WeightUnitField",
   "workbox-window"
 ]
