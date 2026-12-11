@@ -73,3 +73,5 @@ For the workflow, set the repository variable of that name. The run prints each 
 | `DATABASE_URL_DIRECT`, the three `VITE_*` values, `VITE_SUPPORT_EMAIL` | Netlify environment variables |
 
 The anon key is public by design. Never commit `.env.local` or `.env.production`. Rotation: [secret-rotation.md](secret-rotation.md).
+
+`DATABASE_CA` is optional and not secret. Every database connection (the command-line tools, the Netlify migrate step, the Actions, the backup's `pg_dump`) verifies the server certificate: against `DATABASE_CA` when set, else the Supabase root bundled in `lib/db/supabase-root-2021-ca.pem` (expires 2031-04-26), else, for a host that is not Supabase, the system CAs. `DATABASE_TLS=no-verify` turns the check off with a warning; use it only for a non-Supabase host with no public CA, never for Supabase.

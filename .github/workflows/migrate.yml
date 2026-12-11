@@ -11,7 +11,8 @@ name: Migrate Database
 # reviewers, so a run waits for an approval before it can read them:
 #   DATABASE_URL_DIRECT   the SESSION pooler URL (aws-0-<region>.pooler.supabase.com:5432); the
 #                         db.<ref>.supabase.co host is IPv6-only and a runner cannot reach it
-#   DATABASE_CA           optional: the Supabase CA (PEM, `\n` for a newline); set, the certificate is verified
+#   DATABASE_CA           optional: a different CA to verify against (PEM, `\n` for a newline); the certificate is
+#                         always verified, by default against the bundled Supabase root (lib/db/supabase-root-2021-ca.pem)
 
 # Runs only from `main`: the job below is skipped on any other ref, so an unreviewed branch can never apply its
 # migrations (and its npm lockfile) with the production secret. There is deliberately no `ref` input.

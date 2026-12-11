@@ -74,7 +74,8 @@ COACH_BLOCK_WEEKS         # optional: weeks per block, 2 to 8 (default 4; the la
 COACH_EFFORT            # optional: model thinking effort: low, medium (default), high, or off
 DATABASE_URL            # Supabase Postgres, transaction pooler (port 6543): admin scripts, coach CLIs, the Action
 DATABASE_URL_DIRECT     # session-mode connection (port 5432) for `db/migrate.ts` (also run by the Netlify build). Use the session pooler URL (`aws-0-<region>.pooler.supabase.com:5432`, IPv4): `db.<ref>.supabase.co` is IPv6-only without the paid add-on
-DATABASE_CA             # optional: the Supabase CA PEM (`\n` for a newline). Set: every non-local connection verifies the certificate. Unset: TLS on, certificate not checked, one warning
+DATABASE_CA             # optional: a different CA to verify against (PEM, `\n` for a newline); the Supabase root is bundled (`lib/db/supabase-root-2021-ca.pem`, valid until 2031-04-26), other hosts use the system CAs
+DATABASE_TLS            # optional: `no-verify` keeps TLS on but skips the certificate check, with a warning (a non-Supabase host with no public CA); any other value is refused
 BACKUP_DATABASE_URL     # secret of backup.yml, in the GitHub environment `backup`: the session pooler URL, no `sslmode=`; BACKUP_AGE_PUBLIC_KEY: your age PUBLIC key (the private key stays offline)
 VITE_SUPABASE_URL       # frontend build (also the smoke script and smoke.yml secrets of that name)
 VITE_SUPABASE_ANON_KEY  # frontend build: the public anon/publishable key
@@ -153,7 +154,7 @@ Tests:
 
 - **Node code is ESM TypeScript**: `.ts` import specifiers, `import type`, no `enum` or parameter properties, JSON imports with `with { type: 'json' }`, no `any`, a `!` needs a comment. Nothing in `lib/` depends on `db/` or PGlite except tests.
 - **One door to the database:** `createDb(url)` from `lib/db/client.ts` (one per process) returns `{ query, tx }`.
-  - One `pg.Pool`, `max: 1`. TLS unless the host is local, verified when `DATABASE_CA` is set.
+  - One `pg.Pool`, `max: 1`. TLS unless the host is local, always verified (`DATABASE_CA`, else the bundled Supabase root for a Supabase host, else the system CAs) unless `DATABASE_TLS=no-verify`.
   - A read on a connection the pooler closed is retried once; a write never is.
   - Use `$1` placeholders. Inside `tx(fn)` use the `client` it gives you, not `db.query`.
   - `bigint` and `numeric` arrive as strings: cast with `::int` or `Number(...)`.

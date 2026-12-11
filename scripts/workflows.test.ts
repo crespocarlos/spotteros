@@ -4,7 +4,7 @@
 // inputs and the wording of scripts are not checked here; `actionlint` (the CI job) checks the syntax.
 // Text checks: no YAML parser is a direct dependency.
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
 
@@ -113,5 +113,8 @@ test('the backup never writes the dump in the clear: pg_dump is piped into age w
   assert.ok(!/pg_dump[^\n]*(--file|-f |>)/.test(w), 'pg_dump writes to the pipe, not to a file');
   assert.ok(!/AGE-SECRET-KEY|age-keygen|--decrypt|--identity/.test(w), 'the private key never appears in the workflow');
   assert.match(w, /PGSSLMODE=verify-full/);
+  assert.ok(!/PGSSLMODE=(disable|allow|prefer|require|verify-ca)\b/.test(w), 'no weaker TLS mode, even as a fallback');
+  assert.match(w, /PGSSLROOTCERT="\$GITHUB_WORKSPACE\/lib\/db\/supabase-root-2021-ca\.pem"/, 'verifies against the bundled Supabase root by default');
+  assert.ok(existsSync(join(DIR, '..', '..', 'lib', 'db', 'supabase-root-2021-ca.pem')), 'the bundled CA exists');
   assert.match(w, /\*sslmode=\*\)/, 'refuses a URL that carries its own TLS mode, which would override the verification');
 });

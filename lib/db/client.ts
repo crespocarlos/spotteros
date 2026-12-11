@@ -14,11 +14,13 @@
  * Do not call `db.query` from inside `tx(fn)`: the connection is busy, so it would wait forever.
  * bigint and numeric columns (identity ids, COUNT, SUM, AVG) arrive as strings, as `pg` returns them.
  *
- * TLS: a local host gets none. Any other host gets TLS, verified against the PEM in DATABASE_CA
- * (the Supabase CA, which Node does not ship) when it is set. Without DATABASE_CA the connection is
- * encrypted but the server certificate is NOT checked, and a warning says so once.
+ * TLS: a local host gets none. Any other host gets TLS with the server certificate verified: against the PEM in
+ * DATABASE_CA when it is set; else, for a Supabase host, against the bundled Supabase root (`supabase-root-2021-ca.pem`,
+ * which Node does not ship); else against the system CAs. DATABASE_TLS=no-verify is the explicit opt-out: TLS stays on,
+ * the certificate is not checked, and a warning says so once.
  */
 
+import { readFileSync } from 'node:fs';
 import type { PoolConfig } from 'pg';
 import pg from 'pg';
 
@@ -78,19 +80,38 @@ function dbHost(url: string): string {
 }
 
 let warnedUnverified = false;
+let bundledCa: string | undefined;
 
-/** The `ssl` option for a connection string: false locally, else TLS, verified when DATABASE_CA is set. */
+/** The bundled Supabase root CA (a public certificate, valid until 2031-04-26), read once. */
+function supabaseRootCa(): string {
+  bundledCa ??= readFileSync(new URL('./supabase-root-2021-ca.pem', import.meta.url), 'utf8');
+  return bundledCa;
+}
+
+/** A Supabase host (the poolers, `db.<ref>.supabase.co`): its chain ends at the bundled root. */
+const isSupabaseHost = (host: string): boolean => /\.supabase\.com?$/i.test(host);
+
+/**
+ * The `ssl` option for a connection string: false locally; else TLS with the certificate verified (against DATABASE_CA,
+ * else the bundled Supabase root for a Supabase host, else the system CAs), unless DATABASE_TLS=no-verify.
+ */
 function sslFor(connectionString: string, env: Record<string, string | undefined> = process.env): false | { ca?: string; rejectUnauthorized: boolean } {
   if (isLocalUrl(connectionString)) return false;
+  const mode = env.DATABASE_TLS ?? '';
+  if (mode !== '' && mode !== 'no-verify') throw new Error(`db: DATABASE_TLS must be unset or "no-verify", not "${mode}"`);
+  if (mode === 'no-verify') {
+    if (!warnedUnverified) {
+      warnedUnverified = true;
+      console.warn('db: DATABASE_TLS=no-verify; TLS is on but the server certificate is not verified');
+    }
+    return { rejectUnauthorized: false };
+  }
   if (env.DATABASE_CA) {
     // An environment variable cannot always hold newlines, so a literal \n is accepted too.
     return { ca: env.DATABASE_CA.replace(/\\n/g, '\n'), rejectUnauthorized: true };
   }
-  if (!warnedUnverified) {
-    warnedUnverified = true;
-    console.warn('db: DATABASE_CA is not set; TLS is on but the server certificate is not verified');
-  }
-  return { rejectUnauthorized: false };
+  if (isSupabaseHost(connectionHost(connectionString)?.host ?? '')) return { ca: supabaseRootCa(), rejectUnauthorized: true };
+  return { rejectUnauthorized: true };
 }
 
 /** A dead connection (the pooler closed an idle socket), not a bad query. */

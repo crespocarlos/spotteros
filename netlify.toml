@@ -5,7 +5,7 @@
   NODE_VERSION = "22.18.0"
   # Set in Netlify dashboard → Site settings → Environment variables:
   #   DATABASE_URL_DIRECT  Supabase SESSION pooler (port 5432, IPv4): used by `npm run migrate` in the build below
-  #   DATABASE_CA          optional: Supabase CA (PEM); verifies the server certificate in the migrate step
+  #   DATABASE_CA          optional: a different CA (PEM) to verify against; the Supabase root is bundled (lib/db/)
   #   VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY, VITE_GOOGLE_CLIENT_ID   frontend build
 
 # Build first, then migrate: a build that fails never touches the database. Netlify publishes only after the whole
