@@ -5,6 +5,7 @@ import { logger } from '../logger'
 import { adoptEntry, hasEntry, onPopped, pushEntry, releaseEntry } from '../nav'
 import { openSheet } from '../sheets'
 import type { Schedule, SessionRow } from '../types'
+import { updateGate } from '../updateGate'
 import {
   type ActiveWorkout,
   clearActiveWorkout,
@@ -145,6 +146,15 @@ export const useActiveWorkout = ({
   }
   useEffect(() => () => unsubscribeRef.current?.(), [])
 
+  // Whether a workout is running, for the update gate (updateGate.ts). The restore below reports it the
+  // first time; this follows Start and the end of a workout, and the plan coming back (after a form, or a
+  // sign-out and sign-in with the workout still on screen). Off the plan App.tsx reports instead. Declared before the restore, so on
+  // the first showing the restore's own report is the last one.
+  useEffect(() => {
+    if (!planVisible || restoredKeyRef.current === null) return
+    updateGate.setWorkout(activeDay !== null ? 'active' : 'idle')
+  }, [planVisible, activeDay])
+
   // Back on the workout screen with a workout still running and no entry (Back fell through while
   // another screen was showing): the workout owns one entry again, never two.
   useEffect(() => {
@@ -194,7 +204,11 @@ export const useActiveWorkout = ({
       if (legacy !== null) start = legacy
     }
     removeKey(LEGACY_TIMER_KEY)
-    if (day === null) return
+    if (day === null) {
+      updateGate.setWorkout('idle')
+      return
+    }
+    updateGate.setWorkout('active')
     const restoredDay = day
     // A workout stored before ids existed gets its one id now.
     clientIdRef.current ??= newClientId()

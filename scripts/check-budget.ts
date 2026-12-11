@@ -6,11 +6,15 @@
  *
  * - Initial JavaScript: the entry HTML's module script plus its modulepreloads, gzipped, at most 90 kB.
  * - Precache: the real total on disk (uncompressed) of every file the generated `sw.js` precaches
- *   (the code, the manifest and the `includeAssets` icons; the lazy `StatsBody-*.js` chunk and the large
- *   manifest icons are not in it), at most 400 KiB. A listed file that is missing is an error.
+ *   (the code, the workout's lazy chunks, the manifest and the `includeAssets` icons; the other lazy chunks
+ *   such as `StatsBody-*.js` and the large manifest icons are not in it), at most 400 KiB. A listed file that
+ *   is missing is an error.
  * - Offline shell: `index.html`, the entry script, its modulepreloads and its stylesheets must all be in
  *   that precache (the app opens and shows the saved block with no network, Today included); the lazy
  *   chunks (`frontend/lazy-chunks.json`, read by `vite.config.ts`) are cached when first used instead.
+ * - Offline workout: every chunk named in `frontend/offline-chunks.json` (lazy, but needed by a workout or the
+ *   crash screen with no network) must have a built file in that precache, and every file it statically imports,
+ *   directly or not, must be precached too; a renamed or dropped one, or a new shared chunk under it, fails here.
  * - Classified chunks: every `assets/*.js` is either in the precache or named in `lazy-chunks.json`; a new shared
  *   chunk that is neither would be cached by accident or never, so it fails here.
  */
@@ -18,6 +22,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
 import lazyChunkNames from '../frontend/lazy-chunks.json' with { type: 'json' };
+import offlineChunkNames from '../frontend/offline-chunks.json' with { type: 'json' };
 
 export const MAX_INITIAL_GZIP_BYTES = 90 * 1000;
 export const MAX_PRECACHE_BYTES = 400 * 1024;
@@ -69,6 +74,8 @@ export interface Measurement {
   missingFromPrecache: string[];
   /** Built scripts that are neither precached nor a listed lazy chunk. */
   unclassifiedChunks: string[];
+  /** Names of `offline-chunks.json` with no built file in the precache, or one importing a file outside it; empty when a workout works offline. */
+  offlineNotPrecached: string[];
 }
 
 /** Whether `assets/Name-hash.js` is one of the lazy chunks. */
@@ -77,6 +84,39 @@ export const isLazyChunk = (rel: string, names: readonly string[] = lazyChunkNam
 /** The `assets/*.js` files of a build that the precache does not hold and no lazy name covers. */
 export function unclassified(scripts: readonly string[], precached: readonly string[], names: readonly string[] = lazyChunkNames): string[] {
   return scripts.filter((rel) => !precached.includes(rel) && !isLazyChunk(rel, names));
+}
+
+/** The `assets/*.js` files a built chunk imports statically (`import ... from "./X.js"`, `import "./X.js"`); dynamic `import()` is lazy and left out. */
+export function staticImports(code: string): string[] {
+  const out = new Set<string>();
+  for (const m of code.matchAll(/(?:\bfrom|\bimport)\s*["']\.\/([^"'/]+\.js)["']/g)) out.add(`assets/${m[1] ?? ''}`);
+  return [...out];
+}
+
+/**
+ * What keeps an offline chunk from loading with no network: a name with no precached `assets/Name-hash.js`, or a
+ * precached one that statically imports (directly or through another import) a file the precache does not hold.
+ */
+export function offlineNotPrecached(scripts: readonly string[], precached: readonly string[], read: (rel: string) => string, names: readonly string[] = offlineChunkNames): string[] {
+  const out: string[] = [];
+  for (const name of names) {
+    const file = scripts.find((rel) => isLazyChunk(rel, [name]) && precached.includes(rel));
+    if (!file) {
+      out.push(name);
+      continue;
+    }
+    const seen = new Set([file]);
+    const queue = [file];
+    for (let rel = queue.shift(); rel !== undefined; rel = queue.shift()) {
+      for (const dep of staticImports(read(rel))) {
+        if (seen.has(dep)) continue;
+        seen.add(dep);
+        if (precached.includes(dep)) queue.push(dep);
+        else out.push(`${name} (imports ${dep})`);
+      }
+    }
+  }
+  return out;
 }
 
 /** The `count` largest files of the precache with their sizes in bytes, biggest first (what to cut first). */
@@ -88,7 +128,7 @@ export function largestPrecached(dist: string, count = 5): { file: string; bytes
     .slice(0, count);
 }
 
-export function measure(dist: string): Measurement {
+export function measure(dist: string, offlineNames: readonly string[] = offlineChunkNames): Measurement {
   const read = (rel: string): Buffer => {
     const file = join(dist, rel);
     if (!existsSync(file)) throw new Error(`${rel} is listed but missing from ${dist}`);
@@ -106,7 +146,15 @@ export function measure(dist: string): Measurement {
         .filter((f) => f.endsWith('.js'))
         .map((f) => `assets/${f}`)
     : [];
-  return { initialGzipBytes, initialFiles, precacheBytes, precacheFiles: urls.length, missingFromPrecache, unclassifiedChunks: unclassified(scripts, urls) };
+  return {
+    initialGzipBytes,
+    initialFiles,
+    precacheBytes,
+    precacheFiles: urls.length,
+    missingFromPrecache,
+    unclassifiedChunks: unclassified(scripts, urls),
+    offlineNotPrecached: offlineNotPrecached(scripts, urls, (rel) => read(rel).toString('utf8'), offlineNames),
+  };
 }
 
 /** The budget failures for a measurement, empty when it is within budget. */
@@ -116,6 +164,8 @@ export function violations(m: Measurement): string[] {
   if (m.precacheBytes > MAX_PRECACHE_BYTES) out.push(`precache ${(m.precacheBytes / 1024).toFixed(2)} KiB is over ${MAX_PRECACHE_BYTES / 1024} KiB`);
   if (m.missingFromPrecache.length > 0) out.push(`not precached, so the app cannot open offline: ${m.missingFromPrecache.join(', ')}`);
   if (m.unclassifiedChunks.length > 0) out.push(`chunks neither precached nor listed in frontend/lazy-chunks.json: ${m.unclassifiedChunks.join(', ')}`);
+  if (m.offlineNotPrecached.length > 0)
+    out.push(`workout chunks of frontend/offline-chunks.json not loadable from the precache, so a workout cannot use them offline: ${m.offlineNotPrecached.join(', ')}`);
   return out;
 }
 

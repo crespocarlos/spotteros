@@ -1,5 +1,6 @@
 import type { ComponentType, JSX } from 'preact'
 import { useEffect, useState } from 'preact/hooks'
+import { reloadApp } from './reloadApp'
 
 type Loader<P> = () => Promise<ComponentType<P>>
 
@@ -13,7 +14,7 @@ type LoadErrorProps<P> = P & {
 interface LazyOptions<P> {
   /** Shown when the load fails. Defaults to a generic inline block. */
   Error?: ComponentType<LoadErrorProps<P>>
-  /** Replaces `location.reload()` (tests). */
+  /** Replaces `reloadApp()` (tests). */
   reload?: () => void
 }
 
@@ -50,7 +51,7 @@ export const lazyComponent = <P extends object>(
   options: LazyOptions<P> = {},
 ): ((props: P) => JSX.Element) => {
   const ErrorView = (options.Error ?? InlineLoadError) as ComponentType<LoadErrorProps<P>>
-  const reload = options.reload ?? ((): void => location.reload())
+  const reload = options.reload ?? reloadApp
   let loaded: ComponentType<P> | null = null
   let pending: Promise<ComponentType<P>> | null = null
   const start = (): Promise<ComponentType<P>> => {

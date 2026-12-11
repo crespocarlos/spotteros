@@ -5,6 +5,7 @@ import type { JSX } from 'preact'
 import { useEffect, useState } from 'preact/hooks'
 import type { DataFailure } from './data'
 import type { Day, Exercise, SetRow } from './types'
+import { updateGate } from './updateGate'
 
 /** What each slot receives. A new id needs a slot in `components/sheetSlots.tsx`: its map is total, so a missing one is a type error. */
 export interface SheetProps {
@@ -96,6 +97,8 @@ let current: OpenSheet | null = null
 let onDismiss: (() => void) | undefined
 const listeners = new Set<() => void>()
 const emit = (): void => {
+  // A new version never reloads the page under an open sheet (updateGate.ts).
+  updateGate.setSheetOpen(current !== null)
   for (const l of listeners) l()
 }
 
