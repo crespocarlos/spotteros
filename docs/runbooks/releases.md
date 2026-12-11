@@ -12,9 +12,21 @@ A release is a **tag on `main`** plus a GitHub release. [CHANGELOG.md](../../CHA
 
 Every change to `instance/spotter.config.schema.json`, to [the customization surface](../customization-surface.md) or to a migration gets its own CHANGELOG line under the release it ships in. While the template is `0.x`, a change that would be Major ships as a minor bump with a "Required action" line in the CHANGELOG.
 
+## The downstream merge check
+
+The **Downstream merge** job of CI (`scripts/ci/downstream-sim.ts`) runs on every pull request and every push to `main` of the template repository only; in a deployment it does not run, and the script is not meant for deployments. It plays a deployment on the previous release: it checks out the newest `vX.Y.Z` tag before the commit in a temporary worktree, commits its own `instance/spotter.config.json` (another name, a light theme, other operator facts), an `instance/logo.svg` and new cues for one exercise in `data/exercises.json`, then merges the commit with `git merge --no-edit`. It passes when the merge has no conflict, leaves the `instance/` files as the deployment wrote them and keeps the deployment's cues on that exercise (template edits to other exercises are fine), and `npm ci`, the frontend build, the bundle budget, the exercise bank check and `npm run doctor` (no environment file, no GitHub sign-in: warnings only) pass on the merged tree, showing the deployment's name and logo. It is evidence for the file-level contract and the build from the previous release only: not for data migrations, an `instance/icons/` set, renamed secrets or variables, or a deployment several releases behind. It skips (exit 0) with no tag before the commit, and fails at once when the commit tracks a file of the surface (such as `instance/spotter.config.json`).
+
+Run it yourself: `SPOTTER_NO_DOTENV=1 node scripts/ci/downstream-sim.ts [--tag vX.Y.Z] [--keep]`. It merges the committed `HEAD`, not your uncommitted edits; `--keep` leaves the worktree for a look.
+
+When it fails, the log names the step:
+
+- **A conflict on an `instance/` file** (`a file a deployment owns`): the change tracks or edits a file of [the customization surface](../customization-surface.md). That breaks the downstream contract: every deployment would conflict. Move the change to an example file, a schema entry or a default, never the owned file.
+- **A conflict on `data/exercises.json`** (`the template changed the lines the simulated deployment patched`): the change edits the exercise the simulation patches (`SIM_EXERCISE_ID`). A deployment that patched the same lines conflicts too, which the surface allows for patched files. If the change is right, move the simulated patch to another exercise and say in the CHANGELOG which entries changed.
+- **The merge changed an owned file without a conflict, or the build, budget, bank check or doctor failed on the merged tree**: a deployment's config, logo or patch no longer builds with the change. Treat it as Major ([Versions](#versions)) with a "Required action" line, or make the change accept what deployments already have.
+
 ## Cut a release
 
-1. On `main`, up to date, run the gates: `SPOTTER_NO_DOTENV=1 npm test && npx biome ci . && npm run knip`. **Smoke Check** and the last **Backup Database** must be green.
+1. On `main`, up to date, run the gates: `SPOTTER_NO_DOTENV=1 npm test && npx biome ci . && npm run knip`. **Smoke Check**, the last **Backup Database** and the **Downstream merge** job of `main`'s CI must be green.
 2. Tag and release:
    ```bash
    git tag -a vX.Y.Z -m "vX.Y.Z" && git push origin vX.Y.Z
