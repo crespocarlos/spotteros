@@ -31,8 +31,12 @@ export interface Generated {
   preferences: Preferences;
   /** Main lifts released from their anchor because they are disliked (`CandidateResult.releasedAnchors`). */
   releasedAnchors: string[];
-  /** What `chooseDeterministic` reported for the plan generated here (`coach:generate --profile` prints it); a replay keeps it unchanged. */
-  deterministic: { warnings: Violation[]; unreachable: Warning[] };
+}
+
+/** What `chooseDeterministic` reported for the plan `planCase` chose; it describes that plan only, so it stays outside `Generated`. */
+export interface FallbackReport {
+  warnings: Violation[];
+  unreachable: Warning[];
 }
 
 const FROM_DATE = '2026-01-05';
@@ -93,6 +97,11 @@ function factsFor(c: EvalCase, newest: BlockRecord | undefined): Facts {
  * `Array.map` directly (`cases.map(generateCase)` would hand it the index): wrap the call.
  */
 export function generateCase(c: EvalCase, blockWeeks?: number): Generated {
+  return planCase(c, blockWeeks).generated;
+}
+
+/** `generateCase` plus the fallback's own report on the plan it chose (`coach:generate --profile` prints it). */
+export function planCase(c: EvalCase, blockWeeks?: number): { generated: Generated; fallback: FallbackReport } {
   const bank = loadBank();
   const history: BlockRecord[] = [];
   let phase = c.phase;
@@ -145,9 +154,11 @@ export function generateCase(c: EvalCase, blockWeeks?: number): Generated {
     swap,
     preferences,
     releasedAnchors: prepared.releasedAnchors,
-    deterministic: { warnings: chosen.warnings, unreachable: chosen.unreachable },
   };
-  return { ...generated, ...scheduleFor(generated, chosen.skeleton, chosen.plan) };
+  return {
+    generated: { ...generated, ...scheduleFor(generated, chosen.skeleton, chosen.plan) },
+    fallback: { warnings: chosen.warnings, unreachable: chosen.unreachable },
+  };
 }
 
 /**
