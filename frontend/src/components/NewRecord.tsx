@@ -1,69 +1,45 @@
-// Personal records during a workout: the earlier best of each exercise (read once when the workout starts,
-// `useRecords`), the "PR" marker of a row whose confirmed sets beat it, and the names for the line after Done.
-// A lazy chunk: the entry only holds the hook that loads it. With no connection there are no earlier bests,
-// so nothing is marked.
+// Personal records during a workout: the read of the earlier bests (`recordsApi`, run by `useRecords` when the
+// workout starts) and the "PR" marker of a row whose confirmed sets beat them. A lazy chunk: the entry holds the
+// hook and the store (`utils/recordsStore.ts`). With no connection there are no earlier bests: nothing is marked.
 import type { JSX } from 'preact'
+import { useEffect, useState } from 'preact/hooks'
 import { NEW_PR, PR_MARK } from '../constants/copy'
-import type { Result } from '../data'
 import { useSetsRow } from '../hooks/useSetsRow'
 import { useWeightUnit } from '../hooks/useWeightUnit'
 import { recordsApi } from '../recordsApi'
-import { newRecord } from '../stats/records'
-import type { SetsRow } from '../utils/setEntries'
+import { confirmedSets, newRecord } from '../stats/records'
+import { recordsStore } from '../utils/recordsStore'
 import { formatWeight } from '../utils/units'
 
 export interface PrMarkProps {
   storageKey: string
   rowKey: string
-  /** The best estimated one-rep max of every earlier workout, in kilograms. */
-  previous: number
+  /** The exercise's key: what its earlier best is held under. */
+  exerciseKey: string
 }
 
-/** One exercise of the workout and its drafted sets, for the line after Done. */
-export interface RecordItem {
-  key: string
-  name: string
-  row: SetsRow
-}
+export const loadBests = recordsApi.loadBests
 
-/** The earlier bests read for the workout in progress, by exercise key (null: no earlier set counts). */
-const held = new Map<string, number | null>()
-
-const confirmed = (row: SetsRow): { weight_kg: number; reps: number | null }[] =>
-  row.flatMap((e) =>
-    e?.done && e.seconds === undefined ? [{ weight_kg: e.weight, reps: e.reps }] : [],
-  )
-
-/** Read the earlier bests of these keys and keep them for `recordNames`; after a failure they stay unknown. */
-export const loadRecords = async (
-  keys: readonly string[],
-): Promise<Result<Record<string, number | null>>> => {
-  for (const key of keys) held.delete(key)
-  const res = await recordsApi.loadBests(keys)
-  if (res.ok) for (const [key, best] of Object.entries(res.data)) held.set(key, best)
-  return res
-}
-
-/** The exercises whose confirmed sets set a record, by name, once each: the line after Done. */
-export const recordNames = (items: readonly RecordItem[]): string[] => {
-  const rows = new Map<string, { name: string; row: SetsRow }>()
-  for (const { key, name, row } of items) {
-    const seen = rows.get(key)
-    rows.set(key, { name: seen?.name ?? name, row: [...(seen?.row ?? []), ...row] })
-  }
-  return [...rows].flatMap(([key, { name, row }]) =>
-    newRecord(confirmed(row), held.get(key) ?? null) === null ? [] : [name],
-  )
+/** The earlier best of a key in the store, kept current. */
+const usePrevious = (storageKey: string, key: string): number | null => {
+  const read = (): number | null => recordsStore.get(storageKey, key) ?? null
+  const [previous, setPrevious] = useState(read)
+  useEffect(() => {
+    setPrevious(read())
+    return recordsStore.subscribe(() => setPrevious(read()))
+  }, [storageKey, key])
+  return previous
 }
 
 /**
  * "★ PR" on the row once its confirmed sets beat every earlier workout, with the estimate for a screen
  * reader. Calm: a caption, no motion. The first workout of an exercise is its baseline, not a record.
  */
-export const PrMark = ({ storageKey, rowKey, previous }: PrMarkProps): JSX.Element | null => {
+export const PrMark = ({ storageKey, rowKey, exerciseKey }: PrMarkProps): JSX.Element | null => {
   const row = useSetsRow(storageKey, rowKey)
+  const previous = usePrevious(storageKey, exerciseKey)
   const unit = useWeightUnit()
-  const value = newRecord(confirmed(row), previous)
+  const value = newRecord(confirmedSets(row), previous)
   if (value === null) return null
   return (
     <span

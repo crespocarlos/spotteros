@@ -3,7 +3,7 @@
 // time's sets (`last_sets`) hold one workout, so this is its own read. A lazy chunk: it calls the database
 // through `data.query`, so it shares the session refresh and the one error mapper of data.ts.
 import { data, type Result } from './data.ts'
-import { bestE1rm, type CountedSet } from './stats/records.ts'
+import { bestE1rm, type CountedSet, E1RM_MAX_REPS } from './stats/records.ts'
 
 type Query = typeof data.query
 
@@ -13,9 +13,9 @@ interface Row {
 }
 
 /**
- * Rows read per exercise, heaviest first: only sets with weight can count. A key with more loaded sets than
- * this loses its lightest ones, which could only matter if one of them, with many more reps, beat the
- * heaviest sets' estimate.
+ * Rows read per exercise, heaviest first. The read asks only for sets that can count (weight above 0, 1 to
+ * `E1RM_MAX_REPS` reps); `bestE1rm` still applies the whole definition. A key with more such sets than this
+ * loses its lightest ones, which could only matter if one of them, with more reps, beat the heaviest's estimate.
  */
 const ROWS_PER_KEY = 1000
 
@@ -41,6 +41,8 @@ export const createRecordsApi = (query: Query) => {
             .select('weight_kg, reps')
             .eq('exercise_key', key)
             .gt('weight_kg', 0)
+            .gte('reps', 1)
+            .lte('reps', E1RM_MAX_REPS)
             .order('weight_kg', { ascending: false })
             .limit(ROWS_PER_KEY),
         ),

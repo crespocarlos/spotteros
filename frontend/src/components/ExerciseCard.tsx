@@ -64,7 +64,7 @@ export interface SetsConfig {
   last: readonly SetRow[] | undefined
   /** The suggested weight (`utils/progression.ts`): the controls start at it, the pill says why. */
   suggestion?: LoadSuggestion | undefined
-  /** The earlier best and the "PR" marker, once read (`useRecords`); absent: nothing to mark. */
+  /** The exercise's key and the "PR" marker, once its earlier best is read (`useRecords`); absent: nothing to mark. */
   record?: RowRecord | undefined
   /** A set was confirmed or undone. */
   onSetDone: (change: SetChange) => void
@@ -264,7 +264,7 @@ const MetaLine = ({
       <sets.record.Mark
         storageKey={sets.storageKey}
         rowKey={sets.rowKey}
-        previous={sets.record.previous}
+        exerciseKey={sets.record.exerciseKey}
       />
     )}
   </span>

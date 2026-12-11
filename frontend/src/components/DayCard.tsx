@@ -308,7 +308,7 @@ export const DayCard = ({
   // until (or unless) they arrive. The suggested weight comes from them.
   const lastSets = useLastSets(day.exercises, isActive, load.blockFrom)
   // The earlier best of each exercise, read in the same wait: a row marks a personal record against it.
-  const records = useRecords(day.exercises, isActive)
+  const records = useRecords(day.exercises, isActive, storageKey)
   const unit = useWeightUnit()
   const setsConfigs = useMemo<(SetsConfig | undefined)[]>(
     () =>

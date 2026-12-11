@@ -2,6 +2,7 @@
 // gym's usual plates, filled greedily, heaviest first. Each set's plates are whole multiples of its smallest
 // plate, so the greedy fill is the heaviest load at or under the weight; a weight between two loads shows the
 // nearer one (the lighter on a tie) as "closest", never as the weight asked for. No custom bar or plates yet.
+import { MACHINE_SEPARATOR } from '../../../lib/schedule/machine.ts'
 import { EQUIPMENT_LIST } from '../constants/equipment.ts'
 import type { Exercise } from '../types.ts'
 import type { WeightUnit } from './units.ts'
@@ -31,9 +32,6 @@ const PLATES: Record<WeightUnit, readonly number[]> = {
 
 /** Weights are worked in hundredths, so 1.25 and 2.5 add up without floating point drift. */
 const SCALE = 100
-
-/** How the coach joins an exercise's equipment labels into `machine` (`coach/run/schedule.ts`). */
-const MACHINE_SEPARATOR = ' + '
 
 const BARBELL_KEY = 'barbell'
 /** A landmine loads one end of the bar: plates per side do not apply. */

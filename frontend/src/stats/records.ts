@@ -3,12 +3,13 @@
 // the estimated one-rep max (Epley), to 0.1 kg. A record beats every earlier value; an equal one is not a
 // record, and the first value of an exercise is the baseline, not a record.
 import type { SetRow } from '../types.ts'
+import type { SetsRow } from '../utils/setEntries.ts'
 
 /** What the definition reads of a set: kilograms as stored, and reps (null for a timed set). */
 export type CountedSet = Pick<SetRow, 'weight_kg' | 'reps'>
 
 /** Epley's estimate is only trusted up to this many reps; a longer set says more about endurance. */
-const E1RM_MAX_REPS = 12
+export const E1RM_MAX_REPS = 12
 
 /** Epley's estimate: `weight × (1 + reps / 30)`, and the weight itself for a single. */
 export const epley = (weightKg: number, reps: number): number =>
@@ -41,4 +42,35 @@ export const newRecord = (sets: readonly CountedSet[], previous: number | null):
   if (previous === null) return null
   const best = bestE1rm(sets)
   return best !== null && best > previous ? best : null
+}
+
+/** The confirmed sets of a drafted row, as the definition reads them (a timed set has no reps). */
+export const confirmedSets = (row: SetsRow): CountedSet[] =>
+  row.flatMap((e) =>
+    e?.done && e.seconds === undefined ? [{ weight_kg: e.weight, reps: e.reps }] : [],
+  )
+
+/** One exercise of the workout and its drafted sets, for the line after Done. */
+export interface RecordItem {
+  key: string
+  name: string
+  row: SetsRow
+}
+
+/**
+ * The exercises whose confirmed sets set a record over `previous(key)` (undefined: not known), by name, once
+ * each; an exercise listed twice in the workout counts its sets together.
+ */
+export const recordNames = (
+  items: readonly RecordItem[],
+  previous: (key: string) => number | null | undefined,
+): string[] => {
+  const rows = new Map<string, { name: string; row: SetsRow }>()
+  for (const { key, name, row } of items) {
+    const seen = rows.get(key)
+    rows.set(key, { name: seen?.name ?? name, row: [...(seen?.row ?? []), ...row] })
+  }
+  return [...rows].flatMap(([key, { name, row }]) =>
+    newRecord(confirmedSets(row), previous(key) ?? null) === null ? [] : [name],
+  )
 }

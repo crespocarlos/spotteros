@@ -6,24 +6,27 @@ import { createRecordsApi } from './recordsApi.ts'
 
 type Query = Parameters<typeof createRecordsApi>[0]
 
-/** A table read that notes each call's filters and answers the rows of its exercise key. */
-const reading = (rows: Record<string, unknown[]>, calls: string[] = [], fail = ''): Query =>
+/** A table read that notes each call's filters and answers the rows of its exercise key (unfiltered: a stub). */
+const reading = (rows: Record<string, unknown[]>, calls: string[][] = [], fail = ''): Query =>
   (async (run: (c: unknown) => unknown) => {
     let key = ''
+    const seen: string[] = []
     const chain: Record<string, (...a: unknown[]) => unknown> = {}
-    for (const m of ['from', 'select', 'gt', 'order', 'limit']) chain[m] = () => chain
-    chain.eq = (_column, value) => {
-      key = String(value)
-      return chain
+    for (const m of ['from', 'select', 'eq', 'gt', 'gte', 'lte', 'order', 'limit']) {
+      chain[m] = (...a: unknown[]) => {
+        if (m === 'eq') key = String(a[1])
+        seen.push(`${m} ${a.map((x) => JSON.stringify(x)).join(' ')}`)
+        return chain
+      }
     }
     run(chain)
-    calls.push(key)
+    calls.push(seen)
     if (key === fail) return { ok: false, error: { kind: 'offline' } } as Result<unknown>
     return { ok: true, data: rows[key] ?? [] } as Result<unknown>
   }) as unknown as Query
 
-test('loadBests reads each key once and keeps the best counted set', async () => {
-  const calls: string[] = []
+test('loadBests reads each key once, only sets that can count, heaviest first, and keeps the best', async () => {
+  const calls: string[][] = []
   const api = createRecordsApi(
     reading(
       {
@@ -41,7 +44,20 @@ test('loadBests reads each key once and keeps the best counted set', async () =>
     ok: true,
     data: { bench: 116.7, row: null },
   })
-  assert.deepEqual(calls, ['bench', 'row'], 'one read per distinct key, none for an empty one')
+  assert.deepEqual(
+    calls.map((c) => c.find((f) => f.startsWith('eq '))),
+    ['eq "exercise_key" "bench"', 'eq "exercise_key" "row"'],
+    'one read per distinct key, none for an empty one',
+  )
+  for (const filter of [
+    'gt "weight_kg" 0',
+    'gte "reps" 1',
+    'lte "reps" 12',
+    'order "weight_kg" {"ascending":false}',
+    'limit 1000',
+  ]) {
+    assert.ok(calls[0]?.includes(filter), `the read has ${filter}`)
+  }
 })
 
 test('loadBests returns the failure of any read', async () => {

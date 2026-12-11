@@ -16,6 +16,7 @@ import {
 import { buildExerciseKey } from '../utils/buildExerciseKey'
 import { exerciseKeys, exerciseKeysNow } from '../utils/exerciseKeys'
 import { readDoneIndexes, readExerciseTimestamps } from '../utils/readExerciseTimestamps'
+import { recordsStore } from '../utils/recordsStore'
 import { keysWithSets, payloadSets } from '../utils/setEntries'
 import { setsStore } from '../utils/setsStore'
 import { isRecord, readJson, removeKey, writeJson } from '../utils/storage'
@@ -171,6 +172,7 @@ export const useActiveWorkout = ({
     clearActiveWorkout(key)
     removeKey(restStorageKey(key))
     setsStore.clear(key)
+    recordsStore.clear(key)
     clientIdRef.current = null
     releaseOwnEntry()
     dismissToast()
@@ -342,7 +344,10 @@ export const useActiveWorkout = ({
       // The personal records these sets set, against the earlier bests read at Start: for the summary.
       const records = withoutSets
         ? []
-        : recordNamesNow(drafted.map((d, i) => ({ ...d, name: capturedExercises[i]?.name ?? '' })))
+        : recordNamesNow(
+            storageKey,
+            drafted.map((d, i) => ({ ...d, name: capturedExercises[i]?.name ?? '' })),
+          )
       let res: Awaited<ReturnType<typeof data.logSession>>
       try {
         res = await data.logSession({
