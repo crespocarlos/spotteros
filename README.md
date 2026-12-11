@@ -11,7 +11,7 @@ The coach writes a new training block (4 weeks by default, `COACH_BLOCK_WEEKS`) 
 
 You host your own copy: your Supabase project, your Netlify site, your model API key. It is built for a handful of people the operator knows, not for a public service.
 
-> **Bring your own key.** The project ships no model key. Create one with your model provider (Anthropic by default, [docs/coach.md](docs/coach.md)) and add it as the `COACH_API_KEY` secret. You pay for the calls, so set a spend limit before you invite anyone. Without a key only a manual `coach:run -- --fallback-only` works; the scheduled workflow needs it.
+> **Bring your own key.** The project ships no model key. Create one with your model provider (Anthropic by default, [docs/coach.md](docs/coach.md)) and add it as the `COACH_API_KEY` secret. You pay for the calls, so set a spend limit before you invite anyone. No key at all: the repository variable `COACH_FALLBACK_ONLY=true` runs the coach with its deterministic planner alone ([docs/self-hosting.md](docs/self-hosting.md#no-model-key)).
 
 ## Try it in one command
 
@@ -34,7 +34,7 @@ cp .env.example .env.local     # fill the three VITE_* lines to run against your
 npm run dev                    # http://localhost:5173
 ```
 
-The app needs a Supabase project ([docs/runbooks/supabase-cutover.md](docs/runbooks/supabase-cutover.md)) and, for plans, `COACH_API_KEY`.
+A deployment needs a Supabase project, a Netlify site and GitHub Actions, set up in order in [docs/self-hosting.md](docs/self-hosting.md#steps).
 
 **The command-line tools read `.env.local` by default, and your production values only with `--prod`.** Keep a local or development database in `.env.local` and production in `.env.production`; `npm run migrate`, `coach:run` and the admin scripts reach production only when you type `--prod`, and `migrate` also asks for `--yes` before it writes to a database that is not on your machine. A variable already set in your shell wins over both files, so read the host each tool prints before you confirm. A plain `.env` stops every command until you rename it. `SPOTTER_NO_DOTENV=1` makes every command ignore the files.
 
@@ -44,10 +44,10 @@ Stack, commands and conventions: [AGENTS.md](AGENTS.md). Architecture map: [docs
 
 | Topic | Where |
 |---|---|
-| Set up your deployment, environment variables, operating it | [docs/self-hosting.md](docs/self-hosting.md) |
+| Set up your deployment step by step, every environment variable, operating it | [docs/self-hosting.md](docs/self-hosting.md) |
 | Name, colours, logo, operator facts in the privacy notice | [instance/README.md](instance/README.md) |
 | Your duties as the data controller: what is stored where, what you decide | [docs/you-are-the-controller.md](docs/you-are-the-controller.md) |
-| First launch; all workflows and runbooks | [docs/runbooks/launch.md](docs/runbooks/launch.md), [docs/runbooks/README.md](docs/runbooks/README.md) |
+| Launch checklist; all workflows and runbooks | [docs/runbooks/launch.md](docs/runbooks/launch.md), [docs/runbooks/README.md](docs/runbooks/README.md) |
 | Sign-in design; Supabase project setup | [docs/auth.md](docs/auth.md), [docs/runbooks/supabase-cutover.md](docs/runbooks/supabase-cutover.md) |
 | Row-level security | [docs/rls.md](docs/rls.md) |
 | Coach and exercise bank | [docs/coach.md](docs/coach.md) |

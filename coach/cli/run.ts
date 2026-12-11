@@ -3,7 +3,7 @@ import { createDb } from '../../lib/db/client.ts';
 import { inCi } from '../../lib/env/ci.ts';
 import { loadLocalEnv } from '../../lib/env/load-env.ts';
 import { resolveUser } from '../../lib/identity/resolve.ts';
-import { blockWeeks, maxUsersPerRun, timeBudgetMinutes } from '../config.ts';
+import { blockWeeks, fallbackOnlyMode, maxUsersPerRun, timeBudgetMinutes } from '../config.ts';
 import { defaultModelOf, modelSetupProblem, providerOf } from '../model/provider.ts';
 import { buildAlert, onboardedWithoutSchedule, renderSummary, unknownZones } from '../run/alerts.ts';
 import type { Summary } from '../run/batch.ts';
@@ -68,8 +68,8 @@ function parseArgs(argv: string[]): Args {
   return args;
 }
 
-/** Where the workflow reads the summary and the alert from; set once the arguments are parsed. */
-const outputs = { summaryFile: '', alertFile: '' };
+/** Where the workflow reads the summary and the alert from, and whether the run planned without a model; set once the arguments are parsed. */
+const outputs = { summaryFile: '', alertFile: '', fallbackOnly: false };
 
 /** GitHub's own address of the run, when this is a workflow; undefined on a laptop. */
 function runUrl(): string | undefined {
@@ -86,7 +86,7 @@ function runbookUrl(): string | undefined {
 /** The markdown summary and the alert payload, for the workflow. A failure to write them must not hide the run's own result. */
 function writeOutputs(summary: Summary | null, ctx: { noSchedule?: string[]; badZones?: string[]; runError?: string }): void {
   try {
-    const full = { ...ctx, runUrl: runUrl(), runbookUrl: runbookUrl() };
+    const full = { ...ctx, fallbackOnly: outputs.fallbackOnly, runUrl: runUrl(), runbookUrl: runbookUrl() };
     if (outputs.summaryFile) writeFileSync(outputs.summaryFile, renderSummary(summary, full));
     if (outputs.alertFile) writeFileSync(outputs.alertFile, `${JSON.stringify(buildAlert(summary, full), null, 2)}\n`);
   } catch (error) {
@@ -104,6 +104,13 @@ async function main(): Promise<void> {
   const args = parseArgs(process.argv.slice(2));
   outputs.summaryFile = args.summaryFile;
   outputs.alertFile = args.alertFile;
+  // The no-key mode of a deployment (the repository variable of the scheduled run): the same as --fallback-only.
+  // A bad value throws here, after the outputs are known, so the run's summary and alert say why it stopped.
+  if (fallbackOnlyMode(process.env.COACH_FALLBACK_ONLY) && !args.fallbackOnly && !args.enrichOnly) {
+    args.fallbackOnly = true;
+    warn('COACH_FALLBACK_ONLY=true: every block comes from the deterministic planner, with no model call and no key');
+  }
+  outputs.fallbackOnly = args.fallbackOnly && !args.enrichOnly;
   const url = process.env.DATABASE_URL;
   if (!url) fail('DATABASE_URL is required');
   const setupProblem = args.enrichOnly || args.fallbackOnly ? null : modelSetupProblem(process.env, args.model);

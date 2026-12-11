@@ -37,7 +37,7 @@ Cost per person is in the job summary. Spend limit: [security.md](security.md).
 Signs: several `skipped ... model is unavailable` lines, or `fallback` lines naming an HTTP error, and [status.anthropic.com](https://status.anthropic.com) shows an incident.
 
 - **Do nothing** while everybody's block still has days left. People whose block has ended get the deterministic fallback plan, so nobody is left without a workout.
-- To make plans without the model on purpose (no `COACH_API_KEY` needed):
+- To make plans without the model on purpose (no `COACH_API_KEY` needed; to keep the daily run that way, set the repository variable `COACH_FALLBACK_ONLY` to `true`: [../self-hosting.md](../self-hosting.md#no-model-key)):
   ```bash
   npm run coach:run -- --all-expired --fallback-only --dry-run
   npm run coach:run -- --all-expired --fallback-only

@@ -21,10 +21,10 @@ Settings that live in the GitHub UI, not in the repository. Set them once and re
 - [ ] Allow actions from GitHub and from pinned SHAs only (`scripts/workflows.test.ts` fails on an unpinned action).
 - [ ] Environment `production`: required reviewers = you, deployment branches = `main` only, secrets `DATABASE_URL_DIRECT` and `DATABASE_CA` (optional) (`migrate.yml`). The workflow also refuses any ref but `main`. Read what is on `main` before you approve a run: the approval shows the run, not the code.
 - [ ] Environment `backup`: deployment branches = `main` only, **no required reviewers** (a scheduled job cannot wait for approval). Secret `BACKUP_DATABASE_URL`: no `sslmode=`, the job refuses one. A workflow file on another branch cannot read it.
-- [ ] Repository secrets: `COACH_API_KEY`, `DATABASE_URL`, `DATABASE_CA` (optional), `BACKUP_AGE_PUBLIC_KEY`, `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`. Optional variables: `COACH_MAX_USERS_PER_RUN`, `ENABLE_SCHEDULED` ([README.md](README.md)).
+- [ ] Repository secrets and variables: every row of [../self-hosting.md](../self-hosting.md#variables) that names a GitHub secret or variable. `npm run doctor` checks the names against the workflows.
 - [ ] Verify the pinned `upload-artifact` SHA before the first backup run ([restore.md](restore.md)).
 
-Where each secret is used: [security.md](security.md), "Where the secrets live".
+Which workflow reads which secret: [README.md](README.md#automatic-jobs).
 
 ## Dependabot pull requests
 

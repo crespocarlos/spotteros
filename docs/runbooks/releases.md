@@ -62,7 +62,7 @@ When it fails, the log names the step:
 
 Netlify, Deploys, publish an older deploy. The database only moves forward. Migrations are expand-only, so the older frontend keeps working; do not run a contract migration in a release you may roll back ([migrations.md](migrations.md)).
 
-Going back to a build before migration 019 (invite first) while the Before User Created hook is on: turn the hook off first (Supabase, Authentication, Hooks). That build has no invite field on the sign-in screen, so with the hook on no new invitee could create an account. Turn it on again when you deploy 019 or later ([launch.md](launch.md), item 7).
+Going back to a build before migration 019 (invite first) while the Before User Created hook is on: turn the hook off first (Supabase, Authentication, Hooks). That build has no invite field on the sign-in screen, so with the hook on no new invitee could create an account. Turn it on again when you deploy 019 or later ([../self-hosting.md](../self-hosting.md#5-sign-in-the-email-code-google-optional), step 5).
 
 ## Yearly review
 

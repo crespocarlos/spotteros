@@ -117,6 +117,17 @@ export function maxUsersPerRun(value: string | undefined = undefined): number {
   if (!/^\d+$/.test(v) || Number(v) < 1) throw new RunError(`COACH_MAX_USERS_PER_RUN must be a whole number of at least 1 (got "${value}")`);
   return Number(v);
 }
+/**
+ * `COACH_FALLBACK_ONLY`: 'true' makes every `coach:run` plan with the deterministic planner, as `--fallback-only` does:
+ * no model call, no key. Unset, empty or 'false' leave it off. Anything else is an error, so a typo cannot silently
+ * switch the model on or off.
+ */
+export function fallbackOnlyMode(value: string | undefined = undefined): boolean {
+  const v = value?.trim().toLowerCase();
+  if (!v || v === 'false') return false;
+  if (v === 'true') return true;
+  throw new RunError(`COACH_FALLBACK_ONLY must be true or false (got "${value}")`);
+}
 /** Input tokens summed over the attempts of one run; past it no further attempt is made. */
 export const MAX_RUN_INPUT_TOKENS = 60000;
 /**
