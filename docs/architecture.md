@@ -155,7 +155,7 @@ Results and what is unmeasured: [coach-quality.md](coach-quality.md).
 
 ## This deployment's settings
 
-`instance/spotter.config.json` holds what makes a deployment yours: the product name, the theme and the operator facts the privacy notice states. It is read at build time and injected as `__BRAND__`, `__OPERATOR__` and `__NOTICE_VERSION__` ([instance/README.md](../instance/README.md)). The icon set is rendered from `instance/logo.svg` into the ignored `frontend/.generated/`. The template never tracks that file, so merging template updates does not conflict with it.
+`instance/spotter.config.json` holds what makes a deployment yours: the product name, the theme and the operator facts the privacy notice states. It is read at build time and injected as `__BRAND__`, `__OPERATOR__` and `__NOTICE_DIGEST__` ([instance/README.md](../instance/README.md)). The icon set is rendered from `instance/logo.svg`, or copied from `instance/icons/`, into the ignored `frontend/.generated/`. The template never tracks those files, so merging template updates does not conflict with it.
 
 ## Where to read next
 

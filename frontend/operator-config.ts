@@ -7,8 +7,8 @@ import { DEFAULT_OPERATOR, type Operator } from './src/operatorFacts.ts'
 
 export interface OperatorConfig {
   facts: Operator
-  /** The month (`YYYY-MM`) the operator last changed a fact people must accept again; '' when never. */
-  noticeVersion: string
+  /** The fingerprint of the printed facts that differ from the template's (8 hex), '' when none does. Part of the terms version. */
+  digest: string
 }
 
 const NAME_MAX = 40
@@ -17,18 +17,7 @@ const MAX_RETENTION_DAYS = 3650
 // The same rule as a brand name: the text is shown on a page.
 const UNSAFE = /[<>&"]/
 const hasControlCharacter = (text: string): boolean => [...text].some((c) => c.charCodeAt(0) < 32)
-// What `accept_terms` stores: a month, compared as text (db/migrations/007_terms.sql).
-const VERSION = /^\d{4}-(0[1-9]|1[0-2])$/
-const ROOT_KEYS = [
-  'description',
-  'model',
-  'hosting',
-  'database',
-  'mailProvider',
-  'backups',
-  'noticeVersion',
-  'noticeDigest',
-]
+const ROOT_KEYS = ['description', 'model', 'hosting', 'database', 'mailProvider', 'backups']
 
 function section(raw: unknown, path: string, keys: readonly string[]): Record<string, unknown> {
   if (raw === undefined) return {}
@@ -55,9 +44,34 @@ function text(value: unknown, path: string, fallback: string, max: number, allow
   return out
 }
 
-/** A short fingerprint of the facts: it changes when any fact does. */
-const factsDigest = (facts: Operator): string =>
-  createHash('sha256').update(JSON.stringify(facts)).digest('hex').slice(0, 8)
+type Printed = Record<string, string | number | boolean>
+
+/** The facts the notice prints, by config key. The retention days are printed only with the operator's own backup. */
+export const printedFacts = (op: Operator): Printed => ({
+  description: op.description,
+  'model.company': op.model.company,
+  'model.product': op.model.product,
+  hosting: op.hosting,
+  database: op.database,
+  mailProvider: op.mailProvider,
+  'backups.enabled': op.backups.enabled,
+  ...(op.backups.enabled ? { 'backups.retentionDays': op.backups.retentionDays } : {}),
+})
+
+/**
+ * The fingerprint of what a notice says differently from the template's: the first 8 hex digits of the SHA-256 of
+ * the printed facts that differ from `defaults`, sorted by key. '' when none differs. Only differing facts count,
+ * so a key the template adds later (with a default every deployment then has) changes no deployment's digest; a
+ * changed DEFAULT does, and needs a `TEMPLATE_TERMS_VERSION` bump (docs/customization-surface.md).
+ */
+export function factsDigest(printed: Printed, defaults: Printed): string {
+  const differing = Object.keys(printed)
+    .filter((key) => printed[key] !== defaults[key])
+    .sort()
+    .map((key) => [key, printed[key]])
+  if (differing.length === 0) return ''
+  return createHash('sha256').update(JSON.stringify(differing)).digest('hex').slice(0, 8)
+}
 
 /** Checks the `operator` object of a parsed config; throws a message that names the field. */
 export function parseOperator(raw: unknown): OperatorConfig {
@@ -87,7 +101,6 @@ export function parseOperator(raw: unknown): OperatorConfig {
       `instance config: operator.backups.retentionDays must be a whole number from 1 to ${MAX_RETENTION_DAYS}`,
     )
   }
-  // The same key order as `DEFAULT_OPERATOR`, so equal facts give an equal digest.
   const facts: Operator = {
     description,
     model: {
@@ -107,23 +120,7 @@ export function parseOperator(raw: unknown): OperatorConfig {
     backups: { enabled, retentionDays },
   }
 
-  const { noticeVersion, noticeDigest } = root
-  if (
-    noticeVersion !== undefined &&
-    (typeof noticeVersion !== 'string' || !VERSION.test(noticeVersion))
-  ) {
-    throw new Error('instance config: operator.noticeVersion must be a month like 2027-03')
-  }
-  // People accepted the notice with the facts it stated. Facts that differ from the template's, or from the ones
-  // recorded beside the version, stop the build until the operator moves the version (everyone is asked again)
-  // and records the new fingerprint. The same question `termsText.test.tsx` asks of the template's own wording.
-  const digest = factsDigest(facts)
-  const changed =
-    noticeDigest === undefined ? digest !== factsDigest(DEFAULT_OPERATOR) : noticeDigest !== digest
-  if (changed || (noticeDigest !== undefined && noticeVersion === undefined)) {
-    throw new Error(
-      `instance config: the operator facts changed, so people must accept the privacy notice again: set operator.noticeVersion to this month as YYYY-MM (a later month when this one is already in use) and operator.noticeDigest to "${digest}"`,
-    )
-  }
-  return { facts, noticeVersion: noticeVersion ?? '' }
+  // People accepted the notice with the facts it stated: the digest is part of the version they accept, so a
+  // changed fact asks everyone again with nothing for the operator to set.
+  return { facts, digest: factsDigest(printedFacts(facts), printedFacts(DEFAULT_OPERATOR)) }
 }

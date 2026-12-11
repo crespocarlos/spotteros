@@ -55,11 +55,44 @@ test('the stored version is never lowered', async () => {
   assert.deepEqual(await accept(ana, '2027-01'), { ok: true, version: '2027-01' }, 'the same version again is fine');
 });
 
-test('versions are YYYY-MM: other shapes and months are invalid, and the column refuses them too', async () => {
-  for (const v of ['2026-13', '2026-00', '2026-1', '26-11', '2026-11-01', 'v1']) {
-    assert.deepEqual(await accept(bia, v), { ok: false, error: 'invalid_version' }, v);
+test('a version may carry a digest of the operator facts: within a month the submitted one is stored, an earlier month is refused', async () => {
+  // A digest names facts and has no order: a "lower" one in the same month is a change, not an older version.
+  for (const v of ['2027-01.0a1b2c3d', '2027-01.ffffffff', '2027-01.00000000']) {
+    assert.deepEqual(await accept(ana, v), { ok: true, version: v }, v);
+    assert.equal((await rowOf(ana))?.terms_version, v);
+  }
+  // A build that knows months only (a phone still holding the previous one) overwrites the digest; the new build asks once more.
+  assert.deepEqual(await accept(ana, '2027-01'), { ok: true, version: '2027-01' });
+  assert.equal((await rowOf(ana))?.terms_version, '2027-01');
+  await accept(ana, '2027-01.0a1b2c3d');
+  for (const stale of ['2026-12', '2026-12.ffffffff']) {
+    assert.deepEqual(await accept(ana, stale), { ok: false, error: 'older_version' }, stale);
+  }
+  assert.equal((await rowOf(ana))?.terms_version, '2027-01.0a1b2c3d');
+  assert.deepEqual(await accept(ana, '2027-02'), { ok: true, version: '2027-02' }, 'a later month replaces a digest version');
+  assert.equal((await enrollment(ana)).termsVersion, '2027-02');
+});
+
+test('versions are YYYY-MM or YYYY-MM.<8 hex>: other shapes and months are invalid, and the column refuses them too', async () => {
+  for (const v of [
+    '2026-13',
+    '2026-00',
+    '2026-1',
+    '26-11',
+    '2026-11-01',
+    'v1',
+    '2026-11.',
+    '2026-11.abc',
+    '2026-11.ABCDEF12',
+    '2026-11.0a1b2c3d4',
+    '2026-11.0a1b2c3g',
+    '2026-11-0a1b2c3d',
+    '2026-11.0a1b2c3d\n',
+  ]) {
+    assert.deepEqual(await accept(bia, v), { ok: false, error: 'invalid_version' }, JSON.stringify(v));
   }
   await assert.rejects(db.query("update allowed_users set terms_version = 'v1' where user_id = $1", [bia]), /check constraint/);
+  await assert.rejects(db.query("update allowed_users set terms_version = '2026-11.xyz' where user_id = $1", [bia]), /check constraint/);
 });
 
 test('refusals are values: a bad version, a person who is not enrolled, a removed person', async () => {

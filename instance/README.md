@@ -10,7 +10,7 @@ npm run customize
 
 Open the printed address (`http://127.0.0.1:<port>/`), set the name, colours and logo, check the preview and press Save. The page applies the build's own checks: a colour that would make text unreadable is refused, with the numbers. Saving writes `instance/spotter.config.json` and `instance/logo.svg`. The page does not edit the `operator` object (below) and keeps the one already in the file.
 
-It listens on localhost only, but another account on the same computer could reach it: run it on a computer you alone use. Stop it with Ctrl+C. If a saved file no longer passes the checks, the page opens with the template's values for that part and says what was wrong.
+It listens on localhost only, but another account on the same computer could reach it: run it on a computer you alone use. Stop it with Ctrl+C. If a saved file no longer passes the checks, the page opens with the template's values for that part and says what was wrong. A `spotter.config.json` that is not valid JSON is never written over: the save is refused until you fix or delete the file.
 
 ## Edit by hand
 
@@ -34,6 +34,10 @@ Put your logo in `instance/logo.svg`. The build and `npm run dev` render the hom
 - Use a square SVG (`viewBox` with equal width and height) drawn with shapes and paths. Scripts, embedded images and links to other files are refused.
 - The plain icons are the logo as it is. The maskable icons (Android crops them) and the iOS icons need an opaque square, so the logo is drawn on your `theme.accent` (maskable at 80% size). A transparent logo, or one not in the accent colour, looks best.
 
+**No SVG, only finished icons?** Put the whole set in `instance/icons/` and keep it with `git add -f instance/icons`. When that folder exists the build copies its files as they are and renders nothing, `logo.svg` included. It must hold every file of the set, or the build stops and names the missing ones: `favicon.ico`; `icon-<n>x<n>.png` for 72, 96, 128, 144, 152, 192, 384 and 512; `maskable-icon-<n>x<n>.png` for 192, 384 and 512; `apple-touch-icon-<n>x<n>.png` for 120, 152, 167 and 180.
+
+A deployment with its own `spotter.config.json` and neither a logo nor that folder shows the example logo; the production build log and `npm run doctor` say so. Files left in the old `frontend/public/` stop the build, because nothing there is served any more.
+
 The renderer is the dev dependency `@resvg/resvg-js`, installed by the same `npm ci` that installs Vite. It runs in the build; nothing from it reaches the app.
 
 ## Operator facts in the privacy notice
@@ -44,9 +48,7 @@ The privacy notice (`#/privacy`) and the delete sheet state facts about your dep
 {
   "operator": {
     "model": { "company": "Mistral AI" },
-    "backups": { "enabled": false },
-    "noticeVersion": "2027-03",
-    "noticeDigest": "1a2b3c4d"
+    "backups": { "enabled": false }
   }
 }
 ```
@@ -60,13 +62,11 @@ The privacy notice (`#/privacy`) and the delete sheet state facts about your dep
 | `operator.database` | The company that hosts the database and the sign-in, and keeps its own backups | Supabase |
 | `operator.mailProvider` | The company that sends the sign-in email with custom SMTP. Empty: the sentence is left out | empty |
 | `operator.backups.enabled` | `true`: you keep an encrypted weekly backup (`backup.yml`). `false`: the notice and the delete sheet promise no backup of yours | `true` |
-| `operator.backups.retentionDays` | How many days a backup copy is kept, 1 to 3650 | 30 |
-| `operator.noticeVersion` | The month, `YYYY-MM`, you last changed a fact. People who accepted an earlier version are asked to accept the notice again | none |
-| `operator.noticeDigest` | The fingerprint of the facts that version was set for. The build prints it | none |
+| `operator.backups.retentionDays` | How many days a backup copy is kept, 1 to 3650. Printed only with `enabled` true | 30 |
 
 Names are 1 to 40 characters with no `<`, `>`, `&` or `"`.
 
-**Changing a fact asks people again.** People accepted the notice with the facts it stated. When your facts differ from the template's, or from the ones `noticeDigest` records, the build stops and its message gives the fingerprint to record. Set `noticeVersion` to the current month and `noticeDigest` to that value. The version must be later than the one in use: for a second change in the same month, use the next month. Before anyone has been invited, keeping the version and updating only the fingerprint is fine. The version people accept is the later of yours and the template's own (`TEMPLATE_TERMS_VERSION` in `frontend/src/constants/copy.ts`).
+**Changing a fact asks people again, with nothing to set.** People accepted the notice with the facts it stated. The version a person accepts is the template's month (`TEMPLATE_TERMS_VERSION` in `frontend/src/constants/copy.ts`, for example `2026-12`) and, when a fact the notice prints differs from the template's, a fingerprint of those facts (`2026-12.1a2b3c4d`). Deploy a changed fact and everyone is asked to accept the notice on their next visit; change it back and they are asked once more. A key you leave at its default, or spell out with the default value, changes nothing. A template release that changes the wording moves the month and asks everyone too.
 
 `operator.hosting` and `operator.database` only change the names printed. The app still needs Netlify and Supabase ([docs/customization-surface.md](../docs/customization-surface.md)). The notice also names Google (the sign-in button) and YouTube (exercise videos): the app has no switch for either, so there is no key.
 

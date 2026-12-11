@@ -12,6 +12,7 @@ docs/drafts/
 # its repository adds it with `git add -f`; a tracked file stays tracked despite this line.
 instance/spotter.config.json
 instance/logo.svg
+instance/icons/
 
 # Local Netlify folder
 .netlify

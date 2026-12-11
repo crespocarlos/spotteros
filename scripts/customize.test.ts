@@ -33,12 +33,20 @@ test('a good submission writes the config and the logo, and the page reads them 
 
 test('saving keeps the operator section the page does not edit', () => {
   const dirs = scratch();
-  const operator = { hosting: 'Cloudflare', noticeVersion: '2027-03', noticeDigest: 'abcd1234' };
+  const operator = { hosting: 'Cloudflare', backups: { enabled: false } };
   writeFileSync(new URL('spotter.config.json', dirs.instance), JSON.stringify({ brand: { name: 'Old', shortName: 'Old' }, operator }));
   save(GOOD, dirs);
   const config = JSON.parse(readFileSync(new URL('spotter.config.json', dirs.instance), 'utf8'));
   assert.equal(config.brand.name, 'Atlas');
   assert.deepEqual(config.operator, operator);
+});
+
+test('a saved config that cannot be parsed is not written over: the save is refused until it is fixed or deleted', () => {
+  const dirs = scratch();
+  const broken = '{ "brand": { "name": "Old" }, "operator": { "hosting": "Cloudflare" ';
+  writeFileSync(new URL('spotter.config.json', dirs.instance), broken);
+  assert.throws(() => save(GOOD, dirs), /not valid JSON.*fix or delete the file/);
+  assert.equal(readFileSync(new URL('spotter.config.json', dirs.instance), 'utf8'), broken);
 });
 
 test('the light theme is saved as mode "light", its own standard background is left out, and a dark background is refused with it', () => {

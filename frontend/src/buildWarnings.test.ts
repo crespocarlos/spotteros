@@ -21,3 +21,9 @@ test('a build without a support address warns loudly and says where to set it', 
 test('a build with a support address says nothing', () => {
   assert.deepEqual(launchWarnings({ VITE_SUPPORT_EMAIL: 'help@example.org' }), [])
 })
+
+test("a deployment with its own config and no logo is told its icons are the template's example", () => {
+  const lines = launchWarnings({ VITE_SUPPORT_EMAIL: 'help@example.org' }, true).join('\n')
+  assert.match(lines, /example logo/)
+  assert.ok(lines.includes('instance/logo.svg') && lines.includes('instance/icons/'))
+})

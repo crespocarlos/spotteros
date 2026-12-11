@@ -369,6 +369,7 @@ test('upgrade: a database that already has sessions keeps every row untouched', 
       '015_drop_slug.sql',
       '016_admin.sql',
       '017_delete_revokes_invite.sql',
+      '018_terms_version_digest.sql',
     ]);
     const after = (await old.query('select * from sessions order by id')).rows;
     assert.equal(after.length, 4);

@@ -8,6 +8,7 @@ What a deployment may change without conflicting with a template update.
 |---|---|
 | `instance/spotter.config.json` | Name, short name, theme, and the operator facts the privacy notice states (model company, host, backups). Keys: [instance/README.md](../instance/README.md). Schema: `instance/spotter.config.schema.json` |
 | `instance/logo.svg` | Your logo. The build and the dev server render the icon set and favicon from it into `frontend/.generated/`, which git ignores |
+| `instance/icons/` | Optional: a ready-made icon set, for a deployment with no SVG logo. Used as it is instead of rendering |
 | `.env`, `.env.local` | Local keys, database and Supabase project. In production the same names are repository and Netlify variables |
 | `docs/drafts/` | Ignored notes |
 
@@ -36,4 +37,5 @@ Editing any other file makes your repository diverge, and each template change t
 
 - A new thing a deployment must own goes under `instance/` with an example file and a schema entry, and a `customize` field when the page can edit it. Never edit a tracked file for it.
 - A fact the privacy notice states about a deployment is an `operator` key, never a literal in `frontend/src/content/privacy.ts`.
+- The terms version is `TEMPLATE_TERMS_VERSION` plus a digest of the printed operator facts that differ from `DEFAULT_OPERATOR`. A change to the notice's wording, or to a DEFAULT fact, needs a `TEMPLATE_TERMS_VERSION` bump (a changed default would otherwise change what default deployments say with nobody asked, and shift the digests of the others). A new `operator` key with a default every deployment then has needs nothing: only differing facts enter a digest. A new printed fact goes into `printedFacts` (`frontend/operator-config.ts`).
 - A change to `instance/spotter.config.schema.json` or to `SURFACE` is a CHANGELOG entry.

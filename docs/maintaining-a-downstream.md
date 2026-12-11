@@ -5,7 +5,7 @@ How to keep a deployment (a repository made from this template) in step with the
 ## Rules
 
 1. **A change every deployment would want goes to the template first.** Merge it there through a pull request with CI, then take it into the deployment with `npm run upgrade`. Never fix the same thing in both.
-2. **A change only this deployment wants goes in its own files**: `instance/spotter.config.json`, `instance/logo.svg`, `.env`, and the repository, Netlify and Supabase variables ([customization surface](customization-surface.md)). The template never tracks these.
+2. **A change only this deployment wants goes in its own files**: `instance/spotter.config.json`, `instance/logo.svg` (or `instance/icons/`), `.env`, and the repository, Netlify and Supabase variables ([customization surface](customization-surface.md)). The template never tracks these.
 3. **Do not edit shared files in the deployment.** They conflict on the next update. If you keep needing one, open an issue on the template: a recurring need is a candidate for a new config key.
 
 ## Take a template release

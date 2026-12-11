@@ -35,16 +35,22 @@ const CONFIG = 'spotter.config.json';
 const LOGO = 'logo.svg';
 const EXAMPLE_LOGO = 'logo.example.svg';
 
-/** The `operator` object of the deployment's saved config, untouched (the build checks it); undefined when there is none or the file cannot be read. */
+/**
+ * The `operator` object of the deployment's saved config, untouched (the build checks it); undefined when there is no file or no such
+ * section. A file that is there but cannot be parsed stops the save: writing over it would silently drop whatever `operator` it held.
+ */
 function savedOperator(dirs: Dirs): unknown {
   const own = new URL(CONFIG, dirs.instance);
   if (!existsSync(own)) return undefined;
+  let raw: unknown;
   try {
-    return (JSON.parse(readFileSync(own, 'utf8')) as Record<string, unknown> | null)?.operator;
-  } catch {
-    // An unreadable file has no section to keep; `current` already told the page what was wrong with it.
-    return undefined;
+    raw = JSON.parse(readFileSync(own, 'utf8'));
+  } catch (error) {
+    throw new Error(`instance/${CONFIG} is not valid JSON (${(error as Error).message}), so its operator section cannot be kept: fix or delete the file, then save again`);
   }
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw))
+    throw new Error(`instance/${CONFIG} does not hold a JSON object, so its operator section cannot be kept: fix or delete the file, then save again`);
+  return (raw as Record<string, unknown>).operator;
 }
 
 /** Checks a submission exactly as the build would and returns the config to write (with `operator`, the section the page does not edit, carried over); throws a message that names the field. */

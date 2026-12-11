@@ -2,12 +2,12 @@
 // four blocks (the two oldest saved before sessions carried a block_id) and the how-to text of the exercises. Shapes follow `frontend/src/types.ts` and what
 // `frontend/src/data.ts` reads; dates are relative to today so "this week" and "last workout" read naturally.
 import { loadOperator } from '../../frontend/brand-config.ts'
-import { termsVersion } from '../../frontend/src/constants/copy.ts'
+import { termsVersionFor } from '../../frontend/src/constants/copy.ts'
 import type { EnrollmentState, Exercise, Guidance, Schedule } from '../../frontend/src/types.ts'
 
-/** The version the build under test asks people to accept: the template's, or the deployment's own `operator.noticeVersion` when later. */
-export const TERMS_VERSION = termsVersion(
-  loadOperator(new URL('../../instance/', import.meta.url)).noticeVersion,
+/** The version the build under test asks people to accept: the template's, with the digest of the deployment's own operator facts when they differ. */
+export const TERMS_VERSION = termsVersionFor(
+  loadOperator(new URL('../../instance/', import.meta.url)).digest,
 )
 
 export const E2E_USER = { id: '5b1f4e0e-6f1a-4c63-9b6e-0e2e2e2e2e2e', email: 'sam@example.test' }

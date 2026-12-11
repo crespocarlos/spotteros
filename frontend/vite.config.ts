@@ -1,10 +1,10 @@
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import preact from '@preact/preset-vite'
 import tailwindcss from '@tailwindcss/vite'
 import { defineConfig, loadEnv } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
-import { ensureIcons, ICONS_DIR } from '../scripts/icons.ts'
+import { ensureIcons, ICONS_DIR, iconSource, refuseLeftoverPublic } from '../scripts/icons.ts'
 import { loadBrand, loadOperator, loadTheme } from './brand-config'
 import { launchWarnings } from './build-warnings'
 import { applyTheme, tokenOverrides } from './theme-config'
@@ -43,15 +43,21 @@ if (!appBg) throw new Error('--color-app-bg is missing from src/index.css')
 // The deployment's name: `instance/spotter.config.json`, else the example beside it (instance/README.md).
 const brand = loadBrand(new URL('../instance/', import.meta.url))
 
-// The facts the privacy notice states (who runs the app, which companies handle the data) and the month the
-// operator last changed one: the `operator` object of the same file. Changed facts stop the build until the
-// version moves (operator-config.ts).
+// The facts the privacy notice states (who runs the app, which companies handle the data): the `operator` object
+// of the same file. The digest of the ones that differ from the template's is part of the terms version, so a
+// changed fact asks people to accept the notice again (operator-config.ts).
 const operator = loadOperator(new URL('../instance/', import.meta.url))
 
-// The icon set and favicon are rendered from the deployment's logo into an ignored folder that is this build's
-// public directory, so the dev server and the build serve them at `/` and no tracked file changes with the logo.
-// Nothing is rendered when the folder is up to date (scripts/icons.ts).
+// The icon set and favicon are made from the deployment's logo (or copied from its ready-made `instance/icons/`)
+// into an ignored folder that is this build's public directory, so the dev server and the build serve them at `/`
+// and no tracked file changes with the logo. Nothing is made when the folder is up to date (scripts/icons.ts).
+// Files left in the old `frontend/public/` stop the build: they would no longer be served.
+refuseLeftoverPublic()
 ensureIcons()
+// A deployment (it has its own config) whose icons would be the template's example logo: said in the build log.
+const exampleIcons =
+  existsSync(new URL('../instance/spotter.config.json', import.meta.url)) &&
+  iconSource() === 'example'
 
 // Shown in Settings; the one place the number lives is this package's own version.
 const appVersion = (
@@ -70,7 +76,7 @@ export default defineConfig({
     __APP_VERSION__: JSON.stringify(appVersion),
     __BRAND__: JSON.stringify(brand),
     __OPERATOR__: JSON.stringify(operator.facts),
-    __NOTICE_VERSION__: JSON.stringify(operator.noticeVersion),
+    __NOTICE_DIGEST__: JSON.stringify(operator.digest),
   },
   publicDir: fileURLToPath(ICONS_DIR),
   // The repository keeps one .env at its root (see .env.example); only VITE_-prefixed names reach the
@@ -123,7 +129,7 @@ export default defineConfig({
       configResolved(config) {
         if (config.mode !== 'production') return
         const env = { ...loadEnv(config.mode, config.envDir, 'VITE_'), ...process.env }
-        for (const line of launchWarnings(env)) console.warn(line)
+        for (const line of launchWarnings(env, exampleIcons)) console.warn(line)
       },
     },
     {

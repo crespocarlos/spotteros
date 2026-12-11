@@ -48,7 +48,7 @@
       }
     },
     "operator": {
-      "description": "Optional facts about this deployment that the privacy notice and the delete sheet state. Leave a key out to keep the template's fact. When a fact differs from the template's, or changes later, the build stops until noticeVersion and noticeDigest are set as its message says.",
+      "description": "Optional facts about this deployment that the privacy notice and the delete sheet state. Leave a key out to keep the template's fact. A fact that differs from the template's becomes part of the notice version, so changing one asks everyone to accept the notice again on their next visit.",
       "type": "object",
       "additionalProperties": false,
       "properties": {
@@ -111,15 +111,6 @@
               "maximum": 3650
             }
           }
-        },
-        "noticeVersion": {
-          "description": "The month you last changed a fact above, as YYYY-MM. People who accepted an earlier version are asked to accept the notice again. Use a later month when this one is already in use.",
-          "type": "string",
-          "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
-        },
-        "noticeDigest": {
-          "description": "The fingerprint of the facts noticeVersion was set for. The build prints the value to put here.",
-          "type": "string"
         }
       }
     }

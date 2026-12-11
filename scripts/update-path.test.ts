@@ -54,7 +54,7 @@ test('doctor fails only on an old Node or a bad instance config, and advises on 
   const ok = {
     nodeVersion: '22.18.0',
     env: { VITE_SUPABASE_URL: 'https://x.supabase.co', VITE_SUPABASE_ANON_KEY: 'anon-secret', VITE_SUPPORT_EMAIL: 'a@b.co', DATABASE_URL: 'postgres://u:pw@h/db', COACH_API_KEY: 'sk-secret' },
-    instance: { brand: 'Spotter', operator: DEFAULT_OPERATOR, source: 'template example' as const },
+    instance: { brand: 'Spotter', operator: DEFAULT_OPERATOR, source: 'template example' as const, icons: 'example' as const },
     remotes: ['origin', 'upstream'],
   };
   const clean = diagnose(ok);
@@ -78,6 +78,11 @@ test('doctor fails only on an old Node or a bad instance config, and advises on 
     diagnose({ ...ok, env: { ...ok.env, COACH_PROVIDER: 'openai-compatible' }, instance: { ...ok.instance, operator } }).find((c) => c.name === 'operator.model.company');
   assert.equal(noticeCheck()?.level, 'fail');
   assert.equal(noticeCheck({ ...DEFAULT_OPERATOR, model: { company: 'Mistral AI', product: '' } }), undefined);
+  // A deployment (its own config) with no logo and no ready-made icons is told it shows the template's example logo.
+  const iconsCheck = (icons: 'example' | 'logo' | 'prebuilt') => diagnose({ ...ok, instance: { ...ok.instance, source: 'own file', icons } }).find((c) => c.name === 'icons');
+  assert.equal(iconsCheck('example')?.level, 'warn');
+  assert.match(iconsCheck('example')?.detail ?? '', /instance\/logo\.svg.*instance\/icons\//);
+  assert.equal(iconsCheck('prebuilt')?.level, 'ok');
   // COACH_BLOCK_WEEKS is checked only when set, and its value is never printed.
   const weeksCheck = (value: string) => diagnose({ ...ok, env: { ...ok.env, COACH_BLOCK_WEEKS: value } }).find((c) => c.name === 'COACH_BLOCK_WEEKS');
   assert.equal(weeksCheck('')?.level, undefined, 'empty is the default and needs no check');

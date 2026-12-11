@@ -11,7 +11,7 @@ import { DEFAULT_OPERATOR } from './operatorFacts'
  * The hash of the text below at the version recorded next to it. The test build's brand is "Spotter"
  * (vitest.config.ts) and the facts are the template's (`DEFAULT_OPERATOR`), so the hash covers the template's
  * wording and passes whatever a deployment's own config says. A deployment's name changes no word of the
- * notice; its operator facts do, and `operator.noticeVersion` is their version (frontend/operator-config.ts).
+ * notice; its operator facts do, and their digest is part of its TERMS_VERSION (frontend/operator-config.ts).
  */
 const RECORDED = {
   version: '2026-12',

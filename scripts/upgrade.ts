@@ -42,7 +42,7 @@ export interface UpgradeState {
  * owner; the "Yours" table of docs/customization-surface.md names the same paths (update-path.test.ts fails when
  * they differ). The other files of `instance/` (README, example, schema) are the template's.
  */
-export const SURFACE = [/^instance\/spotter\.config\.json$/, /^instance\/logo\.svg$/, /^docs\/drafts\//, /^\.env$/, /^\.env\.local$/];
+export const SURFACE = [/^instance\/spotter\.config\.json$/, /^instance\/logo\.svg$/, /^instance\/icons\//, /^docs\/drafts\//, /^\.env$/, /^\.env\.local$/];
 
 /** The files both sides changed, minus the surface: what a merge will have to reconcile. */
 export function divergedOutsideSurface(ours: string[], theirs: string[]): string[] {

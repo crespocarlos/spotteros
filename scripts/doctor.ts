@@ -14,6 +14,7 @@ import { blockWeeks, MAX_BLOCK_WEEKS, MIN_BLOCK_WEEKS } from '../coach/config.ts
 import { loadBrand, loadOperator } from '../frontend/brand-config.ts';
 import { DEFAULT_OPERATOR, type Operator } from '../frontend/src/operatorFacts.ts';
 import { loadLocalEnv } from '../lib/env/load-env.ts';
+import { type IconSource, iconSource } from './icons.ts';
 import { UPSTREAM_REMOTE } from './upstream.ts';
 
 export type Level = 'ok' | 'warn' | 'fail';
@@ -27,7 +28,7 @@ export interface DoctorInput {
   nodeVersion: string;
   env: Record<string, string | undefined>;
   /** The brand, the operator facts the privacy notice states and where they came from, or the message of the error that stopped loading them. */
-  instance: { brand: string; operator: Operator; source: 'own file' | 'template example' } | { error: string };
+  instance: { brand: string; operator: Operator; source: 'own file' | 'template example'; icons: IconSource } | { error: string };
   /** The git remotes, or null when this is not a git checkout. */
   remotes: string[] | null;
 }
@@ -58,6 +59,15 @@ export function diagnose(input: DoctorInput): Check[] {
     checks.push({ level: 'fail', name: 'instance config', detail: input.instance.error });
   } else {
     checks.push({ level: 'ok', name: 'instance config', detail: `brand "${input.instance.brand}" from the ${input.instance.source}` });
+    // A deployment with its own config and no logo of its own gets the template's example icons: advice, the build still works.
+    const exampleIcons = input.instance.source === 'own file' && input.instance.icons === 'example';
+    checks.push({
+      level: exampleIcons ? 'warn' : 'ok',
+      name: 'icons',
+      detail: exampleIcons
+        ? "rendered from the template's example logo: add instance/logo.svg, or a ready-made set in instance/icons/ (instance/README.md)"
+        : { prebuilt: 'the ready-made set in instance/icons/', logo: 'rendered from instance/logo.svg', example: "rendered from the template's example logo" }[input.instance.icons],
+    });
     const { model, hosting, database, mailProvider, backups } = input.instance.operator;
     checks.push({
       level: 'ok',
@@ -132,7 +142,7 @@ function gatherInstance(): DoctorInput['instance'] {
   const dir = new URL('../instance/', import.meta.url);
   try {
     const brand = loadBrand(dir);
-    return { brand: brand.name, operator: loadOperator(dir).facts, source: existsSync(new URL('spotter.config.json', dir)) ? 'own file' : 'template example' };
+    return { brand: brand.name, operator: loadOperator(dir).facts, source: existsSync(new URL('spotter.config.json', dir)) ? 'own file' : 'template example', icons: iconSource(dir) };
   } catch (error) {
     return { error: (error as Error).message };
   }
