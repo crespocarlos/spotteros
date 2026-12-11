@@ -17,7 +17,8 @@
  * TLS: a local host gets none. Any other host gets TLS with the server certificate verified: against the PEM in
  * DATABASE_CA when it is set; else, for a Supabase host, against the bundled Supabase root (`supabase-root-2021-ca.pem`,
  * which Node does not ship); else against the system CAs. DATABASE_TLS=no-verify is the explicit opt-out: TLS stays on,
- * the certificate is not checked, and a warning says so once.
+ * the certificate is not checked, and a warning says so once. A URL's own TLS parameters would override this in `pg`,
+ * so `stripTlsParams` removes the ones that ask for TLS and refuses the ones that would weaken it.
  */
 
 import { readFileSync } from 'node:fs';
@@ -82,7 +83,7 @@ function dbHost(url: string): string {
 let warnedUnverified = false;
 let bundledCa: string | undefined;
 
-/** The bundled Supabase root CA (a public certificate, valid until 2031-04-26), read once. */
+/** The bundled Supabase root CA (a public certificate; expiry in its header and docs/runbooks/releases.md), read once. */
 function supabaseRootCa(): string {
   bundledCa ??= readFileSync(new URL('./supabase-root-2021-ca.pem', import.meta.url), 'utf8');
   return bundledCa;
@@ -114,6 +115,38 @@ function sslFor(connectionString: string, env: Record<string, string | undefined
   return { rejectUnauthorized: true };
 }
 
+const STRONG_SSLMODES = new Set(['require', 'verify-ca', 'verify-full']);
+const REFUSED_TLS_PARAMS = new Set(['sslrootcert', 'sslcert', 'sslkey', 'sslpassword', 'uselibpqcompat']);
+
+/**
+ * The connection string `pg` receives. `pg` lets a URL's TLS parameters override the `ssl` option, so for a non-local
+ * URL: `sslmode=require|verify-ca|verify-full` and `ssl=true|1` are removed (sslFor's verified option then applies);
+ * a parameter that would weaken or replace the check throws. Every other parameter, `host=` included, is kept as written.
+ * Errors name the parameter, never the URL (it holds the password).
+ */
+function stripTlsParams(connectionString: string): string {
+  if (isLocalUrl(connectionString)) return connectionString;
+  const q = connectionString.indexOf('?');
+  if (q < 0) return connectionString;
+  const refuse = (what: string): never => {
+    throw new Error(`db: the connection URL carries ${what}: remove it, and set DATABASE_TLS=no-verify or DATABASE_CA instead`);
+  };
+  const kept = connectionString
+    .slice(q + 1)
+    .split('&')
+    .filter((pair) => {
+      const [rawKey = '', rawValue = ''] = pair.split('=', 2);
+      const key = decodeURIComponent(rawKey).toLowerCase();
+      const value = decodeURIComponent(rawValue).toLowerCase();
+      if (key === 'sslmode') return STRONG_SSLMODES.has(value) ? false : refuse(`sslmode=${value}`);
+      if (key === 'ssl') return value === 'true' || value === '1' ? false : refuse(`ssl=${value}`);
+      if (REFUSED_TLS_PARAMS.has(key)) return refuse(`the parameter ${key}`);
+      return true;
+    });
+  const base = connectionString.slice(0, q);
+  return kept.length > 0 ? `${base}?${kept.join('&')}` : base;
+}
+
 /** A dead connection (the pooler closed an idle socket), not a bad query. */
 const isConnectionError = (err: unknown): boolean => {
   const { code, message } = (err ?? {}) as { code?: string; message?: string };
@@ -126,7 +159,7 @@ const isRead = (sql: string): boolean => /^\s*(select|with)\b/i.test(sql) && !/\
 /** Build a pg Pool for a connection string. */
 function createDb(connectionString: string, options: PoolConfig = {}): ClosableDb {
   const pool = new Pool({
-    connectionString,
+    connectionString: stripTlsParams(connectionString),
     max: 1,
     idleTimeoutMillis: 10000,
     connectionTimeoutMillis: 8000,
@@ -174,4 +207,4 @@ function wrapPool(pool: PoolLike): ClosableDb {
   };
 }
 
-export { createDb, dbHost, isLocalUrl, sslFor, wrapPool };
+export { createDb, dbHost, isLocalUrl, sslFor, stripTlsParams, wrapPool };

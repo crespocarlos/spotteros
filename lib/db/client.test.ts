@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
+import { X509Certificate } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import type { PoolLike } from './client.ts';
-import { sslFor, wrapPool } from './client.ts';
+import { sslFor, stripTlsParams, wrapPool } from './client.ts';
 
 const ID_A = '00000000-0000-4000-8000-00000000000a';
 
@@ -112,4 +113,51 @@ test('DATABASE_TLS=no-verify keeps TLS on without checking the certificate, warn
   assert.equal(lines.length, 1, 'one warning per process');
   assert.match(lines[0] ?? '', /DATABASE_TLS=no-verify/);
   assert.throws(() => sslFor(POOLER, { DATABASE_TLS: 'off' }), /DATABASE_TLS must be unset or "no-verify"/);
+});
+
+test("a URL's TLS parameters: those asking for TLS are removed so the verified option applies; those weakening it are refused, without echoing the URL", () => {
+  const base = 'postgres://u:s3cret@aws-0-us-east-1.pooler.supabase.com:5432/postgres';
+  const removed: [string, string][] = [
+    [base, base],
+    [`${base}?sslmode=require`, base],
+    [`${base}?sslmode=verify-full`, base],
+    [`${base}?sslmode=verify-ca&application_name=x`, `${base}?application_name=x`],
+    [`${base}?ssl=true`, base],
+    [`${base}?SSL=1&host=aws-0-eu-west-1.pooler.supabase.com`, `${base}?host=aws-0-eu-west-1.pooler.supabase.com`],
+    [`${base}?options=-c%20search_path%3Dpublic&sslmode=require&pgbouncer=true`, `${base}?options=-c%20search_path%3Dpublic&pgbouncer=true`],
+    // A local URL is handed to pg unchanged: it gets no TLS anyway.
+    ['postgres://u:p@localhost:5432/x?sslmode=disable', 'postgres://u:p@localhost:5432/x?sslmode=disable'],
+  ];
+  for (const [url, expected] of removed) assert.equal(stripTlsParams(url), expected, url);
+
+  const refused: [string, RegExp][] = [
+    ['sslmode=disable', /sslmode=disable/],
+    ['sslmode=allow', /sslmode=allow/],
+    ['sslmode=prefer', /sslmode=prefer/],
+    ['sslmode=no-verify', /sslmode=no-verify/],
+    ['ssl=false', /ssl=false/],
+    ['ssl=0', /ssl=0/],
+    ['sslrootcert=%2Ftmp%2Fca.pem', /sslrootcert/],
+    ['sslcert=c.pem', /sslcert/],
+    ['sslkey=k.pem', /sslkey/],
+    ['sslpassword=pw', /sslpassword/],
+    ['uselibpqcompat=true', /uselibpqcompat/],
+  ];
+  for (const [param, named] of refused) {
+    assert.throws(
+      () => stripTlsParams(`${base}?${param}`),
+      (err: Error) => named.test(err.message) && /DATABASE_TLS=no-verify or DATABASE_CA/.test(err.message) && !err.message.includes('s3cret') && !err.message.includes('pooler'),
+      param,
+    );
+  }
+});
+
+test('the bundled certificate matches the fingerprint and expiry its header states', () => {
+  const cert = new X509Certificate(BUNDLED_CA);
+  const fingerprint = /^SHA-256 fingerprint: (\S+)$/m.exec(BUNDLED_CA)?.[1];
+  const validUntil = /^Valid until: (\d{4}-\d{2}-\d{2})/m.exec(BUNDLED_CA)?.[1];
+  assert.ok(fingerprint && validUntil, 'the header states both');
+  assert.equal(cert.fingerprint256, fingerprint);
+  assert.equal(new Date(cert.validTo).toISOString().slice(0, 10), validUntil);
+  assert.match(cert.subject, /CN=Supabase Root 2021 CA/);
 });
