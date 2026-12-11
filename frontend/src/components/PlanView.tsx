@@ -13,6 +13,7 @@ import { localToday } from '../utils/dates'
 import { lazyComponent } from '../utils/lazyComponent'
 import { parseRestSeconds } from '../utils/parseRestSeconds'
 import { warmSets } from './ExerciseCard'
+import { PlanOverdueNotice } from './PlanOverdueNotice'
 import { PlanTab } from './PlanTab'
 import { PrivacyPage } from './PrivacyPage'
 import { ProgressTab } from './ProgressTab'
@@ -162,6 +163,12 @@ export const PlanView = ({
                   </button>
                 </div>
               )}
+              {/* Only once the server has answered (a saved copy may be older than the block it holds)
+                  and not during a workout. */}
+              {(route === 'today' || route === 'plan') &&
+                d.planConfirmed &&
+                !readOnly &&
+                startedAt === null && <PlanOverdueNotice toDate={schedule.to_date} />}
               {route === 'today' && (
                 <TodayTab
                   schedule={schedule}

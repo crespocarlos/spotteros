@@ -205,6 +205,8 @@ GitHub Actions runs `.github/workflows/generate-workout.yml` daily at 08:00 UTC:
 
 **Alerts.** `--summary-file <path>` and `--alert-file <path>` write a markdown summary and a JSON payload `{ alert, title, reasons, body, counts, dryRun }` (`coach/run/alerts.ts`). `alert` is true when anyone failed, was skipped, was deferred with a block that ends today or earlier, got a model-run fallback or is onboarded with no schedule after the run, or when the run died before a summary. A `--fallback-only` run asked for its fallback, so that is not an alert. The workflow opens or updates one issue labelled `coach-run` and closes it on the first full, real, clean run. The body is cleaned first (no backticks, `@`, links, emails, tags or newlines) and names people by 8-hex short id only. What each line means: [runbooks/model-down.md](runbooks/model-down.md).
 
+**Plan overdue (the dead-man signal).** When the run itself stops (scheduled workflows off, a missing secret, failures nobody reads), no issue opens. The app covers that: from 2 days after a block's `to_date` (`OVERDUE_AFTER_DAYS` in `frontend/src/stats/planOverdue.ts`, at least two missed runs) Today and Plan show "Your next block is late" with an "Email support" link, so a silent coach failure surfaces through the people it affects.
+
 ## Time zones
 
 A person's IANA zone is `preferences.timezone` (set by `set_timezone()`; unset means UTC).

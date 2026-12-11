@@ -11,6 +11,8 @@ Three tabs, one Settings sheet and one privacy page, all on hash routes. The rou
 | `#/progress` | A summary, then History, Charts and Exercises behind a sticky tab bar |
 | `#/privacy` | Privacy notice and medical disclaimer. Public: it opens signed out |
 
+Today and Plan carry one more card, above the rest, when the block ended 2 or more days ago and no new one has arrived: "Your next block is late", with "Email support" when a support address is set (`components/PlanOverdueNotice.tsx`, rule in `stats/planOverdue.ts`). It shows only once the server has answered and not during a workout. The workouts of the ended block stay on Today and can still be started; on the last day of a block and the day after, nothing is shown on Today and Plan says "This block has ended, a new one is on its way".
+
 Not routes, because they must not survive a reload as a place:
 
 - Sheets (coach brief, how-to, effort, End workout?, Settings) are one native dialog owned by the sheet host. Each open sheet owns one history entry, so Back closes it.

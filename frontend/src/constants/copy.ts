@@ -53,6 +53,16 @@ export const TERMS_LABEL =
 /** Beside every note the coach wrote. */
 export const COACH_DISCLAIMER = 'General training guidance, not medical advice.'
 
+/** The notice on Today and Plan when the next block is late (`stats/planOverdue`). */
+export const PLAN_OVERDUE_TITLE = 'Your next block is late'
+
+/** `ago` is a plain-words time (`relativeDay`): "3 days ago". */
+export const planOverdueBody = (ago: string): string =>
+  `Your block ended ${ago} and the next one has not arrived yet. You can keep training: the workouts of this block repeat until the new one is ready.`
+
+/** The subject of the "Email support" link on that notice. */
+export const PLAN_OVERDUE_SUPPORT_SUBJECT = 'My next block is late'
+
 /** What the waiting screen says about how long the first block takes. */
 export const HOLDING_USUAL_WAIT =
   'Blocks are built once a day, in the morning (UTC), so your first one is usually ready within a day.'
