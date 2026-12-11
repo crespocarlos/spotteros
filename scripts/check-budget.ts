@@ -27,11 +27,10 @@ import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
 import lazyChunkNames from '../frontend/lazy-chunks.json' with { type: 'json' };
 import offlineChunkNames from '../frontend/offline-chunks.json' with { type: 'json' };
+import { SUPABASE_CHUNK } from '../frontend/vendor-chunks.ts';
 
 export const MAX_INITIAL_GZIP_BYTES = 90 * 1000;
 export const MAX_PRECACHE_BYTES = 400 * 1024;
-/** The vendor chunk of the Supabase auth and data clients (`vendorChunk` in `frontend/vite.config.ts`). */
-const SUPABASE_CHUNK = 'supabase';
 /** Below this the chunk is the helpers a build without Supabase settings keeps (about 1 kB), not the client (about 30 kB). */
 export const MIN_SUPABASE_CLIENT_GZIP_BYTES = 10 * 1000;
 

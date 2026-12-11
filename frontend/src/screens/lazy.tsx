@@ -3,16 +3,25 @@
 // `frontend/offline-chunks.json` (precached).
 import type { AuthGateProps } from '../components/AuthGate'
 import type { TermsGateProps } from '../components/TermsGate'
+import { logger } from '../logger'
 import { lazyComponent } from '../utils/lazyComponent'
+import { hasStoredSession } from '../utils/userData'
 import { Blank } from './Blank'
 import type { NotEnrolledProps } from './NotEnrolled'
 import type { PreferencesHoldingProps } from './PreferencesHolding'
 
+const loadAuthGate = () => import('../components/AuthGate').then((m) => m.AuthGate)
+
 /** The sign-in screen: a signed-in person never needs it. Precached, so a signed-out phone still opens it offline. */
-export const AuthGate = lazyComponent<AuthGateProps>(
-  () => import('../components/AuthGate').then((m) => m.AuthGate),
-  () => <Blank />,
-)
+export const AuthGate = lazyComponent<AuthGateProps>(loadAuthGate, () => <Blank />)
+
+// No stored session (a first visit, or signed out): sign-in is the screen to come, so its chunk loads beside the
+// session check instead of after it. A failure here is retried when the screen renders.
+try {
+  if (!hasStoredSession(localStorage)) loadAuthGate().catch((e) => logger.warn('auth-gate', e))
+} catch (error) {
+  logger.warn('auth-gate', error)
+}
 
 /** The privacy-notice gate: shown once per notice version, before onboarding or the plan. */
 export const TermsGate = lazyComponent<TermsGateProps>(

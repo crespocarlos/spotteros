@@ -94,11 +94,11 @@ test('a build without the Supabase client (no VITE_SUPABASE_* at build time) fai
     const m = measure(dist, []);
     assert.deepEqual(violations(m).length, 1);
     assert.match(violations(m)[0] ?? '', /no Supabase client in the initial JS.*VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY/);
-    // No Supabase chunk at all fails the same way.
+    // No Supabase chunk among the initial scripts fails the same way, even with a full client on disk.
+    writeFileSync(join(dist, SUPABASE), CLIENT);
     writeFileSync(join(dist, 'index.html'), HTML.replace(`<link rel="modulepreload" crossorigin href="/${SUPABASE}">\n`, ''));
     assert.match(violations(measure(dist, [])).join('\n'), /no Supabase client/);
     writeFileSync(join(dist, 'index.html'), HTML);
-    writeFileSync(join(dist, SUPABASE), CLIENT);
     assert.deepEqual(violations(measure(dist, [])), []);
   } finally {
     rmSync(dist, { recursive: true, force: true });
