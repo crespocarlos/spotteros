@@ -65,6 +65,8 @@ jobs:
           DRY_RUN: ${{ inputs.dry_run }}
           ENRICH_ONLY: ${{ inputs.enrich_only }}
           COACH_API_KEY: ${{ secrets.COACH_API_KEY }} # the model key, any provider (docs/coach.md "Other providers")
+          # Optional: 'true' is the no-key mode, every block from the deterministic planner (docs/self-hosting.md "No model key").
+          COACH_FALLBACK_ONLY: ${{ vars.COACH_FALLBACK_ONLY }}
           # Optional: empty behaves like unset (Anthropic, its default model).
           COACH_PROVIDER: ${{ vars.COACH_PROVIDER }}
           COACH_BASE_URL: ${{ vars.COACH_BASE_URL }}

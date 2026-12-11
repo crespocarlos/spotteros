@@ -55,7 +55,7 @@ async function seed(profile: Record<string, unknown> | null = PROFILE) {
 }
 
 const env = (url: string, extra: Record<string, string> = {}) => {
-  const { COACH_API_KEY: _key, COACH_MODEL: _model, ...rest } = process.env;
+  const { COACH_API_KEY: _key, COACH_MODEL: _model, COACH_FALLBACK_ONLY: _fallbackOnly, ...rest } = process.env;
   return { ...rest, DATABASE_URL: url, ...extra };
 };
 /** Run the CLI as a child process. Asynchronous: the database server lives in this process, so a blocking spawn would deadlock. */
@@ -529,6 +529,30 @@ test('coach:run that stops before it has a summary (too many people due) still w
   assert.equal(alert.reasons[0]?.kind, 'run_failed');
   assert.match(alert.reasons[0]?.detail ?? '', /2 people are due, above COACH_MAX_USERS_PER_RUN=1/);
   assert.match(readFileSync(join(dir, 'summary.md'), 'utf8'), /stopped before it had a summary/);
+});
+
+test('COACH_FALLBACK_ONLY=true is the no-key mode: --all-expired saves fallback blocks with no key, the summary says so and nothing alerts; a bad value stops the run with an alert', async () => {
+  const { db, url } = await world();
+  const dir = outDir();
+  const files = ['--summary-file', join(dir, 'summary.md'), '--alert-file', join(dir, 'alert.json')];
+  const run = await runCli(['--all-expired', ...files], url, { COACH_FALLBACK_ONLY: 'true' });
+  assert.equal(run.status, 0, run.stderr);
+  assert.match(run.stderr, /warning: COACH_FALLBACK_ONLY=true: every block comes from the deterministic planner/);
+  const out = JSON.parse(run.stdout) as Summary;
+  assert.deepEqual(out.saved.map((s) => s.person).sort(), [...DUE_ORDER].sort());
+  assert.ok(out.saved.every((s) => s.mode === 'fallback-only' && s.model === null));
+  assert.match(readFileSync(join(dir, 'summary.md'), 'utf8'), /No model: fallback-only/);
+  assert.equal((JSON.parse(readFileSync(join(dir, 'alert.json'), 'utf8')) as AlertPayload).alert, false);
+
+  const before = await counts(db);
+  const bad = outDir();
+  const typo = await runCli(['--all-expired', '--alert-file', join(bad, 'alert.json')], url, { COACH_FALLBACK_ONLY: 'yes' });
+  assert.equal(typo.status, 1);
+  assert.match(typo.stderr, /COACH_FALLBACK_ONLY must be true or false/);
+  const alert = JSON.parse(readFileSync(join(bad, 'alert.json'), 'utf8')) as AlertPayload;
+  assert.equal(alert.reasons[0]?.kind, 'run_failed');
+  assert.equal(await counts(db), before, 'nothing was written');
+  assert.match((await runCli(['--all-expired'], url, { COACH_FALLBACK_ONLY: 'false' })).stderr, /COACH_API_KEY is required/, 'false is off');
 });
 
 test('coach:run alerts with an unknown time zone reason when a stored zone fails isTimeZone, and the summary survives a failing side query', async () => {

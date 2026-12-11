@@ -194,7 +194,7 @@ The judge and the generation use the coach's provider. With an OpenAI-compatible
 
 GitHub Actions runs `.github/workflows/generate-workout.yml` daily at 08:00 UTC: Node 22, `npm ci`, `npm run coach:run -- --all-expired`. Most days nothing is due; a second run the same day changes nothing.
 
-- Secrets: `COACH_API_KEY`, `DATABASE_URL` (the transaction pooler).
+- Secrets: `COACH_API_KEY`, `DATABASE_URL` (the transaction pooler). With the repository variable `COACH_FALLBACK_ONLY=true`, every run is `--fallback-only` and needs no key; the job summary opens with a warning saying so ([self-hosting.md](self-hosting.md#no-model-key)). Any value but `true` or `false` stops the run.
 - One run at a time (a `concurrency` group), so a manual dispatch never pays for the model twice.
 - The generator step has a 30-minute timeout (the job 45, so the summary and issue steps still run), `contents: read` and `issues: write`, and commits nothing.
 - Manual run: Actions, Generate Training Blocks, Run workflow. `dry_run` saves nothing. `user` builds for one person, due or not. `enrich_only` runs only the enrichment (with `dry_run` it writes nothing; such a run never edits or closes the `coach-run` issue).
