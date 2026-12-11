@@ -13,9 +13,9 @@ import { generateCase } from './generate.ts';
 import { runRecord } from './record.ts';
 import type { Recording } from './recordings.ts';
 import { recordingDir, replayRecordings } from './recordings.ts';
-import { evaluate, renderReport, summarizeRecorded } from './report.ts';
+import { generateFor } from './replay.ts';
+import { renderReport, summarizeRecorded } from './report.ts';
 import { parseArgs } from './run.ts';
-import { VALIDATORS } from './validators.ts';
 
 const caseNamed = (name: string): Generated => {
   const c = loadCases().find((x) => x.name === name);
@@ -61,6 +61,7 @@ test('--record saves every call of the configured provider and model with its me
   const file = join(recordingDir(root, 'anthropic', 'claude-sonnet-5-5'), 'ledger-adapt-4d.json');
   const r = readRecording(file);
   assert.deepEqual([r.provider, r.model, r.promptVersion, r.recordedAt, r.profile], ['anthropic', 'claude-sonnet-5-5', PROMPT_VERSION, '2026-12-11', 'ledger-adapt-4d']);
+  assert.equal(r.inputHash, await hashOf(ledger));
   assert.equal(r.attempts, fake.requests.length);
   assert.equal(r.calls.length, fake.requests.length);
   assert.deepEqual(
@@ -115,6 +116,55 @@ test('--record without --yes-spend, without a key or under a worst case above th
   assert.deepEqual(readdirSync(root), []);
 });
 
+async function captured(fn: () => Promise<void>): Promise<string> {
+  const lines: string[] = [];
+  const log = console.log;
+  console.log = (...args: unknown[]) => {
+    lines.push(args.join(' '));
+  };
+  try {
+    await fn();
+  } finally {
+    console.log = log;
+  }
+  return lines.join('\n');
+}
+
+test('--record keeps only the status of a failed call, never the provider text, and names failed profiles as --case commands', async () => {
+  const root = tempRoot();
+  const answer = answerFor(ledger);
+  let calls = 0;
+  const flaky: ModelClient = {
+    async createMessage() {
+      calls += 1;
+      if (calls === 1) throw Object.assign(new Error('secret request echo'), { status: 500 });
+      return { toolInput: answer, usage: { inputTokens: 1, outputTokens: 1 }, stopReason: 'tool_use' };
+    },
+  };
+  await quietly(() => runRecord({ generated: [ledger], options: parseArgs(['--record', '--yes-spend'], ''), env: KEY, root, makeClient: () => flaky }));
+  const file = join(recordingDir(root, 'anthropic', 'claude-sonnet-5-5'), 'ledger-adapt-4d.json');
+  assert.deepEqual(readRecording(file).calls[0], { error: { status: 500, message: 'HTTP 500' } });
+  assert.doesNotMatch(readFileSync(file, 'utf8'), /secret/);
+
+  const down: ModelClient = {
+    async createMessage() {
+      throw new Error('secret down');
+    },
+  };
+  const out = await captured(() => runRecord({ generated: [beginner], options: parseArgs(['--record', '--yes-spend'], ''), env: KEY, root: tempRoot(), makeClient: () => down }));
+  assert.equal(process.exitCode, 1);
+  process.exitCode = 0;
+  assert.match(out, /--record --yes-spend .*--case beginner-strength-3d-gym/);
+});
+
+test('folder names: two model names never share a folder, and an empty or dots-only name is refused', () => {
+  const names = ['org/model', 'org_model', 'org_2Fmodel', 'org:model', 'Org/Model', 'a.b-c', 'é'];
+  const dirs = names.map((n) => recordingDir('/r', 'anthropic', n));
+  assert.equal(new Set(dirs).size, names.length);
+  for (const d of dirs) assert.equal(d.split('/').length, 4, d);
+  for (const bad of ['', '.', '..', '...']) assert.throws(() => recordingDir('/r', 'anthropic', bad), /no folder/, bad);
+});
+
 /** A recording as `--record` writes it, made here by hand in a temp folder: it never enters the repo. */
 function writeFixture(root: string, r: Omit<Recording, 'stopReasons' | 'usage' | 'price' | 'costUsd'> & { costUsd: number }): void {
   const replies = r.calls.filter((c) => !('error' in c)) as { usage: { inputTokens: number; outputTokens: number }; stopReason: string | null }[];
@@ -125,13 +175,22 @@ function writeFixture(root: string, r: Omit<Recording, 'stopReasons' | 'usage' |
   writeFileSync(join(dir, `${r.profile}.json`), JSON.stringify(full));
 }
 
-test('the replay of recorded real runs gives the per-model fallback, retries, tokens, cost and validator numbers, and flags a stale prompt', async () => {
+/** The user-message hash `generateBlock` builds for a profile, as a recording made now would store it. */
+const hashOf = async (g: Generated): Promise<string> =>
+  (await generateFor(g, { client: { createMessage: async () => ({ toolInput: null, usage: { inputTokens: 0, outputTokens: 0 }, stopReason: 'end_turn' }) }, model: 'm', maxAttempts: 1 })).inputHash;
+
+test('the replay of recorded real runs gives the per-model numbers, and a stale or diverged recording is named and left out of the rates', async () => {
   const root = tempRoot();
+  const knee = caseNamed('injury-knee-3d');
+  // Its planner block misses volume, frequency and push-pull (report.md), so its fallback gives the validator counts something to count.
+  const short = caseNamed('intermediate-strength-3d-gym-30min');
+  const fresh = caseNamed('new-person-no-history-3d');
   const base = { provider: 'anthropic', model: 'model-a', promptVersion: PROMPT_VERSION, recordedAt: '2026-12-11', maxAttempts: 3 };
   // Cut off once, then a good answer: accepted on the second attempt.
   writeFixture(root, {
     ...base,
     profile: 'ledger-adapt-4d',
+    inputHash: await hashOf(ledger),
     attempts: 2,
     costUsd: 0.01,
     calls: [
@@ -142,60 +201,75 @@ test('the replay of recorded real runs gives the per-model fallback, retries, to
   // Never calls the tool: the planner's fallback.
   writeFixture(root, {
     ...base,
-    profile: 'beginner-strength-3d-gym',
+    profile: short.case.name,
+    inputHash: await hashOf(short),
     attempts: 3,
     costUsd: 0.03,
     calls: [1, 2, 3].map(() => ({ toolInput: null, stopReason: 'end_turn', usage: { inputTokens: 10, outputTokens: 5 } })),
   });
-  writeFixture(root, { ...base, profile: 'a-profile-since-renamed', attempts: 1, costUsd: 0.5, calls: [] });
+  // Diverged: one cut-off answer recorded, so the replay asks a second call that was never made.
+  writeFixture(root, {
+    ...base,
+    profile: knee.case.name,
+    inputHash: await hashOf(knee),
+    attempts: 1,
+    costUsd: 0.001,
+    calls: [{ toolInput: null, stopReason: 'max_tokens', usage: { inputTokens: 1, outputTokens: 1 } }],
+  });
+  // Stale: the message recorded is not the one the current code sends.
+  writeFixture(root, {
+    ...base,
+    profile: fresh.case.name,
+    inputHash: 'another-message',
+    attempts: 1,
+    costUsd: 0.001,
+    calls: [{ toolInput: answerFor(fresh), stopReason: 'tool_use', usage: { inputTokens: 1, outputTokens: 1 } }],
+  });
+  writeFixture(root, { ...base, profile: 'a-profile-since-renamed', inputHash: 'x', attempts: 1, costUsd: 0.5, calls: [] });
   writeFixture(root, {
     ...base,
     provider: 'openai-compatible',
     model: 'model-b',
     promptVersion: 'coach-0.0.1',
     profile: 'ledger-adapt-4d',
+    inputHash: await hashOf(ledger),
     attempts: 1,
     costUsd: 0.02,
     calls: [{ toolInput: answerFor(ledger), stopReason: 'tool_use', usage: { inputTokens: 300, outputTokens: 90 } }],
   });
 
-  const models = await replayRecordings([ledger, beginner], root);
+  const models = await replayRecordings([ledger, short, knee, fresh], root);
   const a = models.find((m) => m.model === 'model-a');
   const b = models.find((m) => m.model === 'model-b');
   assert.ok(a && b);
   assert.deepEqual(a.orphans, ['a-profile-since-renamed']);
-  assert.deepEqual(
-    a.entries.map((e) => [e.recording.profile, e.fallbackUsed]),
-    [
-      ['beginner-strength-3d-gym', true],
-      ['ledger-adapt-4d', false],
-    ],
-  );
 
   const s = summarizeRecorded(a);
-  assert.equal(s.plans, 2);
-  assert.equal(s.fallbacks, 1);
+  assert.equal(s.plans, 4);
+  assert.equal(s.scored, 2);
+  assert.deepEqual(s.staleProfiles, ['injury-knee-3d', 'new-person-no-history-3d']);
+  assert.equal(s.fallbacks, 1, 'the 30-minute profile fell back; the diverged knee profile also fell back but is not counted');
   assert.equal(s.retries, 1 + 2);
   assert.equal(s.plansRetried, 2);
-  assert.equal(s.inputTokensPerPlan, (300 + 30) / 2);
-  assert.equal(s.outputTokensPerPlan, (110 + 15) / 2);
-  assert.ok(Math.abs(s.usdTotal - 0.04) < 1e-12);
-  assert.ok(Math.abs(s.usdPerPlan - 0.02) < 1e-12);
   assert.deepEqual(s.dates, ['2026-12-11']);
-  assert.equal(s.stale, false);
-  const expected: Record<string, number> = {};
-  for (const v of VALIDATORS) {
-    const n = a.entries.map((e) => evaluate(e.row.generated)).filter((row) => row.verdicts[v.id]?.applicable && !row.verdicts[v.id]?.pass).length;
-    if (n > 0) expected[v.id] = n;
-  }
-  assert.deepEqual(s.validatorFailures, expected);
+  assert.ok(Math.abs(s.usdTotal - 0.042) < 1e-12, 'every recording was paid for, stale or not');
+  assert.deepEqual(s.validatorFailures, { volume: 1, frequency: 1, push_pull: 1 });
 
   const sb = summarizeRecorded(b);
-  assert.equal(sb.stale, true);
+  assert.deepEqual(sb.staleProfiles, ['ledger-adapt-4d'], 'another prompt version is stale');
+  assert.equal(sb.scored, 0);
   assert.deepEqual(sb.promptVersions, ['coach-0.0.1']);
   const report = renderReport({ rows: [], modelRows: [], modelNotes: [], recorded: models });
   const section = report.slice(report.indexOf('### openai-compatible / model-b'));
   assert.ok(section.includes('coach-0.0.1') && section.includes(PROMPT_VERSION), 'the stale section names both prompts');
+});
+
+test('a recording that is not JSON is refused with its path', async () => {
+  const root = tempRoot();
+  const dir = recordingDir(root, 'anthropic', 'm');
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, 'ledger-adapt-4d.json'), '{ not json');
+  await assert.rejects(replayRecordings([ledger], root), (e: Error) => e.message.includes(join(dir, 'ledger-adapt-4d.json')));
 });
 
 test('with no real recording the report names the command that records one', async () => {

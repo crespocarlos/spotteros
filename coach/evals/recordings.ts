@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { PROMPT_VERSION } from '../config.ts';
 import { loadCases } from './cases.ts';
 import type { Generated } from './generate.ts';
 import type { RecordedCall } from './replay.ts';
@@ -20,6 +21,8 @@ export interface Recording {
   /** `YYYY-MM-DD`, UTC. */
   recordedAt: string;
   profile: string;
+  /** sha256 of the user message sent (`GenerateResult.inputHash`): a replay that builds another message is stale. */
+  inputHash: string;
   /** The attempt limit the run had (lower than `MAX_ATTEMPTS` when the budget left allowed only one). */
   maxAttempts: number;
   /** Attempts `generateBlock` counted. */
@@ -32,14 +35,24 @@ export interface Recording {
   calls: RecordedCall[];
 }
 
-/** The folder of one provider and model; a model name may hold characters a path may not (`org/model`). */
-export const recordingDir = (root: string, provider: string, model: string): string => join(root, provider, model.replace(/[^A-Za-z0-9._-]/g, '_'));
+/**
+ * The folder of one provider and model. A model name may hold characters a path may not (`org/model`): every byte
+ * other than a letter, digit, `.` or `-` becomes `_` and two hex digits (`_` itself included), so two names never share
+ * a folder. An empty name, or one of dots only, is refused.
+ */
+export function recordingDir(root: string, provider: string, model: string): string {
+  const name = model.replace(/[^A-Za-z0-9.-]/gu, (c) => [...Buffer.from(c, 'utf8')].map((b) => `_${b.toString(16).toUpperCase().padStart(2, '0')}`).join(''));
+  if (/^\.*$/.test(name)) throw new Error(`no folder can be named after the model "${model}"`);
+  return join(root, provider, name);
+}
 
 interface RecordedEntry {
   recording: Recording;
   row: EvalRow;
   fallbackUsed: boolean;
   fallbackReason: string | null;
+  /** The replay no longer asks what was recorded: another prompt version or user message, or more calls than were recorded. */
+  stale: boolean;
 }
 
 export interface RecordedModel {
@@ -56,8 +69,13 @@ const dirs = (path: string): string[] =>
     .sort();
 
 function readRecording(file: string): Recording {
-  const r = JSON.parse(readFileSync(file, 'utf8')) as Partial<Recording>;
-  for (const key of ['provider', 'model', 'promptVersion', 'recordedAt', 'profile'] as const) if (typeof r[key] !== 'string') throw new Error(`${file}: not a recording (no ${key})`);
+  let r: Partial<Recording>;
+  try {
+    r = JSON.parse(readFileSync(file, 'utf8')) as Partial<Recording>;
+  } catch (error) {
+    throw new Error(`${file}: not a recording (${error instanceof Error ? error.message : String(error)})`);
+  }
+  for (const key of ['provider', 'model', 'promptVersion', 'recordedAt', 'profile', 'inputHash'] as const) if (typeof r[key] !== 'string') throw new Error(`${file}: not a recording (no ${key})`);
   if (!Array.isArray(r.calls) || typeof r.maxAttempts !== 'number' || typeof r.attempts !== 'number' || typeof r.costUsd !== 'number' || !r.usage)
     throw new Error(`${file}: not a recording (calls, maxAttempts, attempts, costUsd or usage missing)`);
   return r as Recording;
@@ -92,7 +110,8 @@ export async function replayRecordings(generated: readonly Generated[], root: st
           continue;
         }
         const replayed = await replayCalls(g, recording.calls, recording.maxAttempts);
-        entries.push({ recording, row: evaluate(replayed.generated), fallbackUsed: replayed.fallbackUsed, fallbackReason: replayed.fallbackReason });
+        const stale = replayed.diverged || replayed.inputHash !== recording.inputHash || recording.promptVersion !== PROMPT_VERSION;
+        entries.push({ recording, row: evaluate(replayed.generated), fallbackUsed: replayed.fallbackUsed, fallbackReason: replayed.fallbackReason, stale });
       }
       if (first && (entries.length > 0 || orphans.length > 0)) out.push({ provider: first.provider, model: first.model, entries, orphans });
     }

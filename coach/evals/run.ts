@@ -53,6 +53,7 @@ export function parseArgs(argv: readonly string[], defaultOut: string): Options 
     if (v === undefined || v.startsWith('--')) throw new Error(`${flag} needs a value`);
     return v;
   };
+  let outGiven = false;
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i] as string;
     if (arg === '--judge') o.judge = true;
@@ -61,8 +62,10 @@ export function parseArgs(argv: readonly string[], defaultOut: string): Options 
     else if (arg === '--print') o.print = true;
     else if (arg === '--record-simulated') o.recordSimulated = true;
     else if (arg === '--case') o.caseName = need(i++, arg);
-    else if (arg === '--out') o.out = need(i++, arg);
-    else if (arg === '--model') o.model = need(i++, arg);
+    else if (arg === '--out') {
+      o.out = need(i++, arg);
+      outGiven = true;
+    } else if (arg === '--model') o.model = need(i++, arg);
     else if (arg === '--judge-model') o.judgeModel = need(i++, arg);
     else if (arg === '--prompt-a') o.promptA = need(i++, arg);
     else if (arg === '--prompt-b') o.promptB = need(i++, arg);
@@ -74,6 +77,7 @@ export function parseArgs(argv: readonly string[], defaultOut: string): Options 
   }
   if ((o.promptA === null) !== (o.promptB === null)) throw new Error('--prompt-a and --prompt-b go together');
   if (o.judge && o.record) throw new Error('--judge and --record are separate runs');
+  if (o.record && (outGiven || o.print || o.recordSimulated)) throw new Error('--out, --print and --record-simulated do not go with --record: it writes recordings, not the report');
   if (o.yesSpend && !o.judge && !o.record) throw new Error('--yes-spend only makes sense with --judge or --record');
   if ((o.promptA !== null || o.model !== null || o.judgeModel !== null) && !o.judge) throw new Error('--prompt-a/--prompt-b, --model and --judge-model only make sense with --judge');
   return o;

@@ -162,4 +162,4 @@ Answers in `coach/evals/recorded/simulated/` are replayed through `generateBlock
 
 ## Model path: recorded REAL runs (not in the headline)
 
-No real recording yet: record one with `npm run coach:eval -- --record --yes-spend --max-usd 2` (spends money: `COACH_API_KEY` set in the shell; prints an estimate first).
+No real recording yet: record one with `npm run coach:eval -- --record --yes-spend --max-usd <n> [--case <name>]` (spends money: `COACH_API_KEY` set in the shell; run it without `--yes-spend` first to see the estimate, and set a cap above the printed worst case).

@@ -88,14 +88,14 @@ npm run coach:eval -- --judge --yes-spend --max-usd 17 --prompt-a before --promp
 
 ### Recorded real runs
 
-`--record` asks the configured provider and model (`COACH_PROVIDER`, `COACH_MODEL`, `COACH_API_KEY`) for one block per profile and saves `coach/evals/recorded/<provider>/<model>/<profile>.json`: every call's raw `submit_block` answer (or its error), with the provider, model, `PROMPT_VERSION`, date, attempts, stop reasons, input and output tokens, and the cost in USD (`coach/model/prices.ts`, or the `COACH_PRICE_*` variables). It **spends money**, behind the judge's guard: an estimate first, nothing runs without `--yes-spend` and a key in the shell, never in CI, and it stops at `--max-usd` (default 2). All profiles at the worst case are above the default cap: raise it on purpose, or record one profile with `--case <name>`.
+`--record` asks the configured provider and model (`COACH_PROVIDER`, `COACH_MODEL`, `COACH_API_KEY`) for one block per profile and saves `coach/evals/recorded/<provider>/<model>/<profile>.json`: every call's raw `submit_block` answer (or, for a failed call, only its HTTP status), with the provider, model, `PROMPT_VERSION`, the hash of the user message, date, attempts, stop reasons, input and output tokens, and the cost in USD (`coach/model/prices.ts`, or the `COACH_PRICE_*` variables). It **spends money**, behind the judge's guard: an estimate first, nothing runs without `--yes-spend` and a key in the shell, never in CI, and it stops at `--max-usd` (default 2). All profiles at the worst case are above the default cap: run it without `--yes-spend` to see the worst case, then set a cap above it on purpose, or record one profile with `--case <name>`. Failed profiles are printed at the end as `--case` commands.
 
 ```bash
 npm run coach:eval -- --record                                     # estimate only
-npm run coach:eval -- --record --yes-spend --max-usd 8             # spends money: one block per profile
+npm run coach:eval -- --record --yes-spend --max-usd <n>           # spends money: one block per profile, <n> above the printed worst case
 ```
 
-Commit the files. Every offline `coach:eval`, the one CI runs, replays them through `generateBlock` with a fake client that returns the recorded calls in order, and writes a section per provider and model in `report.md`: fallback rate, hard-validator failures per validator, retries, tokens and dollars per plan, and the recording's date and prompt version. A recording made with another `PROMPT_VERSION` is marked stale in the report; CI does not fail for it. Record again after a prompt change.
+Commit the files. Every offline `coach:eval`, the one CI runs, replays them through `generateBlock` with a fake client that returns the recorded calls in order, and writes a section per provider and model in `report.md`: fallback rate, hard-validator failures per validator, retries, tokens and dollars per plan, and the recording's date and prompt version. A recording is stale when its `PROMPT_VERSION` or user-message hash differs from what the current code sends, or when the replay asks for more calls than were recorded. Stale profiles are named on their own line and left out of the fallback rate and the validator counts; CI does not fail for them. Record again after a prompt change. Each profile is recorded once, so the numbers are a sample, not a quality score: compare models only across repeated recordings.
 
 ## Proposals not done
 

@@ -122,8 +122,14 @@ function renderValidatorLegend(): string {
 }
 
 export interface RecordedSummary {
+  /** Recorded plans replayed. */
   plans: number;
+  /** Plans that are not stale: the base of the fallback rate and the validator counts. */
+  scored: number;
+  /** Fallbacks among the scored plans. */
   fallbacks: number;
+  /** Profiles whose replay no longer asks what was recorded (prompt version, user message, or more calls than recorded). */
+  staleProfiles: string[];
   /** Attempts beyond the first, summed over the plans, as recorded. */
   retries: number;
   plansRetried: number;
@@ -133,27 +139,30 @@ export interface RecordedSummary {
   usdTotal: number;
   dates: string[];
   promptVersions: string[];
-  /** A recording was made with another prompt than `currentPrompt`. */
-  stale: boolean;
-  /** Hard-validator failures on the replayed plans, per validator that failed at least once. */
+  /** Hard-validator failures on the scored plans, per validator that failed at least once. */
   validatorFailures: Record<string, number>;
 }
 
 const mean = (xs: number[]) => (xs.length === 0 ? 0 : xs.reduce((a, b) => a + b, 0) / xs.length);
 const unique = (xs: string[]) => [...new Set(xs)].sort();
 
-/** The per-model numbers of the report: the replayed outcome for fallback and validators, the recorded figures for attempts, tokens and cost. */
-export function summarizeRecorded(m: RecordedModel, currentPrompt: string = PROMPT_VERSION): RecordedSummary {
+/**
+ * The per-model numbers of the report: the replayed outcome for fallback and validators (stale plans left out), the
+ * recorded figures for attempts, tokens and cost (every plan: they were spent).
+ */
+export function summarizeRecorded(m: RecordedModel): RecordedSummary {
   const recs = m.entries.map((e) => e.recording);
+  const scored = m.entries.filter((e) => !e.stale);
   const validatorFailures: Record<string, number> = {};
   for (const v of VALIDATORS) {
-    const n = m.entries.filter((e) => e.row.verdicts[v.id]?.applicable && !e.row.verdicts[v.id]?.pass).length;
+    const n = scored.filter((e) => e.row.verdicts[v.id]?.applicable && !e.row.verdicts[v.id]?.pass).length;
     if (n > 0) validatorFailures[v.id] = n;
   }
-  const promptVersions = unique(recs.map((r) => r.promptVersion));
   return {
     plans: m.entries.length,
-    fallbacks: m.entries.filter((e) => e.fallbackUsed).length,
+    scored: scored.length,
+    fallbacks: scored.filter((e) => e.fallbackUsed).length,
+    staleProfiles: m.entries.filter((e) => e.stale).map((e) => e.recording.profile),
     retries: recs.reduce((n, r) => n + Math.max(0, r.attempts - 1), 0),
     plansRetried: recs.filter((r) => r.attempts > 1).length,
     inputTokensPerPlan: mean(recs.map((r) => r.usage.inputTokens)),
@@ -161,38 +170,38 @@ export function summarizeRecorded(m: RecordedModel, currentPrompt: string = PROM
     usdPerPlan: mean(recs.map((r) => r.costUsd)),
     usdTotal: recs.reduce((n, r) => n + r.costUsd, 0),
     dates: unique(recs.map((r) => r.recordedAt)),
-    promptVersions,
-    stale: promptVersions.some((v) => v !== currentPrompt),
+    promptVersions: unique(recs.map((r) => r.promptVersion)),
     validatorFailures,
   };
 }
 
-const RECORD_COMMAND = '`npm run coach:eval -- --record --yes-spend --max-usd 2` (spends money: `COACH_API_KEY` set in the shell; prints an estimate first)';
+const RECORD_COMMAND =
+  '`npm run coach:eval -- --record --yes-spend --max-usd <n> [--case <name>]` (spends money: `COACH_API_KEY` set in the shell; run it without `--yes-spend` first to see the estimate, and set a cap above the printed worst case)';
 
 /** The section of real recordings: one part per provider and model, or one line when there is none. */
 function renderRecorded(models: readonly RecordedModel[]): string[] {
   const out = ['## Model path: recorded REAL runs (not in the headline)', ''];
   if (models.length === 0) return [...out, `No real recording yet: record one with ${RECORD_COMMAND}.`, ''];
   out.push(
-    'Real model answers saved in `coach/evals/recorded/<provider>/<model>/` and replayed through `generateBlock` with a fake client that returns each recorded call in order: no network. Fallbacks and validator failures are what the current code makes of those answers; attempts, tokens and cost are as recorded.',
+    'Real model answers saved in `coach/evals/recorded/<provider>/<model>/` and replayed through `generateBlock` with a fake client that returns each recorded call in order: no network. Fallbacks and validator failures are what the current code makes of those answers; attempts, tokens and cost are as recorded. Each profile is recorded once, so the numbers are a sample, not a quality score: compare models only across repeated recordings.',
     '',
   );
   for (const m of models) {
     const s = summarizeRecorded(m);
     const dates = s.dates.length > 1 ? `${s.dates[0]} to ${s.dates[s.dates.length - 1]}` : (s.dates[0] ?? 'n/a');
     out.push(`### ${m.provider} / ${m.model}`, '');
-    out.push(
-      s.stale
-        ? `**Stale recording:** recorded ${dates} with prompt ${s.promptVersions.join(', ')}; the current prompt is ${PROMPT_VERSION}. Record again with ${RECORD_COMMAND} to measure it.`
-        : `Recorded ${dates} with prompt ${s.promptVersions.join(', ')}.`,
-      '',
-    );
+    out.push(`Recorded ${dates} with prompt ${s.promptVersions.join(', ')}; the current prompt is ${PROMPT_VERSION}.`, '');
+    if (s.staleProfiles.length > 0)
+      out.push(
+        `**Stale, left out of the fallback rate and the validator counts** (the replay no longer asks what was recorded: another prompt version or message, or more calls than recorded): ${s.staleProfiles.join(', ')}. Record them again with ${RECORD_COMMAND}.`,
+        '',
+      );
     const failures = Object.entries(s.validatorFailures);
     out.push(
       '| measure | value |',
       '|---|---|',
-      `| plans | ${s.plans} |`,
-      `| fell back to the planner | ${s.fallbacks}/${s.plans} (${percent(s.fallbacks, s.plans)}%) |`,
+      `| plans | ${s.plans} (${s.scored} scored) |`,
+      `| fell back to the planner | ${s.fallbacks}/${s.scored} (${percent(s.fallbacks, s.scored)}%) |`,
       `| retries (attempts beyond the first) | ${s.retries}, in ${s.plansRetried} plan${s.plansRetried === 1 ? '' : 's'} |`,
       `| tokens per plan, in / out (mean) | ${Math.round(s.inputTokensPerPlan)} / ${Math.round(s.outputTokensPerPlan)} |`,
       `| USD per plan (mean) | $${s.usdPerPlan.toFixed(4)} |`,
@@ -200,9 +209,10 @@ function renderRecorded(models: readonly RecordedModel[]): string[] {
       `| hard-validator failures | ${failures.length === 0 ? 'none' : failures.map(([id, n]) => `${id} ${n}`).join(', ')} |`,
       '',
     );
-    for (const e of m.entries) if (e.fallbackUsed) out.push(`- ${e.recording.profile}: fell back (${e.fallbackReason}).`);
+    const fellBack = m.entries.filter((e) => e.fallbackUsed && !e.stale);
+    for (const e of fellBack) out.push(`- ${e.recording.profile}: fell back (${e.fallbackReason}).`);
     if (m.orphans.length > 0) out.push(`- Not replayed, no eval profile of that name: ${m.orphans.join(', ')}.`);
-    if (m.entries.some((e) => e.fallbackUsed) || m.orphans.length > 0) out.push('');
+    if (fellBack.length > 0 || m.orphans.length > 0) out.push('');
   }
   return out;
 }

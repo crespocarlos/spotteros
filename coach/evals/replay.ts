@@ -38,30 +38,45 @@ function recordedClient(answer: unknown): ModelClient {
   };
 }
 
-/** A model client that plays recorded calls back in order: a reply is returned, an error thrown again with its status. A call past the end throws. */
-function replayClient(calls: readonly RecordedCall[]): ModelClient {
+/**
+ * A model client that plays recorded calls back in order: a reply is returned, an error thrown again with its status.
+ * A call past the end throws and sets `diverged`: the current code asked something the recorded run did not.
+ */
+function replayClient(calls: readonly RecordedCall[]): { client: ModelClient; diverged: () => boolean } {
   let next = 0;
-  return {
+  let diverged = false;
+  const client: ModelClient = {
     async createMessage() {
       const call = calls[next++];
-      if (!call) throw new Error('the recording has no answer for this call');
+      if (!call) {
+        diverged = true;
+        throw new Error('the recording has no answer for this call');
+      }
       if ('error' in call) throw Object.assign(new Error(call.error.message), call.error.status === null ? {} : { status: call.error.status });
       return call;
     },
   };
+  return { client, diverged: () => diverged };
 }
 
 export interface Replayed {
   generated: Generated;
   fallbackUsed: boolean;
   fallbackReason: string | null;
+  /** sha256 of the user message this replay built (`GenerateResult.inputHash`). */
+  inputHash: string;
 }
 
 async function replay(g: Generated, client: ModelClient, maxAttempts?: number): Promise<Replayed> {
   const result = await generateFor(g, { client, model: 'recorded', sleep: async () => {}, ...(maxAttempts === undefined ? {} : { maxAttempts }) });
   // The reasons, the ratings line included, follow the plan that was accepted, as in a run.
   const { adjustments, schedule } = scheduleFor(g, result.skeleton, result.plan);
-  return { generated: { ...g, adjustments, skeleton: result.skeleton, plan: result.plan, schedule }, fallbackUsed: result.fallbackUsed, fallbackReason: result.fallbackReason };
+  return {
+    generated: { ...g, adjustments, skeleton: result.skeleton, plan: result.plan, schedule },
+    fallbackUsed: result.fallbackUsed,
+    fallbackReason: result.fallbackReason,
+    inputHash: result.inputHash,
+  };
 }
 
 /**
@@ -72,7 +87,9 @@ export function replayRecorded(g: Generated, answer: unknown): Promise<Replayed>
   return replay(g, recordedClient(answer));
 }
 
-/** Replay the calls of a real recording, in order, with the attempt limit the recorded run had. */
-export function replayCalls(g: Generated, calls: readonly RecordedCall[], maxAttempts: number): Promise<Replayed> {
-  return replay(g, replayClient(calls), maxAttempts);
+/** Replay the calls of a real recording, in order, with the attempt limit the recorded run had. `diverged`: the replay asked for more calls than were recorded. */
+export async function replayCalls(g: Generated, calls: readonly RecordedCall[], maxAttempts: number): Promise<Replayed & { diverged: boolean }> {
+  const played = replayClient(calls);
+  const replayed = await replay(g, played.client, maxAttempts);
+  return { ...replayed, diverged: played.diverged() };
 }

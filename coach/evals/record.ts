@@ -12,7 +12,10 @@ import type { RecordedCall } from './replay.ts';
 import { generateFor } from './replay.ts';
 import type { Options } from './run.ts';
 
-/** A client that passes every call through and keeps what came back, error or reply, in order. */
+/**
+ * A client that passes every call through and keeps what came back, in order: a reply as it is, an error as its HTTP
+ * status and a fixed message only (never the provider's text or body, which may echo the request).
+ */
 function recordingClient(inner: ModelClient, calls: RecordedCall[]): ModelClient {
   return {
     async createMessage(request) {
@@ -21,8 +24,9 @@ function recordingClient(inner: ModelClient, calls: RecordedCall[]): ModelClient
         calls.push({ toolInput: reply.toolInput, usage: { ...reply.usage }, stopReason: reply.stopReason });
         return reply;
       } catch (error) {
-        const status = (error as { status?: unknown } | null)?.status;
-        calls.push({ error: { status: typeof status === 'number' ? status : null, message: (error instanceof Error ? error.message : String(error)).slice(0, 500) } });
+        const raw = (error as { status?: unknown } | null)?.status;
+        const status = typeof raw === 'number' ? raw : null;
+        calls.push({ error: { status, message: status === null ? 'no status' : `HTTP ${status}` } });
         throw error;
       }
     },
@@ -93,10 +97,10 @@ export async function runRecord({
     return;
   }
 
-  const client = makeClient(env, model);
   const dir = recordingDir(root, provider, model);
+  const client = makeClient(env, model);
   let total = 0;
-  let failures = 0;
+  const failed: string[] = [];
   let written = 0;
   let stopped = false;
   try {
@@ -116,7 +120,7 @@ export async function runRecord({
         const costUsd = dollars(usage.inputTokens, usage.outputTokens, price);
         total += costUsd;
         if (replies.length === 0) {
-          failures += 1;
+          failed.push(g.case.name);
           console.log(`${g.case.name}: FAILED, no call got an answer (${result.fallbackReason}); nothing saved`);
           continue;
         }
@@ -126,6 +130,7 @@ export async function runRecord({
           promptVersion: PROMPT_VERSION,
           recordedAt: today(),
           profile: g.case.name,
+          inputHash: result.inputHash,
           maxAttempts,
           attempts: result.attempts,
           stopReasons: replies.map((c) => c.stopReason),
@@ -139,7 +144,7 @@ export async function runRecord({
         written += 1;
         console.log(`${g.case.name}: recorded, ${result.attempts} attempt${result.attempts === 1 ? '' : 's'}${result.fallbackUsed ? ', fell back' : ''} (${usd(total)} so far)`);
       } catch (error) {
-        failures += 1;
+        failed.push(g.case.name);
         // Calls that got an answer were paid for even when no plan came of them.
         total += answered(calls).reduce((n, c) => n + dollars(c.usage.inputTokens, c.usage.outputTokens, price), 0);
         console.log(`${g.case.name}: FAILED, nothing saved (${error instanceof Error ? error.message : String(error)})`);
@@ -147,8 +152,11 @@ export async function runRecord({
     }
   } finally {
     console.log(
-      `\nRecorded ${written} of ${generated.length} in ${dir}. Real cost: ${usd(total)} (${stopped ? 'STOPPED at the cap; some profiles were not run' : 'within the cap'}${failures > 0 ? `; ${failures} failed` : ''}).`,
+      `\nRecorded ${written} of ${generated.length} in ${dir}. Real cost: ${usd(total)} (${stopped ? 'STOPPED at the cap; some profiles were not run' : 'within the cap'}${failed.length > 0 ? `; ${failed.length} failed` : ''}).`,
     );
-    if (failures > 0) process.exitCode = 1;
+    if (failed.length > 0) {
+      console.log(`Record the failed profiles again with:\n${failed.map((name) => `  npm run coach:eval -- --record --yes-spend --max-usd ${options.maxUsd} --case ${name}`).join('\n')}`);
+      process.exitCode = 1;
+    }
   }
 }

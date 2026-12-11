@@ -124,6 +124,7 @@ test('options: an offline run needs no flag; the live ones only parse together w
   assert.throws(() => parseArgs(['--yes-spend'], ''), /only makes sense with --judge or --record/);
   assert.throws(() => parseArgs(['--record', '--judge'], ''), /separate runs/);
   assert.throws(() => parseArgs(['--record', '--model', 'x'], ''), /only make sense with --judge/);
+  for (const extra of [['--out', 'r.md'], ['--print'], ['--record-simulated']]) assert.throws(() => parseArgs(['--record', ...extra], ''), /do not go with --record/, extra.join(' '));
   const rec = parseArgs(['--record', '--yes-spend', '--max-usd', '3', '--case', 'x'], '');
   assert.deepEqual([rec.record, rec.yesSpend, rec.maxUsd, rec.caseName], [true, true, 3, 'x']);
   assert.throws(() => parseArgs(['--model', 'x'], ''), /only make sense with --judge/);
