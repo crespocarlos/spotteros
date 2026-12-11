@@ -5,7 +5,11 @@
 [![Release](https://img.shields.io/github/v/release/crespocarlos/spotteros?include_prereleases)](https://github.com/crespocarlos/spotteros/releases)
 [![Node](https://img.shields.io/badge/node-%E2%89%A522.18-339933.svg)](.nvmrc)
 
-A self-hosted fitness PWA with an AI workout planner. The coach writes a new training block (4 weeks by default, `COACH_BLOCK_WEEKS`) from each person's history, preferences and session feedback. You host your own copy: your Supabase project, your Netlify site, your model API key.
+A working example of an LLM planner with deterministic guardrails, inside a self-hosted fitness PWA you can rebrand and run for a small group.
+
+The coach writes a new training block (4 weeks by default, `COACH_BLOCK_WEEKS`) from each person's history, preferences and session feedback. Code owns every number: sets, reps, rest, volume bands, the phase and the time budget. The model chooses one exercise per slot from a short list of candidates in a curated bank, and writes the day briefs and the block note. Validators reject a plan that breaks a hard rule, a deterministic fallback plans the block when the model fails or no key is set, and an offline eval measures plan quality with no key or database ([docs/coach.md](docs/coach.md), [docs/coach-quality.md](docs/coach-quality.md)).
+
+You host your own copy: your Supabase project, your Netlify site, your model API key. It is built for a handful of people the operator knows, not for a public service.
 
 > **Bring your own key.** The project ships no model key. Create one with your model provider (Anthropic by default, [docs/coach.md](docs/coach.md)) and add it as the `COACH_API_KEY` secret. You pay for the calls, so set a spend limit before you invite anyone. Without a key only a manual `coach:run -- --fallback-only` works; the scheduled workflow needs it.
 
