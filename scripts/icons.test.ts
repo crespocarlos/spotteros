@@ -102,6 +102,9 @@ test('files left in the old frontend/public/ stop the build: nothing there is se
   assert.doesNotThrow(() => refuseLeftoverPublic(new URL('absent/', dir)));
   writeFileSync(new URL('.DS_Store', dir), '');
   assert.doesNotThrow(() => refuseLeftoverPublic(dir));
+  mkdirSync(new URL('.well-known/', dir));
+  assert.throws(() => refuseLeftoverPublic(dir), /holds 1 file \(\.well-known\)/, 'a dot folder was served too');
+  rmSync(new URL('.well-known/', dir), { recursive: true });
   writeFileSync(new URL('icon-192x192.png', dir), 'x');
   assert.throws(() => refuseLeftoverPublic(dir), /frontend\/public\/ holds 1 file \(icon-192x192\.png\).*instance\/logo\.svg.*instance\/icons\/.*CHANGELOG\.md/s);
 });

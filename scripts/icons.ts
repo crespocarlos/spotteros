@@ -177,11 +177,14 @@ export function ensureIcons(instance: URL = INSTANCE, out: URL = ICONS_DIR, forc
  * in `frontend/public/`, and nothing there is served any more, so a deployment's own icons left there would be
  * replaced without a word.
  */
+// Files an editor or a placeholder leaves behind; anything else, dot-prefixed or not, was meant to be served.
+const JUNK = new Set(['.DS_Store', '.gitkeep']);
+
 export function refuseLeftoverPublic(dir: URL = new URL('../frontend/public/', import.meta.url)): void {
-  const left = existsSync(dir) ? readdirSync(dir).filter((name) => !name.startsWith('.')) : [];
+  const left = existsSync(dir) ? readdirSync(dir).filter((name) => !JUNK.has(name)) : [];
   if (left.length === 0) return;
   throw new Error(
-    `frontend/public/ holds ${left.length} file${left.length === 1 ? '' : 's'} (${left.slice(0, 3).join(', ')}${left.length > 3 ? ', ...' : ''}), but nothing there is served any more. Icons are built from instance/logo.svg, or copied from a ready-made set in instance/icons/. Move your icons to instance/icons/ or delete the folder: see "Required action" under icons in CHANGELOG.md and instance/README.md.`,
+    `frontend/public/ holds ${left.length} file${left.length === 1 ? '' : 's'} (${left.slice(0, 3).join(', ')}${left.length > 3 ? ', ...' : ''}), but nothing there is served any more. Icons are built from instance/logo.svg, or copied from a ready-made set in instance/icons/. Move your icons to instance/icons/ or delete the folder: see "Required action" under icons in CHANGELOG.md and instance/README.md. Other static files (such as .well-known/) have no home in the template yet.`,
   );
 }
 

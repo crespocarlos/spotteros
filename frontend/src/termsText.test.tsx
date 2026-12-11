@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest'
 import { DISCLAIMER, TERMS_LABEL, TERMS_VERSION } from './constants/copy'
 import { PRIVACY_UPDATED, privacySections } from './content/privacy'
-import { DEFAULT_OPERATOR } from './operatorFacts'
+import { DEFAULT_OPERATOR, type Operator } from './operatorFacts'
 
 /**
  * The hash of the text below at the version recorded next to it. The test build's brand is "Spotter"
@@ -16,13 +16,23 @@ import { DEFAULT_OPERATOR } from './operatorFacts'
 const RECORDED = {
   version: '2026-12',
   // Same version on purpose: "every month" became "every few weeks", no new processor or promise.
-  hash: 'fca8a60f819ae262038e999238d34c7607a4bf30dff7c8b3b0e21c90f5ebba5e',
+  hash: '2ea420222519bed2099f52dfa67b11878cf82c2119ac3935ac50a318ee02ae34',
+}
+
+// Takes every branch the defaults skip (a mail provider, no own backup, no product name), so their wording is covered too.
+const OTHER_BRANCHES: Operator = {
+  ...DEFAULT_OPERATOR,
+  model: { company: 'Example AI', product: '' },
+  mailProvider: 'Example Mail',
+  backups: { enabled: false, retentionDays: 30 },
 }
 
 const termsText = (): string =>
   [
     PRIVACY_UPDATED,
-    ...privacySections(DEFAULT_OPERATOR).flatMap((s) => [s.title, ...s.body]),
+    ...[DEFAULT_OPERATOR, OTHER_BRANCHES].flatMap((op) =>
+      privacySections(op).flatMap((s) => [s.title, ...s.body]),
+    ),
     DISCLAIMER,
     TERMS_LABEL,
   ].join('\n')
