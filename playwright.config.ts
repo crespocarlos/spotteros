@@ -1,6 +1,7 @@
 // Mobile end-to-end tests (docs/e2e.md). The app is a production build served by `vite preview`; every network
 // request of a test is answered by a Playwright route handler (e2e/support/fakeSupabase.ts), so no test needs a
-// env file, a secret or a network. Not part of `npm test`, and not a required CI job.
+// env file, a secret or a network. Not part of `npm test`. CI runs one project, `small-android`, on every pull
+// request (the `e2e` job of .github/workflows/ci.yml); the others run by hand or from e2e.yml.
 import { defineConfig, devices } from '@playwright/test'
 
 const PORT = 4173
@@ -20,6 +21,8 @@ const BUILD_ENV = [
 export default defineConfig({
   testDir: 'e2e',
   testMatch: '**/*.spec.ts',
+  // The real-backend flow has its own config (playwright.local-supabase.config.ts).
+  testIgnore: 'local-supabase/**',
   outputDir: 'e2e/results',
   fullyParallel: true,
   forbidOnly: !!process.env.CI,

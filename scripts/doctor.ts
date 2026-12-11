@@ -97,6 +97,7 @@ export const WORKFLOW_NEEDS: Record<string, WorkflowNeeds> = {
   },
   'ci.yml': { title: 'CI', secrets: [], optionalSecrets: [], optionalVariables: [] },
   'e2e.yml': { title: 'Phone browser tests', secrets: [], optionalSecrets: [], optionalVariables: [] },
+  'e2e-supabase.yml': { title: 'E2E against a local Supabase', secrets: [], optionalSecrets: [], optionalVariables: [] },
   'generate-workout.yml': {
     title: 'Generate Training Blocks',
     secrets: ['COACH_API_KEY', 'DATABASE_URL'],
