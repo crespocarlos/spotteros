@@ -22,6 +22,7 @@ import { rebalance } from '../select/rebalance.ts';
 import { validatePlan } from '../select/validate-plan.ts';
 import type { BankEntry, BlockRecord, CandidateMap, Plan, Profile, Skeleton, Violation, Warning } from '../types.ts';
 import { NoValidPlanError } from '../types.ts';
+import { isModelApiError, modelErrorDetail } from './api-error.ts';
 import type { ModelClient, ModelMessage, ModelReply } from './llm.ts';
 import type { UntrustedNotes } from './prompt.ts';
 import { buildUserMessage, inputHash, retryMessage } from './prompt.ts';
@@ -72,6 +73,11 @@ export interface GenerateResult {
    * (`rejected`), or produced a plan whose exercise choices had to come from the fallback (`quality`).
    */
   fallbackCause: 'unavailable' | 'rejected' | 'quality' | null;
+  /**
+   * The provider's own message of the last failed call (`modelErrorDetail`), when the cause is `unavailable` and it
+   * sent one. Never in `fallbackReason`: it is for a local terminal only.
+   */
+  modelErrorDetail?: string;
   /** Soft violations that remain on the returned plan. */
   warnings: Violation[];
   /** Slots with a single candidate that is not an anchor: the choice was made by code. */
@@ -110,10 +116,28 @@ async function callModel(client: ModelClient, request: Parameters<ModelClient['c
   }
 }
 
+const ERROR_NAME = /^[A-Za-z]{1,40}$/;
+const PLAIN_CODE = /^[A-Z][A-Z0-9_]{1,63}$/;
+
+const plainCodeOf = (value: unknown): string | null => {
+  const code = typeof value === 'object' && value !== null ? (value as { code?: unknown }).code : undefined;
+  return typeof code === 'string' && PLAIN_CODE.test(code) ? code : null;
+};
+
+/**
+ * A failed call for `fallbackReason`, which reaches the public log and alert. Only an HTTP error (`modelApiError`,
+ * built without the response body) keeps its message. Any other error (a fetch rejection can quote a COACH_BASE_URL
+ * with credentials, a DNS or TLS failure the host) is its name and plain code only; its message stays local
+ * (`modelErrorDetail`).
+ */
 function describe(error: unknown): string {
   const status = statusOf(error);
-  const message = error instanceof Error ? error.message : String(error);
-  return `${status ? `HTTP ${status}: ` : ''}${message}`.slice(0, 200);
+  if (status) return `HTTP ${status}: ${error instanceof Error ? error.message : String(error)}`.slice(0, 200);
+  // An error body sent with a 200: no status, and a message built without the body text.
+  if (isModelApiError(error)) return error.message.slice(0, 200);
+  const name = error instanceof Error && ERROR_NAME.test(error.name) ? error.name : 'Error';
+  const code = plainCodeOf(error) ?? plainCodeOf(error instanceof Error ? error.cause : undefined);
+  return `no response (${name}${code ? ` ${code}` : ''})`;
 }
 
 /**
@@ -227,6 +251,7 @@ export async function generateBlock({
   let conversation: ModelMessage[] = [{ role: 'user', content: message }];
   let reason = 'the model was not asked';
   let unavailable = false;
+  let errorDetail: string | null = null;
   let best: { plan: Plan; skeleton: Skeleton; soft: Violation[] } | null = null;
 
   const merge = (input: ToolInput): Plan => ({
@@ -289,6 +314,7 @@ export async function generateBlock({
     if ('error' in call) {
       reason = `the model call failed on attempt ${attempt} (${describe(call.error)})`;
       unavailable = true;
+      errorDetail = modelErrorDetail(call.error);
       // A rejected key, request or model cannot be fixed by asking again.
       if (FATAL_STATUSES.includes(statusOf(call.error) ?? 0)) break;
       continue;
@@ -362,5 +388,6 @@ export async function generateBlock({
   }
 
   const fb = fallback();
-  return finish(fb.plan, fb.skeleton, { fallbackUsed: true, fallbackReason: reason, fallbackCause: unavailable ? 'unavailable' : 'rejected', warnings: fb.warnings });
+  const result = finish(fb.plan, fb.skeleton, { fallbackUsed: true, fallbackReason: reason, fallbackCause: unavailable ? 'unavailable' : 'rejected', warnings: fb.warnings });
+  return unavailable && errorDetail ? { ...result, modelErrorDetail: errorDetail } : result;
 }

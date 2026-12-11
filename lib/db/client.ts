@@ -24,6 +24,7 @@
 import { readFileSync } from 'node:fs';
 import type { PoolConfig } from 'pg';
 import pg from 'pg';
+import { PublicError } from '../errors.ts';
 
 const { Pool } = pg;
 
@@ -99,7 +100,7 @@ const isSupabaseHost = (host: string): boolean => /\.supabase\.com?$/i.test(host
 function sslFor(connectionString: string, env: Record<string, string | undefined> = process.env): false | { ca?: string; rejectUnauthorized: boolean } {
   if (isLocalUrl(connectionString)) return false;
   const mode = env.DATABASE_TLS ?? '';
-  if (mode !== '' && mode !== 'no-verify') throw new Error(`db: DATABASE_TLS must be unset or "no-verify", not "${mode}"`);
+  if (mode !== '' && mode !== 'no-verify') throw new PublicError(`db: DATABASE_TLS must be unset or "no-verify", not "${mode}"`);
   if (mode === 'no-verify') {
     if (!warnedUnverified) {
       warnedUnverified = true;
@@ -129,7 +130,7 @@ function stripTlsParams(connectionString: string): string {
   const q = connectionString.indexOf('?');
   if (q < 0) return connectionString;
   const refuse = (what: string): never => {
-    throw new Error(`db: the connection URL carries ${what}: remove it, and set DATABASE_TLS=no-verify or DATABASE_CA instead`);
+    throw new PublicError(`db: the connection URL carries ${what}: remove it, and set DATABASE_TLS=no-verify or DATABASE_CA instead`);
   };
   const kept = connectionString
     .slice(q + 1)

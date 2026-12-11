@@ -1,5 +1,6 @@
 import coachBands from '../data/coach-bands.json' with { type: 'json' };
 import type { Band, Experience, Goal, Phase, ProfileInput, Role } from './types.ts';
+import { RunError } from './types.ts';
 
 /** Phases cycle volume -> intensity -> variation -> volume. */
 export const PHASE_CYCLE: readonly Phase[] = ['volume', 'intensity', 'variation'];
@@ -104,7 +105,7 @@ export function modelEffort(value: string | undefined = undefined): (typeof EFFO
   if (!v) return MODEL_EFFORT;
   if (v === 'off') return null;
   const found = EFFORTS.find((e) => e === v);
-  if (!found) throw new Error(`COACH_EFFORT must be one of low, medium, high or off (got "${value}")`);
+  if (!found) throw new RunError(`COACH_EFFORT must be one of low, medium, high or off (got "${value}")`);
   return found;
 }
 /** The scheduled run builds at most this many blocks in one run (COACH_MAX_USERS_PER_RUN overrides it): a spike means something is wrong, not that everyone needs a block. */
@@ -113,7 +114,7 @@ export const DEFAULT_MAX_USERS_PER_RUN = 25;
 export function maxUsersPerRun(value: string | undefined = undefined): number {
   const v = value?.trim();
   if (!v) return DEFAULT_MAX_USERS_PER_RUN;
-  if (!/^\d+$/.test(v) || Number(v) < 1) throw new Error(`COACH_MAX_USERS_PER_RUN must be a whole number of at least 1 (got "${value}")`);
+  if (!/^\d+$/.test(v) || Number(v) < 1) throw new RunError(`COACH_MAX_USERS_PER_RUN must be a whole number of at least 1 (got "${value}")`);
   return Number(v);
 }
 /** Input tokens summed over the attempts of one run; past it no further attempt is made. */
@@ -157,7 +158,7 @@ export function blockWeeks(value: string | undefined = undefined): number {
   const v = value?.trim();
   if (!v) return DEFAULT_BLOCK_WEEKS;
   if (!/^\d+$/.test(v) || Number(v) < MIN_BLOCK_WEEKS || Number(v) > MAX_BLOCK_WEEKS) {
-    throw new Error(`COACH_BLOCK_WEEKS must be a whole number from ${MIN_BLOCK_WEEKS} to ${MAX_BLOCK_WEEKS} (got "${value}")`);
+    throw new RunError(`COACH_BLOCK_WEEKS must be a whole number from ${MIN_BLOCK_WEEKS} to ${MAX_BLOCK_WEEKS} (got "${value}")`);
   }
   return Number(v);
 }

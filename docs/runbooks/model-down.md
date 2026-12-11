@@ -12,11 +12,11 @@ Use this when the `coach-run` issue opens or the model looks down.
 - A run that failed before writing its report (a failed step, the 30-minute timeout) also opens the issue.
 - Enriched live schedules are listed in the job summary under "Live schedules enriched".
 
-People appear by short id only (`node scripts/admin/people.ts list --all` maps them).
+People appear by short id only (`node scripts/admin/people.ts list --all` maps them). The log, the summary and the issue are public on a public repository, so they carry no email, profile note, exercise of a person, database error text or model API response text: a model error is its HTTP status and the provider's error code, such as `model API returned 529 (overloaded_error)`. A failure reason is one of: `database error <SQLSTATE> (<class>)`, `system error <code>`, `no valid plan (<rules>)`, one of the run's own messages naming the short id (such as `"<person>" has no saved training profile`), or `unexpected error (<type>)`. On your machine the run also prints the full error and the model API's own message.
 
 | Line in the issue | Meaning | What to do |
 |---|---|---|
-| `<person> failed: no block was saved: ...` | No plan: incomplete profile, no valid plan from the model or the fallback, or a database error. | `npm run coach:run -- --user <person> --dry-run` shows the reason with the full log (right database). Fix the cause, then run without `--dry-run`. |
+| `<person> failed: no block was saved: ...` | No plan: incomplete profile, `no valid plan (<rules>)` from the model or the fallback, a database or system error, or an `unexpected error (<type>)`. | `npm run coach:run -- --user <person> --dry-run` on your machine (right database) prints the full error after `in full:`; the Actions log never does. Fix the cause, then run without `--dry-run`. |
 | `<person> skipped: the model is unavailable (...); the current block runs until <date>` | The model was down. The block has days left, so nothing was saved and tomorrow's run tries again. | Usually nothing. It opens the issue only when that block ends within 2 days. |
 | `<person> has a stored time zone this server does not know` | `preferences.timezone` holds a name Node does not format, so their days count in UTC. | Clear it in the SQL editor (`update preferences set timezone = null where ...`); the next launch sets it again. |
 | `<person> got a fallback plan (the model did not deliver)` | The run saved the deterministic plan (no coach briefs). | Nothing urgent; the plan is valid. If it repeats for everyone, see below. |

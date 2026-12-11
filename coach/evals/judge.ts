@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { inCi } from '../../lib/env/ci.ts';
 import { MAX_ATTEMPTS, MAX_OUTPUT_TOKENS } from '../config.ts';
 import { legacyUserMessage } from '../fixtures/legacy/prompt-2.0.2/user-message.ts';
 import { generateBlock } from '../model/generate.ts';
@@ -65,7 +66,7 @@ export interface Gate {
  * never under CI or a test runner. This module reads no env file (`.env.local`, `.env.production`).
  */
 export function spendGate(yesSpend: boolean, env: Record<string, string | undefined>): Gate {
-  if (env.CI || env.GITHUB_ACTIONS) return { ok: false, reason: 'this run spends money and never runs in CI' };
+  if (inCi(env)) return { ok: false, reason: 'this run spends money and never runs in CI' };
   if (env.NODE_TEST_CONTEXT) return { ok: false, reason: 'a run that spends money never runs inside a test' };
   if (!yesSpend) return { ok: false, reason: 'this run spends money: add --yes-spend after reading the estimate (run without it to see the estimate only)' };
   if (!env.COACH_API_KEY?.trim()) return { ok: false, reason: 'COACH_API_KEY must be set in the shell for this command (no env file is read)' };

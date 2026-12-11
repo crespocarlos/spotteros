@@ -147,7 +147,7 @@ test('two exercises with one name in a day throw', () => {
   );
   const second = must(day.slots[1], 'slot 1').slot;
   const slots = plan.slots.map((p) => (p.day === 0 && p.slot === second ? { ...p, exerciseId: first.exerciseId } : p));
-  assert.throws(() => convert({ ...plan, slots }), /twice/);
+  assert.throws(() => convert({ ...plan, slots }), { message: `day 0 slot ${second} repeats an exercise of the same day` });
 });
 
 test('a slot without an exercise, or an unknown exercise, throws', () => {

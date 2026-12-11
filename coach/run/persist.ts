@@ -1,4 +1,5 @@
 import type { Db, Plan, Skeleton } from '../types.ts';
+import { RunError } from '../types.ts';
 import type { Schedule } from './schedule.ts';
 
 /** What produced the plan, kept on the block row. All null for a run without a model. */
@@ -34,7 +35,7 @@ export async function saveBlock(
     for (const day of skeleton.days) {
       for (const slot of day.slots) {
         const exerciseId = plan.slots.find((p) => p.day === day.index && p.slot === slot.slot)?.exerciseId;
-        if (!exerciseId) throw new Error(`day ${day.index} slot ${slot.slot} has no exercise in the plan`);
+        if (!exerciseId) throw new RunError(`day ${day.index} slot ${slot.slot} has no exercise in the plan`);
         await c.query('INSERT INTO block_exercises (block_id, day_index, slot_index, exercise_id, role, pattern, sets, rep_min, rep_max, rest_s) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)', [
           blockId,
           day.index,

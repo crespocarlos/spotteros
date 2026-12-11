@@ -1,3 +1,4 @@
+import { PublicError } from '../../lib/errors.ts';
 import { shortId } from '../../lib/identity/resolve.ts';
 import { loadBank } from '../bank.ts';
 import { DEFAULT_MAX_USERS_PER_RUN } from '../config.ts';
@@ -7,14 +8,58 @@ import type { GenerateResult } from '../model/generate.ts';
 import type { ModelClient } from '../model/llm.ts';
 import { dollars, priceOf } from '../model/prices.ts';
 import type { Db, Skeleton } from '../types.ts';
-import { NoValidPlanError } from '../types.ts';
+import { NoValidPlanError, RunError } from '../types.ts';
 import { enrichForUser } from './enrich.ts';
 import { saveBlock } from './persist.ts';
 import { buildForUser } from './run.ts';
 import { loadEquipmentLabels, planToSchedule } from './schedule.ts';
 
-const isUniqueViolation = (error: unknown): boolean => typeof error === 'object' && error !== null && (error as { code?: unknown }).code === '23505';
+/** A Postgres SQLSTATE: its class starts with a digit or F, H, P or X, so a Node errno code (`EPIPE`) never matches. */
+const SQLSTATE = /^[0-9FHPX][0-9A-Z]{4}$/;
+/** A system code printed as it is (`ECONNREFUSED`, `ERR_TLS_CERT_ALTNAME_INVALID`); any other code is not printed. */
+const SYSTEM_CODE = /^[A-Z][A-Z0-9_]{1,63}$/;
+/** The SQLSTATE classes a run can meet, in a few words (the first two characters of the code). */
+const SQLSTATE_CLASSES: Readonly<Record<string, string>> = {
+  '08': 'connection exception',
+  '22': 'data exception',
+  '23': 'integrity constraint violation',
+  '25': 'invalid transaction state',
+  '28': 'invalid authorization',
+  '40': 'transaction rollback',
+  '42': 'syntax error or access rule violation',
+  '53': 'insufficient resources',
+  '54': 'program limit exceeded',
+  '55': 'object not in prerequisite state',
+  '57': 'operator intervention',
+  '58': 'system error',
+  P0: 'PL/pgSQL error',
+  XX: 'internal error',
+};
+
+const codeOf = (error: unknown): string => {
+  const code = typeof error === 'object' && error !== null ? (error as { code?: unknown }).code : undefined;
+  return typeof code === 'string' ? code : '';
+};
+const isUniqueViolation = (error: unknown): boolean => codeOf(error) === '23505';
+/** The full message of an error: for a local terminal only (`BatchOptions.detail`), as it can carry values from the database. */
 export const messageOf = (error: unknown): string => (error instanceof Error ? error.message : String(error));
+
+/**
+ * Why a person or the run failed, fit for the Actions log, the job summary and the alert issue (public on a public
+ * repository). Only a `PublicError` (`RunError`, `ResolveError`, the database URL and `DATABASE_TLS` refusals) prints its message; they name a person by short
+ * id only. No valid plan is its rule names (the details name exercises and injury tags), a database error its
+ * SQLSTATE and class (its message can quote values: `22P02` quotes the input, a failed login names the user), any
+ * other coded error its code when the code is plain (its message can name the host), and anything else its type.
+ */
+export function reasonOf(error: unknown): string {
+  if (error instanceof PublicError) return error.message;
+  if (error instanceof NoValidPlanError) return `no valid plan (${[...new Set(error.violations.map((v) => v.rule))].join(', ')})`;
+  const code = codeOf(error);
+  if (SQLSTATE.test(code)) return `database error ${code} (${SQLSTATE_CLASSES[code.slice(0, 2)] ?? 'other'})`;
+  if (code) return SYSTEM_CODE.test(code) ? `system error ${code}` : 'system error';
+  const type = typeof error === 'object' && error !== null ? error.constructor?.name || 'Object' : typeof error;
+  return `unexpected error (${type})`;
+}
 
 /** One block saved (or, in a dry run, that would be saved), as printed in the run's JSON summary. `person` is a short id everywhere below. */
 interface SavedBlock {
@@ -30,8 +75,10 @@ interface SavedBlock {
   fallbackUsed: boolean;
   fallbackReason: string | null;
   fallbackCause: GenerateResult['fallbackCause'];
+  /** The rule of each warning left on the plan (`volume`, `disliked_repaired`, ...): their details name exercises and the person's ratings. */
   warnings: string[];
-  unreachable: string[];
+  /** How many slots nothing fitted for this profile. */
+  unreachable: number;
   /** Tokens the model calls of this person used, summed over every attempt (0 without a model). */
   inputTokens: number;
   outputTokens: number;
@@ -40,7 +87,7 @@ interface SavedBlock {
 }
 
 /** More people are due than `COACH_MAX_USERS_PER_RUN` allows: the run refuses to start. */
-export class RunLimitError extends Error {}
+export class RunLimitError extends RunError {}
 
 export interface Summary {
   dryRun: boolean;
@@ -68,8 +115,8 @@ interface EnrichedSchedule {
   /** The block it now names; null in a dry run that would insert one. */
   blockId: number | null;
   insertedBlock: boolean;
-  /** Exercise names no bank entry matches: they stay without an id and without alternatives. */
-  unresolved: string[];
+  /** How many exercise names no bank entry matches: they stay without an id and without alternatives. */
+  unresolved: number;
 }
 
 export interface BatchOptions {
@@ -96,6 +143,8 @@ export interface BatchOptions {
   log?: (message: string) => void;
   /** Where a fallback is reported at warn level; defaults to `log`. */
   warn?: (message: string) => void;
+  /** Also log the full message of each failure (`messageOf`), which can carry database values: a local terminal only, never under Actions. */
+  detail?: boolean;
 }
 
 /** Estimated dollars of one person's calls; null for a model with no known price (a run without a model uses none). */
@@ -113,6 +162,9 @@ export async function runBatch(db: Db, args: BatchOptions): Promise<Summary> {
   /** The calendar day of a person in their own zone (UTC while unset), unless a fixed date was given. */
   const todayFor = (timezone: string | null): string => args.today ?? todayIn(timezone, now);
   const say = args.log ?? (() => {});
+  const sayDetail = (who: string, error: unknown) => {
+    if (args.detail) say(`${who}: in full: ${messageOf(error)}`);
+  };
   const build = args.build ?? buildForUser;
   const ids = args.enrichOnly ? [] : args.allExpired ? await dueUsers(db, args.today ?? now) : [args.personId];
   const dueList = ids.map(shortId).join(', ');
@@ -139,11 +191,12 @@ export async function runBatch(db: Db, args: BatchOptions): Promise<Summary> {
   // Enrichment first: a live `Workout N` with no block row gets its `legacy` row before a due person's next block is
   // numbered, so the history is recorded and the numbering continues after N.
   try {
-    await enrichSchedules(db, summary, { personId: args.allExpired || (args.enrichOnly && !args.personId) ? null : args.personId, dryRun: args.dryRun, labels, say });
+    await enrichSchedules(db, summary, { personId: args.allExpired || (args.enrichOnly && !args.personId) ? null : args.personId, dryRun: args.dryRun, labels, say, sayDetail });
   } catch (error) {
     // The step's setup (the people query, the bank) failed: the block step still runs.
-    summary.enrichSkipped.push({ person: '', status: 'failed', reason: messageOf(error) });
-    say(`enrichment did not run: ${messageOf(error)}`);
+    summary.enrichSkipped.push({ person: '', status: 'failed', reason: reasonOf(error) });
+    say(`enrichment did not run: ${reasonOf(error)}`);
+    sayDetail('enrichment', error);
   }
 
   for (const personId of ids) {
@@ -158,6 +211,7 @@ export async function runBatch(db: Db, args: BatchOptions): Promise<Summary> {
         ...(args.weeks === undefined ? {} : { weeks: args.weeks }),
         log: say,
         warn: args.warn ?? say,
+        detail: args.detail,
       });
       // Counted as soon as the model has answered: a save that then fails, or a person who is skipped, still cost these tokens.
       const used = built.result.usage ?? { inputTokens: 0, outputTokens: 0 };
@@ -197,8 +251,8 @@ export async function runBatch(db: Db, args: BatchOptions): Promise<Summary> {
         fallbackUsed: r.fallbackUsed,
         fallbackReason: r.fallbackReason,
         fallbackCause: r.fallbackCause,
-        warnings: r.warnings.map((w) => `${w.rule}: ${w.detail}`),
-        unreachable: r.unreachable.map((u) => u.message),
+        warnings: r.warnings.map((w) => w.rule),
+        unreachable: r.unreachable.length,
         inputTokens: used.inputTokens,
         outputTokens: used.outputTokens,
         estimatedUsd: cost,
@@ -212,7 +266,10 @@ export async function runBatch(db: Db, args: BatchOptions): Promise<Summary> {
         );
       }
       if (isUniqueViolation(error)) summary.skipped.push({ person, reason: 'this block number was already saved by another run' });
-      else summary.failed.push({ person, reason: messageOf(error) });
+      else {
+        summary.failed.push({ person, reason: reasonOf(error) });
+        sayDetail(person, error);
+      }
     }
   }
   // A schedule enrichment left alone is replaced by the block saved (or, in a dry run, that would be saved) for the
@@ -230,7 +287,13 @@ export async function runBatch(db: Db, args: BatchOptions): Promise<Summary> {
 async function enrichSchedules(
   db: Db,
   summary: Summary,
-  { personId, dryRun, labels, say }: { personId: string | null; dryRun: boolean; labels: Readonly<Record<string, string>>; say: (message: string) => void },
+  {
+    personId,
+    dryRun,
+    labels,
+    say,
+    sayDetail,
+  }: { personId: string | null; dryRun: boolean; labels: Readonly<Record<string, string>>; say: (message: string) => void; sayDetail: (who: string, error: unknown) => void },
 ): Promise<void> {
   const people = await db.query(
     `SELECT au.id, au.user_id FROM allowed_users au JOIN schedules s ON s.user_id = au.user_id
@@ -243,15 +306,16 @@ async function enrichSchedules(
     try {
       const outcome = await enrichForUser(db, { userId: String(row.user_id), person: who, equipmentLabels: labels, bank, dryRun });
       if (outcome.status === 'enriched') {
-        summary.enriched.push({ person: who, title: outcome.title, blockId: outcome.blockId, insertedBlock: outcome.insertedBlock, unresolved: outcome.unresolved });
+        summary.enriched.push({ person: who, title: outcome.title, blockId: outcome.blockId, insertedBlock: outcome.insertedBlock, unresolved: outcome.unresolved.length });
         say(`${who}: ${dryRun ? 'would enrich' : 'enriched'} ${outcome.title}${outcome.insertedBlock ? ' (a legacy block row added)' : ''}`);
       } else if (outcome.status === 'refused') {
         summary.enrichSkipped.push({ person: who, status: 'refused', reason: outcome.reason });
         say(`${who}: not enriched: ${outcome.reason}`);
       }
     } catch (error) {
-      summary.enrichSkipped.push({ person: who, status: 'failed', reason: messageOf(error) });
-      say(`${who}: enrichment failed: ${messageOf(error)}`);
+      summary.enrichSkipped.push({ person: who, status: 'failed', reason: reasonOf(error) });
+      say(`${who}: enrichment failed: ${reasonOf(error)}`);
+      sayDetail(who, error);
     }
   }
 }

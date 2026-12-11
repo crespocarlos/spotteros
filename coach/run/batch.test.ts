@@ -3,14 +3,18 @@ process.env.SPOTTER_NO_DOTENV = '1';
 import assert from 'node:assert/strict';
 import { after, test } from 'node:test';
 import type { ScratchDb } from '../../db/testing/scratch.ts';
+import { stripTlsParams } from '../../lib/db/client.ts';
 import { DEFAULT_MAX_USERS_PER_RUN, maxUsersPerRun, PROMPT_VERSION } from '../config.ts';
-import type { ModelClient } from '../model/llm.ts';
+import { modelApiError } from '../model/api-error.ts';
+import type { MessagesApi, ModelClient } from '../model/llm.ts';
+import { anthropicClient } from '../model/llm.ts';
 import { makeDb } from '../test-db.ts';
 import { firstChoice, LEGACY_PROFILE, legacySchedule, personIdOf, personOf, seedPerson } from '../test-seed.ts';
 import type { Db } from '../types.ts';
-import { NoValidPlanError } from '../types.ts';
+import { NoValidPlanError, RunError } from '../types.ts';
+import { buildAlert, renderSummary } from './alerts.ts';
 import type { BatchOptions } from './batch.ts';
-import { RunLimitError, runBatch } from './batch.ts';
+import { RunLimitError, reasonOf, runBatch } from './batch.ts';
 import { buildForUser } from './run.ts';
 
 const TODAY = '2026-12-01';
@@ -126,10 +130,20 @@ test('when the model fails, cannot be reached or is refused, the fallback plan i
       'unreachable',
       {
         async createMessage() {
-          throw new Error('connect ECONNREFUSED');
+          // A fetch rejection: its message can quote COACH_BASE_URL with credentials.
+          throw Object.assign(new TypeError('fetch failed SENTINEL https://u:k@x'), { cause: { code: 'ECONNREFUSED' } });
         },
       },
-      /ECONNREFUSED/,
+      /^the model call failed on attempt 3 \(no response \(TypeError ECONNREFUSED\)\)$/,
+    ],
+    [
+      'an error body sent with a 200',
+      {
+        async createMessage() {
+          throw modelApiError(undefined, { error: { code: 'insufficient_quota', message: 'SENTINEL' } });
+        },
+      },
+      /^the model call failed on attempt 3 \(model API returned an error \(insufficient_quota\)\)$/,
     ],
     [
       'no tool call',
@@ -144,7 +158,10 @@ test('when the model fails, cannot be reached or is refused, the fallback plan i
   for (const [name, client, reason] of cases) {
     const db = await world();
     await db.query("INSERT INTO session_notes (user_id, text) VALUES ($1, 'tight shoulder')", [id(3)]);
-    const summary = await runBatch(db, { ...base, allExpired: false, personId: personIdOf('fresh'), fallbackOnly: false, client });
+    const warned: string[] = [];
+    const summary = await runBatch(db, { ...base, allExpired: false, personId: personIdOf('fresh'), fallbackOnly: false, client, detail: true, warn: (m) => warned.push(m) });
+    assert.ok(!JSON.stringify(summary).includes('SENTINEL'), `${name}: the raw message stays out of the summary`);
+    if (name === 'unreachable') assert.ok(warned.includes('the model call failed, in full: fetch failed SENTINEL https://u:k@x'), warned.join('\n'));
     assert.deepEqual([people(summary.saved), summary.failed], [[personOf('fresh')], []], name);
     assert.equal((await db.query('SELECT consumed_at FROM session_notes')).rows[0]?.consumed_at, null, `${name}: the model never read the note, so it stays pending`);
     assert.equal(summary.saved[0]?.fallbackUsed, true, name);
@@ -156,7 +173,7 @@ test('when the model fails, cannot be reached or is refused, the fallback plan i
 test('an all-expired run does not set a month-long fallback while the live block has days left and the model is unavailable', async () => {
   const down: ModelClient = {
     async createMessage() {
-      throw new Error('connect ECONNREFUSED');
+      throw Object.assign(new Error('connect ECONNREFUSED 10.0.0.1:443'), { code: 'ECONNREFUSED' });
     },
   };
   const db = await world();
@@ -359,7 +376,7 @@ test('a failure in the setup of enrichment (the people query) is reported and th
   };
   const summary = await runBatch(broken, base);
   assert.deepEqual(people(summary.saved), byId('ends_tomorrow', 'expired', 'fresh'), 'the saved blocks are reported');
-  assert.deepEqual(summary.enrichSkipped, [{ person: '', status: 'failed', reason: 'connection lost' }]);
+  assert.deepEqual(summary.enrichSkipped, [{ person: '', status: 'failed', reason: 'unexpected error (Error)' }]);
   assert.deepEqual(summary.enriched, []);
 });
 
@@ -389,6 +406,71 @@ test('a fallback is reported at warn level with its cause and reason, and the mo
     logs.some((m) => /^model run: 3 attempts, last stop reason none, 0 output tokens, 0 input tokens$/.test(m)),
     logs.join('\n'),
   );
+});
+
+test('the JSON summary, the job summary, the alert and the log of a run with a failing person and a provider error carry the id prefix and the reason code, never an email, a profile note or the provider body', async () => {
+  const db = await world();
+  await db.query("UPDATE preferences SET remarks = 'GOAL_SENTINEL deadlift 200 kg', injury_note = 'NOTE_SENTINEL bad knee' WHERE user_id IN ($1, $2, $3)", [id(1), id(2), id(3)]);
+  // The SDK's APIError: the message embeds the body, `error` is the parsed body.
+  const body = { type: 'error', error: { type: 'api_error', message: 'BODY_SENTINEL internal details' } };
+  const sdk: MessagesApi = {
+    messages: {
+      async create() {
+        throw Object.assign(new Error(`500 ${JSON.stringify(body)}`), { status: 500, error: body });
+      },
+    },
+  };
+  // A real 22P02 from the database, whose message quotes the input.
+  const build: BatchOptions['build'] = async (d, o) => {
+    if (o.personId === personIdOf('expired')) await d.query('SELECT $1::uuid', ['expired@example.com']);
+    return buildForUser(d, o);
+  };
+  const logs: string[] = [];
+  const summary = await runBatch(db, { ...base, fallbackOnly: false, client: anthropicClient({ sdk, effort: null }), build, log: (m) => logs.push(m), warn: (m) => logs.push(m) });
+  assert.deepEqual(summary.failed, [{ person: personOf('expired'), reason: 'database error 22P02 (data exception)' }]);
+  assert.match(summary.skipped[0]?.reason ?? '', /HTTP 500: model API returned 500 \(api_error\)/);
+  assert.match(String(summary.saved[0]?.fallbackReason), /model API returned 500 \(api_error\)/);
+
+  const out = [JSON.stringify(summary), renderSummary(summary), JSON.stringify(buildAlert(summary)), ...logs].join('\n');
+  for (const name of ['expired', 'ends_tomorrow', 'fresh']) assert.ok(out.includes(personOf(name)), name);
+  assert.ok(out.includes('22P02') && out.includes('api_error'));
+  for (const secret of ['@example.com', 'GOAL_SENTINEL', 'NOTE_SENTINEL', 'BODY_SENTINEL']) assert.ok(!out.includes(secret), `leaked ${secret}`);
+
+  // On a local terminal (`detail`) the provider's own message and the full database error are logged too, never in the summary.
+  const local: string[] = [];
+  const detailed = await runBatch(await world(), {
+    ...base,
+    fallbackOnly: false,
+    client: anthropicClient({ sdk, effort: null }),
+    build,
+    detail: true,
+    log: (m) => local.push(m),
+    warn: (m) => local.push(m),
+  });
+  assert.ok(local.includes('the model call failed, in full: BODY_SENTINEL internal details'), local.join('\n'));
+  assert.ok(local.some((m) => m.startsWith(`${personOf('expired')}: in full:`) && m.includes('expired@example.com')));
+  assert.ok(!JSON.stringify(detailed).includes('SENTINEL'));
+});
+
+test('a failure reason prints only the run’s own messages: anything else is its code or its type', () => {
+  const cases: [name: string, error: unknown, reason: string][] = [
+    ['a database error', Object.assign(new Error('invalid input syntax for type uuid: "SENTINEL"'), { code: '22P02' }), 'database error 22P02 (data exception)'],
+    ['a plain system code', Object.assign(new Error('Host: SENTINEL'), { code: 'ERR_TLS_CERT_ALTNAME_INVALID' }), 'system error ERR_TLS_CERT_ALTNAME_INVALID'],
+    ['a code that is not plain', Object.assign(new Error('SENTINEL'), { code: 'SENTINEL text' }), 'system error'],
+    ['an error of no known kind', new TypeError('SENTINEL'), 'unexpected error (TypeError)'],
+    ['not an error at all', 'SENTINEL', 'unexpected error (string)'],
+    ['the run’s own error', new RunError(`"${personOf('fresh')}" has no saved training profile`), `"${personOf('fresh')}" has no saved training profile`],
+    ['no valid plan', new NoValidPlanError([{ rule: 'injury', severity: 'hard', day: 0, slot: 1, detail: 'SENTINEL is tagged knee' }]), 'no valid plan (injury)'],
+  ];
+  const refused = (() => {
+    try {
+      stripTlsParams('postgres://u:SENTINEL@db.example.com:5432/postgres?sslmode=disable');
+    } catch (error) {
+      return error;
+    }
+  })();
+  cases.push(['a refused database URL parameter', refused, 'db: the connection URL carries sslmode=disable: remove it, and set DATABASE_TLS=no-verify or DATABASE_CA instead']);
+  for (const [name, error, reason] of cases) assert.equal(reasonOf(error), reason, name);
 });
 
 test('--all-expired refuses to start above the limit and builds nothing; at the limit it runs', async () => {

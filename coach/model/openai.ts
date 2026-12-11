@@ -1,4 +1,5 @@
 import { MAX_OUTPUT_TOKENS, REQUEST_TIMEOUT_MS } from '../config.ts';
+import { modelApiError } from './api-error.ts';
 import type { ModelClient, ModelReply, ModelRequest } from './llm.ts';
 
 /** The slice of `fetch` this module uses, so a test can pass a fake transport. */
@@ -9,6 +10,16 @@ interface ChatCompletion {
   error?: unknown;
   usage?: { prompt_tokens?: number; completion_tokens?: number };
 }
+
+const NOT_JSON = Symbol('not JSON');
+
+const parseJson = (text: string): unknown => {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return NOT_JSON;
+  }
+};
 
 /**
  * Any server that speaks the OpenAI chat-completions protocol (OpenAI, Azure OpenAI, Gemini's compatible endpoint,
@@ -46,16 +57,13 @@ export function openaiCompatibleClient({
         signal: AbortSignal.timeout(timeoutMs),
       });
       const text = await response.text();
-      if (!response.ok) throw Object.assign(new Error(`model API returned ${response.status}: ${text.slice(0, 300)}`), { status: response.status });
-      let reply: ChatCompletion;
-      try {
-        reply = JSON.parse(text) as ChatCompletion;
-      } catch {
-        // A proxy's HTML page or a cut-off body: say what came back, so the cause is findable in the alert.
-        throw new Error(`model API returned a body that is not JSON: ${text.slice(0, 200)}`);
-      }
+      const parsed = parseJson(text);
+      if (!response.ok) throw modelApiError(response.status, parsed);
+      // A proxy's HTML page or a cut-off body: only its size is reported, never its text (the alert issue may be public).
+      if (parsed === NOT_JSON) throw new Error(`model API returned a body that is not JSON (${Buffer.byteLength(text)} bytes)`);
+      const reply = (parsed ?? {}) as ChatCompletion;
       // Some servers answer 200 with an error body.
-      if (reply.error) throw new Error(`model API returned an error: ${JSON.stringify(reply.error).slice(0, 300)}`);
+      if (reply.error) throw modelApiError(undefined, reply);
       const choice = reply.choices?.[0];
       const call = choice?.message?.tool_calls?.find((c) => c.function?.name === tool.name);
       let toolInput: unknown | null = null;

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { DEFAULT_MODEL } from '../config.ts';
+import { modelApiError, modelErrorDetail } from './api-error.ts';
 import { type Fetch, openaiCompatibleClient } from './openai.ts';
 import { apiKeyOf, createModelClient, defaultModelOf, modelSetupProblem, providerOf } from './provider.ts';
 import { buildToolSchema } from './schema.ts';
@@ -56,14 +57,44 @@ test('an answer with no call, or arguments that are not JSON, is a null tool inp
     'a cut-off answer is told "write shorter", not "call the tool"',
   );
   const html = fake(200, '<html>bad gateway</html>');
-  await assert.rejects(openaiCompatibleClient({ apiKey: 'k', baseUrl: 'https://x', fetchImpl: html.fetchImpl }).createMessage(request), /not JSON: <html>bad gateway/);
-  const down = fake(429, 'slow down');
-  await assert.rejects(openaiCompatibleClient({ apiKey: 'k', baseUrl: 'https://x', fetchImpl: down.fetchImpl }).createMessage(request), (e: Error & { status?: number }) => e.status === 429);
+  await assert.rejects(openaiCompatibleClient({ apiKey: 'k', baseUrl: 'https://x', fetchImpl: html.fetchImpl }).createMessage(request), {
+    message: 'model API returned a body that is not JSON (24 bytes)',
+  });
+  const down = fake(429, { error: { message: 'SENTINEL slow down', type: 'rate_limit_exceeded' } });
+  await assert.rejects(openaiCompatibleClient({ apiKey: 'k', baseUrl: 'https://x', fetchImpl: down.fetchImpl }).createMessage(request), (e: Error & { status?: number }) => {
+    assert.equal(e.status, 429);
+    assert.equal(e.message, 'model API returned 429 (rate_limit_exceeded)');
+    return true;
+  });
 });
 
 test('a 200 answer that carries an error body is thrown, not read as an answer with no call', async () => {
-  const failed = fake(200, { error: { message: 'quota exceeded', code: 429 } });
-  await assert.rejects(openaiCompatibleClient({ apiKey: 'k', baseUrl: 'https://x', fetchImpl: failed.fetchImpl }).createMessage(request), /model API returned an error: \{"message":"quota exceeded"/);
+  const failed = fake(200, { error: { message: 'SENTINEL quota exceeded', code: 'insufficient_quota' } });
+  await assert.rejects(openaiCompatibleClient({ apiKey: 'k', baseUrl: 'https://x', fetchImpl: failed.fetchImpl }).createMessage(request), {
+    message: 'model API returned an error (insufficient_quota)',
+  });
+});
+
+test('a provider error keeps the status and a plain machine code, never the body text; the body message is a hidden detail', () => {
+  const cases: [name: string, status: number | undefined, body: unknown, message: string, detail: string | null][] = [
+    ['OpenAI code wins over type', 400, { error: { code: 'model_not_found', type: 'invalid_request_error', message: 'SENTINEL' } }, 'model API returned 400 (model_not_found)', 'SENTINEL'],
+    ['OpenAI type when the code is null', 401, { error: { code: null, type: 'invalid_request_error', message: 'SENTINEL' } }, 'model API returned 401 (invalid_request_error)', 'SENTINEL'],
+    ['an integer code is printed as a number', 200, { error: { code: 429, message: 'SENTINEL' } }, 'model API returned 200 (429)', 'SENTINEL'],
+    ['Anthropic error.type', 529, { type: 'error', error: { type: 'overloaded_error', message: 'SENTINEL' } }, 'model API returned 529 (overloaded_error)', 'SENTINEL'],
+    ['a code with free text is dropped', 400, { error: { code: 'SENTINEL has spaces', message: 'SENTINEL' } }, 'model API returned 400', 'SENTINEL'],
+    ['a code with punctuation is dropped', 400, { error: { code: 'a.b:c-d' } }, 'model API returned 400', null],
+    ['a code over 40 characters is dropped', 400, { error: { type: 'x'.repeat(41) } }, 'model API returned 400', null],
+    ['an error that is a string', 500, { error: 'SENTINEL' }, 'model API returned 500', 'SENTINEL'],
+    ['no body', 502, undefined, 'model API returned 502', null],
+    ['no status', undefined, { error: { type: 'server_error' } }, 'model API returned an error (server_error)', null],
+  ];
+  for (const [name, status, body, message, detail] of cases) {
+    const error = modelApiError(status, body);
+    assert.equal(error.message, message, name);
+    assert.equal(error.status, status, name);
+    assert.equal(modelErrorDetail(error), detail, name);
+    assert.ok(!JSON.stringify({ ...error }).includes('SENTINEL'), `${name}: the detail is not enumerable`);
+  }
 });
 
 test('Anthropic with COACH_BASE_URL set is a setup problem, so a third-party key is never posted to Anthropic', () => {

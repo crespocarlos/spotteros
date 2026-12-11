@@ -1,5 +1,6 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { MAX_OUTPUT_TOKENS, modelEffort, REQUEST_TIMEOUT_MS } from '../config.ts';
+import { modelApiError } from './api-error.ts';
 import type { ToolDefinition } from './schema.ts';
 
 export interface ModelMessage {
@@ -22,7 +23,7 @@ export interface ModelReply {
   stopReason: string | null;
 }
 
-/** One model call. Errors from the API are thrown as they come (they carry `status`). */
+/** One model call. An HTTP error from the API is thrown with its `status` and no text from the response body (`modelApiError`). */
 export interface ModelClient {
   createMessage(request: ModelRequest): Promise<ModelReply>;
 }
@@ -32,6 +33,16 @@ export interface MessagesApi {
   messages: {
     create(params: Anthropic.MessageCreateParamsNonStreaming): Promise<Anthropic.Message>;
   };
+}
+
+/**
+ * The SDK's HTTP error (`APIError`) embeds the response body in its message; it is replaced by one built from the
+ * status and the body's `error.type`. An error without a status (no connection, a timeout) carries no body: kept.
+ */
+function cleanSdkError(error: unknown): unknown {
+  const status = typeof error === 'object' && error !== null ? (error as { status?: unknown }).status : undefined;
+  if (typeof status !== 'number') return error;
+  return modelApiError(status, (error as { error?: unknown }).error);
 }
 
 /**
@@ -54,18 +65,23 @@ export function anthropicClient({
   const api: MessagesApi = sdk ?? new Anthropic({ apiKey, maxRetries: 0, timeout: timeoutMs });
   return {
     async createMessage({ system, messages, tool, model, maxTokens = MAX_OUTPUT_TOKENS }) {
-      const reply = await api.messages.create({
-        model,
-        max_tokens: maxTokens,
-        system,
-        messages,
-        tools: [{ name: tool.name, description: tool.description, input_schema: tool.input_schema as Anthropic.Tool.InputSchema }],
-        // Forcing a tool (`type: 'tool'` or `'any'`) is a 400 on the current Sonnet and Opus models, so the
-        // model is asked to call it (see the system prompt) and generateBlock rejects and retries an
-        // answer that does not.
-        tool_choice: { type: 'auto' },
-        ...(effort ? { output_config: { effort } } : {}),
-      });
+      let reply: Anthropic.Message;
+      try {
+        reply = await api.messages.create({
+          model,
+          max_tokens: maxTokens,
+          system,
+          messages,
+          tools: [{ name: tool.name, description: tool.description, input_schema: tool.input_schema as Anthropic.Tool.InputSchema }],
+          // Forcing a tool (`type: 'tool'` or `'any'`) is a 400 on the current Sonnet and Opus models, so the
+          // model is asked to call it (see the system prompt) and generateBlock rejects and retries an
+          // answer that does not.
+          tool_choice: { type: 'auto' },
+          ...(effort ? { output_config: { effort } } : {}),
+        });
+      } catch (error) {
+        throw cleanSdkError(error);
+      }
       const call = reply.content.find((block): block is Anthropic.ToolUseBlock => block.type === 'tool_use' && block.name === tool.name);
       return {
         toolInput: call ? call.input : null,

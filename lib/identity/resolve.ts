@@ -1,4 +1,5 @@
 import type { Queryable } from '../db/client.ts';
+import { PublicError } from '../errors.ts';
 
 /** A row of `allowed_users` as the operator tools see it. */
 export interface Person {
@@ -22,7 +23,7 @@ const COLUMNS = 'id, user_id, name, email, removed_at';
 export const shortId = (id: unknown): string => (typeof id === 'string' ? id.toLowerCase().replaceAll('-', '').slice(0, MIN_PREFIX) : '');
 
 /** A reference that matches no one or several people; the message is safe to print where logs are public. */
-export class ResolveError extends Error {
+export class ResolveError extends PublicError {
   readonly code: 'not_found' | 'ambiguous' | 'invalid';
 
   constructor(code: 'not_found' | 'ambiguous' | 'invalid', message: string) {
