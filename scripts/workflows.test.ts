@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
+import { WORKFLOW_NEEDS } from './doctor.ts';
 
 const DIR = join(import.meta.dirname, '..', '.github', 'workflows');
 const files = readdirSync(DIR).filter((f) => f.endsWith('.yml'));
@@ -23,17 +24,12 @@ const triggers = (w: string): string[] => [...(/^on:\s*\n((?: {2,}.*\n|\s*\n)+)/
 const jobsOf = (w: string): string[] => (w.split(/^jobs:\s*$/m)[1] ?? '').split(/^ {2}(?=[a-z][\w-]*:\s*$)/m).filter((b) => /^[a-z][\w-]*:/.test(b));
 
 /**
- * The secrets each workflow may read. A new workflow, or a new secret in an old one, fails here until it is
- * listed: the point is that someone decides it (the smoke check and CI must never hold a database or model key).
+ * The secrets each workflow may read: the needed and optional ones of WORKFLOW_NEEDS, the table `npm run doctor`
+ * checks GitHub against. A new workflow, or a new secret in an old one, fails here until it is listed there: the
+ * point is that someone decides it (the smoke check and CI must never hold a database or model key).
  */
-const SECRETS: Record<string, string[]> = {
-  'backup.yml': ['BACKUP_AGE_PUBLIC_KEY', 'BACKUP_DATABASE_URL', 'DATABASE_CA'],
-  'ci.yml': [],
-  'e2e.yml': [],
-  'generate-workout.yml': ['COACH_API_KEY', 'DATABASE_CA', 'DATABASE_URL'],
-  'migrate.yml': ['DATABASE_CA', 'DATABASE_URL_DIRECT'],
-  'smoke.yml': ['VITE_SUPABASE_ANON_KEY', 'VITE_SUPABASE_URL'],
-};
+const SECRETS: Record<string, string[]> = Object.fromEntries(Object.entries(WORKFLOW_NEEDS).map(([f, n]) => [f, [...n.secrets, ...n.optionalSecrets].sort()]));
+const namesUsed = (f: string, kind: 'secrets' | 'vars'): string[] => [...new Set([...code(f).matchAll(new RegExp(`\\b${kind}\\.([A-Za-z_]\\w*)`, 'g'))].map((m) => String(m[1])))].sort();
 
 test('every action is pinned to a full commit SHA with its version in a comment, and every job has a timeout', () => {
   for (const f of files) {
@@ -61,10 +57,20 @@ test('no workflow interpolates an input or a secret straight into a shell script
 test('each workflow reads only the secrets listed for it, and no workflow inherits them all', () => {
   for (const f of files) {
     const allowed = SECRETS[f];
-    assert.ok(allowed, `${f}: list the secrets this workflow may read in SECRETS`);
-    const used = [...new Set([...code(f).matchAll(/\bsecrets\.([A-Za-z_][\w]*)/g)].map((m) => String(m[1])))].sort();
-    assert.deepEqual(used, allowed, `${f}: the secrets it reads`);
+    assert.ok(allowed, `${f}: list the secrets this workflow may read in WORKFLOW_NEEDS (scripts/doctor.ts)`);
+    assert.deepEqual(namesUsed(f, 'secrets'), allowed, `${f}: the secrets it reads`);
     assert.ok(!/secrets:\s*inherit|toJSON\(\s*secrets\s*\)|secrets\[/.test(code(f)), `${f}: secrets are named one by one`);
+  }
+});
+
+test("doctor's WORKFLOW_NEEDS names every variable each workflow reads and the environment its jobs run in", () => {
+  assert.deepEqual(Object.keys(WORKFLOW_NEEDS).sort(), [...files].sort(), 'one entry per workflow file');
+  for (const f of files) {
+    const needs = WORKFLOW_NEEDS[f];
+    assert.ok(needs, f);
+    assert.deepEqual(namesUsed(f, 'vars'), [...needs.optionalVariables].sort(), `${f}: the variables it reads`);
+    const environments = [...new Set(jobsOf(code(f)).flatMap((job) => /^ {4}environment:\s*(\S+)\s*$/m.exec(job)?.slice(1) ?? []))];
+    assert.deepEqual(environments, needs.environment ? [needs.environment] : [], `${f}: the environment its jobs run in`);
   }
 });
 

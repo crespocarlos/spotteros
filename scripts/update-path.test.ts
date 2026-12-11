@@ -59,9 +59,11 @@ test('doctor fails only on an old Node or a bad instance config, and advises on 
     env: { VITE_SUPABASE_URL: 'https://x.supabase.co', VITE_SUPABASE_ANON_KEY: 'anon-secret', VITE_SUPPORT_EMAIL: 'a@b.co', DATABASE_URL: 'postgres://u:pw@h/db', COACH_API_KEY: 'sk-secret' },
     instance: { brand: 'Spotter', operator: DEFAULT_OPERATOR, source: 'template example' as const, icons: 'example' as const },
     remotes: ['origin', 'upstream'],
+    github: { skipped: 'gh is not installed' },
   };
   const clean = diagnose(ok);
-  assert.ok(clean.every((c) => c.level === 'ok'));
+  // GitHub not read here is its own warning (doctor.test.ts); everything else is clean.
+  assert.ok(clean.filter((c) => c.name !== 'github').every((c) => c.level === 'ok' || c.level === 'info'));
   assert.ok(!JSON.stringify(clean).includes('secret') && !JSON.stringify(clean).includes('pw@'));
 
   const bad = diagnose({ ...ok, nodeVersion: '20.11.0', env: {}, instance: { error: 'instance config: brand.name must be a non-empty string' }, remotes: ['origin'] });

@@ -5,7 +5,7 @@ import tailwindcss from '@tailwindcss/vite'
 import { defineConfig, loadEnv } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
 import { ensureIcons, ICONS_DIR, iconSource, refuseLeftoverPublic } from '../scripts/icons.ts'
-import { loadBrand, loadOperator, loadTheme } from './brand-config'
+import { loadInstance } from './brand-config'
 import { launchWarnings } from './build-warnings'
 import { applyTheme, tokenOverrides } from './theme-config'
 
@@ -29,10 +29,14 @@ const LAZY_CHUNK_NAMES: string[] = JSON.parse(
   readFileSync(new URL('./lazy-chunks.json', import.meta.url), 'utf8'),
 )
 
+// The deployment's config, checked as a whole (`instance/spotter.config.json`, else the example beside it;
+// instance/README.md): the brand, the theme with its contrast rules and the operator facts. `npm run doctor` runs
+// the same function, so it accepts exactly what this build accepts.
+const { brand, theme, operator } = loadInstance(new URL('../instance/', import.meta.url))
+
 // The one background colour: `--color-app-bg` in src/index.css. The page, the manifest and the
 // `theme-color` meta need a literal value, so they read it from there instead of repeating it.
 // The deployment's own `theme.appBg` replaces it (and the other colour tokens are rewritten, see `theme-tokens`).
-const theme = loadTheme(new URL('../instance/', import.meta.url))
 const appBg =
   tokenOverrides(theme)['--color-app-bg'] ??
   /--color-app-bg:\s*(#[0-9a-fA-F]{6})\s*;/.exec(
@@ -40,13 +44,9 @@ const appBg =
   )?.[1]
 if (!appBg) throw new Error('--color-app-bg is missing from src/index.css')
 
-// The deployment's name: `instance/spotter.config.json`, else the example beside it (instance/README.md).
-const brand = loadBrand(new URL('../instance/', import.meta.url))
-
-// The facts the privacy notice states (who runs the app, which companies handle the data): the `operator` object
-// of the same file. The digest of the ones that differ from the template's is part of the terms version, so a
-// changed fact asks people to accept the notice again (operator-config.ts).
-const operator = loadOperator(new URL('../instance/', import.meta.url))
+// `operator` holds the facts the privacy notice states (who runs the app, which companies handle the data). The
+// digest of the ones that differ from the template's is part of the terms version, so a changed fact asks people
+// to accept the notice again (operator-config.ts).
 
 // The icon set and favicon are made from the deployment's logo (or copied from its ready-made `instance/icons/`)
 // into an ignored folder that is this build's public directory, so the dev server and the build serve them at `/`

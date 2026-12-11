@@ -1,0 +1,129 @@
+import assert from 'node:assert/strict';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import test from 'node:test';
+import { pathToFileURL } from 'node:url';
+import { loadInstance } from '../frontend/brand-config.ts';
+import { DEFAULT_OPERATOR } from '../frontend/src/operatorFacts.ts';
+import { type Check, type DoctorInput, diagnose, type GhApi, type GhResult, gatherInstance, readGitHub } from './doctor.ts';
+
+const base: DoctorInput = {
+  nodeVersion: '22.18.0',
+  env: {},
+  instance: { brand: 'Spotter', operator: DEFAULT_OPERATOR, source: 'own file', icons: 'logo' },
+  remotes: ['origin', 'upstream'],
+  github: { skipped: 'not under test' },
+};
+const ORIGIN = 'https://github.com/someone/their-fit.git';
+const list = (key: string, names: string[], total = names.length): GhResult => ({ ok: true, json: { total_count: total, [key]: names.map((name) => ({ name, value: 'value-never-printed' })) } });
+const notFound: GhResult = { ok: false, status: 404, message: 'gh api failed: gh: Not Found (HTTP 404)' };
+/** A fake `gh api`: canned answers by path, and the paths it was asked for. */
+const fakeGh = (answers: Record<string, GhResult>): GhApi & { calls: string[]; answers: Record<string, GhResult> } => {
+  const calls: string[] = [];
+  const gh = (path: string): GhResult => {
+    calls.push(path);
+    return answers[path.split('?')[0] ?? ''] ?? notFound;
+  };
+  return Object.assign(gh, { calls, answers });
+};
+const byName = (checks: Check[], name: string): Check | undefined => checks.find((c) => c.name === name);
+
+test('doctor stops on a theme the build rejects, with the build message, the ratio, the floor and the nearest passing colour', () => {
+  const path = mkdtempSync(join(tmpdir(), 'doctor-'));
+  try {
+    writeFileSync(join(path, 'spotter.config.json'), JSON.stringify({ brand: { name: 'Fit', shortName: 'Fit' }, theme: { accent: '#ffff00' } }));
+    const dir = pathToFileURL(`${path}/`);
+    const instance = gatherInstance(dir);
+    assert.ok('error' in instance, 'the config is rejected');
+    assert.match(instance.error, /theme\.accent .*contrast 1\.\d\d, needs 4\b.*nearest passing theme\.accent is #[0-9a-f]{6}/);
+    assert.throws(() => loadInstance(dir), { message: instance.error }, 'the message the build stops with');
+    assert.equal(byName(diagnose({ ...base, instance }), 'instance config')?.level, 'fail');
+  } finally {
+    rmSync(path, { recursive: true, force: true });
+  }
+  // The build reaches the instance config only through loadInstance, the function doctor calls.
+  const vite = readFileSync(join(import.meta.dirname, '..', 'frontend', 'vite.config.ts'), 'utf8');
+  assert.match(vite, /\bloadInstance\(/);
+  assert.doesNotMatch(vite, /\b(loadBrand|loadTheme|loadOperator|parseBrand|parseTheme|parseOperator)\(/);
+});
+
+test('doctor reads GitHub through gh and reports missing workflow secrets, a public repository, Issues off and the schedule switch, by name only', () => {
+  const gh = fakeGh({
+    'repos/someone/their-fit': { ok: true, json: { private: false, has_issues: false } },
+    'repos/someone/their-fit/actions/secrets': list('secrets', ['DATABASE_URL']),
+    'repos/someone/their-fit/actions/variables': list('variables', ['COACH_MODEL']),
+    'repos/someone/their-fit/environments/backup/secrets': list('secrets', ['BACKUP_DATABASE_URL']),
+    // No answer for the production environment: a 404, which with readable repository secrets means it does not exist.
+  });
+  const github = readGitHub(ORIGIN, gh);
+  assert.ok(gh.calls.every((p) => p.startsWith('repos/someone/their-fit')));
+  const checks = diagnose({ ...base, github });
+  const level = (name: string) => byName(checks, name)?.level;
+
+  assert.equal(level('github repository'), 'warn');
+  assert.match(byName(checks, 'github repository')?.detail ?? '', /public: .*Actions logs .*alert issues.*backup artifacts/);
+  assert.equal(level('github issues'), 'warn');
+  assert.match(byName(checks, 'github generate-workout.yml')?.detail ?? '', /fails without secret COACH_API_KEY:/);
+  assert.doesNotMatch(byName(checks, 'github generate-workout.yml')?.detail ?? '', /DATABASE_URL/);
+  assert.match(byName(checks, 'github smoke.yml')?.detail ?? '', /VITE_SUPABASE_ANON_KEY, VITE_SUPABASE_URL/);
+  // An environment secret counts; an environment that is not there (404) is named, with the secrets it needs.
+  assert.equal(level('github backup.yml'), 'warn');
+  assert.doesNotMatch(byName(checks, 'github backup.yml')?.detail ?? '', /BACKUP_DATABASE_URL/);
+  assert.equal(level('github migrate.yml'), 'warn');
+  assert.match(byName(checks, 'github migrate.yml')?.detail ?? '', /needs the GitHub environment "production" with secret DATABASE_URL_DIRECT: create it/);
+  assert.equal(level('github ENABLE_SCHEDULED'), 'info');
+  assert.doesNotMatch(JSON.stringify(checks), /value-never-printed/);
+
+  // Any other failure to read an environment (403) is "check by hand"; a list longer than one page is said, not paged.
+  const forbidden = fakeGh({
+    ...gh.answers,
+    'repos/someone/their-fit/environments/production/secrets': { ok: false, status: 403, message: 'gh api failed: gh: Forbidden (HTTP 403)' },
+    'repos/someone/their-fit/actions/secrets': list('secrets', ['DATABASE_URL'], 150),
+  });
+  const partial = diagnose({ ...base, github: readGitHub(ORIGIN, forbidden) });
+  assert.equal(byName(partial, 'github migrate.yml')?.level, 'info');
+  assert.match(byName(partial, 'github migrate.yml')?.detail ?? '', /could not be read \(HTTP 403\): check by hand/);
+  assert.match(byName(partial, 'github secrets')?.detail ?? '', /more than 100 secrets listed: only the first page was read/);
+  assert.equal(forbidden.calls.filter((p) => p.includes('page=2')).length, 0);
+
+  // No backup promised: the backup secrets are not asked for.
+  const noBackup = { ...DEFAULT_OPERATOR, backups: { enabled: false, retentionDays: 30 } };
+  assert.equal(byName(diagnose({ ...base, github, instance: { ...base.instance, operator: noBackup } }), 'github backup.yml')?.level, 'info');
+});
+
+test('without gh, or signed out, doctor warns that GitHub was not checked and goes on', () => {
+  const unavailable = fakeGh({ 'repos/someone/their-fit': { ok: false, message: 'gh (the GitHub CLI) is not installed' } });
+  const checks = diagnose({ ...base, github: readGitHub(ORIGIN, unavailable) });
+  const github = checks.filter((c) => c.name.startsWith('github'));
+  // A warning, so `--strict` cannot pass without GitHub having been checked.
+  assert.equal(github.length, 1);
+  assert.equal(github[0]?.level, 'warn');
+  assert.match(github[0]?.detail ?? '', /^GitHub not checked: gh \(the GitHub CLI\) is not installed\. Sign in with `gh auth login`.*"origin"/);
+  assert.ok(byName(checks, 'netlify'), 'the checks after it still run');
+});
+
+test('doctor finds the repository behind each form of a GitHub origin, and names an unknown one without its credentials', () => {
+  const read = (origin: string) => {
+    const gh = fakeGh({ 'repos/someone/their-fit': { ok: false, message: 'reached' } });
+    const result = readGitHub(origin, gh);
+    return { asked: gh.calls[0] ?? null, skipped: 'skipped' in result ? result.skipped : '' };
+  };
+  const rows: [string, string | null][] = [
+    ['https://github.com/someone/their-fit.git', 'repos/someone/their-fit'],
+    ['https://x-access-token:tok123@github.com/someone/their-fit', 'repos/someone/their-fit'],
+    ['git@github.com:someone/their-fit.git', 'repos/someone/their-fit'],
+    ['ssh://git@github.com/someone/their-fit.git', 'repos/someone/their-fit'],
+    ['git@gh-work:someone/their-fit.git', null],
+    ['https://user:tok123@gitlab.com/someone/their-fit.git', null],
+  ];
+  for (const [origin, asked] of rows) {
+    const result = read(origin);
+    assert.equal(result.asked, asked, origin);
+    if (asked === null) {
+      assert.match(result.skipped, /is not a GitHub repository address; an ssh host alias .* is not recognised/, origin);
+      assert.doesNotMatch(result.skipped, /tok123/, origin);
+    }
+  }
+  assert.match(read('git@gh-work:someone/their-fit.git').skipped, /\(git@gh-work:someone\/their-fit\.git\)/);
+});

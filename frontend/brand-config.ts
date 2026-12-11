@@ -10,6 +10,13 @@ export interface Brand {
   shortName: string
 }
 
+/** Everything the build reads from the instance config. */
+export interface Instance {
+  brand: Brand
+  theme: Theme
+  operator: OperatorConfig
+}
+
 const NAME_MAX = 30
 const SHORT_NAME_MAX = 12
 // No markup characters and no control characters: the name goes into HTML, the manifest and a mailto subject.
@@ -67,6 +74,18 @@ function readConfig(dir: URL): unknown {
 /** The brand of `<dir>/spotter.config.json`, else of `<dir>/spotter.config.example.json`. */
 export function loadBrand(dir: URL): Brand {
   return parseBrand(readConfig(dir))
+}
+
+/**
+ * Every check the build runs on `<dir>`'s config (brand, theme with its contrast rules, operator facts), in the
+ * build's order; throws the first failure's message. vite.config.ts and `npm run doctor` both call it, so doctor
+ * passes exactly the configs the build accepts.
+ */
+export function loadInstance(dir: URL): Instance {
+  const raw = readConfig(dir)
+  const brand = parseBrand(raw)
+  const root = raw as Record<string, unknown>
+  return { brand, theme: parseTheme(root.theme), operator: parseOperator(root.operator) }
 }
 
 /** The theme of the same file; an empty theme keeps the template's colours. */
