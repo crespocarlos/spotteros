@@ -12,14 +12,14 @@ How to keep a deployment (a repository made from this template) in step with the
 
 ```bash
 git checkout -b chore/upgrade-<tag>
-npm run upgrade               # preview: new commits, files that run with your secrets, files you changed outside the surface
-npm run upgrade -- --apply    # merge upstream/main (git rerere on, so a conflict you resolve once stays resolved)
+npm run upgrade               # preview of the latest release (or --to <tag>): changelog since your version, required actions, where each changed file runs with your secrets, files you changed outside the surface
+npm run upgrade -- --apply    # merge that tag (git rerere on, so a conflict you resolve once stays resolved) and record it in instance/template-version
 npm ci && npm run doctor && npm test
 ```
 
-Push and open the pull request. Read the preview first: it names the changes that run with your credentials (workflows, the build) and warns about any file you and the template both changed outside the surface.
+Push and open the pull request. Read the preview first: it groups every changed file by where it runs with your secrets (npm ci, workflows, the build, migrations, the coach and tools, the app) and warns about any file you and the template both changed outside the surface.
 
-Release notes are in [CHANGELOG.md](../CHANGELOG.md). Do a line headed "Required action" **before** the merge reaches production (for example a renamed secret). The next build applies a new migration. The template adds columns and tables in one release and removes them in a later one ([migrations](runbooks/migrations.md)), so old and new code both run against the new schema. What a release may change and what it must announce: [compatibility.md](compatibility.md).
+The preview prints the [CHANGELOG.md](../CHANGELOG.md) sections since your version. Do a line headed "Required action" **before** the merge reaches production (for example a renamed secret): `--apply` stops on one until you add `--ack-required`. The next build applies a new migration. The template adds columns and tables in one release and removes them in a later one ([migrations](runbooks/migrations.md)), so old and new code both run against the new schema. What a release may change and what it must announce: [compatibility.md](compatibility.md).
 
 ## Dependency updates
 
@@ -39,4 +39,4 @@ Safe to merge when:
 - `npx biome ci .`, `npm run typecheck`, `npm test` and `npm run build -w frontend && npm run check:budget` pass;
 - the deploy preview looks like production: brand name, colours, icons, home screen entry. No test sees a deploy, so compare by eye.
 
-The template tags `main` (`vMAJOR.MINOR.PATCH`; [release rules](runbooks/releases.md)). A deployment may merge every tag or skip some.
+The template tags `main` (`vMAJOR.MINOR.PATCH`; [release rules](runbooks/releases.md)). A deployment may merge every tag or skip some; `npm run upgrade` refuses only a tag older than `instance/template-version`.
