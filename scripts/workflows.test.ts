@@ -1,10 +1,11 @@
 // The workflow files are code that holds secrets. These checks guard what a wrong edit would turn into a leak or
 // a lost database, and nothing else: what runs is pinned, no job reads a secret it was not given on purpose, the
-// scheduled jobs stay off in a fork, the migration and the backup keep their safety properties. Step names,
+// scheduled jobs stay off in a fork, the migration and the backup keep their safety properties, the block run's
+// alert reaches its tested script whatever the generator did. Step names,
 // inputs and the wording of scripts are not checked here; `actionlint` (the CI job) checks the syntax.
 // Text checks: no YAML parser is a direct dependency.
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
 import { MAX_TIME_BUDGET_MINUTES } from '../coach/config.ts';
@@ -109,6 +110,17 @@ test('the block generator step outlasts the longest time budget the run accepts,
   assert.match(step, /^ {8}id: run$/m, 'the generator step');
   const minutes = Number(/^ {8}timeout-minutes:\s*(\d+)\s*$/m.exec(step)?.[1]);
   assert.ok(minutes > MAX_TIME_BUDGET_MINUTES, `step timeout-minutes (${minutes}) must be above MAX_TIME_BUDGET_MINUTES (${MAX_TIME_BUDGET_MINUTES}, coach/config.ts)`);
+});
+
+test("the block run's alert step runs whatever the generator did and hands its outcome and the alert file to scripts/ci/coach-alert.ts", () => {
+  const steps = code('generate-workout.yml').split(/^ {6}- /m);
+  const alert = steps.filter((s) => s.includes('scripts/ci/coach-alert.ts'));
+  assert.equal(alert.length, 1, 'one step runs the alert script');
+  const step = alert[0] ?? '';
+  assert.match(step, /^ {8}if: always\(\)$/m, 'it runs after a failed or timed-out generator');
+  assert.match(step, /^ {10}RUN_OUTCOME: \$\{\{ steps\.run\.outcome \}\}$/m);
+  assert.match(step, /run: node scripts\/ci\/coach-alert\.ts "\$RUNNER_TEMP\/run-alert\.json"$/m, 'the file the generator writes with --alert-file');
+  assert.ok(existsSync(join(DIR, '..', '..', 'scripts', 'ci', 'coach-alert.ts')));
 });
 
 test('the Netlify production build migrates only after the frontend built, with --yes', () => {
