@@ -154,6 +154,20 @@ export const demoWorld = (today: Date = new Date()): World => {
     from_date: fromDate,
     to_date: addDays(fromDate, lengthDays),
     block_id: c.blockNumber,
+    // What a real run stores (coach/run/run.ts `inputsFor`), for Plan's "What the coach used for this block".
+    inputs: {
+      profile: {
+        goal: c.profile.goal,
+        experience: c.profile.experience,
+        days_min: c.profile.days_min,
+        days_max: c.profile.days_max,
+        session_minutes: c.profile.session_minutes,
+        equipment_count: c.profile.equipment.length,
+      },
+      adherence: null,
+      avg_effort: null,
+      planner: 'fallback',
+    },
   }
   const rows = guidanceRows(loadBank())
   const version = contentVersion(rows)
@@ -182,5 +196,6 @@ export const demoWorld = (today: Date = new Date()): World => {
     exclusions: [],
     feedback: [],
     blockExercises: [],
+    blockRequest: { open: false, reason: null, left: 2, limit: 2 },
   }
 }

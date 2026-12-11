@@ -118,6 +118,20 @@ const activeBlock = (): Schedule => ({
       text: 'Added a set to the bench press because you finished every rep last block.',
     },
   ],
+  // What the coach used (coach/run/schedule.ts `CoachInputs`): Plan's "What the coach used for this block".
+  inputs: {
+    profile: {
+      goal: 'strength',
+      experience: 'intermediate',
+      days_min: 3,
+      days_max: 4,
+      session_minutes: 60,
+      equipment_count: 6,
+    },
+    adherence: 0.83,
+    avg_effort: 3.4,
+    planner: 'model',
+  },
   days: [
     {
       title: 'Upper body push',
@@ -504,6 +518,8 @@ export interface World {
   feedback: FeedbackDb[]
   /** Exercise ids of the person's `block_exercises` (any block): the server rates and excludes these too. */
   blockExercises: string[]
+  /** `request_new_block` and `block_request_status`: an open request, and how many of the 30-day `limit` are left. */
+  blockRequest: { open: boolean; reason: string | null; left: number; limit: number }
 }
 
 /** A name the app's generated map does not know: a legacy exercise of this name stays without an id. */
@@ -579,6 +595,7 @@ export const world = (persona: PersonaName): World => {
     exclusions: [],
     feedback: [],
     blockExercises: [],
+    blockRequest: { open: false, reason: null, left: 2, limit: 2 },
   })
   switch (persona) {
     case 'active':
