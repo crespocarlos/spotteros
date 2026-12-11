@@ -14,6 +14,8 @@ export interface ModelRequest {
   tool: ToolDefinition;
   model: string;
   maxTokens?: number;
+  /** A shorter timeout for this call than the client's own (the run's time budget is running out); never a longer one. */
+  timeoutMs?: number;
 }
 
 export interface ModelReply {
@@ -31,7 +33,7 @@ export interface ModelClient {
 /** The slice of the SDK this module uses, so a test can pass a fake transport. */
 export interface MessagesApi {
   messages: {
-    create(params: Anthropic.MessageCreateParamsNonStreaming): Promise<Anthropic.Message>;
+    create(params: Anthropic.MessageCreateParamsNonStreaming, options?: { timeout?: number }): Promise<Anthropic.Message>;
   };
 }
 
@@ -64,21 +66,24 @@ export function anthropicClient({
 }): ModelClient {
   const api: MessagesApi = sdk ?? new Anthropic({ apiKey, maxRetries: 0, timeout: timeoutMs });
   return {
-    async createMessage({ system, messages, tool, model, maxTokens = MAX_OUTPUT_TOKENS }) {
+    async createMessage({ system, messages, tool, model, maxTokens = MAX_OUTPUT_TOKENS, timeoutMs: callTimeoutMs }) {
       let reply: Anthropic.Message;
       try {
-        reply = await api.messages.create({
-          model,
-          max_tokens: maxTokens,
-          system,
-          messages,
-          tools: [{ name: tool.name, description: tool.description, input_schema: tool.input_schema as Anthropic.Tool.InputSchema }],
-          // Forcing a tool (`type: 'tool'` or `'any'`) is a 400 on the current Sonnet and Opus models, so the
-          // model is asked to call it (see the system prompt) and generateBlock rejects and retries an
-          // answer that does not.
-          tool_choice: { type: 'auto' },
-          ...(effort ? { output_config: { effort } } : {}),
-        });
+        reply = await api.messages.create(
+          {
+            model,
+            max_tokens: maxTokens,
+            system,
+            messages,
+            tools: [{ name: tool.name, description: tool.description, input_schema: tool.input_schema as Anthropic.Tool.InputSchema }],
+            // Forcing a tool (`type: 'tool'` or `'any'`) is a 400 on the current Sonnet and Opus models, so the
+            // model is asked to call it (see the system prompt) and generateBlock rejects and retries an
+            // answer that does not.
+            tool_choice: { type: 'auto' },
+            ...(effort ? { output_config: { effort } } : {}),
+          },
+          callTimeoutMs === undefined ? undefined : { timeout: Math.min(timeoutMs, callTimeoutMs) },
+        );
       } catch (error) {
         throw cleanSdkError(error);
       }

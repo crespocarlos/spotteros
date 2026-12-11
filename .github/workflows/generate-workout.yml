@@ -52,7 +52,10 @@ jobs:
 
       # The step never fails the job by itself: the summary and the issue come first, then the last step
       # turns a failure into a red run. The inputs reach the shell as environment variables, never as
-      # text in the script.
+      # text in the script. Every model call is cut to COACH_TIME_BUDGET_MINUTES (default 25, at most
+      # MAX_TIME_BUDGET_MINUTES = 28 in coach/config.ts) and the people it did not reach are reported as
+      # deferred. This timeout must stay above that cap (scripts/workflows.test.ts), or a slow model gets the
+      # step killed before the summary and the alert are written.
       - name: Generate workout blocks
         id: run
         continue-on-error: true
@@ -70,6 +73,7 @@ jobs:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           DATABASE_CA: ${{ secrets.DATABASE_CA }} # optional; empty behaves like unset
           COACH_MAX_USERS_PER_RUN: ${{ vars.COACH_MAX_USERS_PER_RUN }} # optional repository variable; empty means the default (25)
+          COACH_TIME_BUDGET_MINUTES: ${{ vars.COACH_TIME_BUDGET_MINUTES }} # optional: 10 to 28 (below this step's timeout-minutes); empty means the default (25)
         run: |
           args=()
           if [ -n "$PERSON" ]; then

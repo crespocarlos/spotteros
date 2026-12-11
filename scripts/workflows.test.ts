@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
+import { MAX_TIME_BUDGET_MINUTES } from '../coach/config.ts';
 import { WORKFLOW_NEEDS } from './doctor.ts';
 
 const DIR = join(import.meta.dirname, '..', '.github', 'workflows');
@@ -101,6 +102,13 @@ test('the manual migration starts only by hand, on main, in the protected enviro
     assert.match(job, /^ {4}environment: production$/m);
   }
   assert.match(w, /^concurrency:\s*\n(?: {2}.*\n)*? {2}cancel-in-progress: false/m, 'a running migration is never cancelled halfway');
+});
+
+test('the block generator step outlasts the longest time budget the run accepts, so the run reports before the step is killed', () => {
+  const step = /^ {6}- name: Generate workout blocks\n((?: {8}.*\n)+)/m.exec(code('generate-workout.yml'))?.[1] ?? '';
+  assert.match(step, /^ {8}id: run$/m, 'the generator step');
+  const minutes = Number(/^ {8}timeout-minutes:\s*(\d+)\s*$/m.exec(step)?.[1]);
+  assert.ok(minutes > MAX_TIME_BUDGET_MINUTES, `step timeout-minutes (${minutes}) must be above MAX_TIME_BUDGET_MINUTES (${MAX_TIME_BUDGET_MINUTES}, coach/config.ts)`);
 });
 
 test('the Netlify production build migrates only after the frontend built, with --yes', () => {

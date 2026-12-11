@@ -126,6 +126,36 @@ export const MAX_RUN_INPUT_TOKENS = 60000;
 export const REQUEST_TIMEOUT_MS = 120000;
 /** Waits before the uncounted retries after a 429 or 529. */
 export const OVERLOAD_BACKOFF_MS: readonly number[] = [2000, 8000];
+/** Time for one person's database reads, fallback and save, on top of the model calls. */
+const PERSON_OVERHEAD_MS = 60000;
+/**
+ * A heuristic for "worth starting": a person is started only while one full model call plus the database work (3 minutes)
+ * is left of the run's time budget. It is not the guarantee. That is the per-call cut: every model call's timeout is cut to
+ * what is left (`generateBlock`), and no attempt or overload wait starts once the budget is spent (the person is deferred).
+ */
+export const PERSON_RESERVE_MS = REQUEST_TIMEOUT_MS + PERSON_OVERHEAD_MS;
+
+/** Wall-clock minutes for a whole run unless `COACH_TIME_BUDGET_MINUTES` says otherwise: under the workflow step's 30-minute timeout. */
+const DEFAULT_TIME_BUDGET_MINUTES = 25;
+/** A few people must fit in the budget (`PERSON_RESERVE_MS` is 3 minutes each at worst before the cut). */
+const MIN_TIME_BUDGET_MINUTES = 10;
+/**
+ * Must stay below the generator step's `timeout-minutes: 30` in .github/workflows/generate-workout.yml (checked by
+ * scripts/workflows.test.ts): the run has to end, and write its summary and alert, before GitHub kills the step.
+ */
+export const MAX_TIME_BUDGET_MINUTES = 28;
+/**
+ * The run's time budget from `COACH_TIME_BUDGET_MINUTES` (a whole number of minutes, 10 to 28); unset or empty gives
+ * the default. Anything else is an error.
+ */
+export function timeBudgetMinutes(value: string | undefined = undefined): number {
+  const v = value?.trim();
+  if (!v) return DEFAULT_TIME_BUDGET_MINUTES;
+  if (!/^\d+$/.test(v) || Number(v) < MIN_TIME_BUDGET_MINUTES || Number(v) > MAX_TIME_BUDGET_MINUTES) {
+    throw new RunError(`COACH_TIME_BUDGET_MINUTES must be a whole number from ${MIN_TIME_BUDGET_MINUTES} to ${MAX_TIME_BUDGET_MINUTES} (got "${value}")`);
+  }
+  return Number(v);
+}
 /** Pending session notes sent to the model: the newest ones, each cut to this length. */
 export const MAX_SESSION_NOTES = 10;
 export const MAX_SESSION_NOTE_CHARS = 500;

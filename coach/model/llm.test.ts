@@ -16,10 +16,12 @@ const request = { system: 'SYSTEM', messages: [{ role: 'user' as const, content:
 
 function fake(reply: Partial<Anthropic.Message> | Error) {
   const calls: Anthropic.MessageCreateParamsNonStreaming[] = [];
+  const options: ({ timeout?: number } | undefined)[] = [];
   const sdk: MessagesApi = {
     messages: {
-      async create(params) {
+      async create(params, opts) {
         calls.push(params);
+        options.push(opts);
         if (reply instanceof Error) throw reply;
         return {
           id: 'msg_1',
@@ -35,7 +37,7 @@ function fake(reply: Partial<Anthropic.Message> | Error) {
       },
     },
   };
-  return { sdk, calls };
+  return { sdk, calls, options };
 }
 const toolUse = (input: unknown): Anthropic.ToolUseBlock => ({ type: 'tool_use', id: 't1', name: 'submit_block', input }) as Anthropic.ToolUseBlock;
 
@@ -61,6 +63,15 @@ test('a custom token limit is passed through', async () => {
   const { sdk, calls } = fake({ content: [toolUse({})] });
   await anthropicClient({ sdk }).createMessage({ ...request, maxTokens: 1000 });
   assert.equal(calls[0]?.max_tokens, 1000);
+});
+
+test("a call's own timeout (the time budget) is sent when shorter than the client's, never longer", async () => {
+  const { sdk, options } = fake({ content: [toolUse({})] });
+  const client = anthropicClient({ sdk, timeoutMs: 120000 });
+  await client.createMessage(request);
+  await client.createMessage({ ...request, timeoutMs: 30000 });
+  await client.createMessage({ ...request, timeoutMs: 999999 });
+  assert.deepEqual(options, [undefined, { timeout: 30000 }, { timeout: 120000 }]);
 });
 
 test('the input of the first submit_block call, the usage and the stop reason come back', async () => {

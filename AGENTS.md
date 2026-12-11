@@ -73,6 +73,7 @@ COACH_PROVIDER          # optional: `anthropic` (default) or `openai-compatible`
 COACH_PRICE_INPUT_PER_MTOK / COACH_PRICE_OUTPUT_PER_MTOK   # optional, both together: USD per million tokens for a model missing from `coach/model/prices.ts`
 COACH_MAX_USERS_PER_RUN   # optional: `coach:run --all-expired` refuses to start above this many people (default 25; repository variable)
 COACH_BLOCK_WEEKS         # optional: weeks per block, 2 to 8 (default 4; the last week is the deload; repository variable)
+COACH_TIME_BUDGET_MINUTES # optional: `coach:run` starts no one past this wall clock, the rest are deferred (10 to 28, default 25: capped below the step's 30-minute timeout; repository variable)
 COACH_EFFORT            # optional: model thinking effort: low, medium (default), high, or off
 DATABASE_URL            # Supabase Postgres, transaction pooler (port 6543): admin scripts, coach CLIs, the Action
 DATABASE_URL_DIRECT     # session-mode connection (port 5432) for `db/migrate.ts` (also run by the Netlify build). Use the session pooler URL (`aws-0-<region>.pooler.supabase.com:5432`, IPv4): `db.<ref>.supabase.co` is IPv6-only without the paid add-on

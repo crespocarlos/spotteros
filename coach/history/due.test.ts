@@ -2,11 +2,12 @@ import assert from 'node:assert/strict';
 import { after, test } from 'node:test';
 import { makeDb } from '../test-db.ts';
 import { personIdOf } from '../test-seed.ts';
-import { dueUsers } from './due.ts';
+import { dueUsers as dueOf } from './due.ts';
 
 const TODAY = '2026-12-01';
-/** `dueUsers` returns ids ordered by id, so the expected list is the people's ids, sorted. */
+/** People with the same end date come in id order, so the expected list is their ids, sorted. */
 const idsOf = (...names: string[]) => names.map(personIdOf).sort();
+const dueUsers = async (...args: Parameters<typeof dueOf>) => (await dueOf(...args)).map((p) => p.id);
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const closers: (() => Promise<void>)[] = [];
 after(async () => {
@@ -44,7 +45,7 @@ async function seed(people: Person[]) {
   return db;
 }
 
-test('who is due, one reason per person', async () => {
+test('who is due, one reason per person, longest waiting first', async () => {
   const db = await seed([
     { name: 'expired', toDate: '2026-11-20' },
     { name: 'ended_yesterday', toDate: '2026-11-30' },
@@ -58,7 +59,8 @@ test('who is due, one reason per person', async () => {
     { name: 'not_onboarded', onboarded: false },
     { name: 'no_prefs', noPrefs: true },
   ]);
-  assert.deepEqual(await dueUsers(db, TODAY), idsOf('ends_today', 'ends_tomorrow', 'ended_yesterday', 'expired', 'no_end_date', 'no_schedule'));
+  // No end date (or no schedule) first, then the oldest end date: people a run deferred are reached first by the next one.
+  assert.deepEqual(await dueUsers(db, TODAY), [...idsOf('no_end_date', 'no_schedule'), ...['expired', 'ended_yesterday', 'ends_today', 'ends_tomorrow'].map(personIdOf)]);
 });
 
 test('the cutoff moves with today, across a month end', async () => {
