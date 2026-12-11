@@ -65,6 +65,20 @@ export const SCREENING_ADVICE =
 /** The tick a "yes" needs before Continue. */
 export const SCREENING_ACK = 'I understand, and I will check with a doctor first.'
 
+/** The marker on an exercise row whose confirmed sets beat every earlier workout (glossary: personal record). */
+export const PR_MARK = 'PR'
+
+/** Its accessible name, and the lead of the line in the summary after Done. */
+export const NEW_PR = 'New personal record'
+
+/** The set editor's plate line for a barbell exercise. */
+export const PLATES_COPY = {
+  perSide: 'Per side',
+  barOnly: 'Bar only',
+  belowBar: 'Lighter than the bar',
+  closest: 'Closest',
+} as const
+
 /** Beside every note the coach wrote. */
 export const COACH_DISCLAIMER = 'General training guidance, not medical advice.'
 
