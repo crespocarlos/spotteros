@@ -77,10 +77,11 @@ export const PlanView = ({
     d.sessionsFetchError || d.scheduleFetchError || (d.enrollmentFetchError && !readOnly)
   const sessionCount = d.sessions.length
   const today = localToday()
-  // Only on a schedule the server just gave (a device copy served offline may be older than the
-  // live block), never on the read-only copy before sign-in, and not during a workout.
+  // Only on a schedule the server sent today: a device copy served offline, or an answer from a day
+  // before (a PWA resumed later), may be older than the live block. Never on the read-only copy
+  // before sign-in, and not during a workout.
   const nextBlockLate =
-    d.scheduleFromServer &&
+    d.scheduleServerDay === today &&
     !readOnly &&
     startedAt === null &&
     planOverdue(schedule, today) === 'overdue'

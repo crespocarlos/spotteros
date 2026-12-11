@@ -15,7 +15,7 @@ The end of a block on Today and Plan:
 
 - On its last day the block is still running: Plan says "Day N of N".
 - From the day after, Plan says "This block has ended" and "A new one is on its way"; Today shows nothing new.
-- From 2 days after the last day (`stats/planOverdue.ts`), when no new block has arrived, Today carries one more card above the rest: "Your next block is late", with "Email support" when a support address is set (`components/PlanOverdueBody.tsx`). Plan's line under "This block has ended" becomes "The next one is late: see Today". Both need a schedule the server just gave (not the device copy served offline), and neither shows during a workout or before sign-in is confirmed.
+- From 2 days after the last day (`stats/planOverdue.ts`), when no new block has arrived, Today carries one more card above the rest: "Your next block is late", with "Email support" when a support address is set (`components/PlanOverdueBody.tsx`). Plan's line under "This block has ended" becomes "The next one is late: see Today". Both need a schedule the server sent on the same local day (not the device copy served offline, nor an answer from an earlier day in an app left open), and neither shows during a workout or before sign-in is confirmed.
 - Throughout, the workouts of the ended block stay on Today and can still be started.
 
 Not routes, because they must not survive a reload as a place:

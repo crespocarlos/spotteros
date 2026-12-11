@@ -107,6 +107,7 @@ afterEach(() => {
   resetSheets()
   resetEntries()
   vi.unstubAllGlobals()
+  vi.useRealTimers()
 })
 
 describe('cache-first start', () => {
@@ -379,17 +380,31 @@ describe('Start waits for the server', () => {
     expect((screen.getByText('Start') as HTMLButtonElement).disabled).toBe(false)
   })
 
-  it('works offline: a saved plan served from the cache enables Start', async () => {
+  // The block ended on 28 January; today is 1 February, so it is overdue. Only a server answer can
+  // say no newer block exists: the device copy served offline never shows the late card.
+  it.each([
+    [
+      'works offline: a saved plan served from the cache enables Start, without the late card',
+      true,
+    ],
+    ['a plan the server sent today enables Start and shows the late card', false],
+  ])('%s', async (_, fromCache) => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 1, 1, 12))
     loadSession.mockResolvedValue(auth())
     loadEnrollment.mockResolvedValue({
       ok: true,
       data: { state: 'active', termsVersion: TERMS_VERSION },
     })
-    loadSchedule.mockResolvedValue({ ok: true, data: { schedule, fromCache: true } })
+    loadSchedule.mockResolvedValue({ ok: true, data: { schedule, fromCache } })
     loadSessions.mockResolvedValue({ ok: true, data: logOf([]) })
     render(<App />)
     await flush()
     expect((screen.getByText('Start') as HTMLButtonElement).disabled).toBe(false)
+    await vi.dynamicImportSettled()
+    await flush()
+    const late = screen.queryByRole('heading', { name: 'Your next block is late' })
+    expect(late === null).toBe(fromCache)
   })
 })
 

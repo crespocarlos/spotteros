@@ -33,7 +33,8 @@ const workout = (startedAt: number | null): Props['w'] =>
   }) as unknown as Props['w']
 interface ViewOptions {
   readOnly?: boolean
-  fromServer?: boolean
+  /** The local day of the last server answer (`scheduleServerDay`). */
+  serverDay?: string | null
   route?: Props['route']
 }
 const view = (startedAt: number | null, o: ViewOptions = {}) => (
@@ -41,7 +42,7 @@ const view = (startedAt: number | null, o: ViewOptions = {}) => (
     schedule={schedule}
     readOnly={o.readOnly ?? false}
     auth={null}
-    d={o.fromServer === undefined ? d : { ...d, scheduleFromServer: o.fromServer }}
+    d={o.serverDay === undefined ? d : { ...d, scheduleServerDay: o.serverDay }}
     w={workout(startedAt)}
     rest={rest}
     route={o.route ?? 'today'}
@@ -69,25 +70,31 @@ const settle = async (): Promise<void> => {
 }
 
 describe('PlanView when the next block is late', () => {
-  it('shows the card on Today for an overdue block the server just gave', async () => {
+  it('shows the card on Today for an overdue block the server sent today', async () => {
     on(7, 1)
-    render(view(null, { fromServer: true }))
+    render(view(null, { serverDay: '2026-07-01' }))
     expect(await screen.findByRole('heading', { name: LATE })).toBeTruthy()
   })
 
   it.each([
-    ['the schedule is the device copy served offline', null, { fromServer: false }, [7, 1]],
-    ['a workout is running', Date.now(), { fromServer: true }, [7, 1]],
+    ['the schedule is the device copy served offline', null, { serverDay: null }, [7, 1]],
+    [
+      'the server answer is from an earlier day (an app resumed later)',
+      null,
+      { serverDay: '2026-06-30' },
+      [7, 1],
+    ],
+    ['a workout is running', Date.now(), { serverDay: '2026-07-01' }, [7, 1]],
     [
       'the view is the read-only copy before sign-in',
       null,
-      { fromServer: true, readOnly: true },
+      { serverDay: '2026-07-01', readOnly: true },
       [7, 1],
     ],
     [
       'the block ended yesterday (the daily run may not have come yet)',
       null,
-      { fromServer: true },
+      { serverDay: '2026-06-29' },
       [6, 29],
     ],
   ] as const)('shows no card when %s', async (_, startedAt, o, [m, day]) => {
@@ -99,7 +106,7 @@ describe('PlanView when the next block is late', () => {
 
   it('on Plan, points to Today instead of showing a second card', async () => {
     on(7, 1)
-    render(view(null, { fromServer: true, route: 'plan' }))
+    render(view(null, { serverDay: '2026-07-01', route: 'plan' }))
     await settle()
     expect(screen.getByText('The next one is late: see Today')).toBeTruthy()
     expect(screen.queryByRole('heading', { name: LATE })).toBeNull()
