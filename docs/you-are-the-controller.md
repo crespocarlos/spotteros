@@ -22,7 +22,7 @@ The privacy notice prints your deployment's facts from the `operator` object of 
 ## What you must decide and do
 
 - **A contact address.** Set `VITE_SUPPORT_EMAIL`: the notice, the crash screen and every blocked screen point to it. Answer what arrives.
-- **Retention.** Data stays until a person deletes their account. Decide whether that is right for you, and state any other rule in the notice.
+- **Retention.** Data stays until a person deletes their account, except error reports, removed after 90 days. Decide whether that is right for you, and state any other rule in the notice.
 - **Backups.** Either run `backup.yml` and the restore drill, or set `operator.backups.enabled` to `false` so the notice promises no backup of yours ([privacy-review.md](privacy-review.md), "Pending item: the restore drill").
 - **Access and export.** People download everything with **Export my data** in Settings (`export_my_data()`). The template has no admin export: if someone cannot sign in, you answer from the database yourself.
 - **Deletion.** People delete themselves in Settings (`delete_my_account()`). When they cannot, use `scripts/admin/purge.ts` ([runbooks/people.md](runbooks/people.md)). A deleted person stays in your backups until those expire.
