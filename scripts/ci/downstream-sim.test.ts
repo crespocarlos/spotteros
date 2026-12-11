@@ -6,30 +6,23 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { pathToFileURL } from 'node:url';
 import { loadInstance } from '../../frontend/brand-config.ts';
-import { validateBank } from '../exercises/validate.ts';
+import { loadEquipment } from '../../lib/catalog/load.ts';
+import { loadValidBank } from '../exercises/validate.ts';
 import { checkLogo } from '../icons.ts';
-import { describeConflicts, gitEnv, patchKept, previousReleaseTag, SIM_CONFIG, SIM_CUES, SIM_EXERCISE_ID, SIM_LOGO, setCues, simulateMerge, trackedSurface } from './downstream-sim.ts';
-
-// A fixture bank in the file's own layout, not the checkout's data/exercises.json, which a deployment may edit.
-const entry = { aliases: [], pattern: 'horizontal-push', secondary: ['Front-Delts'], fatigue: 2, unilateral: false, video_id: null };
-const EXERCISES = `${JSON.stringify(
-  [
-    {
-      id: 'parallel-bar-dip',
-      name: 'Parallel Bar Dip',
-      ...entry,
-      primary: ['Triceps'],
-      equipment: ['pullup_dip_station'],
-      roles: ['accessory'],
-      variation: ['dip'],
-      contra: [],
-      cues: 'Lower slowly.',
-    },
-    { id: SIM_EXERCISE_ID, name: 'Push-up', ...entry, primary: ['Chest'], equipment: [], roles: ['accessory'], variation: ['bodyweight'], contra: [], cues: 'Body in one line.' },
-  ],
-  null,
-  2,
-)}\n`;
+import {
+  describeConflicts,
+  gitEnv,
+  previousReleaseTag,
+  SIM_CONFIG,
+  SIM_CUES,
+  SIM_EQUIPMENT,
+  SIM_EXERCISE_ID,
+  SIM_EXERCISES,
+  SIM_ITEM,
+  SIM_LOGO,
+  simulateMerge,
+  trackedSurface,
+} from './downstream-sim.ts';
 
 test('the previous release is the highest vX.Y.Z in version order; pre-releases and other tags do not count', () => {
   assert.equal(previousReleaseTag(['v0.3.0', 'v0.10.0', 'v0.9.1', 'v1.0.0-rc.1', 'nightly', '']), 'v0.10.0');
@@ -38,49 +31,33 @@ test('the previous release is the highest vX.Y.Z in version order; pre-releases 
   assert.equal(previousReleaseTag([]), null);
 });
 
-test("setCues changes one line, the chosen exercise's cues, and nothing else", () => {
-  const patched = setCues(EXERCISES, SIM_EXERCISE_ID, SIM_CUES);
-  const before = EXERCISES.split('\n');
-  const after = patched.split('\n');
-  assert.equal(after.length, before.length);
-  assert.equal(after.filter((line, i) => line !== before[i]).length, 1);
-  type Row = { id: string; cues: string };
-  const rows = JSON.parse(patched) as Row[];
-  const original = JSON.parse(EXERCISES) as Row[];
-  assert.equal(rows.find((r) => r.id === SIM_EXERCISE_ID)?.cues, SIM_CUES);
-  assert.deepEqual(
-    rows.filter((r) => r.id !== SIM_EXERCISE_ID),
-    original.filter((r) => r.id !== SIM_EXERCISE_ID),
-  );
-  assert.throws(() => setCues(EXERCISES, 'no-such-exercise', 'x'), /no exercise "no-such-exercise"/);
-  assert.throws(() => setCues('[\n  {\n    "id": "a",\n    "name": "A"\n  },\n  {\n    "id": "b",\n    "cues": "B"\n  }\n]', 'a', 'x'), /"a" has no one-line "cues"/);
-});
-
-test("the simulated deployment's files pass the checks the build and the bank validator apply", () => {
+test("the simulated deployment's files pass the checks the build, the loader and the bank validator apply", () => {
   const dir = mkdtempSync(join(tmpdir(), 'downstream-sim-config-'));
   try {
     writeFileSync(join(dir, 'spotter.config.json'), JSON.stringify(SIM_CONFIG));
+    writeFileSync(join(dir, 'exercises.json'), JSON.stringify(SIM_EXERCISES));
+    writeFileSync(join(dir, 'equipment.json'), JSON.stringify(SIM_EQUIPMENT));
     const instance = loadInstance(pathToFileURL(`${dir}/`));
     assert.deepEqual(instance.brand, SIM_CONFIG.brand);
     assert.equal(instance.theme.mode, 'light');
     assert.equal(instance.operator.facts.model.company, SIM_CONFIG.operator.model.company);
     assert.equal(instance.operator.facts.backups.enabled, false);
+    assert.equal(loadValidBank(dir).find((e) => e.id === SIM_EXERCISE_ID)?.cues, SIM_CUES);
+    assert.deepEqual(loadEquipment(dir).at(-1), SIM_ITEM);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
   assert.doesNotThrow(() => checkLogo(SIM_LOGO));
-  assert.deepEqual(validateBank(JSON.parse(EXERCISES), ['pullup_dip_station']), [], 'the fixture is valid');
-  assert.deepEqual(validateBank(JSON.parse(setCues(EXERCISES, SIM_EXERCISE_ID, SIM_CUES)), ['pullup_dip_station']), []);
 });
 
-test('a conflict on a file the deployment owns reads as a broken contract, one on the patched data file as a patch hit', () => {
-  const [owned, patched] = describeConflicts(['instance/spotter.config.json', 'data/exercises.json']);
-  assert.match(owned ?? '', /^error: conflict in instance\/spotter\.config\.json: a file a deployment owns/);
-  assert.match(patched ?? '', /^error: conflict in data\/exercises\.json: the template changed the lines the simulated deployment patched/);
+test('a conflict reads as a broken contract: the deployment writes only files it owns', () => {
+  const [owned, other] = describeConflicts(['instance/exercises.json', 'data/exercises.json']);
+  assert.match(owned ?? '', /^error: conflict in instance\/exercises\.json: a file a deployment owns/);
+  assert.match(other ?? '', /^error: conflict in data\/exercises\.json: .*DOWNSTREAM_FILES and SURFACE disagree/);
 });
 
 // A small template repository: the release tag, then one template commit per case on its own branch.
-test('simulateMerge: a clean template change or an edit to another exercise merges; tracking an owned file or rewriting the patched cues fails', (t) => {
+test('simulateMerge: a template change, even to the overridden exercise, merges; tracking an owned file fails', (t) => {
   const root = mkdtempSync(join(tmpdir(), 'downstream-sim-repo-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const repo = join(root, 'template');
@@ -95,8 +72,7 @@ test('simulateMerge: a clean template change or an edit to another exercise merg
     mkdirSync(join(repo, path, '..'), { recursive: true });
     writeFileSync(join(repo, path), text);
   };
-  const bank = (cues: string, dipCues = 'Lean forward.'): string =>
-    `[\n  {\n    "id": "dip",\n    "cues": "${dipCues}"\n  },\n  {\n    "id": "${SIM_EXERCISE_ID}",\n    "cues": "${cues}"\n  },\n  {\n    "id": "row",\n    "cues": "Pull."\n  }\n]\n`;
+  const bank = (cues: string): string => `[\n  {\n    "id": "${SIM_EXERCISE_ID}",\n    "cues": "${cues}"\n  }\n]\n`;
 
   mkdirSync(repo);
   git('init', '--quiet', '--initial-branch=main');
@@ -115,9 +91,8 @@ test('simulateMerge: a clean template change or an edit to another exercise merg
     return git('rev-parse', 'HEAD');
   };
   const clean = branch('clean', () => write('README.md', 'template, later\n'));
-  const owned = branch('owned', () => write('instance/logo.svg', '<svg viewBox="0 0 1 1"/>\n'));
-  const patched = branch('patched', () => write('data/exercises.json', bank('Body in one line.')));
-  const otherExercise = branch('other-exercise', () => write('data/exercises.json', bank('Body straight.', 'Lean forward, chest up.')));
+  const sameExercise = branch('same-exercise', () => write('data/exercises.json', bank('Body in one line.')));
+  const owned = branch('owned', () => write('instance/exercises.json', '{}\n'));
 
   const run = (head: string, n: number) => simulateMerge(repo, 'v1.0.0', head, join(root, `wt-${n}`));
   const ok = run(clean, 1);
@@ -125,37 +100,14 @@ test('simulateMerge: a clean template change or an edit to another exercise merg
   assert.equal(readFileSync(join(root, 'wt-1', 'README.md'), 'utf8'), 'template, later\n');
   assert.equal(JSON.parse(readFileSync(join(root, 'wt-1', 'instance', 'spotter.config.json'), 'utf8')).brand.name, SIM_CONFIG.brand.name);
 
-  const broken = run(owned, 2);
+  // The template rewrites the cues the deployment overrides: no conflict, since the override lives in instance/.
+  const same = run(sameExercise, 2);
+  assert.equal(same.ok, true, same.ok ? '' : same.errors.join('\n'));
+  assert.deepEqual(JSON.parse(readFileSync(join(root, 'wt-2', 'instance', 'exercises.json'), 'utf8')), SIM_EXERCISES);
+
+  const broken = run(owned, 3);
   assert.equal(broken.ok, false);
-  assert.match(broken.ok ? '' : broken.errors.join('\n'), /conflict in instance\/logo\.svg: a file a deployment owns/);
-
-  const hit = run(patched, 3);
-  assert.equal(hit.ok, false);
-  assert.match(hit.ok ? '' : hit.errors.join('\n'), /conflict in data\/exercises\.json: the template changed the lines/);
-
-  // The template's edit to another exercise merges beside the deployment's patch.
-  const other = run(otherExercise, 4);
-  assert.equal(other.ok, true, other.ok ? '' : other.errors.join('\n'));
-  const merged = JSON.parse(readFileSync(join(root, 'wt-4', 'data', 'exercises.json'), 'utf8')) as { id: string; cues: string }[];
-  assert.deepEqual(
-    merged.map((r) => r.cues),
-    ['Lean forward, chest up.', SIM_CUES, 'Pull.'],
-  );
-});
-
-test('the merged bank passes when it parses and keeps the cues of SIM_EXERCISE_ID, whatever else changed', () => {
-  assert.deepEqual(
-    patchKept(
-      JSON.stringify([
-        { id: 'other', cues: 'Changed by the template.' },
-        { id: SIM_EXERCISE_ID, cues: SIM_CUES },
-      ]),
-    ),
-    [],
-  );
-  assert.match(patchKept(JSON.stringify([{ id: SIM_EXERCISE_ID, cues: 'The template wins.' }])).join(''), /lost the deployment's cues/);
-  assert.match(patchKept(JSON.stringify([])).join(''), /lost the deployment's cues/);
-  assert.match(patchKept('[{').join(''), /no longer parses/);
+  assert.match(broken.ok ? '' : broken.errors.join('\n'), /conflict in instance\/exercises\.json: a file a deployment owns/);
 });
 
 test('HEAD tracking a surface file fails the run; the example files do not', () => {
@@ -164,8 +116,8 @@ test('HEAD tracking a surface file fails the run; the example files do not', () 
     [template, []],
     [[...template, 'instance/spotter.config.json'], ['instance/spotter.config.json']],
     [
-      [...template, 'instance/logo.svg', 'instance/icons/favicon.ico'],
-      ['instance/logo.svg', 'instance/icons/favicon.ico'],
+      [...template, 'instance/logo.svg', 'instance/icons/favicon.ico', 'instance/equipment.json'],
+      ['instance/logo.svg', 'instance/icons/favicon.ico', 'instance/equipment.json'],
     ],
   ];
   for (const [files, expected] of cases) assert.deepEqual(trackedSurface(files), expected);

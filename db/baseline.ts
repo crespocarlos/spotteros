@@ -2,7 +2,7 @@
  * The schema baseline and the migrations it replaced. No dependency beyond node:fs, so `npm run upgrade` and the gen
  * scripts read it without loading the database client. db/migrate.ts applies the rules (docs/runbooks/migrations.md).
  */
-import { readdirSync } from 'node:fs';
+import { existsSync, readdirSync } from 'node:fs';
 
 /** The file that holds the whole schema of the migrations it replaced. Sorts before every other name. */
 export const BASELINE = '000_schema_v1.sql';
@@ -31,12 +31,13 @@ export const REPLACED_BY_BASELINE: readonly string[] = [
 
 /**
  * The number of the next migration file in `dir`, zero-padded: one above the highest on disk, and never one of the
- * numbers the replaced migrations took (a database that applied them records those names).
+ * numbers the replaced migrations took (a database that applied them records those names). A deployment's own folder
+ * (`instance/migrations/`, its own sequence from 001) passes `floor` 0; a missing folder holds nothing.
  */
-export function nextMigrationNumber(dir: string): string {
-  const highest = readdirSync(dir)
+export function nextMigrationNumber(dir: string, floor: number = REPLACED_BY_BASELINE.length): string {
+  const highest = (existsSync(dir) ? readdirSync(dir) : [])
     .filter((f) => /^\d+_.*\.sql$/.test(f))
     .map((f) => Number(f.split('_')[0]))
-    .reduce((a, b) => Math.max(a, b), REPLACED_BY_BASELINE.length);
+    .reduce((a, b) => Math.max(a, b), floor);
   return String(highest + 1).padStart(3, '0');
 }

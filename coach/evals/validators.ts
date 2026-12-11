@@ -1,5 +1,5 @@
-import equipmentList from '../../data/equipment.json' with { type: 'json' };
 import { parseSchedule } from '../../frontend/src/utils/scheduleGuard.ts';
+import { loadEquipment } from '../../lib/catalog/load.ts';
 import { NO_LOAD_EQUIPMENT, TIMED_EXERCISE_IDS } from '../../lib/logging/kind.ts';
 import { BAND_GROUPS, bandsFor, GROUP_MUSCLES, NOVELTY_MIN, RETURNING_SETS_SCALE } from '../config.ts';
 import type { Preferences } from '../history/choices.ts';
@@ -25,7 +25,7 @@ import {
   WARMUP_MINUTES,
 } from './standards.ts';
 
-const EQUIPMENT_KEYS = new Set((equipmentList as { key: string }[]).map((e) => e.key));
+const EQUIPMENT_KEYS = new Set(loadEquipment().map((e) => e.key));
 
 /** What a validator looks at: the person, the planner's skeleton, the block as the app reads it, and the bank. */
 export interface EvalInput {

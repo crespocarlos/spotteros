@@ -5,9 +5,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { BASELINE, REPLACED_BY_BASELINE } from '../db/baseline.ts';
+import type { CatalogSync } from '../db/migration-files.ts';
 import { DEFAULT_OPERATOR } from '../frontend/src/operatorFacts.ts';
 import { diagnose } from './doctor.ts';
-import { divergedOutsideSurface, exposureOf, planUpgrade, postMergeMigrationProblems, SURFACE, type UpgradeState } from './upgrade.ts';
+import { type CatalogMode, catalogReminder, divergedOutsideSurface, exposureOf, overlayProblems, planUpgrade, postMergeMigrationProblems, SURFACE, type UpgradeState } from './upgrade.ts';
 import { isTemplateUrl } from './upstream.ts';
 
 const state = (over: Partial<UpgradeState> = {}): UpgradeState => ({
@@ -23,6 +24,7 @@ const state = (over: Partial<UpgradeState> = {}): UpgradeState => ({
   related: true,
   behind: 3,
   newMigrations: [],
+  overlayProblems: [],
   changedMigrations: [],
   migrationProblems: [],
   missingReplacedMigrations: [],
@@ -204,6 +206,7 @@ test('every changed file is named under where it runs and with what, before the 
     ['.claude/settings.json', /coding agent/],
     ['.github/pull_request_template.md', /^docs$/],
     ['.gitignore', /env files .*out of commits/],
+    ['.gitattributes', /line endings/],
     ['.python-version', /^unclassified$/],
     ['tools/new.sh', /^unclassified$/],
   ] as const)
@@ -227,6 +230,63 @@ test('a file both sides changed outside the customization surface is warned abou
   // A tracked file can conflict; instance/ is not tracked by the template, so it cannot.
   assert.deepEqual(both, ['frontend/src/App.tsx', 'frontend/index.html']);
   assert.match(planUpgrade(state({ divergedFiles: both })).lines.join('\n'), /outside the customization surface.*App\.tsx/);
+});
+
+test('a template catalog sync reminds a deployment that overlays that catalog: firmly with a sync of its own, conditionally without', () => {
+  const both: Record<CatalogSync, CatalogMode> = { equipment: 'own-sync', guidance: 'own-sync' };
+  const cases: [string[], Record<CatalogSync, CatalogMode>, RegExp | null][] = [
+    [['021_equipment_catalog.sql'], both, /equipment sync that runs after yours .*run node db\/gen-equipment-migration\.ts --next and commit what it writes.*refuses until then/],
+    [['021_guidance_sync.sql', '022_equipment_catalog.sql'], both, /equipment and guidance sync .*gen-equipment-migration\.ts --next and node db\/gen-guidance-migration\.ts --next/],
+    [
+      ['021_guidance_sync.sql'],
+      { equipment: 'own-sync', guidance: 'overlay' },
+      /guidance sync and you overlay that list: .*gen-guidance-migration\.ts --next and commit any file it writes \(it writes one only/,
+    ],
+    [['021_guidance_sync.sql'], { equipment: 'own-sync', guidance: null }, null],
+    [['021_invite_codes.sql'], both, null],
+    [[], both, null],
+  ];
+  for (const [incoming, modes, expected] of cases) {
+    const reminder = catalogReminder(incoming, modes);
+    if (expected === null) assert.equal(reminder, null, incoming.join(', '));
+    else assert.match(reminder ?? '', expected);
+  }
+});
+
+test("an overlay the target's lists would break blocks the merge with the entry and its fix; no overlay or no list there, nothing", () => {
+  const bank = JSON.stringify([
+    { id: 'push-up', name: 'Push-up' },
+    { id: 'wall-pull-up', name: 'Wall Pull-up' },
+  ]);
+  const items = JSON.stringify([{ key: 'barbell', label: 'Barbell', category: 'Free Weights' }]);
+  const ownWall = { add: [{ id: 'wall-pull-up', name: 'My Wall Pull-up' }] };
+  const cases: [string, 'exercises.json' | 'equipment.json', string | null, unknown, RegExp | null][] = [
+    [
+      'the template now ships an id the overlay adds',
+      'exercises.json',
+      bank,
+      ownWall,
+      /add\[0\]: "wall-pull-up" is a template entry.*give your entry another one.*under "override" \(history logged under an id stays with that id\)/,
+    ],
+    [
+      'the template removed an id the overlay overrides',
+      'exercises.json',
+      bank,
+      { override: { 'ring-row': { cues: 'x' } } },
+      /override "ring-row": no template entry has this id.*removed or renamed it: drop that override/,
+    ],
+    ['the template now ships a key the overlay adds', 'equipment.json', items, { add: [{ key: 'barbell', label: 'Bar', category: 'Other' }] }, /"barbell" is a template entry.*another one/],
+    ['the overlay still merges', 'exercises.json', bank, { override: { 'push-up': { cues: 'Ours.' } } }, null],
+    ['no overlay', 'exercises.json', bank, undefined, null],
+    ['no such file at the target', 'exercises.json', null, ownWall, null],
+  ];
+  for (const [label, name, templateText, overlay, expected] of cases) {
+    const problems = overlayProblems(name, templateText, overlay);
+    if (expected === null) assert.deepEqual(problems, [], label);
+    else assert.match(problems.join('\n'), expected, label);
+  }
+  const plan = planUpgrade(state({ overlayProblems: overlayProblems('exercises.json', bank, ownWall) }));
+  assert.match(plan.blockers.join('\n'), /after the merge the build, npm run migrate and the coach would refuse your overlay: .*wall-pull-up/);
 });
 
 test('the surface the upgrade tool exempts and the "Yours" table of docs/customization-surface.md name the same paths', () => {

@@ -1,15 +1,18 @@
-// exercise_guidance mirrors the guidance in data/exercises.json, enrolled people can read it, anon cannot.
+// exercise_guidance mirrors the guidance in data/exercises.json (with the deployment's instance/exercises.json applied),
+// enrolled people can read it, anon cannot.
 import assert from 'node:assert/strict';
-import { copyFileSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import bank from '../../data/exercises.json' with { type: 'json' };
 import { parseGuidance } from '../../frontend/src/utils/guidanceGuard.ts';
+import { loadBank } from '../../lib/catalog/load.ts';
 import { GUIDANCE_FIELDS } from '../../scripts/exercises/guidance.ts';
 import { BASELINE } from '../baseline.ts';
-import { contentOf, contentVersion, diffSql, guidanceRows, latestMigratedVersion, nextMigration, syncSql } from '../gen-guidance-migration.ts';
+import { contentOf, contentVersion, diffSql, guidanceRows, latestMigratedVersion, nextInstanceMigration, nextMigration, syncSql } from '../gen-guidance-migration.ts';
 import { DEFAULT_DIR } from '../migrate.ts';
+import { INSTANCE_DIR } from '../migration-files.ts';
 import { asAnon, asUser } from '../testing/auth-stub.ts';
 import type { ScratchDb } from '../testing/scratch.ts';
 import { makeRlsDb, person } from './fixtures.ts';
@@ -18,16 +21,19 @@ let db: ScratchDb;
 let enrolled: string;
 let removed: string;
 test.before(async () => {
-  db = await makeRlsDb();
+  db = await makeRlsDb(INSTANCE_DIR);
   enrolled = await person(db, 1);
   removed = await person(db, 2, { removed: true });
 });
 test.after(() => db.close());
 
-test('the table equals the bank: one row per entry with guidance, the same JSON, one content version', async () => {
-  const rows = (await db.query('select exercise_id, content_version, content from exercise_guidance order by exercise_id')).rows;
-  const names = new Map((bank as { id: string; name: string }[]).map((e) => [e.id, e.name]));
-  const entries = (bank as { id: string; name: string; guidance?: unknown }[]).filter((e) => e.guidance !== undefined);
+const tableRows = async (on: ScratchDb) => (await on.query('select exercise_id, content_version, content from exercise_guidance order by exercise_id')).rows;
+
+test("the table equals the bank (the deployment's merged bank): one row per entry with guidance, the same JSON, one content version", async () => {
+  const merged = loadBank();
+  const rows = await tableRows(db);
+  const names = new Map(merged.map((e) => [e.id, e.name]));
+  const entries = merged.filter((e) => e.guidance !== undefined);
   assert.ok(entries.length >= 64, 'every main and secondary exercise has guidance');
   assert.deepEqual(
     rows.map((r) => r.exercise_id),
@@ -35,13 +41,61 @@ test('the table equals the bank: one row per entry with guidance, the same JSON,
   );
   for (const r of rows) {
     assert.deepEqual(JSON.parse(r.content), contentOf(entries.find((e) => e.id === r.exercise_id) as (typeof entries)[number], names), r.exercise_id);
-    assert.equal(r.content_version, contentVersion());
+    assert.equal(r.content_version, contentVersion(guidanceRows(merged)));
   }
 });
 
 test('the migrations on disk leave the table at the version of the bank (edit the bank, run gen-guidance-migration --next)', () => {
   assert.equal(latestMigratedVersion(), contentVersion());
   assert.equal(nextMigration(), null, 'nothing to generate');
+  assert.equal(nextInstanceMigration(), null, 'nothing to generate for instance/exercises.json either (after an overlay edit or a template sync: run --next)');
+});
+
+test("a deployment's sync rewrites the whole table, follows the template's latest, and a later template sync asks for a new one", async () => {
+  // The template's guidance migrations as they are today (the baseline and every later sync), so the bank matches the last one.
+  const dir = mkdtempSync(join(tmpdir(), 'guidance-template-'));
+  const guidanceFiles = readdirSync(DEFAULT_DIR)
+    .filter((f) => /^-- content_version: /m.test(readFileSync(join(DEFAULT_DIR, f), 'utf8')))
+    .sort();
+  for (const file of guidanceFiles) copyFileSync(join(DEFAULT_DIR, file), join(dir, file));
+  const latest = guidanceFiles.at(-1) ?? BASELINE;
+  const instanceDir = join(mkdtempSync(join(tmpdir(), 'guidance-instance-')), 'migrations');
+  const rows = guidanceRows();
+  assert.equal(nextInstanceMigration(rows, dir, instanceDir), null, 'an overlay that leaves the guidance as it is needs no sync');
+  const ours = rows.map((r, i) => (i === 0 ? { ...r, content: r.content.replace('"draft"', '"reviewed"') } : r));
+  const first = nextInstanceMigration(ours, dir, instanceDir);
+  assert.ok(first);
+  assert.equal(first.name, '001_guidance_sync.sql', "the deployment's own sequence");
+  assert.ok(first.sql.includes(`after ${latest}: the whole table`), first.sql.split('\n')[0]);
+  assert.equal(first.sql.match(/\$g\$\{/g)?.length, rows.length, 'every row, not a diff');
+  mkdirSync(instanceDir);
+  writeFileSync(join(instanceDir, first.name), first.sql);
+  assert.equal(nextInstanceMigration(ours, dir, instanceDir), null, 'written once');
+  // The template then changes the same row and ships its own sync.
+  const template = nextMigration(
+    dir,
+    rows.map((r, i) => (i === 0 ? { ...r, content: r.content.replace('"draft"', '"changed"') } : r)),
+  );
+  assert.ok(template);
+  writeFileSync(join(dir, template.name), template.sql);
+  const second = nextInstanceMigration(ours, dir, instanceDir);
+  assert.ok(second, 'the template sync asks for a new one');
+  assert.equal(second.name, '002_guidance_sync.sql');
+  assert.match(second.sql, new RegExp(`after ${template.name}`));
+  // A database that applied ours before the template's: the template sync writes its text over ours, the new one puts it back.
+  const copy = await makeRlsDb();
+  try {
+    await copy.query(first.sql);
+    await copy.query(template.sql);
+    assert.equal(JSON.parse((await tableRows(copy))[0]?.content).status, 'changed');
+    await copy.query(second.sql);
+    assert.deepEqual(
+      (await tableRows(copy)).map((r) => [r.exercise_id, r.content_version, JSON.parse(r.content)]),
+      ours.map((r) => [r.exercise_id, contentVersion(ours), JSON.parse(r.content)]),
+    );
+  } finally {
+    await copy.close();
+  }
 });
 
 test('the alternatives are stored as the bank id with the real bank name', () => {
@@ -162,7 +216,7 @@ test('parseGuidance keeps every field of the schema when all of them are present
 
 test('an enrolled person reads it, a removed person and a request with no sign-in read nothing, anon is refused', async () => {
   const seen = await asUser(db, enrolled, (c) => c.query('select count(*)::int as n from exercise_guidance'));
-  assert.equal(seen.rows[0]?.n, guidanceRows().length);
+  assert.equal(seen.rows[0]?.n, guidanceRows(loadBank()).length);
   const gone = await asUser(db, removed, (c) => c.query('select count(*)::int as n from exercise_guidance'));
   assert.equal(gone.rows[0]?.n, 0);
   await assert.rejects(

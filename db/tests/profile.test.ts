@@ -3,18 +3,22 @@
 // original test cases, then a seeded set of mutated profiles.
 
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import equipment from '../../data/equipment.json' with { type: 'json' };
-import { insertBlock, keys, syncSql } from '../gen-equipment-migration.ts';
+import { loadEquipment } from '../../lib/catalog/load.ts';
+import { BASELINE } from '../baseline.ts';
+import { insertBlock, keys, nextInstanceMigration, syncSql } from '../gen-equipment-migration.ts';
+import { INSTANCE_DIR } from '../migration-files.ts';
 import { asAnon, asNobody, asUser } from '../testing/auth-stub.ts';
 import type { Row, ScratchDb } from '../testing/scratch.ts';
 import { makeRlsDb, person, uid } from './fixtures.ts';
 
 const FIXTURE = JSON.parse(readFileSync(join(import.meta.dirname, 'fixtures/profile-cases.json'), 'utf8'));
 const MAX_BODY_BYTES = FIXTURE.maxBodyBytes;
-const EQUIPMENT_KEYS = equipment.map((e) => e.key);
+// The deployment's list: the database below applies its instance/migrations/ too.
+const EQUIPMENT_KEYS = loadEquipment().map((e) => e.key);
 
 const valid = () => ({
   experience: 'intermediate',
@@ -33,7 +37,7 @@ const valid = () => ({
 
 let db: ScratchDb;
 test.before(async () => {
-  db = await makeRlsDb();
+  db = await makeRlsDb(INSTANCE_DIR);
 });
 test.after(async () => {
   await db.close();
@@ -58,11 +62,43 @@ const recorded = (label: string): Row => {
   return c;
 };
 
-test('the equipment catalog table equals data/equipment.json', async () => {
-  const fromJson = equipment.map((e) => e.key);
-  const fromTable = (await db.query('select key from equipment_catalog order by key')).rows.map((r) => r.key);
-  assert.deepEqual(fromTable, [...fromJson].sort());
-  assert.equal(new Set(fromJson).size, fromJson.length, 'no duplicate keys');
+const catalog = async (on: ScratchDb): Promise<string[]> => (await on.query('select key from equipment_catalog order by key')).rows.map((r) => r.key);
+
+test("the equipment catalog table equals the equipment list (data/equipment.json with the deployment's instance/equipment.json)", async () => {
+  assert.deepEqual(await catalog(db), [...EQUIPMENT_KEYS].sort());
+  assert.equal(new Set(EQUIPMENT_KEYS).size, EQUIPMENT_KEYS.length, 'no duplicate keys');
+  assert.equal(nextInstanceMigration(), null, 'the syncs of instance/migrations/ are up to date (after an overlay edit or a template sync: run gen-equipment-migration --next)');
+});
+
+test("a deployment's sync is the whole merged list, follows the template's latest, and a later template sync asks for a new one", async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'equipment-template-'));
+  copyFileSync(join(import.meta.dirname, '..', 'migrations', BASELINE), join(dir, BASELINE));
+  const instanceDir = join(mkdtempSync(join(tmpdir(), 'equipment-instance-')), 'migrations');
+  const ours = [...keys(), 'climbing_wall'];
+  assert.equal(nextInstanceMigration([...keys()].reverse(), dir, instanceDir), null, 'an overlay that only relabels needs no sync');
+  const first = nextInstanceMigration(ours, dir, instanceDir);
+  assert.ok(first);
+  assert.equal(first.name, '001_equipment_catalog.sql', "the deployment's own sequence");
+  assert.match(first.sql, /after 000_schema_v1\.sql\./);
+  mkdirSync(instanceDir);
+  writeFileSync(join(instanceDir, first.name), first.sql);
+  assert.equal(nextInstanceMigration(ours, dir, instanceDir), null, 'written once');
+  writeFileSync(join(dir, '020_equipment_catalog.sql'), syncSql());
+  const second = nextInstanceMigration(ours, dir, instanceDir);
+  assert.ok(second, 'the template sync asks for a new one');
+  assert.equal(second.name, '002_equipment_catalog.sql');
+  assert.match(second.sql, /after 020_equipment_catalog\.sql\./);
+  // A database that applied ours before the template's: the template's deletes our key, the new sync adds it back.
+  const copy = await makeRlsDb();
+  try {
+    await copy.query(first.sql);
+    await copy.query(syncSql());
+    assert.ok(!(await catalog(copy)).includes('climbing_wall'));
+    await copy.query(second.sql);
+    assert.deepEqual(await catalog(copy), [...ours].sort());
+  } finally {
+    await copy.close();
+  }
 });
 
 test("the generator's output seeds exactly the catalog, and its sync migration is idempotent", async () => {

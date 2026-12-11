@@ -5,12 +5,16 @@
  * by name. Keys are normalized the way `normalizeName` does (lower case, letters and digits only);
  * the app applies the same rule to the name it looks up.
  *
+ * It reads the template's bank alone, never a deployment's `instance/exercises.json`: the map only
+ * serves blocks saved before ids, whose names are the template's, and a tracked file that stayed the
+ * template's never conflicts on upgrade. A deployment's own entries always reach a block with their id.
+ *
  *   node scripts/gen-exercise-ids.ts            # write the file
  *   node scripts/gen-exercise-ids.ts --check    # exit 1 when the file is missing or differs
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import bank from '../data/exercises.json' with { type: 'json' };
+import { loadBank } from '../lib/catalog/load.ts';
 import legacyNames from './exercises/legacy-names.json' with { type: 'json' };
 import { normalizeName } from './exercises/validate.ts';
 
@@ -24,7 +28,7 @@ interface Entry {
 }
 
 /** The map as the file holds it (keys sorted). Throws when a label belongs to two exercises or a legacy name matches none. */
-export function buildExerciseIds(entries: readonly Entry[] = bank as Entry[], legacy: readonly string[] = legacyNames): Record<string, string> {
+export function buildExerciseIds(entries: readonly Entry[] = loadBank(null), legacy: readonly string[] = legacyNames): Record<string, string> {
   const map = new Map<string, string>();
   for (const entry of entries) {
     for (const label of [entry.name, ...entry.aliases]) {

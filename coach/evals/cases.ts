@@ -1,10 +1,10 @@
 import { readdirSync, readFileSync } from 'node:fs';
-import equipmentList from '../../data/equipment.json' with { type: 'json' };
+import { loadEquipment } from '../../lib/catalog/load.ts';
 import { loadBank } from '../bank.ts';
 import type { Rating } from '../history/choices.ts';
 import type { Facts, Phase, Profile } from '../types.ts';
 
-const ALL_EQUIPMENT: string[] = (equipmentList as { key: string }[]).map((e) => e.key);
+const ALL_EQUIPMENT: string[] = loadEquipment().map((e) => e.key);
 
 /** One eval profile as stored in `coach/evals/profiles/<name>.json`. */
 export interface EvalCase {
