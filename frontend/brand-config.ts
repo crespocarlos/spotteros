@@ -14,7 +14,7 @@ export interface Brand {
  * The languages the app has dictionaries for, one folder each under `src/i18n/` (docs/i18n.md). The one list:
  * the build, doctor and the schema's enum accept exactly these.
  */
-export const LANGUAGES = ['en'] as const
+export const LANGUAGES = ['en', 'pt-BR'] as const
 
 export type Language = (typeof LANGUAGES)[number]
 

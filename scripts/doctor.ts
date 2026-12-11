@@ -20,7 +20,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { blockWeeks, fallbackOnlyMode, MAX_BLOCK_WEEKS, MIN_BLOCK_WEEKS } from '../coach/config.ts';
 import { catalogSyncProblems } from '../db/catalog-sync.ts';
-import { loadInstance } from '../frontend/brand-config.ts';
+import { type Language, loadInstance } from '../frontend/brand-config.ts';
 import { DEFAULT_OPERATOR, type Operator } from '../frontend/src/operatorFacts.ts';
 import { loadLocalEnv } from '../lib/env/load-env.ts';
 import { loadValidBank } from './exercises/validate.ts';
@@ -53,7 +53,8 @@ export interface DoctorInput {
   nodeVersion: string;
   env: Record<string, string | undefined>;
   /** The brand, the operator facts the privacy notice states and where they came from, or the message of the error that stopped loading them. */
-  instance: { brand: string; operator: Operator; source: 'own file' | 'template example'; icons: IconSource } | { error: string };
+  /** `language` is the build's (`language` of the config); absent is English. */
+  instance: { brand: string; operator: Operator; source: 'own file' | 'template example'; icons: IconSource; language?: Language } | { error: string };
   /** The git remotes, or null when this is not a git checkout. */
   remotes: string[] | null;
   /** The repository on GitHub, or why it was not read. */
@@ -365,6 +366,11 @@ export function diagnose(input: DoctorInput): Check[] {
       name: 'operator',
       detail: `the privacy notice names: model ${model.company}${model.product ? ` (${model.product})` : ''}, hosting ${hosting}, database ${database}, sign-in email by ${mailProvider || database}, ${backups.enabled ? `own backup kept ${backups.retentionDays} days` : 'no own backup'}`,
     });
+    // Only the English notice is the template's reviewed text: a translation is a draft (docs/privacy-review.md).
+    const language = input.instance.language ?? 'en';
+    if (language !== 'en') {
+      checks.push({ level: 'info', name: 'language', detail: `${language}: the privacy notice translation is a draft: have it reviewed before launch (docs/privacy-review.md)` });
+    }
     // The notice must name the company that receives people's answers. Only a variable set here is seen: one set
     // as a GitHub repository variable alone is not.
     const provider = (input.env.COACH_PROVIDER ?? '').trim();
@@ -510,8 +516,8 @@ export function readGitHub(originUrl: string | null, gh: GhApi): DoctorInput['gi
 /** The instance config as the build loads it (`loadInstance`), or the message the build would stop with. */
 export function gatherInstance(dir: URL): DoctorInput['instance'] {
   try {
-    const { brand, operator } = loadInstance(dir);
-    return { brand: brand.name, operator: operator.facts, source: existsSync(new URL('spotter.config.json', dir)) ? 'own file' : 'template example', icons: iconSource(dir) };
+    const { brand, operator, language } = loadInstance(dir);
+    return { brand: brand.name, operator: operator.facts, source: existsSync(new URL('spotter.config.json', dir)) ? 'own file' : 'template example', icons: iconSource(dir), language };
   } catch (error) {
     return { error: (error as Error).message };
   }

@@ -78,11 +78,11 @@ The optional `language` key sets the language of every screen and of the privacy
 
 ```json
 {
-  "language": "en"
+  "language": "pt-BR"
 }
 ```
 
-The accepted codes are the ones the template has dictionaries for: `en` (the default) today. A language other than English enters the notice version like an operator fact, so switching asks everyone to accept the notice again. The coach's exercise names, notes and guidance and the equipment labels are not translated: change them with the overlays below. How the dictionaries work and how a language is added: [docs/i18n.md](../docs/i18n.md).
+The accepted codes are the ones the template has dictionaries for: `en` (the default) and `pt-BR` (Brazilian Portuguese). A language other than English enters the notice version like an operator fact, so switching asks everyone to accept the notice again. The Portuguese privacy notice is a draft translation: have it reviewed legally before launch ([docs/privacy-review.md](../docs/privacy-review.md#translations); `npm run doctor` reminds you). The notice prints `operator.description` as written: with `pt-BR`, write it in Portuguese (for example `"um pequeno app de treino, só por convite, mantido por uma pessoa para os amigos"`), or the default English phrase lands inside a Portuguese sentence. The coach's exercise names, notes and guidance, what the model writes, and the equipment labels are not translated and stay in English: change the catalogue's with the overlays below. How the dictionaries work and how a language is added: [docs/i18n.md](../docs/i18n.md).
 
 ## Your own migrations
 
