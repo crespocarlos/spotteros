@@ -1,6 +1,6 @@
 # Self-hosting
 
-You run your own copy: your database, your site, your model key. Nothing talks to anyone else's deployment. Plan on an afternoon the first time.
+You run your own copy: your database, your site, your model key (or [none](#no-model-key)). Nothing talks to anyone else's deployment. Plan on an afternoon the first time. This page is the one path from fork to first invited friend; every variable is in [one table](#variables).
 
 To see the app before you create any account, run `npm run demo` after `npm ci`: the app on your machine, signed in, with a fallback block and some history, and no network ([README](../README.md#try-it-in-one-command)).
 
@@ -10,23 +10,140 @@ To see the app before you create any account, run `npm run demo` after `npm ci`:
 |---|---|---|
 | [Supabase](https://supabase.com) | the database and sign-in | free tier is enough to start |
 | [Netlify](https://www.netlify.com) | serving the app (static build) | free tier is enough to start |
-| A model provider ([Anthropic](https://console.anthropic.com) by default) | the model that writes each plan | **you pay per call; set a spend limit first** |
+| A model provider ([Anthropic](https://console.anthropic.com) by default), or none ([No model key](#no-model-key)) | the model that writes each plan | **you pay per call; set a spend limit first** |
 | [Google Cloud](https://console.cloud.google.com) (optional) | "Sign in with Google"; the email code works without it (leave `VITE_GOOGLE_CLIENT_ID` unset: [auth.md](auth.md#google-sign-in-is-optional)) | free |
 | GitHub | the Actions that run the coach, the smoke check and the backup | free for a private repository within the monthly minutes |
 
-**Bring your own key.** The project ships no model key and no shared account. The coach calls your provider with your key (`COACH_API_KEY`): Anthropic by default, or any server that speaks the OpenAI protocol (`COACH_PROVIDER`, [coach.md](coach.md) "Other providers"). People you invite send their training answers and notes to that provider through your account, and the privacy notice must name it (it names Anthropic today). `npm run coach:run -- --user <person> --fallback-only` writes a plainer plan with no model call. The scheduled **Generate Training Blocks** workflow has no such mode: without the key the run fails and opens an alert issue.
+**Bring your own key.** The project ships no model key and no shared account. The coach calls your provider with your key (`COACH_API_KEY`): Anthropic by default, or any server that speaks the OpenAI protocol (`COACH_PROVIDER`, [coach.md](coach.md) "Other providers"). People you invite send their training answers and notes to that provider through your account, and the privacy notice must name it (it names Anthropic today). Without a key, run the [no-model-key mode](#no-model-key): plainer plans, no model call.
 
 ## Steps
 
-1. **Copy the project.** Use this repository as a template (or fork it) and clone your copy. Later changes: [Updating from the template](#updating-from-the-template). A **private** repository is recommended (GitHub keeps a fork of a public repository public, so use the template for a private copy). On a public repository anyone can read the Actions logs and job summaries of the block run and the alert issues, and download the backup artifacts: encrypted, but still a copy of your database. `npm run doctor` warns about a public repository, and `--strict` turns that warning, like every other, into a failure.
-2. **Name it.** `cp instance/spotter.config.example.json instance/spotter.config.json`, then edit `brand.name` and `brand.shortName` ([instance/README.md](../instance/README.md)). Keep that file in your own repository.
-3. **Supabase.** Create a project, enable the Email provider (and Google, only if you offer Google sign-in), set the Email OTP length, and collect the URL, the anon key and the two database URLs. [runbooks/supabase-cutover.md](runbooks/supabase-cutover.md) lists every setting.
-4. **Netlify.** Connect your repository. `netlify.toml` holds the build command (build, then migrate; Netlify publishes only when both succeed). Set the variables from the table in [AGENTS.md](../AGENTS.md#environment-variables) (`DATABASE_URL_DIRECT`, `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_SUPPORT_EMAIL`, `VITE_OTP_LENGTH`, and `VITE_GOOGLE_CLIENT_ID` only for Google sign-in). `netlify.toml` needs no edit for a hosted Supabase project: `https://*.supabase.co` in the `connect-src` directive already covers it. Only a custom Supabase domain replaces that origin: [runbooks/csp.md](runbooks/csp.md).
-5. **GitHub.** Add the secrets `COACH_API_KEY` and `DATABASE_URL` (the transaction pooler URL), and the variables from [runbooks/launch.md](runbooks/launch.md). Scheduled workflows stay off until you set the repository variable `ENABLE_SCHEDULED` to `true`. Set it last, once a manual run of **Generate Training Blocks** with `dry_run` works.
-6. **Check.** `npm run doctor -- --prod --strict` must pass before you invite anyone. It runs the build's own checks on `instance/spotter.config.json` (a colour the build would refuse is named with its contrast ratio, the floor and the nearest colour that passes) and checks the variables of `.env.production`. With the [GitHub CLI](https://cli.github.com) signed in (`gh auth login`) it also reads your repository's settings and the names of its secrets and variables, never their values. A secret a workflow needs and lacks, a missing `production` or `backup` environment, a public repository and Issues switched off (the alert issues would go nowhere) are warnings, and so is GitHub left unchecked (no `gh`, signed out, or an `origin` that is not your GitHub copy). `--strict` turns every warning into a failure. It cannot see Netlify: it lists the variables to check there by hand.
-7. **Invite yourself.** `node scripts/admin/invite.ts create --name "Your Name" --prod`, sign in, enter the code, finish onboarding. [runbooks/launch.md](runbooks/launch.md) has the full first-time checklist, including the backup and the restore drill.
+In order: each step needs the ones before it. Each says where to act, then how to check it worked. Production values go in `.env.production`, which the command-line tools read only when a command carries `--prod` ([how the tools read variables](#how-the-command-line-tools-read-variables)). Steps 1 to 11 come before anyone else is invited.
 
-The command-line tools (`migrate`, `coach:*`, `doctor`, the admin scripts) read their variables from a file at the repository root: `.env.local` by default, for a local or development database and key, and `.env.production` only when the command carries `--prod`. Copy `.env.example` to the one you need. A variable set in the shell wins over both, and a plain `.env` stops every command until you rename it. `migrate` also asks for `--yes` before it writes to a database that is not on your machine. Workflows, triggers and the secrets each needs: [runbooks/README.md](runbooks/README.md). Dev server, tests and the size budget: [toolchain.md](toolchain.md).
+### 1. Copy the project
+
+On GitHub, **Use this template** (or fork), then clone your copy, `npm ci` and `npm run upstream:link`. Make the repository **private**: on a public one anyone can read the Actions logs, job summaries and alert issues of the block run and download the backup artifacts (encrypted, but still a copy of your database). GitHub keeps a fork of a public repository public, so use the template for a private copy. A repository made with "Use this template" shares no history with the template: run `npm run upgrade -- --bridge --yes` now, once ([Updating from the template](#updating-from-the-template)).
+
+**Check:** `npm test` passes (it needs no database, key or env file), and `git remote` lists `origin` and `upstream`.
+
+### 2. Name it
+
+`npm run customize` (a page on localhost) or `cp instance/spotter.config.example.json instance/spotter.config.json` and edit `brand.name` and `brand.shortName`. Add `instance/logo.svg` for your icons. Keep both in your repository with `git add -f` ([instance/README.md](../instance/README.md)).
+
+**Check:** `npm run doctor` prints `ok    instance config: brand "<your name>" from the own file`.
+
+### 3. Create the Supabase project
+
+On [supabase.com](https://supabase.com), create a project. `cp .env.example .env.production` and fill in, from the project's **Connect** dialog and Project Settings: `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` (API), `DATABASE_URL` (the transaction pooler, port 6543) and `DATABASE_URL_DIRECT` (the session pooler, port 5432). What each one is: [Variables](#variables).
+
+**Check:** `npm run migrate -- --prod` prints `database: <your host>` and the pending files, then stops with "Nothing was applied: this database is not on this machine": the address, password and certificate work.
+
+### 4. Migrate
+
+`npm run migrate -- --prod --yes`. Every Netlify production build runs the same command later; running it now creates the tables and the sign-up hook function that step 5 needs ([runbooks/migrations.md](runbooks/migrations.md)).
+
+**Check:** it prints `apply 000_schema_v1.sql` and on through the newest migration, then `Done. <n> migration(s) applied.`. Run it again: `Nothing to migrate.`.
+
+### 5. Sign-in: the email code, Google optional
+
+In the Supabase dashboard, make the settings of [runbooks/supabase-cutover.md](runbooks/supabase-cutover.md): the Email provider with "Confirm email" on and `{{ .Token }}` in the template, linked accounts, a custom SMTP sender, and the Email OTP length, which you copy into `VITE_OTP_LENGTH`. Then the **LAUNCH-BLOCKING** sign-up hook (its step 8): until it is on, anyone with the public anon key can create sign-in accounts. Google sign-in is optional: skip it and leave `VITE_GOOGLE_CLIENT_ID` unset, and the sign-in screen offers the emailed code alone ([auth.md](auth.md#google-sign-in-is-optional)).
+
+**Check:** Authentication, Hooks lists **Before User Created** with `public.hook_before_user_created`. `npm run doctor` cannot see it; step 10 proves it from the sign-in screen.
+
+### 6. Netlify
+
+On [Netlify](https://www.netlify.com), add a site from your repository. `netlify.toml` holds the build command (build, then migrate; Netlify publishes only when both succeed). In Site configuration, Environment variables, set every variable whose [row](#variables) says Netlify, and put `VITE_SUPPORT_EMAIL` and `VITE_OTP_LENGTH` in `.env.production` too, so `npm run doctor` sees them. Turn on failed-deploy email notifications (Site configuration, Notifications): without them a failed migrate step is silent and the site keeps the old deploy. A hosted Supabase project needs no `netlify.toml` edit; a custom Supabase domain does ([runbooks/csp.md](runbooks/csp.md)).
+
+**Check:** the deploy log has no `!!! WARNING` and its migrate step says `Nothing to migrate.`; the site shows the sign-in screen with your name; `VITE_SUPABASE_URL=... VITE_SUPABASE_ANON_KEY=... node scripts/smoke.ts` ends with `<n> of <n> checks passed` ([runbooks/smoke.md](runbooks/smoke.md)).
+
+### 7. GitHub: secrets, variables, environments
+
+In the repository's Settings: Issues on (General, Features: the block run, the smoke check and the backup report a failure as an issue), the environments `production` and `backup`, and the Actions settings of [runbooks/github-settings.md](runbooks/github-settings.md). Add every secret and variable whose [row](#variables) names GitHub (`gh secret set <NAME>`, `gh variable set <NAME> --body <value>`), except the model key (step 8) and `ENABLE_SCHEDULED` (step 11). For the backup, make an `age` key pair and keep the private key offline in two places ([runbooks/restore.md](runbooks/restore.md)); with no backup of yours, set `operator.backups.enabled` to `false` ([instance/README.md](../instance/README.md)) and skip the `BACKUP_*` secrets.
+
+**Check:** `gh secret list`, `gh secret list --env production` and `gh variable list` show the names; step 10 compares them with what each workflow reads.
+
+### 8. The model: a key, or no key
+
+With a key: create one with your provider for this app alone, set a monthly spend limit and a notification below it ([runbooks/security.md](runbooks/security.md)), then add it as the GitHub secret `COACH_API_KEY` and to `.env.production`. Another provider than Anthropic also needs `COACH_PROVIDER`, `COACH_BASE_URL`, `COACH_MODEL` and `operator.model` ([coach.md](coach.md#other-providers)). Without a key: [No model key](#no-model-key).
+
+**Check:** Actions, **Generate Training Blocks**, Run workflow with `dry_run` ticked: the run is green and its job summary is headed "Training block run (dry run: nothing saved)". Nobody is due yet, so the key itself is first used for your own block (step 10).
+
+### 9. Review the privacy notice
+
+`frontend/src/content/privacy.ts` is a draft template, not legal advice. Review it against how you run the app ([privacy-review.md](privacy-review.md), [you-are-the-controller.md](you-are-the-controller.md)); the facts about your deployment go in the `operator` object of `instance/spotter.config.json`, not in that file.
+
+**Check:** `#/privacy` on your site names your model company, host, database and backup promise.
+
+### 10. Pass the launch gate, then invite yourself
+
+Sign in to the [GitHub CLI](https://cli.github.com) (`gh auth login`) and run `npm run doctor -- --prod --strict`. It runs the build's own checks on the instance config, checks the variables of `.env.production`, and reads your repository's settings and the names of its secrets and variables (never their values): a secret a workflow needs and lacks, a missing environment, a public repository, Issues off and GitHub left unchecked are warnings, which `--strict` turns into failures. It cannot see Netlify or the Supabase hook: it lists the Netlify variables to check by hand.
+
+Then `node scripts/admin/invite.ts create --name "Your Name" --prod`. On the sign-in screen press "I have an invite code", enter it, sign in with an email code (and with Google, if you offer it) and finish onboarding. Make yourself admin: `node scripts/admin/admin.ts grant <your email> --prod --yes` ([admin.md](admin.md)); `node scripts/admin/admin.ts list --prod` prints your id. Write your first block: Actions, Generate Training Blocks, with `user` set to the first 8 characters of your id (never a name or an email: run inputs are visible in the repository).
+
+**Check:** doctor ends with `0 failures, 0 warnings`. The email code signed you in (so `VITE_OTP_LENGTH` is right). An email code asked for an address that is not invited, with no invite code typed, is refused with "This app is invite-only" (so the hook is on). Today shows your block.
+
+### 11. Turn on the automatic jobs
+
+Run each once by hand from Actions: **Backup Database** (an artifact `db-backup-...` appears and the log names `public.sessions` and `public.allowed_users`) and **Smoke Check**. Open the app on iOS and Android and run the [runbooks/csp.md](runbooks/csp.md) checklist. Throw an error on a test account and find it in `node scripts/admin/errors.ts list --prod`. Run the first real delete on a throwaway account ([runbooks/security.md](runbooks/security.md)). Turn on branch protection and push protection ([runbooks/github-settings.md](runbooks/github-settings.md)). Last, set the repository variable `ENABLE_SCHEDULED` to `true`: without it nothing runs on a schedule (the daily block run, the smoke check, the weekly backup and its freshness check). Optionally, also set `COACH_FIRST_BLOCK_RUN` to `true` so a new person's first block comes within about an hour instead of with the next daily run. It runs every 30 minutes and bills about 1,320 Actions minutes a month even with nobody new: turn it on for a public repository, or when your Actions allowance is paid for or mostly unused, not on a private repository on GitHub Free ([coach.md](coach.md#block-automation), "First block").
+
+**Check:** `npm run doctor -- --prod` prints `ok    github ENABLE_SCHEDULED`, and the next morning Actions lists a green scheduled run of Generate Training Blocks (with `COACH_FIRST_BLOCK_RUN`, one within the hour too).
+
+### 12. Invite the first friend
+
+`node scripts/admin/invite.ts create --name "Mia Costa" --prod` prints a one-use code once: send it privately. They sign in the way you did in step 10 and finish onboarding; the next daily run writes their first block (with `COACH_FIRST_BLOCK_RUN`, usually within an hour), or run `npm run coach:run -- --user <their id> --prod` now.
+
+**Check:** `node scripts/admin/people.ts list --prod` lists them, and their Today shows a block.
+
+Soon after: the restore drill, Dependabot and the yearly review ([runbooks/launch.md](runbooks/launch.md#soon-after)).
+
+## No model key
+
+A supported mode for a deployment with no model account: the coach plans every block with its deterministic planner, the one it falls back to when a model fails ([coach.md](coach.md#choosing-exercises-without-a-model)).
+
+- **What people get:** the same rules as a model block (sets, reps, rest, volume bands, phases, the deload, equipment, injuries, exclusions and rotation) and the same validators, with the "What changed and why" reasons, which code writes. What they do not get: the day briefs, the block note, and any reading of free text (their notes and session remarks are not used). No training data leaves your database. The privacy notice still names the model company of `operator.model`: review that sentence ([privacy-review.md](privacy-review.md)).
+- **Turn it on:** set the repository variable `COACH_FALLBACK_ONLY` to `true` (`gh variable set COACH_FALLBACK_ONLY --body true`) and leave the `COACH_API_KEY` secret out. Put `COACH_FALLBACK_ONLY=true` in `.env.production` too, so `npm run coach:run -- --prod` and `npm run doctor` agree. The block run then plans with no model, its job summary opens with a "No model: fallback-only" warning, and a fallback it asked for never opens the alert issue. `npm run doctor` gives no warning for the missing key. It reads only the variable's name, never its value, so it says the run has no key only if the value is exactly `true`. Any value but `true` or `false` stops every `coach:run`.
+- **Switch to a key later:** add the `COACH_API_KEY` secret (and the line in `.env.production`), then delete the variable (`gh variable delete COACH_FALLBACK_ONLY`) and the line. Delete it rather than set it to `false`: doctor sees only that the variable exists, so while it is there beside the key it warns that the key may be unused. Blocks already saved stay; each person's next block comes from the model. To replace a live block now: `npm run coach:run -- --user <person> --prod`, which starts a new block, number and all ([runbooks/model-down.md](runbooks/model-down.md)).
+
+With neither a key nor the variable, the block run stops with "COACH_API_KEY is required" and opens the alert issue.
+
+## Variables
+
+Every environment variable, secret and repository variable the template reads. Where: **env file** is `.env.local` or `.env.production` at the repository root; **Netlify** is Site configuration, Environment variables; **GitHub secret** and **GitHub variable** are Settings, Secrets and variables, Actions; a **GitHub environment** is Settings, Environments. **Launch-blocking**: the app builds and runs without it, but do not invite anyone until it is right.
+
+| Name | Where it is set | Need | What it does |
+|---|---|---|---|
+| `VITE_SUPABASE_URL` | env file, Netlify, GitHub secret | Required | The Supabase project URL, built into the app. The smoke check (`smoke.yml`, `scripts/smoke.ts`) reads it too. |
+| `VITE_SUPABASE_ANON_KEY` | env file, Netlify, GitHub secret | Required | The public anon (publishable) key, built into the app; public by design. Never a service key. |
+| `VITE_SUPPORT_EMAIL` | env file, Netlify | Launch-blocking | The address on the privacy page, behind every "Email support" and on the crash screen. Unset: no link, and the build logs a `!!! WARNING`. |
+| `VITE_OTP_LENGTH` | env file, Netlify | Launch-blocking | Digits of the emailed sign-in code, 6 to 10 (default 6). Must equal Supabase's Email OTP length, or nobody can sign in with a code. |
+| `VITE_GOOGLE_CLIENT_ID` | env file, Netlify | Optional | The Google OAuth client (type Web application) for "Sign in with Google". Unset: the email code alone, and the notice leaves Google out ([auth.md](auth.md#google-sign-in-is-optional)). |
+| `DATABASE_URL` | env file, GitHub secret | Required | Postgres through the transaction pooler (port 6543): the coach, the admin scripts and the block run. |
+| `DATABASE_URL_DIRECT` | env file, Netlify, GitHub environment `production` | Required | Postgres through the session pooler (`aws-0-<region>.pooler.supabase.com:5432`, IPv4) for `npm run migrate`: the Netlify build and `migrate.yml`. The `db.<ref>.supabase.co` host is IPv6-only without Supabase's paid add-on. |
+| `DATABASE_CA` | env file, Netlify, GitHub secret or environment | Optional | Another CA to verify the database certificate against (PEM, `\n` for a newline). Unset: the bundled Supabase root (`lib/db/supabase-root-2021-ca.pem`), or the system CAs for another host. |
+| `DATABASE_TLS` | env file, Netlify | Optional | `no-verify` keeps TLS on but skips the certificate check, with a warning: only for a non-Supabase host with no public CA. Any other value is refused. |
+| `BACKUP_DATABASE_URL` | GitHub environment `backup` | Required with backups | The session pooler URL for the weekly `pg_dump` (`backup.yml`), with no `sslmode=`. Not needed when `operator.backups.enabled` is `false`. |
+| `BACKUP_AGE_PUBLIC_KEY` | GitHub secret, or environment `backup` | Required with backups | Your `age` public key: the dump is encrypted to it. The private key stays offline ([runbooks/restore.md](runbooks/restore.md)). |
+| `COACH_API_KEY` | env file, GitHub secret | Required, unless no-key mode | The model key, whatever the provider. Also used by `coach:eval -- --judge` and `--record`. |
+| `COACH_FALLBACK_ONLY` | env file, GitHub variable | Optional | `true`: the [no-model-key mode](#no-model-key), every `coach:run` plans with the deterministic planner. To use the model, delete the variable rather than set it to `false`: `npm run doctor` reads only its name. |
+| `COACH_PROVIDER` | env file, GitHub variable | Optional | `anthropic` (default) or `openai-compatible` ([coach.md](coach.md#other-providers)). Another provider also needs `operator.model.company`. |
+| `COACH_BASE_URL` | env file, GitHub variable | Required with `openai-compatible` | The server root before `/chat/completions`. |
+| `COACH_MODEL` | env file, GitHub variable | Optional; required with `openai-compatible` | The model id (default `claude-sonnet-5-5`). |
+| `COACH_EFFORT` | env file | Optional | Model thinking effort: `low`, `medium` (default), `high` or `off`. `generate-workout.yml` does not pass it, so the block run uses the default. |
+| `COACH_BLOCK_WEEKS` | env file, GitHub variable | Optional | Weeks per block, 2 to 8 (default 4; the last week is the deload). |
+| `COACH_MAX_USERS_PER_RUN` | env file, GitHub variable | Optional | `coach:run --all-expired` and `--new-only` refuse to start above this many due people (default 25). |
+| `COACH_FIRST_BLOCK_RUN` | GitHub variable | Optional (step 11) | `true` adds the first-block run (`coach:run --new-only`) every 30 minutes, with `ENABLE_SCHEDULED`: a new person's first block within about an hour instead of the next daily run. About 1,320 Actions minutes a month even when idle: for a public repository or a paid or unused allowance ([coach.md](coach.md#block-automation), "First block"). Unset: off. |
+| `COACH_TIME_BUDGET_MINUTES` | env file, GitHub variable | Optional | Wall-clock minutes of one run, 10 to 28 (default 25); people it does not reach are deferred to the next run. |
+| `COACH_PRICE_INPUT_PER_MTOK` | shell | Optional | With `COACH_PRICE_OUTPUT_PER_MTOK`: USD per million input tokens for a model missing from `coach/model/prices.ts`, for `coach:eval -- --judge` and `--record`. |
+| `COACH_PRICE_OUTPUT_PER_MTOK` | shell | Optional | The same, for output tokens. |
+| `ENABLE_SCHEDULED` | GitHub variable | Required, set last (step 11) | `true` turns on the scheduled runs: the daily block run (and the first-block run, with `COACH_FIRST_BLOCK_RUN`), the smoke check, the weekly backup and its freshness check. Unset in a fresh copy. |
+| `SPOTTER_NO_DOTENV` | shell | Optional | `1`: the command-line tools read no env file (CI sets it). |
+| `MIGRATIONS_DIR` | shell | Optional | `node db/migrate.ts` applies this folder alone, with no instance migrations ([runbooks/migrations.md](runbooks/migrations.md)). |
+
+Not listed: names the platforms set (`CI`, `GITHUB_*`, Netlify's `COMMIT_REF`, `CONTEXT` and `BRANCH`), the block run's own step inputs (`PERSON`, `DRY_RUN`, `ENRICH_ONLY`, `RUN_OUTCOME`) and test-only names (`E2E_*`, `UPDATE_SNAPSHOTS`; [e2e.md](e2e.md)). `CEBOLA_NO_DOTENV` is retired: a tool that finds it set stops and names `SPOTTER_NO_DOTENV`. Workflows, triggers and the secrets each reads: [runbooks/README.md](runbooks/README.md).
+
+### How the command-line tools read variables
+
+The command-line tools (`migrate`, `coach:*`, `doctor`, the admin scripts) read their variables from a file at the repository root: `.env.local` by default, for a local or development database and key, and `.env.production` only when the command carries `--prod`. Copy `.env.example` to the one you need. A variable set in the shell wins over both, and a plain `.env` stops every command until you rename it. `migrate` also asks for `--yes` before it writes to a database that is not on your machine. Dev server, tests and the size budget: [toolchain.md](toolchain.md).
 
 ## Operating it
 
@@ -56,7 +173,7 @@ The person signs in with an email code (or Google, when offered) using that emai
 
 ### Block cycle
 
-A GitHub Action runs daily and generates a block only for people whose schedule has expired or ends tomorrow. `npm run coach:run -- --all-expired` saves each plan in one transaction: the new block is live at once and the old one is archived.
+A GitHub Action runs daily and generates a block only for people whose schedule has expired or ends tomorrow. `npm run coach:run -- --all-expired` saves each plan in one transaction: the new block is live at once and the old one is archived. With the repository variable `COACH_FIRST_BLOCK_RUN=true`, the same workflow also runs `npm run coach:run -- --new-only` every 30 minutes for people who just finished onboarding, so their first block does not wait for the next morning ([coach.md](coach.md#block-automation)).
 
 Run it by hand under **Actions, Generate Training Blocks, Run workflow** (`dry_run` saves nothing; `user` limits it to one person), or locally with `npm run coach:run -- --user <person> --dry-run`.
 
@@ -99,3 +216,19 @@ npm ci && npm run doctor && npm test    # then push; your build applies any new 
 - The privacy notice and terms in `frontend/src/content/privacy.ts` are a **draft template**, not legal advice. Review every sentence against how you run the app ([privacy-review.md](privacy-review.md)) before you invite anyone. The facts about your deployment (who runs it, the model company, the host, your backups) are the `operator` object of `instance/spotter.config.json`, so stating them needs no edit to that file ([instance/README.md](../instance/README.md)). When you change one and deploy, people are asked to accept the notice again.
 - Your database URL, service keys and model key never go in the repository or in a `VITE_*` variable: those reach the browser.
 - Security reports about the template go to [SECURITY.md](../SECURITY.md). Problems in your own deployment are yours to fix ([runbooks/security.md](runbooks/security.md)).
+
+## Docker
+
+The template ships no Docker image and no compose file. Nothing of its own needs a container: the app is a static build, the coach and the command-line tools are Node scripts, and the database and sign-in are Supabase's. An image would have to be built, pinned, bumped and tested in CI, and a compose file for a self-hosted Supabase would copy Supabase's own, which changes with every Supabase release. Use the paths that already exist:
+
+- **A look at the app:** `npm run demo`, one Node process, no account, no Docker ([README](../README.md#try-it-in-one-command)).
+- **Local development against real Postgres and Auth:** the Supabase CLI's local stack, which runs in Docker. Start it with the repository's config, which sends a code rather than a link: `npx supabase@3.6.0 start --workdir e2e/local-supabase` (the pinned version and the exact commands are in [e2e.md](e2e.md#against-a-local-supabase)). `npx supabase@3.6.0 status --workdir e2e/local-supabase -o env` prints what goes in `.env.local`: `API_URL` as `VITE_SUPABASE_URL`, `ANON_KEY` as `VITE_SUPABASE_ANON_KEY`, `DB_URL` as both `DATABASE_URL` and `DATABASE_URL_DIRECT`. Then run `npm run migrate` and enroll yourself (`node scripts/admin/people.ts enroll --email <you> --name <name>`); the email code lands in the local Mailpit.
+- **CI:** the "E2E (local Supabase)" workflow starts that same stack on the runner.
+
+**Self-hosting Supabase** with its [Docker setup](https://supabase.com/docs/guides/self-hosting/docker) instead of Supabase cloud works in principle, but it is yours to run and the template does not test it. Before you invite anyone:
+
+- Configure what the dashboard sets for you on the cloud ([runbooks/supabase-cutover.md](runbooks/supabase-cutover.md)): "Confirm email" on, an email template with `{{ .Token }}`, the OTP length equal to `VITE_OTP_LENGTH`, and an SMTP sender (the stack's own mail catcher sends nothing out).
+- Turn on the **Before User Created** hook (`public.hook_before_user_created`, [auth.md](auth.md)) in the auth server's settings. Without it anyone with the anon key can create accounts, and `npm run doctor` cannot see it.
+- Replace `https://*.supabase.co` in the `netlify.toml` Content Security Policy with your API origin, and set `REQUIRED_ORIGINS.supabase` in `lib/headers.test.ts` to the same value, as for a custom domain ([runbooks/csp.md](runbooks/csp.md)). Another static host needs the same headers that `netlify.toml` sets.
+- Give `DATABASE_URL` and `DATABASE_URL_DIRECT` a certificate the tools can verify: `DATABASE_CA` for your own CA, `DATABASE_TLS=no-verify` only as a last resort.
+- Backups, upgrades and uptime of Postgres and the auth server are yours. The coach still runs from GitHub Actions and the Netlify build still migrates, so the database must be reachable from both.

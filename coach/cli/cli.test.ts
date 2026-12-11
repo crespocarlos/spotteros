@@ -55,7 +55,7 @@ async function seed(profile: Record<string, unknown> | null = PROFILE) {
 }
 
 const env = (url: string, extra: Record<string, string> = {}) => {
-  const { COACH_API_KEY: _key, COACH_MODEL: _model, ...rest } = process.env;
+  const { COACH_API_KEY: _key, COACH_MODEL: _model, COACH_FALLBACK_ONLY: _fallbackOnly, ...rest } = process.env;
   return { ...rest, DATABASE_URL: url, ...extra };
 };
 /** Run the CLI as a child process. Asynchronous: the database server lives in this process, so a blocking spawn would deadlock. */
@@ -386,7 +386,7 @@ test('coach:run with a model saves the model, and with a refused model falls bac
 test('coach:run argument and environment errors exit 1 and write nothing', async () => {
   const { db, url } = await world();
   const before = await counts(db);
-  assert.match((await runCli([], url)).stderr, /exactly one of --all-expired and --user/);
+  assert.match((await runCli([], url)).stderr, /exactly one of --all-expired, --new-only and --user/);
   assert.match((await runCli(['--all-expired', '--user', 'x'], url)).stderr, /exactly one of/);
   assert.match((await runCli(['--all-expired', '--nope'], url)).stderr, /unknown argument: --nope/);
   const noKey = await runCli(['--all-expired'], url);
@@ -477,6 +477,43 @@ test('coach:run with nobody due exits 0', async () => {
 
 const outDir = () => mkdtempSync(join(tmpdir(), 'coach-run-'));
 
+test('coach:run --new-only builds only for people waiting for a first block, honours COACH_FALLBACK_ONLY, and leaves the rest to the daily run without alerting', async () => {
+  const { db, url } = await world(async (d) => {
+    // Onboarded long ago and still without a block: the daily run's to retry and report, not this one's.
+    await seedPerson(d, { name: 'stale', userId: id(4) });
+    await d.query("UPDATE preferences SET updated_at = '2000-01-01 00:00:00' WHERE user_id = $1", [id(4)]);
+    // A live schedule enrichment would refuse: the daily run reports it, this one never looks.
+    await seedPerson(d, { name: 'undated', userId: id(5), profile: LEGACY_PROFILE });
+    const { from_date: fromDate, to_date: _to, ...undated } = legacySchedule();
+    await d.query('INSERT INTO schedules (user_id, content, from_date, to_date) VALUES ($1, $2, $3, $4)', [id(5), JSON.stringify(undated), fromDate, '2999-01-01']);
+  });
+  const dir = outDir();
+  const files = ['--summary-file', join(dir, 'summary.md'), '--alert-file', join(dir, 'alert.json')];
+  const run = await runCli(['--new-only', ...files], url, { COACH_FALLBACK_ONLY: 'true' });
+  assert.equal(run.status, 0, run.stderr);
+  const out = JSON.parse(run.stdout) as Summary;
+  assert.deepEqual(
+    out.saved.map((s) => [s.person, s.mode]),
+    [[personOf('due_b'), 'fallback-only']],
+    'not due_a (expired block) nor stale (profile outside the window)',
+  );
+  assert.deepEqual([out.enriched, out.enrichSkipped], [[], []], 'live schedules are left to the daily run');
+  assert.equal((JSON.parse(readFileSync(join(dir, 'alert.json'), 'utf8')) as AlertPayload).alert, false, 'neither stale nor undated alerts');
+  assert.equal((await db.query('SELECT 1 FROM schedules WHERE user_id = $1', [id(4)])).rows.length, 0, 'stale still waits for the daily run');
+
+  const again = await runCli(['--new-only'], url, { COACH_FALLBACK_ONLY: 'true' });
+  assert.equal(again.status, 0, again.stderr);
+  assert.match(again.stderr, /nobody is waiting for a first block: nothing to do/);
+  for (const args of [
+    ['--new-only', '--all-expired'],
+    ['--new-only', '--user', personIdOf('due_a')],
+    ['--new-only', '--enrich-only'],
+  ]) {
+    const refused = await runCli([...args, '--fallback-only'], url);
+    assert.equal(refused.status, 1, args.join(' '));
+  }
+});
+
 test('coach:run writes the markdown summary and the alert payload: a failed person alerts by short id, a clean run does not', async () => {
   const { url } = await world(async (d) => {
     await seedPerson(d, { name: 'quinn', userId: id(4), legacy: false, schedule: { toDate: '2000-01-01' } });
@@ -529,6 +566,30 @@ test('coach:run that stops before it has a summary (too many people due) still w
   assert.equal(alert.reasons[0]?.kind, 'run_failed');
   assert.match(alert.reasons[0]?.detail ?? '', /2 people are due, above COACH_MAX_USERS_PER_RUN=1/);
   assert.match(readFileSync(join(dir, 'summary.md'), 'utf8'), /stopped before it had a summary/);
+});
+
+test('COACH_FALLBACK_ONLY=true is the no-key mode: --all-expired saves fallback blocks with no key, the summary says so and nothing alerts; a bad value stops the run with an alert', async () => {
+  const { db, url } = await world();
+  const dir = outDir();
+  const files = ['--summary-file', join(dir, 'summary.md'), '--alert-file', join(dir, 'alert.json')];
+  const run = await runCli(['--all-expired', ...files], url, { COACH_FALLBACK_ONLY: 'true' });
+  assert.equal(run.status, 0, run.stderr);
+  assert.match(run.stderr, /warning: COACH_FALLBACK_ONLY=true: every block comes from the deterministic planner/);
+  const out = JSON.parse(run.stdout) as Summary;
+  assert.deepEqual(out.saved.map((s) => s.person).sort(), [...DUE_ORDER].sort());
+  assert.ok(out.saved.every((s) => s.mode === 'fallback-only' && s.model === null));
+  assert.match(readFileSync(join(dir, 'summary.md'), 'utf8'), /No model: fallback-only/);
+  assert.equal((JSON.parse(readFileSync(join(dir, 'alert.json'), 'utf8')) as AlertPayload).alert, false);
+
+  const before = await counts(db);
+  const bad = outDir();
+  const typo = await runCli(['--all-expired', '--alert-file', join(bad, 'alert.json')], url, { COACH_FALLBACK_ONLY: 'yes' });
+  assert.equal(typo.status, 1);
+  assert.match(typo.stderr, /COACH_FALLBACK_ONLY must be true or false/);
+  const alert = JSON.parse(readFileSync(join(bad, 'alert.json'), 'utf8')) as AlertPayload;
+  assert.equal(alert.reasons[0]?.kind, 'run_failed');
+  assert.equal(await counts(db), before, 'nothing was written');
+  assert.match((await runCli(['--all-expired'], url, { COACH_FALLBACK_ONLY: 'false' })).stderr, /COACH_API_KEY is required/, 'false is off');
 });
 
 test('coach:run alerts with an unknown time zone reason when a stored zone fails isTimeZone, and the summary survives a failing side query', async () => {

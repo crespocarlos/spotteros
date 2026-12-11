@@ -4,7 +4,7 @@ Use this when the `coach-run` issue opens or the model looks down.
 
 ## How the run tells you
 
-`generate-workout.yml` runs `npm run coach:run -- --all-expired` daily and writes a summary on its job page. When anything needs a look, it opens or updates **one** issue labelled `coach-run` ("Training block run needs attention").
+`generate-workout.yml` runs `npm run coach:run -- --all-expired` daily and writes a summary on its job page. When anything needs a look, it opens or updates **one** issue labelled `coach-run` ("Training block run needs attention"). Its optional first-block run (`--new-only`, every 30 minutes with `COACH_FIRST_BLOCK_RUN=true`) only comments "manual run:" on that issue when it is open; a red first-block run with no issue means a new person is still waiting, and the next daily run retries them and opens the issue if they fail again.
 
 If the run stops altogether, nothing opens the issue. People then see "Your next block is late" on Today 2 days after their block's last day, with an "Email support" link: a support email about it means check the Actions tab, `ENABLE_SCHEDULED` and the `COACH_API_KEY` secret ([coach.md](../coach.md), "Plan overdue").
 
@@ -37,7 +37,7 @@ Cost per person is in the job summary. Spend limit: [security.md](security.md).
 Signs: several `skipped ... model is unavailable` lines, or `fallback` lines naming an HTTP error, and [status.anthropic.com](https://status.anthropic.com) shows an incident.
 
 - **Do nothing** while everybody's block still has days left. People whose block has ended get the deterministic fallback plan, so nobody is left without a workout.
-- To make plans without the model on purpose (no `COACH_API_KEY` needed):
+- To make plans without the model on purpose (no `COACH_API_KEY` needed; to keep the daily run that way, set the repository variable `COACH_FALLBACK_ONLY` to `true`: [../self-hosting.md](../self-hosting.md#no-model-key)):
   ```bash
   npm run coach:run -- --all-expired --fallback-only --dry-run
   npm run coach:run -- --all-expired --fallback-only

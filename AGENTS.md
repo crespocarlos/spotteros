@@ -30,9 +30,10 @@ npm run migrate [-- --prod --yes]   # pending migrations (DATABASE_URL_DIRECT, e
 node db/gen-equipment-migration.ts --next   # after editing data/equipment.json (or instance/equipment.json: writes into instance/migrations/)
 node db/gen-guidance-migration.ts --next    # after editing a `guidance` in data/exercises.json (or instance/exercises.json: likewise)
 
-# Coach (COACH_API_KEY + DATABASE_URL, or --fallback-only for no key)
+# Coach (COACH_API_KEY + DATABASE_URL, or --fallback-only for no key; COACH_FALLBACK_ONLY=true for coach:run)
 npm run coach:run -- --user <id|prefix|email> [--fallback-only] [--model <id>] [--dry-run]   # one person, due or not
 npm run coach:run -- --all-expired [--dry-run]       # what the Action runs; --summary-file/--alert-file <path>
+npm run coach:run -- --new-only [--dry-run]          # first blocks only: onboarded in the last 3 hours, no block yet (the optional half-hourly Action)
 npm run coach:generate -- --user <id|prefix|email> [--fallback-only] [--model <id>]   # prints a plan, writes nothing
 npm run coach:generate -- --fallback-only --profile <eval profile>   # the plan coach:eval scores for that profile: no database, no key
 npm run coach:generate -- --profile list                             # the eval profile names
@@ -66,21 +67,29 @@ The build and `npm run doctor` load the config only through `loadInstance` (`fro
 
 ## Environment variables
 
+The one table, with where each is set and whether it is required: [docs/self-hosting.md](docs/self-hosting.md#variables). A new variable joins that table, this block and `.env.example` (and `WORKFLOW_NEEDS` in `scripts/doctor.ts` when a workflow reads it).
+
 ```
 COACH_API_KEY           # the model key, whatever the provider (also a GitHub Actions secret); the judge eval uses it too
+COACH_FALLBACK_ONLY     # optional: 'true' is the no-key mode, coach:run plans with the deterministic planner (also a repository variable; doctor then asks for no key)
 ENABLE_SCHEDULED        # repository variable: 'true' turns on the scheduled workflows; unset in a fresh fork
 COACH_MODEL             # optional: model for coach:generate (default claude-sonnet-5-5; required with openai-compatible)
 COACH_PROVIDER          # optional: `anthropic` (default) or `openai-compatible` (then COACH_BASE_URL and COACH_MODEL; docs/coach.md "Other providers")
-COACH_PRICE_INPUT_PER_MTOK / COACH_PRICE_OUTPUT_PER_MTOK   # optional, both together: USD per million tokens for a model missing from `coach/model/prices.ts`
-COACH_MAX_USERS_PER_RUN   # optional: `coach:run --all-expired` refuses to start above this many people (default 25; repository variable)
+COACH_BASE_URL          # required with openai-compatible: the server root before /chat/completions (repository variable)
+COACH_PRICE_INPUT_PER_MTOK / COACH_PRICE_OUTPUT_PER_MTOK   # optional, both together, shell only: USD per million tokens for a model missing from `coach/model/prices.ts` (coach:eval --judge/--record)
+COACH_MAX_USERS_PER_RUN   # optional: `coach:run --all-expired` and `--new-only` refuse to start above this many people (default 25; repository variable)
+COACH_FIRST_BLOCK_RUN     # optional repository variable: 'true' adds the half-hourly `coach:run --new-only` schedule (about 1,320 Actions minutes a month; off by default)
 COACH_BLOCK_WEEKS         # optional: weeks per block, 2 to 8 (default 4; the last week is the deload; repository variable)
 COACH_TIME_BUDGET_MINUTES # optional: `coach:run` starts no one past this wall clock, the rest are deferred (10 to 28, default 25: capped below the step's 30-minute timeout; repository variable)
-COACH_EFFORT            # optional: model thinking effort: low, medium (default), high, or off
+COACH_EFFORT            # optional: model thinking effort: low, medium (default), high, or off (env file only: the workflow does not pass it)
 DATABASE_URL            # Supabase Postgres, transaction pooler (port 6543): admin scripts, coach CLIs, the Action
 DATABASE_URL_DIRECT     # session-mode connection (port 5432) for `db/migrate.ts` (also run by the Netlify build). Use the session pooler URL (`aws-0-<region>.pooler.supabase.com:5432`, IPv4): `db.<ref>.supabase.co` is IPv6-only without the paid add-on
 DATABASE_CA             # optional: a different CA to verify against (PEM, `\n` for a newline); the Supabase root is bundled (`lib/db/supabase-root-2021-ca.pem`; expiry in the yearly review of docs/runbooks/releases.md), other hosts use the system CAs
 DATABASE_TLS            # optional: `no-verify` keeps TLS on but skips the certificate check, with a warning (a non-Supabase host with no public CA); any other value is refused
-BACKUP_DATABASE_URL     # secret of backup.yml, in the GitHub environment `backup`: the session pooler URL, no `sslmode=`; BACKUP_AGE_PUBLIC_KEY: your age PUBLIC key (the private key stays offline)
+BACKUP_DATABASE_URL     # secret of backup.yml, in the GitHub environment `backup`: the session pooler URL, no `sslmode=`
+BACKUP_AGE_PUBLIC_KEY   # secret of backup.yml: your age PUBLIC key (the private key stays offline)
+SPOTTER_NO_DOTENV       # shell: '1' makes the Node CLIs read no env file (CI sets it)
+MIGRATIONS_DIR          # shell: `node db/migrate.ts` applies this folder alone
 VITE_SUPABASE_URL       # frontend build (also the smoke script and smoke.yml secrets of that name)
 VITE_SUPABASE_ANON_KEY  # frontend build: the public anon/publishable key
 VITE_GOOGLE_CLIENT_ID   # optional, frontend build: unset, no Google button (the emailed code alone) and the notice leaves Google out (its terms version gets a digest)
@@ -101,7 +110,7 @@ Locally these live in `.env.local` (development) or `.env.production` (read with
 - **Exercise guidance.** [docs/guidance.md](docs/guidance.md), [docs/guidance-review.md](docs/guidance-review.md)
 - **Security, privacy, headers.** A new origin the app talks to goes into the `netlify.toml` CSP AND `lib/headers.test.ts`. Everyone accepts `TERMS_VERSION`. [docs/runbooks/csp.md](docs/runbooks/csp.md), [docs/runbooks/security.md](docs/runbooks/security.md), [docs/privacy-review.md](docs/privacy-review.md), [SECURITY.md](SECURITY.md)
 - **Phone browser tests.** [docs/e2e.md](docs/e2e.md)
-- **Automation and operations.** `generate-workout.yml` runs `coach:run --all-expired` daily. [docs/runbooks/README.md](docs/runbooks/README.md), [launch](docs/runbooks/launch.md), [model-down](docs/runbooks/model-down.md), [migrations](docs/runbooks/migrations.md), [restore](docs/runbooks/restore.md), [releases](docs/runbooks/releases.md)
+- **Automation and operations.** `generate-workout.yml` runs `coach:run --all-expired` daily, and `coach:run --new-only` every 30 minutes when `COACH_FIRST_BLOCK_RUN=true`. [docs/runbooks/README.md](docs/runbooks/README.md), [launch](docs/runbooks/launch.md), [model-down](docs/runbooks/model-down.md), [migrations](docs/runbooks/migrations.md), [restore](docs/runbooks/restore.md), [releases](docs/runbooks/releases.md)
 
 ## Invariants
 

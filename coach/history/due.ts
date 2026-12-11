@@ -11,6 +11,13 @@ export interface DuePerson {
   today: string;
 }
 
+/**
+ * How long after a profile is saved the frequent new-people run (`newUsers`) keeps trying to build a first block.
+ * Past it, only the daily run tries again, and alerts: a failure that repeats would cost model calls on every frequent run.
+ */
+export const NEW_PROFILE_WINDOW_HOURS = 3;
+const MS_PER_HOUR = 3_600_000;
+
 /** No end date first, then the earlier end date; the sort is stable, so equals keep their id order. */
 function waitOrder(a: string | null, b: string | null): number {
   if (a === b) return 0;
@@ -45,4 +52,26 @@ export async function dueUsers(db: Db, now: Date | string = new Date()): Promise
     .map((r) => ({ id: String(r.id), toDate: r.to_date, today: typeof now === 'string' ? now : todayIn(r.timezone, now) }))
     .filter((p) => p.toDate === null || p.toDate <= addDays(p.today, 1))
     .sort((a, b) => waitOrder(a.toDate, b.toDate));
+}
+
+/**
+ * The people waiting for their first block, for the frequent `--new-only` run: not removed, bound, onboarded, no
+ * schedule row, and a profile saved (`preferences.updated_at`, UTC `YYYY-MM-DD HH:MI:SS` from `save_profile`) within
+ * `NEW_PROFILE_WINDOW_HOURS` of `now`. Oldest profile first, then by id. One query; an empty answer is the usual one.
+ */
+export async function newUsers(db: Db, now: Date = new Date()): Promise<DuePerson[]> {
+  const since = new Date(now.getTime() - NEW_PROFILE_WINDOW_HOURS * MS_PER_HOUR).toISOString().slice(0, 19).replace('T', ' ');
+  const result = await db.query(
+    `SELECT au.id, p.timezone FROM allowed_users au
+     JOIN preferences p ON au.user_id = p.user_id
+     LEFT JOIN schedules s ON au.user_id = s.user_id
+     WHERE au.removed_at IS NULL
+       AND au.user_id IS NOT NULL
+       AND p.onboarding_complete = 1
+       AND s.user_id IS NULL
+       AND p.updated_at >= $1
+     ORDER BY p.updated_at, au.id`,
+    [since],
+  );
+  return (result.rows as { id: unknown; timezone: string | null }[]).map((r) => ({ id: String(r.id), toDate: null, today: todayIn(r.timezone, now) }));
 }

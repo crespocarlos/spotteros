@@ -24,7 +24,7 @@ export function launchWarnings(
     lines.push(
       '!!! WARNING: VITE_SUPPORT_EMAIL is not set (or is not an address).',
       '!!! Every "Email support" link and the contact line of the crash screen will be missing from this build.',
-      '!!! Set it in Netlify (Site configuration, Environment variables) and redeploy. See docs/runbooks/launch.md.',
+      '!!! Set it in Netlify (Site configuration, Environment variables) and redeploy. See docs/self-hosting.md, "Variables".',
     )
   }
   return lines

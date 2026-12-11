@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { BASE_BANDS, bandsFor, blockWeeks, timeBudgetMinutes } from './config.ts';
+import { BASE_BANDS, bandsFor, blockWeeks, fallbackOnlyMode, timeBudgetMinutes } from './config.ts';
 
 test('COACH_BLOCK_WEEKS: unset or empty is 4, 2 to 8 are taken, anything else is an error that names the variable', () => {
   assert.equal(blockWeeks(undefined), 4);
@@ -27,6 +27,22 @@ test('COACH_TIME_BUDGET_MINUTES: unset or empty is 25, 10 to 28 are taken, anyth
   }
   for (const bad of ['9', '29', '120', '0', '-20', 'abc', '25.5', '25m']) {
     assert.throws(() => timeBudgetMinutes(bad), /COACH_TIME_BUDGET_MINUTES must be a whole number from 10 to 28/, bad);
+  }
+});
+
+test('COACH_FALLBACK_ONLY: only true turns it on; unset, empty and false leave it off; anything else is an error that names the variable', () => {
+  for (const [value, on] of [
+    [undefined, false],
+    ['', false],
+    ['false', false],
+    [' FALSE ', false],
+    ['true', true],
+    [' True ', true],
+  ] as const) {
+    assert.equal(fallbackOnlyMode(value), on, String(value));
+  }
+  for (const bad of ['1', 'yes', 'on', 'ture']) {
+    assert.throws(() => fallbackOnlyMode(bad), /COACH_FALLBACK_ONLY must be true or false/, bad);
   }
 });
 

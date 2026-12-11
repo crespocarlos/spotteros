@@ -134,6 +134,21 @@ test('the block generator step outlasts the longest time budget the run accepts,
   assert.ok(minutes > MAX_TIME_BUDGET_MINUTES, `step timeout-minutes (${minutes}) must be above MAX_TIME_BUDGET_MINUTES (${MAX_TIME_BUDGET_MINUTES}, coach/config.ts)`);
 });
 
+test('the block run has a daily schedule and a frequent one; only the frequent one sets NEW_ONLY (a typo would make it a full run every half hour) and it runs only with COACH_FIRST_BLOCK_RUN', () => {
+  const w = code('generate-workout.yml');
+  const crons = [...w.matchAll(/^ {4}- cron: "([^"]+)"/gm)].map((m) => String(m[1]));
+  assert.equal(crons.length, 2, 'the daily run and the new-only run');
+  // The daily cron fires once a day: one minute, one hour, every day.
+  const daily = crons.filter((c) => /^\d+ \d+ \* \* \*$/.test(c));
+  assert.equal(daily.length, 1, `one daily schedule (${crons.join(', ')})`);
+  const frequent = crons.find((c) => c !== daily[0]);
+  const named = /^ {6}NEW_ONLY: \$\{\{ github\.event\.schedule == '([^']+)' \}\}/m.exec(w)?.[1];
+  assert.equal(named, frequent, 'NEW_ONLY names the frequent schedule, never the daily one');
+  assert.match(w, /^ {10}elif \[ "\$NEW_ONLY" = "true" \]; then\n {12}args\+=\(--new-only\)$/m);
+  const cond = /^ {4}if:\s*(.+)$/m.exec(jobsOf(w)[0] ?? '')?.[1] ?? '';
+  assert.ok(cond.endsWith(` && (github.event.schedule != '${frequent}' || vars.COACH_FIRST_BLOCK_RUN == 'true')`), `the job if gates the frequent schedule on COACH_FIRST_BLOCK_RUN: ${cond}`);
+});
+
 test("the block run's alert step runs whatever the generator did, hands its outcome and the alert file to scripts/ci/coach-alert.ts, and files with gh alone when the script cannot run", () => {
   const steps = code('generate-workout.yml').split(/^ {6}- /m);
   const alert = steps.filter((s) => s.includes('scripts/ci/coach-alert.ts'));
@@ -158,6 +173,7 @@ test("the block run's alert step runs whatever the generator did, hands its outc
       { name: 'no script, full run, no issue', env: {}, exitCode: 1, gh: [/^issue list /, /^label create coach-run /, /^issue create --label coach-run .*generator outcome: skipped/], fallback: true },
       { name: 'no script, full run, open issue', env: { FAKE_EXISTING: '7' }, exitCode: 1, gh: [/^issue list /, /^issue comment 7 --body The alert step could not run/], fallback: true },
       { name: 'no script, manual run, no issue', env: { DRY_RUN: 'true' }, exitCode: 1, gh: [/^issue list /], fallback: true },
+      { name: 'no script, new-only run, no issue', env: { NEW_ONLY: 'true' }, exitCode: 1, gh: [/^issue list /], fallback: true },
       { name: 'the script ran and could not file', env: { FAKE_NODE: 'ran', FAKE_EXIT: '1' }, exitCode: 1, gh: [], fallback: false },
       { name: 'the script ran and filed', env: { FAKE_NODE: 'ran', FAKE_EXIT: '0' }, exitCode: 0, gh: [], fallback: false },
     ];
