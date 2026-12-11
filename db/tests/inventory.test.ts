@@ -3,10 +3,15 @@
 // widened, or a function loses its search_path or its REVOKE.
 
 import assert from 'node:assert/strict';
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import test from 'node:test';
+import { INSTANCE_DIR } from '../migration-files.ts';
 import type { Row, ScratchDb } from '../testing/scratch.ts';
+import { makeScratchDb } from '../testing/scratch.ts';
 import { makeRlsDb } from './fixtures.ts';
-import { inventoryProblems } from './inventory-lib.ts';
+import { instanceContract, inventoryProblems } from './inventory-lib.ts';
 
 let db: ScratchDb;
 test.before(async () => {
@@ -73,6 +78,7 @@ const MUTATIONS: [label: string, sql: string, expected: RegExp][] = [
   ],
   ['a dropped policy', 'drop policy sessions_select_own on sessions;', /missing policy sessions:SELECT/],
   ['an extra policy', 'create policy extra on blocks for select to authenticated using (true);', /unexpected policy blocks:SELECT/],
+  ['a second permissive policy beside an expected one', 'create policy extra on sessions for select to authenticated using (true);', /unexpected policy sessions:SELECT \(2 policies, expected 1\)/],
   ['a policy for anon', 'create policy anon_read on sessions for select to anon using (true);', /anon_read.*not only authenticated|unexpected policy/],
   ['a policy for public', 'create policy pub on schedules for select using (true);', /pub on schedules is for roles/],
   ['a table grant to anon', 'grant select on sessions to anon;', /anon can select sessions|anon\/public holds SELECT on sessions/],
@@ -126,4 +132,61 @@ test('a new table with RLS and no grant is fine: the defaults stay revoked', asy
 test('the mutation harness leaves the database untouched', async () => {
   await withMutation('drop policy sessions_select_own on sessions;');
   assert.deepEqual(await inventoryProblems(db), []);
+});
+
+/** The inventory of the template's migrations plus the deployment's in `instanceDir`, against EXPECTED plus `expectedPath`. */
+async function instanceInventory(instanceDir: string, expectedPath?: string): Promise<string[]> {
+  const own = await makeScratchDb({ auth: 'full', instanceDir });
+  try {
+    return await inventoryProblems(own, instanceContract(expectedPath).expected);
+  } finally {
+    await own.close();
+  }
+}
+
+test("the deployment's own migrations (instance/migrations/) keep the inventory clean, with instance/rls-expected.json", async () => {
+  assert.deepEqual(await instanceInventory(INSTANCE_DIR), []);
+});
+
+test('an instance table with a grant and a policy passes only when instance/rls-expected.json lists them', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'rls-own-'));
+  writeFileSync(
+    join(dir, '001_own_notes.sql'),
+    `create table own_notes (id int primary key, user_id uuid not null default auth.uid(), body text);
+     alter table own_notes enable row level security;
+     grant select on own_notes to authenticated;
+     create policy own_notes_select on own_notes for select to authenticated using (user_id = auth.uid());`,
+  );
+  const listed = join(dir, 'rls-expected.json');
+  writeFileSync(listed, JSON.stringify({ policies: ['own_notes:SELECT'], tableGrants: ['own_notes:SELECT'], columns: { own_notes: { select: '*' } } }));
+  assert.deepEqual(await instanceInventory(dir, listed), []);
+  const missing = await instanceInventory(dir, join(dir, 'absent.json'));
+  for (const problem of ['unexpected policy own_notes:SELECT', 'authenticated holds unexpected own_notes:SELECT', 'authenticated can select own_notes.body, expected the opposite'])
+    assert.ok(missing.includes(problem), problem);
+});
+
+test('instance/rls-expected.json can only add: it may not widen a template table or function, or take another shape', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'rls-bad-'));
+  const CONTRACT = /the template's contract/;
+  const cases: { name: string; json: unknown; error: RegExp }[] = [
+    { name: 'unknown key', json: { tables: [] }, error: /unknown key tables/ },
+    { name: 'columns of a template table', json: { columns: { sessions: { select: '*' } } }, error: CONTRACT },
+    { name: 'a policy on a template table', json: { policies: ['sessions:SELECT'] }, error: CONTRACT },
+    { name: 'a grant on a template table with no grant of its own', json: { tableGrants: ['allowed_users:SELECT'] }, error: CONTRACT },
+    { name: 'a template function for authenticated', json: { authenticatedFunctions: ['enrollment()'] }, error: CONTRACT },
+    { name: 'a template function for anon', json: { anonFunctions: ['reserve_invite(text, text)'] }, error: CONTRACT },
+    { name: 'a template helper EXPECTED never lists', json: { authenticatedFunctions: ['normalise_email(text)'] }, error: CONTRACT },
+    { name: 'an overload of a template function', json: { authenticatedFunctions: ['enrollment(text)'] }, error: CONTRACT },
+    { name: 'rpcArgs for a template function', json: { rpcArgs: { save_profile: { mode: 'x' } } }, error: CONTRACT },
+    { name: 'a list that is not a list', json: { policies: 'own:SELECT' }, error: /policies must be a list of strings/ },
+    { name: 'a list of non-strings', json: { tableGrants: [1] }, error: /tableGrants must be a list of strings/ },
+    { name: 'columns that are not objects', json: { columns: { own: ['x'] } }, error: /columns must be an object of objects/ },
+    { name: 'rpcArgs that are not objects', json: { rpcArgs: { own_fn: [] } }, error: /rpcArgs must be an object of objects/ },
+    { name: 'not an object', json: [], error: /not a JSON object/ },
+  ];
+  for (const [i, { name, json, error }] of cases.entries()) {
+    const path = join(dir, `${i}.json`);
+    writeFileSync(path, JSON.stringify(json));
+    assert.throws(() => instanceContract(path), error, name);
+  }
 });

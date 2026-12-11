@@ -1,6 +1,6 @@
 # Phone browser tests (Playwright)
 
-End-to-end tests of the app as a person uses it on a phone. Not part of `npm test`, not a required CI job. Run them by hand before a release or after a change to a screen.
+End-to-end tests of the app as a person uses it on a phone. Not part of `npm test`. CI runs one project on every pull request; run the rest by hand before a release or after a change to a screen.
 
 ```bash
 npm ci
@@ -11,7 +11,36 @@ npm run test:e2e:update                    # clears e2e/screenshots first, then 
 npx playwright show-report e2e/report      # HTML report with traces of failures
 ```
 
-On GitHub: Actions, "E2E (phones)", Run workflow (`.github/workflows/e2e.yml`, manual only). It uploads screenshots, the report and traces as one artifact. On a Linux runner add `--with-deps` to the browser install.
+## What CI runs
+
+| Where | When | Projects | Backend | Artifact |
+|---|---|---|---|---|
+| `e2e` job of `ci.yml` | every pull request and push to `main` | `small-android` (Chromium, 360 x 740) | the fake Supabase | screenshots, report and traces, only on failure |
+| `e2e.yml`, "E2E (phones)" | manual (Actions, Run workflow) | all five, WebKit included | the fake Supabase | screenshots, report and traces, always |
+| `e2e-supabase.yml`, "E2E (local Supabase)" | manual | one flow, 360 x 740 Chromium | a real local Supabase | report and traces, only on failure |
+
+The pull-request job runs the same command as `npm run test:e2e -- --project=small-android`: the narrowest phone, in the browser that installs fastest. A layout bug that shows only in WebKit or on a wider phone is caught by the manual run. On a Linux runner add `--with-deps` to the browser install.
+
+## Against a local Supabase
+
+`e2e/local-supabase/first-sign-in.spec.ts` runs with its own config, `playwright.local-supabase.config.ts`, against the real services of the Supabase CLI's local stack (Docker). Nothing is faked: GoTrue mails the code to the local Mailpit and the spec reads it there, `enrollment()` binds the person enrolled by `people.ts enroll`, the notice gate calls `accept_terms`, onboarding calls `save_profile`, and a reload must come back to the waiting screen with no gate, so the session, the grants and the row-level security policies of the migrations all worked. The workflow then checks with `people.ts list` that the row is bound. The Google button stays unavailable (no client id, its script is aborted); every other request outside the app and the local API fails the test.
+
+The local stack is set up by `e2e/local-supabase/supabase/config.jsonc`: as production, "Confirm email" on and a template that carries `{{ .Token }}` ([runbooks/supabase-cutover.md](runbooks/supabase-cutover.md)). The schema comes from the repo's own runner, not the CLI. The global setup (`e2e/local-supabase/global-setup.ts`) refuses an API or Mailpit URL that is not `127.0.0.1` or `localhost`, before any test runs. It then asks for codes for a throwaway address until one arrives with a code: the auth server fetches the templates from the gateway at start, often before the gateway listens, and sends the default email (a link, no code) until it fetches again.
+
+On GitHub: Actions, "E2E (local Supabase)", Run workflow. It needs no secret: the keys are the well-known local defaults `supabase status` prints. By hand, with Docker running:
+
+```bash
+export SPOTTER_NO_DOTENV=1 E2E_EMAIL=e2e@example.test
+npx supabase@3.6.0 start --workdir e2e/local-supabase --exclude realtime,storage-api,imgproxy,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
+npx supabase@3.6.0 status --workdir e2e/local-supabase -o env     # DB_URL, API_URL, ANON_KEY, MAILPIT_URL
+export DATABASE_URL=<DB_URL> DATABASE_URL_DIRECT=<DB_URL> E2E_SUPABASE_URL=<API_URL> E2E_SUPABASE_ANON_KEY=<ANON_KEY> E2E_MAILPIT_URL=<MAILPIT_URL>
+npm run migrate
+node scripts/admin/people.ts enroll --name "E2E Person" --email "$E2E_EMAIL"
+npx playwright test --config playwright.local-supabase.config.ts
+npx supabase@3.6.0 stop --workdir e2e/local-supabase --no-backup     # a rerun needs a fresh database
+```
+
+The build is served on `127.0.0.1:4174`. The spec is a first sign-in: a second run against the same database finds the person already set up and fails.
 
 ## Setup
 

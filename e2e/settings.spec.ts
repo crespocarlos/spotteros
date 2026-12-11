@@ -148,6 +148,11 @@ test.describe('Settings', () => {
     await expect(
       page.getByText('Invite-only. Sign in with the email address you were invited with.'),
     ).toBeVisible()
-    expect(await page.evaluate((key) => localStorage.getItem(key), SESSION_KEY)).toBeNull()
+    // Sign-out may still navigate after the screen shows: poll, so a destroyed context is retried.
+    await expect
+      .poll(() =>
+        page.evaluate((key) => localStorage.getItem(key), SESSION_KEY).catch(() => 'navigating'),
+      )
+      .toBeNull()
   })
 })
