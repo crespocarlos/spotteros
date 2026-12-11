@@ -1,6 +1,7 @@
 import { cleanup, render, screen } from '@testing-library/preact'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Schedule } from '../types'
+import { localToday } from '../utils/dates'
 import { PlanView } from './PlanView'
 
 const schedule: Schedule = {
@@ -17,6 +18,10 @@ const d = {
   sessionsReady: true,
   planConfirmed: true,
   storageKey: 'workout_8',
+  // Read at render, like `useAppData` with no workout running: today.
+  get weekDay(): string {
+    return localToday()
+  },
   log: {},
   logLastDone: {},
 } as unknown as Props['d']

@@ -2,6 +2,7 @@ import type { JSX } from 'preact'
 import { useContext, useEffect, useId, useMemo, useRef, useState } from 'preact/hooks'
 import { useLastSets } from '../hooks/useLastSets'
 import type { ToastApi } from '../hooks/useToast'
+import { useWeightUnit } from '../hooks/useWeightUnit'
 import { openExerciseOptions, PlanActionsContext, undoSwap } from '../planActions'
 import { openSheet } from '../sheets'
 import { dayStatusLine } from '../stats/dayStatus'
@@ -15,6 +16,7 @@ import { FOCUS_CLOSED, focusIndex, nextOpen } from '../utils/cardFocus'
 import { localDate, localToday, relativeDay } from '../utils/dates'
 import { hapticTick } from '../utils/haptics'
 import { estimateMinutes } from '../utils/prescription'
+import { type LoadContext, suggestLoad } from '../utils/progression'
 import { type ClearedSet, restoreSets, swipeKey, swipeUndo } from '../utils/setActions'
 import { allDone, setCount } from '../utils/setEntries'
 import { setsStore } from '../utils/setsStore'
@@ -45,6 +47,8 @@ interface DayCardProps {
   /** Done was sent and the server has not answered: the button is disabled. */
   saving: boolean
   storageKey: string
+  /** The block's first day and the lighter weeks running on the workout's day, for the suggested weight. */
+  load?: LoadContext
   onStart: () => void
   onReset: () => void
   onDone: () => void
@@ -78,6 +82,9 @@ const persistChecked = (storageKey: string, dayIdx: number, checked: boolean[]):
  */
 export const WORKOUT_CARD_TRANSITION_NAME = 'workout-card'
 
+/** No block around the card: no deload, and no restore after one. */
+const NO_LOAD_CONTEXT: LoadContext = { blockFrom: '', deload: null }
+
 export const DayCard = ({
   day,
   dayIdx,
@@ -93,6 +100,7 @@ export const DayCard = ({
   startDisabled = false,
   saving,
   storageKey,
+  load = NO_LOAD_CONTEXT,
   onStart,
   onReset,
   onDone,
@@ -296,22 +304,32 @@ export const DayCard = ({
     [day.exercises],
   )
   // Last time's sets are fetched once when the workout starts; the rows show the target alone
-  // until (or unless) they arrive.
-  const lastSets = useLastSets(day.exercises, isActive)
+  // until (or unless) they arrive. The suggested weight comes from them.
+  const lastSets = useLastSets(day.exercises, isActive, load.blockFrom)
+  const unit = useWeightUnit()
   const setsConfigs = useMemo<(SetsConfig | undefined)[]>(
     () =>
-      day.exercises.map((_, idx) =>
-        isActive
-          ? {
-              storageKey,
-              rowKey: buildExerciseKey(dayIdx, idx),
-              last: lastSets[idx],
-              onSetDone: rowHandlers[idx]?.setDone ?? (() => {}),
-              onSwiped: rowHandlers[idx]?.swiped,
-            }
-          : undefined,
-      ),
-    [day.exercises, isActive, storageKey, dayIdx, lastSets, rowHandlers],
+      day.exercises.map((exercise, idx) => {
+        if (!isActive) return undefined
+        const last = lastSets[idx]
+        const suggestion = suggestLoad({
+          exercise,
+          last: last?.sets,
+          lastDay: localDate(last?.logged_at ?? ''),
+          earlier: last?.earlier,
+          unit,
+          ...load,
+        })
+        return {
+          storageKey,
+          rowKey: buildExerciseKey(dayIdx, idx),
+          last: last?.sets,
+          suggestion: suggestion ?? undefined,
+          onSetDone: rowHandlers[idx]?.setDone ?? (() => {}),
+          onSwiped: rowHandlers[idx]?.swiped,
+        }
+      }),
+    [day.exercises, isActive, storageKey, dayIdx, lastSets, rowHandlers, unit, load],
   )
 
   const everyDone = checkedCount === total

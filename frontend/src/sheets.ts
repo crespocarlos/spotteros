@@ -6,6 +6,7 @@ import { useEffect, useState } from 'preact/hooks'
 import type { DataFailure } from './data'
 import type { Day, Exercise, SetRow } from './types'
 import { updateGate } from './updateGate'
+import type { LoadSuggestion } from './utils/progression'
 
 /** The account sheet's content: Settings, "Export my data", "Import workouts" or "Delete my account". */
 export type AccountMode = 'export' | 'import' | 'delete'
@@ -25,6 +26,7 @@ export interface SheetProps {
     storageKey: string
     rowKey: string
     last: readonly SetRow[] | undefined
+    suggestion?: LoadSuggestion | undefined
   }
   /** "Feedback" on an exercise: swap it for the rest of the block, rate it, or never again. */
   exerciseOptions: {

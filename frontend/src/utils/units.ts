@@ -9,6 +9,15 @@ const LB_PER_KG = 2.2046226218
 
 const UNIT_NAMES: Record<WeightUnit, string> = { kg: 'kilograms', lb: 'pounds' }
 
+/**
+ * The smallest load step in each unit, and the plate marks a weight rounds to: 2.5 kg, or 5 lb (the
+ * smallest common pair of plates). The equipment list has no step of its own, so every exercise uses these.
+ */
+export const PLATE_STEP: Record<WeightUnit, number> = { kg: 2.5, lb: 5 }
+
+/** A product that floating point lands a hair under a mark (134.99999...) still counts as the mark. */
+const EPSILON = 1e-9
+
 const roundTo = (n: number, places: number): number => {
   const f = 10 ** places
   return Math.round(n * f) / f
@@ -23,6 +32,10 @@ export const displayWeight = (kg: number, unit: WeightUnit): number =>
 /** A weight typed in the person's unit, in kilograms as stored (0.01). */
 export const kgFrom = (value: number, unit: WeightUnit): number =>
   roundTo(unit === 'kg' ? value : value / LB_PER_KG, 2)
+
+/** A weight in the person's unit rounded down to a plate mark: 56.25 kg is 55, 121.3 lb is 120. */
+export const floorToPlate = (value: number, unit: WeightUnit): number =>
+  Math.floor(value / PLATE_STEP[unit] + EPSILON) * PLATE_STEP[unit]
 
 /** "60 kg", "132.3 lb". */
 export const formatWeight = (kg: number, unit: WeightUnit): string =>
