@@ -54,7 +54,7 @@ flowchart LR
 | Coach | A TypeScript planner that builds a block and saves it in one transaction. | `coach/`, [coach.md](coach.md) |
 | Model | Any LLM behind the `ModelClient` interface, called only by the coach with the deployer's key (`COACH_API_KEY`). | `coach/model/llm.ts`, `coach/model/provider.ts` |
 | Shared rules | What the app, the coach, the build and the scripts all read: the catalogue's loader, validator and vocabulary; the schedule's shape and a block's weeks. Outside its tests, nothing in `lib/` imports `coach/`, `frontend/` or `db/`. | `lib/catalog/`, `lib/schedule/` |
-| Hosting | Netlify serves a static build. The build runs the migrations first. | `netlify.toml` |
+| Hosting | Netlify serves a static build. Its command builds, then migrates, and publishes only when both succeed ([runbooks/migrations.md](runbooks/migrations.md#expand-deploy-contract)). | `netlify.toml` |
 
 Other jobs, off until `ENABLE_SCHEDULED` is `true` (runbooks: [runbooks/](runbooks/README.md)):
 
