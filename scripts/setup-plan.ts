@@ -296,7 +296,7 @@ export function checklist(answers: Answers, { wroteConfig, hasConfig, otpLength,
       STEP_ANCHORS[6],
     ),
     line(
-      '7. GitHub: Issues on, the environments `production` and `backup`, the Actions settings of docs/runbooks/github-settings.md, and every secret and variable whose row names GitHub (`gh secret set <NAME>`, `gh variable set <NAME> --body <value>`). For the backup, an `age` key pair with the private key offline in two places (docs/runbooks/restore.md); with no backup of yours, `operator.backups.enabled` false and no `BACKUP_*` secrets.',
+      '7. GitHub: Issues on, the environments `production` and `backup`, the Actions settings of docs/runbooks/github-settings.md, and every secret and variable whose row names GitHub: `npm run setup -- --github` sets those `.env.production` holds (names shown, values never), or `gh secret set <NAME>` by hand. For the backup, an `age` key pair with the private key offline in two places (docs/runbooks/restore.md); with no backup of yours, `operator.backups.enabled` false and no `BACKUP_*` secrets.',
       STEP_ANCHORS[7],
     ),
   );

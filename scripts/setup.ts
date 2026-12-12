@@ -17,6 +17,11 @@
  * `npm run migrate`, and only after the printed host is confirmed (interactive) or `--migrate` is given (--yes). Then it runs
  * `npm run doctor` (read only). `--root <dir>` points it at another checkout's files, for tests; commands are then skipped unless
  * the test injects its own runner. Ctrl-C or Ctrl-D at a prompt cancels with status 130.
+ *
+ *   npm run setup -- --github [--dry-run] [--yes] [--overwrite] [--env local]
+ *
+ * does only the GitHub part instead: the secrets and variables the workflows read, from `.env.production` (scripts/setup-github.ts).
+ * It reads that file, writes nothing on this machine, and sets on GitHub only after you confirm (or with --yes).
  */
 import { spawn } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
@@ -25,6 +30,8 @@ import { createInterface, type Interface } from 'node:readline/promises';
 import { Writable } from 'node:stream';
 import { parseArgs } from 'node:util';
 import { deriveShortName } from '../frontend/brand-config.ts';
+import { gatherOrigin } from './doctor.ts';
+import { type GhRun, ghCli, runGitHub } from './setup-github.ts';
 import {
   type Answers,
   type BrandAnswers,
@@ -75,6 +82,10 @@ interface Options {
   noKey: boolean;
   migrate: boolean;
   doctor: boolean;
+  /** Only the GitHub secrets and variables, from the env file. */
+  github: boolean;
+  /** With --github: replace names already set. */
+  overwrite: boolean;
 }
 
 /** Stops the run at a prompt (Ctrl-C or Ctrl-D), with the status of an interrupted command. */
@@ -181,6 +192,8 @@ function parseOptions(argv: string[]): Options {
       'no-key': { type: 'boolean', default: false },
       migrate: { type: 'boolean', default: false },
       'no-doctor': { type: 'boolean', default: false },
+      github: { type: 'boolean', default: false },
+      overwrite: { type: 'boolean', default: false },
     },
     strict: true,
   });
@@ -199,7 +212,18 @@ function parseOptions(argv: string[]): Options {
     noKey: values['no-key'] || process.env.COACH_FALLBACK_ONLY === 'true',
     migrate: values.migrate,
     doctor: !values['no-doctor'],
+    github: values.github,
+    overwrite: values.overwrite,
   };
+}
+
+/** `--github`: the GitHub secrets and variables from the env file (production unless `--env local`). */
+function setupGitHub(options: Options, gh: GhRun): Promise<number> {
+  const path = envPath(options.envTarget ?? 'production');
+  return runGitHub(
+    { envFile: { path, text: readIfThere(join(options.root, path)) }, origin: gatherOrigin(options.root), yes: options.yes, dryRun: options.dryRun, overwrite: options.overwrite },
+    { gh, ...(process.stdin.isTTY ? { confirm } : {}), log: (line) => console.log(line) },
+  );
 }
 
 const readIfThere = (path: string): string | null => (existsSync(path) ? readFileSync(path, 'utf8') : null);
@@ -298,8 +322,9 @@ function spawnCommand(command: Command): Promise<number> {
  * The whole run; resolves to the exit status. `run` is injected by tests: with one, `--root` keeps the commands, since the runner
  * never reaches this checkout's database or env files.
  */
-export async function main(argv: string[] = process.argv.slice(2), run: Runner = spawnCommand): Promise<number> {
+export async function main(argv: string[] = process.argv.slice(2), run: Runner = spawnCommand, gh: GhRun = ghCli): Promise<number> {
   const options = parseOptions(argv);
+  if (options.github) return setupGitHub(options, gh);
   if (!options.yes && !process.stdin.isTTY) {
     console.error('setup: no terminal to ask in. Pass --yes, with the values as flags and shell variables (see the top of scripts/setup.ts).');
     return 2;
