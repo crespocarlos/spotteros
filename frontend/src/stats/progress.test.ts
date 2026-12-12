@@ -23,7 +23,6 @@ import {
   weeklyVolume,
   weeklyWorkouts,
 } from './progress.ts'
-import { epley } from './records.ts'
 import { shiftDay, weekStart } from './weeks.ts'
 
 const session = (id: number, day: string, extra: Partial<SessionRow> = {}): SessionRow => ({
@@ -160,10 +159,6 @@ describe('duration against the plan', () => {
 })
 
 describe('estimated one-rep max', () => {
-  it('uses Epley: weight times 1 + reps / 30, the weight itself for a single', () => {
-    assert.equal(epley(100, 1), 100)
-    assert.equal(epley(100, 10), 100 * (1 + 10 / 30))
-  })
   const sessions = [
     session(1, '2026-11-02'),
     session(2, '2026-11-09'),

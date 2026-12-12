@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -113,6 +114,49 @@ test('doctor reads GitHub through gh and reports missing workflow secrets, a pub
   // No backup promised: the backup secrets are not asked for.
   const noBackup = { ...DEFAULT_OPERATOR, backups: { enabled: false, retentionDays: 30 } };
   assert.equal(byName(diagnose({ ...base, github, instance: { ...base.instance, operator: noBackup } }), 'github backup.yml')?.level, 'info');
+});
+
+test('doctor compares the backup retention variable with the days the privacy notice promises, and with what GitHub can keep', () => {
+  const retention = (days: number, value: string | undefined, isPrivate = true): Check | undefined => {
+    const variables: GhResult = { ok: true, json: { total_count: 1, variables: value === undefined ? [] : [{ name: 'BACKUP_RETENTION_DAYS', value }] } };
+    const gh = fakeGh({ 'repos/someone/their-fit': { ok: true, json: { private: isPrivate, has_issues: true } }, 'repos/someone/their-fit/actions/variables': variables });
+    const operator = { ...DEFAULT_OPERATOR, backups: { enabled: true, retentionDays: days } };
+    return byName(diagnose({ ...base, github: readGitHub(ORIGIN, gh), instance: { ...base.instance, operator } }), 'github BACKUP_RETENTION_DAYS');
+  };
+  const cases: [Check | undefined, Check['level'], RegExp][] = [
+    [retention(30, undefined), 'ok', /keeps the backup 30 days, as the privacy notice says$/],
+    [retention(60, undefined), 'warn', /promises 60 days, but backup\.yml keeps the backup 30 \(the workflow's default.*set the repository variable BACKUP_RETENTION_DAYS to 60/],
+    [retention(60, '45'), 'warn', /keeps the backup 45: set the repository variable BACKUP_RETENTION_DAYS to 60/],
+    [retention(60, 'sixty'), 'warn', /must be a whole number of days/],
+    [retention(120, '120', false), 'warn', /at most 90 days in a public repository \(400 in a private one\)/],
+    [retention(500, '500'), 'warn', /at most 400 days in a private repository/],
+    [retention(120, '120'), 'ok', /"Artifact and log retention" allows 120 days/],
+  ];
+  for (const [check, level, detail] of cases) {
+    assert.equal(check?.level, level, check?.detail);
+    assert.match(check?.detail ?? '', detail);
+  }
+});
+
+test('doctor warns when the own config is missing, or on disk but not tracked by git', () => {
+  const own = (instance: Partial<Extract<DoctorInput['instance'], { brand: string }>>) => byName(diagnose({ ...base, instance: { ...base.instance, ...instance } }), 'own config');
+  assert.match(own({ source: 'template example' })?.detail ?? '', /^no instance\/spotter\.config\.json: .*npm run setup/);
+  assert.match(own({ tracked: false })?.detail ?? '', /not tracked by git .*git add -f instance\/spotter\.config\.json/);
+  assert.equal(own({ tracked: true }), undefined);
+  assert.equal(own({}), undefined, 'unknown (no git): no warning');
+
+  // gatherInstance asks git: untracked, then tracked.
+  const path = mkdtempSync(join(tmpdir(), 'doctor-'));
+  try {
+    execFileSync('git', ['init', '-q'], { cwd: path });
+    writeFileSync(join(path, 'spotter.config.json'), JSON.stringify({ brand: { name: 'Fit', shortName: 'Fit' } }));
+    const dir = pathToFileURL(`${path}/`);
+    assert.equal((gatherInstance(dir) as { tracked?: boolean }).tracked, false);
+    execFileSync('git', ['add', 'spotter.config.json'], { cwd: path });
+    assert.equal((gatherInstance(dir) as { tracked?: boolean }).tracked, true);
+  } finally {
+    rmSync(path, { recursive: true, force: true });
+  }
 });
 
 test('without gh, or signed out, doctor warns that GitHub was not checked and goes on', () => {

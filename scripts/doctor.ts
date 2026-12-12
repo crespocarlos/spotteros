@@ -8,7 +8,8 @@
  *
  * It runs the build's own checks on the instance config (`loadInstance`: brand, theme contrast, operator facts).
  * With the GitHub CLI signed in and a GitHub `origin`, it also reads the repository's settings and the NAMES of its
- * Actions secrets and variables (`gh api`, GET only) and compares them with what each workflow needs. The template's
+ * Actions secrets and variables (`gh api`, GET only) and compares them with what each workflow needs; the one variable
+ * whose value it reads is BACKUP_RETENTION_DAYS, a day count it compares with the privacy notice's. The template's
  * upgrade notes (scripts/upgrade-notes.json, checked by upgrade-notes.test.ts) name each renamed and newly required
  * variable: one still set under its old name and missing under its new one, here or on GitHub, is a warning that names
  * both and the release that renamed it, and so is a newly required one that is missing.
@@ -18,6 +19,7 @@
  */
 import { execFileSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { blockWeeks, fallbackOnlyMode, MAX_BLOCK_WEEKS, MIN_BLOCK_WEEKS } from '../coach/config.ts';
 import { catalogSyncProblems } from '../db/catalog-sync.ts';
 import { type Language, loadInstance } from '../frontend/brand-config.ts';
@@ -46,6 +48,8 @@ export interface GitHubFacts {
   hasIssues: boolean;
   secrets: Names;
   variables: Names;
+  /** The value of the repository variable BACKUP_RETENTION_DAYS (not a secret: compared with the notice); absent when unset or unread. */
+  backupRetentionDays?: string;
   environments: Record<Environment, Names>;
 }
 
@@ -54,7 +58,8 @@ export interface DoctorInput {
   env: Record<string, string | undefined>;
   /** The brand, the operator facts the privacy notice states and where they came from, or the message of the error that stopped loading them. */
   /** `language` is the build's (`language` of the config); absent is English. */
-  instance: { brand: string; operator: Operator; source: 'own file' | 'template example'; icons: IconSource; language?: Language } | { error: string };
+  /** `tracked`: whether git tracks the own file (it is git-ignored, so a deploy from the repository may lack it); absent when unknown. */
+  instance: { brand: string; operator: Operator; source: 'own file' | 'template example'; icons: IconSource; language?: Language; tracked?: boolean } | { error: string };
   /** The git remotes, or null when this is not a git checkout. */
   remotes: string[] | null;
   /** The repository on GitHub, or why it was not read. */
@@ -105,7 +110,7 @@ export const WORKFLOW_NEEDS: Record<string, WorkflowNeeds> = {
     environment: 'backup',
     secrets: ['BACKUP_AGE_PUBLIC_KEY', 'BACKUP_DATABASE_URL'],
     optionalSecrets: ['DATABASE_CA'],
-    optionalVariables: ['ENABLE_SCHEDULED'],
+    optionalVariables: ['BACKUP_RETENTION_DAYS', 'ENABLE_SCHEDULED'],
     backupsOnly: true,
   },
   'ci.yml': { title: 'CI', secrets: [], optionalSecrets: [], optionalVariables: [] },
@@ -137,6 +142,11 @@ export const WORKFLOW_NEEDS: Record<string, WorkflowNeeds> = {
 /** The site's build variables: no Netlify CLI is a dependency, so they are listed for a check by hand. */
 const NETLIFY_ENV = ['DATABASE_URL_DIRECT', 'VITE_SUPABASE_URL', 'VITE_SUPABASE_ANON_KEY', 'VITE_GOOGLE_CLIENT_ID (optional: unset, no Google sign-in)', 'VITE_SUPPORT_EMAIL', 'VITE_OTP_LENGTH'];
 const PER_PAGE = 100;
+/** The repository variable backup.yml reads for the artifact's retention-days, and the workflow's value without it. */
+const BACKUP_RETENTION_VARIABLE = 'BACKUP_RETENTION_DAYS';
+const WORKFLOW_RETENTION_DAYS = 30;
+/** GitHub's longest artifact retention: 90 days in a public repository, up to 400 in a private one (its Actions setting). */
+const MAX_ARTIFACT_DAYS = { public: 90, private: 400 };
 const GH_TIMEOUT_MS = 15_000;
 /** A remote address with any `user:token@` removed, so a skip reason never prints a credential. */
 const withoutUserinfo = (url: string): string => url.replace(/^([a-z+]+:\/\/)[^/@]*@/i, '$1');
@@ -148,7 +158,45 @@ function truncation(list: Names, what: string): Check[] {
   return [{ level: 'info', name: `github ${what}`, detail: `more than ${PER_PAGE} ${what} listed: only the first page was read` }];
 }
 
-function diagnoseGitHub(github: DoctorInput['github'], backupsEnabled: boolean): Check[] {
+/**
+ * The days backup.yml keeps the encrypted backup (the repository variable BACKUP_RETENTION_DAYS, else 30) against the
+ * days the privacy notice promises (operator.backups.retentionDays), and against what GitHub can keep at all.
+ */
+function diagnoseRetention(github: GitHubFacts, days: number): Check {
+  const name = `github ${BACKUP_RETENTION_VARIABLE}`;
+  if (!('names' in github.variables) || (github.variables.names.includes(BACKUP_RETENTION_VARIABLE) && github.backupRetentionDays === undefined)) {
+    return { level: 'info', name, detail: `could not read it: check by hand that the repository variable is ${days}, the days the privacy notice promises` };
+  }
+  const limit = github.private ? MAX_ARTIFACT_DAYS.private : MAX_ARTIFACT_DAYS.public;
+  if (days > limit) {
+    const where = github.private ? 'a private repository' : `a public repository (${MAX_ARTIFACT_DAYS.private} in a private one)`;
+    return {
+      level: 'warn',
+      name,
+      detail: `the privacy notice promises ${days} days (operator.backups.retentionDays), but GitHub keeps a backup artifact at most ${limit} days in ${where}: lower it in instance/spotter.config.json`,
+    };
+  }
+  const raw = github.backupRetentionDays?.trim();
+  const kept = raw === undefined ? WORKFLOW_RETENTION_DAYS : /^\d+$/.test(raw) ? Number(raw) : Number.NaN;
+  if (!Number.isInteger(kept) || kept < 1) {
+    return { level: 'warn', name, detail: `must be a whole number of days; the backup upload stops on any other value: set it to ${days}` };
+  }
+  if (kept !== days) {
+    const why = raw === undefined ? ` (the workflow's default: the variable is not set)` : '';
+    return {
+      level: 'warn',
+      name,
+      detail: `the privacy notice promises ${days} days, but backup.yml keeps the backup ${kept}${why}: set the repository variable ${BACKUP_RETENTION_VARIABLE} to ${days}`,
+    };
+  }
+  const setting =
+    days > MAX_ARTIFACT_DAYS.public
+      ? `; GitHub keeps it that long only if Settings, Actions, General, "Artifact and log retention" allows ${days} days (the default is ${MAX_ARTIFACT_DAYS.public})`
+      : '';
+  return { level: 'ok', name, detail: `backup.yml keeps the backup ${kept} days, as the privacy notice says${setting}` };
+}
+
+function diagnoseGitHub(github: DoctorInput['github'], backupsEnabled: boolean, retentionDays?: number): Check[] {
   // A warning, so the strict launch gate cannot pass without GitHub having been checked.
   if ('skipped' in github) {
     return [
@@ -242,6 +290,7 @@ function diagnoseGitHub(github: DoctorInput['github'], backupsEnabled: boolean):
       detail: 'not set: the scheduled workflows (the daily block run, the smoke check, the weekly backup) are off. Set it to true last (docs/self-hosting.md, step 11)',
     });
   }
+  if (backupsEnabled && retentionDays !== undefined) checks.push(diagnoseRetention(github, retentionDays));
   return checks;
 }
 
@@ -351,6 +400,20 @@ export function diagnose(input: DoctorInput): Check[] {
     checks.push({ level: 'fail', name: 'instance config', detail: `${input.instance.error} (the build stops on the same error)` });
   } else {
     checks.push({ level: 'ok', name: 'instance config', detail: `brand "${input.instance.brand}" from the ${input.instance.source}; the theme and the operator facts pass the build's checks` });
+    // The own config is git-ignored: missing, or on disk but not committed, the deploy ships the template's example.
+    if (input.instance.source === 'template example') {
+      checks.push({
+        level: 'warn',
+        name: 'own config',
+        detail: "no instance/spotter.config.json: the build uses the template's example name and operator facts (a Netlify production build stops). Run npm run setup (instance/README.md)",
+      });
+    } else if (input.instance.tracked === false) {
+      checks.push({
+        level: 'warn',
+        name: 'own config',
+        detail: 'instance/spotter.config.json is not tracked by git (it is git-ignored), so a deploy from the repository does not have it: git add -f instance/spotter.config.json and commit',
+      });
+    }
     // A deployment with its own config and no logo of its own gets the template's example icons: advice, the build still works.
     const exampleIcons = input.instance.source === 'own file' && input.instance.icons === 'example';
     checks.push({
@@ -468,7 +531,7 @@ export function diagnose(input: DoctorInput): Check[] {
 
   // Without a loaded config the backup is checked: the template's default promises one.
   const backupsEnabled = 'error' in input.instance || input.instance.operator.backups.enabled;
-  checks.push(...diagnoseGitHub(input.github, backupsEnabled));
+  checks.push(...diagnoseGitHub(input.github, backupsEnabled, 'error' in input.instance ? undefined : input.instance.operator.backups.retentionDays));
   checks.push(...diagnoseNotes(input));
   checks.push(netlifyAdvice(input.notes));
   return checks;
@@ -488,6 +551,15 @@ function namesFrom(result: GhResult, key: string): Names {
   return { names, truncated: typeof total === 'number' && total > list.length };
 }
 
+/** The value of one repository variable in a variables list answer, or undefined. Only for a variable that is not a secret by design. */
+function variableValue(result: GhResult, name: string): string | undefined {
+  if (!result.ok) return undefined;
+  const list = (result.json as { variables?: unknown } | null)?.variables;
+  if (!Array.isArray(list)) return undefined;
+  const value = (list.find((item: unknown) => (item as { name?: unknown } | null)?.name === name) as { value?: unknown } | undefined)?.value;
+  return typeof value === 'string' ? value : undefined;
+}
+
 /** The repository's settings and the names of its secrets and variables, read through `gh`; or why it was not read. */
 export function readGitHub(originUrl: string | null, gh: GhApi): DoctorInput['github'] {
   if (originUrl === null) return { skipped: 'this checkout has no git remote "origin"' };
@@ -503,12 +575,15 @@ export function readGitHub(originUrl: string | null, gh: GhApi): DoctorInput['gi
   const { private: isPrivate, has_issues: hasIssues } = (meta.json ?? {}) as { private?: unknown; has_issues?: unknown };
   if (typeof isPrivate !== 'boolean' || typeof hasIssues !== 'boolean') return { skipped: `unexpected answer for ${repo}` };
   const envSecrets = (env: Environment): Names => namesFrom(gh(`repos/${repo}/environments/${env}/secrets?per_page=${PER_PAGE}`), 'secrets');
+  const variables = gh(`repos/${repo}/actions/variables?per_page=${PER_PAGE}`);
+  const backupRetentionDays = variableValue(variables, BACKUP_RETENTION_VARIABLE);
   return {
     repo,
     private: isPrivate,
     hasIssues,
     secrets: namesFrom(gh(`repos/${repo}/actions/secrets?per_page=${PER_PAGE}`), 'secrets'),
-    variables: namesFrom(gh(`repos/${repo}/actions/variables?per_page=${PER_PAGE}`), 'variables'),
+    variables: namesFrom(variables, 'variables'),
+    ...(backupRetentionDays === undefined ? {} : { backupRetentionDays }),
     environments: { production: envSecrets('production'), backup: envSecrets('backup') },
   };
 }
@@ -517,9 +592,21 @@ export function readGitHub(originUrl: string | null, gh: GhApi): DoctorInput['gi
 export function gatherInstance(dir: URL): DoctorInput['instance'] {
   try {
     const { brand, operator, language } = loadInstance(dir);
-    return { brand: brand.name, operator: operator.facts, source: existsSync(new URL('spotter.config.json', dir)) ? 'own file' : 'template example', icons: iconSource(dir), language };
+    const own = existsSync(new URL('spotter.config.json', dir));
+    const tracked = own ? gatherTracked(dir) : undefined;
+    return { brand: brand.name, operator: operator.facts, source: own ? 'own file' : 'template example', icons: iconSource(dir), language, ...(tracked === undefined ? {} : { tracked }) };
   } catch (error) {
     return { error: (error as Error).message };
+  }
+}
+
+/** Whether git tracks `<dir>/spotter.config.json`: exit 1 is untracked; anything else (no git, not a checkout) is unknown. */
+function gatherTracked(dir: URL): boolean | undefined {
+  try {
+    execFileSync('git', ['ls-files', '--error-unmatch', 'spotter.config.json'], { cwd: fileURLToPath(dir), stdio: 'ignore' });
+    return true;
+  } catch (error) {
+    return (error as { status?: number }).status === 1 ? false : undefined;
   }
 }
 

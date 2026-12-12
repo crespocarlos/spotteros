@@ -127,7 +127,7 @@ test('doctor fails only on an old Node or a bad instance config, and advises on 
   const ok = {
     nodeVersion: '22.18.0',
     env: { VITE_SUPABASE_URL: 'https://x.supabase.co', VITE_SUPABASE_ANON_KEY: 'anon-secret', VITE_SUPPORT_EMAIL: 'a@b.co', DATABASE_URL: 'postgres://u:pw@h/db', COACH_API_KEY: 'sk-secret' },
-    instance: { brand: 'Spotter', operator: DEFAULT_OPERATOR, source: 'template example' as const, icons: 'example' as const },
+    instance: { brand: 'Spotter', operator: DEFAULT_OPERATOR, source: 'own file' as const, icons: 'logo' as const },
     remotes: ['origin', 'upstream'],
     github: { skipped: 'gh is not installed' },
     notes: [],

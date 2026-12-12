@@ -10,7 +10,7 @@ Sundays 03:30 UTC, or on demand (Actions, **Backup Database**):
 pg_dump --format=custom --no-owner --no-privileges --schema=public --schema=auth <BACKUP_DATABASE_URL> | age --recipient <BACKUP_AGE_PUBLIC_KEY> --output <file>
 ```
 
-The encrypted file is uploaded as the artifact `db-backup-<date>` and kept 30 days. It goes through a pipe, so no unencrypted copy is written to the runner's disk (only the `pg_restore --list` table of contents is).
+The encrypted file is uploaded as the artifact `db-backup-<date>` and kept for the repository variable `BACKUP_RETENTION_DAYS` (default 30 days), which must equal `operator.backups.retentionDays`, the days the notice promises. It goes through a pipe, so no unencrypted copy is written to the runner's disk (only the `pg_restore --list` table of contents is).
 
 The job fails and opens an issue labelled `backup` when `pg_dump` fails, the dump does not list the data of `public.sessions` and `public.allowed_users`, or the output is not an `age` file or is under 10 kB.
 
@@ -32,7 +32,7 @@ The job fails and opens an issue labelled `backup` when `pg_dump` fails, the dum
    ```
    It must print `ea165f8d65b6e75b540449e92b4886f43607fa02`.
 6. Run the workflow once by hand and watch it pass. **The first run may fail on the `auth` schema** (the pooler role can be refused on it). If so, remove `--schema=auth` from `pg_dump` in the workflow and note that accounts are afterwards restored by inviting people again.
-7. The `backup-check` job in `smoke.yml` (Mondays) opens an issue when the newest `db-backup-*` artifact is older than 10 days. GitHub switches scheduled workflows off after 60 days without repository activity, which silences the backup and that check together. Push something or open the Actions tab every couple of months.
+7. The `backup-check` job in `smoke.yml` (Mondays) opens an issue when the newest `db-backup-*` artifact is older than 10 days. In a **public** repository, GitHub switches scheduled workflows off after 60 days without repository activity, which silences the block run, the backup and that check together. A private repository, which the template asks for ([self-hosting.md](../self-hosting.md), step 1, and `npm run doctor` warns on a public one), is not affected. On a public one, push something every couple of months.
 
 ## Restore
 

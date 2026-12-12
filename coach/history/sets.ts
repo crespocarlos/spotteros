@@ -1,3 +1,4 @@
+import { epley } from '../../lib/training/e1rm.ts';
 import { DEFAULT_BLOCK_WEEKS } from '../config.ts';
 import { storedBlockWeeks } from '../dates.ts';
 import type { Db } from '../types.ts';
@@ -91,7 +92,7 @@ export async function loadSetHistory(db: Db, userId: string, { sessions = SETS_S
 export function topScore(sets: readonly LoggedSet[]): number {
   let best = 0;
   for (const s of sets) {
-    const score = s.seconds !== null ? s.seconds : s.weightKg > 0 ? s.weightKg * (1 + (s.reps ?? 0) / 30) : (s.reps ?? 0);
+    const score = s.seconds !== null ? s.seconds : s.weightKg > 0 ? epley(s.weightKg, s.reps ?? 0) : (s.reps ?? 0);
     if (score > best) best = score;
   }
   return best;

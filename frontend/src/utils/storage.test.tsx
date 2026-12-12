@@ -1,12 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { isRecord, readJson, removeKey, resetStorageWarnings, writeJson } from './storage'
+import { isRecord, readJson, removeKey, writeJson } from './storage'
 
 const isNumber = (v: unknown): v is number => typeof v === 'number'
 
+// The logger remembers what it warned about for the whole file: each test uses keys or failures of its own.
 let warn: ReturnType<typeof vi.spyOn>
 beforeEach(() => {
   localStorage.clear()
-  resetStorageWarnings()
   warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
 })
 afterEach(() => {

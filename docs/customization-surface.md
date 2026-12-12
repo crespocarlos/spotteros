@@ -26,7 +26,7 @@ The template ships `*.example.*` files and does not track these, so a merge neve
 | Configurable | New exercises and equipment; the name, aliases, cues and guidance of a template exercise; the label and group of a template item | Overlays `instance/exercises.json`, `instance/equipment.json` ([instance/README.md](../instance/README.md#your-own-exercises-and-equipment)) |
 | Configurable | Model provider, model, block length, support email, sign-in code length | Variables: `COACH_PROVIDER`, `COACH_MODEL`, `COACH_BLOCK_WEEKS`, `VITE_SUPPORT_EMAIL`, `VITE_OTP_LENGTH` ([self-hosting.md](self-hosting.md#variables)) |
 | Patch and expect conflicts | On-screen copy (the dictionaries in `frontend/src/i18n/`), onboarding questions, removing a template exercise or item, or changing what a template exercise trains (pattern, muscles, equipment, roles; an overlay can add your own entry for it instead) | Edit tracked files (`frontend/src/`, `data/exercises.json`, `data/equipment.json`); each template change to the same file can conflict |
-| Not supported | A language the template has not translated, a language per person, translated logs, error reports and coach flags, lb units, other sign-in providers, hosts other than Netlify, databases other than Supabase | No setting, and the code assumes the one choice |
+| Not supported | A language the template has not translated, a language per person, translated logs, error reports and coach flags, other sign-in providers, hosts other than Netlify, databases other than Supabase | No setting, and the code assumes the one choice |
 
 `operator.hosting` and `operator.database` change the names the notice prints. They do not make another host or database work.
 

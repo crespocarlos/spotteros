@@ -8,7 +8,7 @@ import { loadEquipment } from '../lib/catalog/load.ts'
 import { loadValidBank } from '../scripts/exercises/validate.ts'
 import { ensureIcons, ICONS_DIR, iconSource, refuseLeftoverPublic } from '../scripts/icons.ts'
 import { loadInstance } from './brand-config'
-import { launchWarnings } from './build-warnings'
+import { exampleConfigRefusal, launchWarnings } from './build-warnings'
 import { i18nLanguage } from './i18n-language'
 import { noticeDigest } from './operator-config'
 import { googleClientId } from './src/googleClientId'
@@ -97,10 +97,10 @@ if (!appBg) throw new Error('--color-app-bg is missing from src/index.css')
 // Files left in the old `frontend/public/` stop the build: they would no longer be served.
 refuseLeftoverPublic()
 ensureIcons()
+// No own config: the build reads the template's example (said in the build log; a Netlify production build stops).
+const exampleConfig = !existsSync(new URL('../instance/spotter.config.json', import.meta.url))
 // A deployment (it has its own config) whose icons would be the template's example logo: said in the build log.
-const exampleIcons =
-  existsSync(new URL('../instance/spotter.config.json', import.meta.url)) &&
-  iconSource() === 'example'
+const exampleIcons = !exampleConfig && iconSource() === 'example'
 
 // Shown in Settings; the one place the number lives is this package's own version.
 const appVersion = (
@@ -202,13 +202,16 @@ export default defineConfig({
     },
     {
       // A production build without VITE_SUPPORT_EMAIL still builds (a person can use the app), but says so loudly
-      // in the Netlify log: the support links and the crash screen's contact line would be missing.
+      // in the Netlify log: the support links and the crash screen's contact line would be missing. A Netlify
+      // production build without its own config stops (`exampleConfigRefusal`); any other build only warns.
       name: 'launch-warnings',
       apply: 'build',
       configResolved(config) {
         if (config.mode !== 'production') return
         const env = { ...loadEnv(config.mode, config.envDir, 'VITE_'), ...process.env }
-        for (const line of launchWarnings(env, exampleIcons)) console.warn(line)
+        const refusal = exampleConfigRefusal(env, exampleConfig)
+        if (refusal !== null) throw new Error(refusal)
+        for (const line of launchWarnings(env, exampleIcons, exampleConfig)) console.warn(line)
       },
     },
     {

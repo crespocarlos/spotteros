@@ -13,6 +13,9 @@ To see the app before you create any account, run `npm run demo` after `npm ci`:
 | A model provider ([Anthropic](https://console.anthropic.com) by default), or none ([No model key](#no-model-key)) | the model that writes each plan | **you pay per call; set a spend limit first** |
 | [Google Cloud](https://console.cloud.google.com) (optional) | "Sign in with Google"; the email code works without it (leave `VITE_GOOGLE_CLIENT_ID` unset: [auth.md](auth.md#google-sign-in-is-optional)) | free |
 | GitHub | the Actions that run the coach, the smoke check and the backup | free for a private repository within the monthly minutes |
+| An SMTP provider and a domain you control | the sign-in email: a custom SMTP sender is required, Supabase's built-in one sends only a few emails an hour ([runbooks/supabase-cutover.md](runbooks/supabase-cutover.md), step 4) | free tiers exist for the provider; the domain is a yearly fee |
+
+Start the SMTP provider first: verifying your domain's DNS records can take hours.
 
 **Bring your own key.** The project ships no model key and no shared account. The coach calls your provider with your key (`COACH_API_KEY`): Anthropic by default, or any server that speaks the OpenAI protocol (`COACH_PROVIDER`, [coach.md](coach.md) "Other providers"). People you invite send their training answers and notes to that provider through your account, and the privacy notice must name it (it names Anthropic today). Without a key, run the [no-model-key mode](#no-model-key): plainer plans, no model call.
 
@@ -78,7 +81,7 @@ The privacy notice in `frontend/src/i18n/en/account.ts` is a draft template, not
 
 ### 10. Pass the launch gate, then invite yourself
 
-Sign in to the [GitHub CLI](https://cli.github.com) (`gh auth login`) and run `npm run doctor -- --prod --strict`. It runs the build's own checks on the instance config, checks the variables of `.env.production`, and reads your repository's settings and the names of its secrets and variables (never their values): a secret a workflow needs and lacks, a missing environment, a public repository, Issues off and GitHub left unchecked are warnings, which `--strict` turns into failures. It cannot see Netlify or the Supabase hook: it lists the Netlify variables to check by hand.
+Sign in to the [GitHub CLI](https://cli.github.com) (`gh auth login`) and run `npm run doctor -- --prod --strict`. It runs the build's own checks on the instance config, checks the variables of `.env.production`, and reads your repository's settings and the names of its secrets and variables (never a secret's value; of the variables, only `BACKUP_RETENTION_DAYS`, a day count): a missing or uncommitted `instance/spotter.config.json`, a secret a workflow needs and lacks, a missing environment, a backup kept for other days than the notice promises, a public repository, Issues off and GitHub left unchecked are warnings, which `--strict` turns into failures. It cannot see Netlify or the Supabase hook: it lists the Netlify variables to check by hand.
 
 Then `node scripts/admin/invite.ts create --name "Your Name" --prod`. On the sign-in screen press "I have an invite code", enter it, sign in with an email code (and with Google, if you offer it) and finish onboarding. Make yourself admin: `node scripts/admin/admin.ts grant <your email> --prod --yes` ([admin.md](admin.md)); `node scripts/admin/admin.ts list --prod` prints your id. Write your first block: Actions, Generate Training Blocks, with `user` set to the first 8 characters of your id (never a name or an email: run inputs are visible in the repository).
 
@@ -125,6 +128,7 @@ Every environment variable, secret and repository variable the template reads. W
 | `DATABASE_TLS` | env file, Netlify | Optional | `no-verify` keeps TLS on but skips the certificate check, with a warning: only for a non-Supabase host with no public CA. Any other value is refused. |
 | `BACKUP_DATABASE_URL` | GitHub environment `backup` | Required with backups | The session pooler URL for the weekly `pg_dump` (`backup.yml`), with no `sslmode=`. Not needed when `operator.backups.enabled` is `false`. |
 | `BACKUP_AGE_PUBLIC_KEY` | GitHub secret, or environment `backup` | Required with backups | Your `age` public key: the dump is encrypted to it. The private key stays offline ([runbooks/restore.md](runbooks/restore.md)). |
+| `BACKUP_RETENTION_DAYS` | GitHub variable | Optional | Days `backup.yml` keeps each encrypted backup (default 30). Must equal `operator.backups.retentionDays`, the days the notice promises; `npm run doctor` compares them. GitHub keeps an artifact at most 90 days in a public repository and up to 400 in a private one (Settings, Actions, General, "Artifact and log retention", default 90). |
 | `COACH_API_KEY` | env file, GitHub secret | Required, unless no-key mode | The model key, whatever the provider. Also used by `coach:eval -- --judge` and `--record`. |
 | `COACH_FALLBACK_ONLY` | env file, GitHub variable | Optional | `true`: the [no-model-key mode](#no-model-key), every `coach:run` plans with the deterministic planner. To use the model, delete the variable rather than set it to `false`: `npm run doctor` reads only its name. |
 | `COACH_PROVIDER` | env file, GitHub variable | Optional | `anthropic` (default) or `openai-compatible` ([coach.md](coach.md#other-providers)). Another provider also needs `operator.model.company`. |
@@ -157,7 +161,7 @@ The commands below act on the database of `.env.local`. Add `--prod` to act on p
 node scripts/admin/invite.ts create --name "Mia Costa"    # prints a one-use code once; send it privately
 ```
 
-The person signs in, taps **Have an invite code?** on the "isn't on the list" screen and enters the code. `invite.ts list|revoke`, `release.ts` (a stuck account), `purge.ts` (finish a deletion) and the Supabase settings that bound abuse: [runbooks/security.md](runbooks/security.md).
+On the sign-in screen the person presses **I have an invite code**, enters the code, then signs in (as in step 10). The sign-up hook refuses an address that is neither on the list nor reserved with a code, so signing in first does not work. `invite.ts list|revoke`, `release.ts` (a stuck account), `purge.ts` (finish a deletion) and the Supabase settings that bound abuse: [runbooks/security.md](runbooks/security.md).
 
 ### Enroll a person by hand
 
@@ -184,7 +188,7 @@ When anyone failed, was skipped, got a fallback plan or has no block, the run op
 ### Routine operations
 
 - **Migrations** run in every Netlify production build, after the frontend is built and before it is published. **Actions, Migrate Database** runs the same runner earlier, behind the `production` environment's approval. Expand-only rule: [runbooks/migrations.md](runbooks/migrations.md).
-- **Backups:** every Sunday an `age`-encrypted `pg_dump` is kept for 30 days as a workflow artifact. Restore with your offline private key ([runbooks/restore.md](runbooks/restore.md); the restore drill is still to be done).
+- **Backups:** every Sunday an `age`-encrypted `pg_dump` is kept as a workflow artifact for `BACKUP_RETENTION_DAYS` days (default 30), the days the notice promises. Restore with your offline private key ([runbooks/restore.md](runbooks/restore.md); the restore drill is still to be done).
 - **Smoke check:** daily ([runbooks/smoke.md](runbooks/smoke.md)).
 - **Errors:** people see a reload screen with the support address; the report reaches `node scripts/admin/errors.ts list` ([runbooks/errors.md](runbooks/errors.md)).
 - **Releases** are tags with a [CHANGELOG.md](../CHANGELOG.md) entry ([runbooks/releases.md](runbooks/releases.md)). Repository settings to switch on: [runbooks/github-settings.md](runbooks/github-settings.md).
@@ -209,7 +213,7 @@ npm ci && npm run doctor && npm test    # then push; your build applies any new 
 - **Everything you merge runs with a secret or with your people's data**, not only a few files: link only a template you trust. The preview groups every changed file by where it runs and what it can read there: `npm ci` and `npm run` (dependency install scripts, the `prepare` hook, the package scripts; your shell and env files, GitHub Actions, the Netlify build), workflows (which repository secrets each job gets), the Netlify build (`DATABASE_URL_DIRECT`, the database owner), migrations (run as the database owner), the coach and command-line tools (`COACH_API_KEY` and `DATABASE_URL` in Actions, your env files locally), the app (people's sessions in their browsers), your coding agent's instructions (`AGENTS.md`, `CLAUDE.md`, `.claude/`, `.cursor/`, `.github/*instructions*`: it runs with your shell and env files) and `.gitignore` (what keeps your env files out of commits). Only the other docs are counted apart; a file no rule places is listed by name as "unclassified". Read the diffs, most dangerous first, before `--apply`: `git diff HEAD...upstream-tags/<tag> -- <file>`. The tool refuses a shallow clone.
 - If the preview warns that the template changed a migration you already have, read the diff before you merge.
 - **Renamed variables.** The preview also lists the variables and secrets those releases renamed, newly require or no longer read (the template's `scripts/upgrade-notes.json`). After the merge, `npm run doctor` warns when one is still set under its old name and missing under the new one, in your env file or as a GitHub secret or variable: `github secret COACH_API_KEY: missing; you still have the secret ANTHROPIC_API_KEY (renamed to COACH_API_KEY in v0.2.0, ...)`, with the fix. It also warns when a newly required one is missing. `--strict` fails on either. It cannot see Netlify: it names any Netlify rename or required name to check there by hand.
-- `npm run doctor` lists what is missing in your setup, here and on GitHub. It prints names, never values.
+- `npm run doctor` lists what is missing in your setup, here and on GitHub. It prints names, never a secret's value.
 - Keeping a deployment in step: [maintaining-a-downstream.md](maintaining-a-downstream.md).
 
 ## You are the operator
