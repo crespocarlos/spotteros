@@ -25,6 +25,8 @@ Edit it and rebuild (`npm run build -w frontend`). A wrong value stops the build
 | `brand.name` | App, browser tab, installed app name, privacy notice, support emails | 1 to 30 characters, no `<`, `>`, `&` or `"` |
 | `brand.shortName` | Label under the home-screen icon | 1 to 12 characters, same characters |
 
+`npm run setup` writes both. Without `--short-name` (or an answer at its prompt), a name of 12 characters or fewer is its own short name, and a longer one gets the leading words that fit in 12 characters ("The Long Lifting Club" becomes "The Long"), or its first 12 characters when the first word alone is longer. Setup prints the result before writing. A short name you give, by flag, prompt or hand, must still be 12 characters or fewer: phones cut the label there.
+
 The template's `.gitignore` lists `spotter.config.json`, so it is never part of the template and an upgrade never touches it. Keep it in your own repository with `git add -f instance/spotter.config.json`.
 
 `template-version` works the same way: `npm run upgrade -- --apply` writes the template release you merged there and commits it with the merge ([docs/self-hosting.md](../docs/self-hosting.md), "Updating from the template"). Do not edit it.

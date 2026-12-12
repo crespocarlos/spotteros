@@ -38,7 +38,11 @@ concurrency:
 
 env:
   # The pg_dump major version must be at least the server's (Supabase, Project Settings, Database).
-  PG_MAJOR: "17"
+  # The optional repository variable BACKUP_PG_MAJOR replaces it (default 17).
+  PG_MAJOR: ${{ vars.BACKUP_PG_MAJOR || '17' }}
+  # The schemas pg_dump copies, separated by spaces. The optional repository variable BACKUP_SCHEMAS replaces them
+  # (default "public auth"); `public` must stay: the check below looks for its tables.
+  BACKUP_SCHEMAS: ${{ vars.BACKUP_SCHEMAS || 'public auth' }}
 
 jobs:
   backup:
@@ -99,7 +103,19 @@ jobs:
           { pg_restore --list > "$toc"; cat > /dev/null; } < "$fifo" &
           lister=$!
           # public: the app's data; auth: the sign-in accounts (without them every friend would sign up anew).
-          pg_dump --format=custom --no-owner --no-privileges --schema=public --schema=auth "$BACKUP_DATABASE_URL" \
+          schema_args=()
+          read -ra schemas <<< "$BACKUP_SCHEMAS" # split on spaces, no glob expansion
+          for schema in "${schemas[@]}"; do
+            case "$schema" in
+              *[!A-Za-z0-9_]* | [0-9]*) echo "BACKUP_SCHEMAS: \"$schema\" is not a schema name (letters, digits and _, separated by spaces)" >&2; exit 1 ;;
+            esac
+            schema_args+=("--schema=$schema")
+          done
+          case " ${schemas[*]} " in
+            *" public "*) ;;
+            *) echo "BACKUP_SCHEMAS must include public: it holds the app's data" >&2; exit 1 ;;
+          esac
+          pg_dump --format=custom --no-owner --no-privileges "${schema_args[@]}" "$BACKUP_DATABASE_URL" \
             | tee "$fifo" \
             | age --recipient "$BACKUP_AGE_PUBLIC_KEY" --output "$out"
           wait "$lister"

@@ -6,6 +6,7 @@ import test from 'node:test'
 import { pathToFileURL } from 'node:url'
 import {
   buildInstanceConfig,
+  deriveShortName,
   LANGUAGES,
   loadBrand,
   loadInstance,
@@ -60,6 +61,21 @@ test('a bad file stops the build with a message that names the field', () => {
   ]
   for (const [raw, message] of bad) assert.throws(() => parseBrand(raw), message)
   assert.throws(() => loadBrand(dir({ 'spotter.config.example.json': '{' })), /cannot read/)
+})
+
+test('a short name derived from a long name fits the 12-character label and passes parseBrand', () => {
+  const cases: [string, string][] = [
+    ['Lift Club', 'Lift Club'],
+    ['Twelve Chars', 'Twelve Chars'],
+    ['The Long Lifting Club', 'The Long'],
+    ['Strengthhouse Collective', 'Strengthhous'],
+    ['😀😀😀😀😀😀😀 Club', '😀😀😀😀😀😀'],
+  ]
+  for (const [name, expected] of cases) {
+    const shortName = deriveShortName(name)
+    assert.equal(shortName, expected, name)
+    assert.equal(parseBrand({ brand: { name, shortName } }).shortName, expected)
+  }
 })
 
 test("the operator facts: a key left out keeps the template's fact, and a bad one names the field", () => {

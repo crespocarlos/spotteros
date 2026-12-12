@@ -43,6 +43,30 @@ function field(brand: Record<string, unknown>, key: keyof Brand, max: number): s
   return text
 }
 
+/**
+ * A home-screen label for `name` when none is given: the name itself when it fits in 12 characters, else its
+ * longest run of whole leading words that fits, else its first 12 characters. For `npm run setup`, which writes
+ * the result; an explicit `brand.shortName` is still held to 12 characters by `parseBrand`.
+ */
+export function deriveShortName(name: string): string {
+  const text = name.trim()
+  if (text.length <= SHORT_NAME_MAX) return text
+  let label = ''
+  for (const word of text.split(/\s+/)) {
+    const next = label === '' ? word : `${label} ${word}`
+    if (next.length > SHORT_NAME_MAX) break
+    label = next
+  }
+  if (label !== '') return label
+  // Whole characters only, so a cut never splits a surrogate pair; the limit counts UTF-16 units, as `field` does.
+  let cut = ''
+  for (const character of text) {
+    if (cut.length + character.length > SHORT_NAME_MAX) break
+    cut += character
+  }
+  return cut
+}
+
 /** Checks a parsed config file and returns its brand; throws a message that names the field. */
 export function parseBrand(raw: unknown): Brand {
   if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
