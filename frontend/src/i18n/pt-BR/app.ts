@@ -409,7 +409,8 @@ export const footer = (workouts: number, weeks: number) =>
   })}`
 
 // ---------- the Progress tab's frame ----------
-export const progressOffline = 'O progresso precisa de conexão na primeira vez.'
+export const progressLoadFailed =
+  'Não foi possível carregar o progresso. Recarregue para obter a versão mais recente.'
 export const historyFailed = 'Não foi possível carregar seu histórico.'
 
 import type * as en from '../en/app.ts'

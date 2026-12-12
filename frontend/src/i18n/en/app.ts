@@ -374,5 +374,5 @@ export const footer = (workouts: number, weeks: number) =>
   `${plural(workouts, { one: `${workouts} workout`, other: `${workouts} workouts` })} · ${plural(weeks, { one: `${weeks} week streak`, other: `${weeks} weeks streak` })}`
 
 // ---------- the Progress tab's frame ----------
-export const progressOffline = 'Progress needs a connection the first time.'
+export const progressLoadFailed = 'Progress could not be loaded. Reload to get the latest version.'
 export const historyFailed = "Couldn't load your history."

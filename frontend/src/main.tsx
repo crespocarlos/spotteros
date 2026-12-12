@@ -42,6 +42,8 @@ const updateSW = registerSW({
   },
   onRegisterError: (error) => logger.warn('sw', error),
 })
+// The runtime cache older versions filled with lazy chunks; remove this once those installs are gone (mid-2027).
+if ('caches' in window) caches.delete('lazy-chunks').catch((error) => logger.warn('sw', error))
 const reportHidden = (): void => updateGate.setHidden(document.visibilityState === 'hidden')
 reportHidden()
 document.addEventListener('visibilitychange', reportHidden)
