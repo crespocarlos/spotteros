@@ -89,6 +89,7 @@ DATABASE_CA             # optional: a different CA to verify against (PEM, `\n` 
 DATABASE_TLS            # optional: `no-verify` keeps TLS on but skips the certificate check, with a warning (a non-Supabase host with no public CA); any other value is refused
 BACKUP_DATABASE_URL     # secret of backup.yml, in the GitHub environment `backup`: the session pooler URL, no `sslmode=`
 BACKUP_AGE_PUBLIC_KEY   # secret of backup.yml: your age PUBLIC key (the private key stays offline)
+BACKUP_RETENTION_DAYS   # optional GitHub variable (the environment `backup`'s wins over the repository's): days backup.yml keeps the backup (default 30); must equal operator.backups.retentionDays (doctor compares)
 SPOTTER_NO_DOTENV       # shell: '1' makes the Node CLIs read no env file (CI sets it)
 MIGRATIONS_DIR          # shell: `node db/migrate.ts` applies this folder alone
 VITE_SUPABASE_URL       # frontend build (also the smoke script and smoke.yml secrets of that name)

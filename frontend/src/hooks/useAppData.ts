@@ -6,6 +6,7 @@ import type { EnrollmentState, Profile, Schedule, SessionRow } from '../types'
 import { readActiveWorkout } from '../utils/activeWorkout'
 import { localDate, localToday } from '../utils/dates'
 import { buildLog } from '../utils/statsUtils'
+import { readText } from '../utils/storage'
 import { hasStoredSession, USER_ID_KEY } from '../utils/userData'
 import { applySetsMultiplier, blockWeek } from '../utils/weekPlan'
 import { failureAction } from './failureAction'
@@ -30,7 +31,7 @@ const prescriptionDay = (schedule: Schedule): string => {
  */
 const readOwnCachedSchedule = (): { owner: string; schedule: Schedule } | null => {
   try {
-    const owner = localStorage.getItem(USER_ID_KEY)
+    const owner = readText(USER_ID_KEY)
     const schedule = owner ? data.readCachedSchedule(owner) : null
     return owner && schedule ? { owner, schedule } : null
   } catch (error) {

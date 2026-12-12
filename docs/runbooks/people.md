@@ -72,7 +72,7 @@ Erase: prefer the person's own Settings, **Delete my account**, after **Export m
 node scripts/admin/purge.ts --email <address>
 ```
 
-Backups still hold an erased person: weekly artifacts 30 days, plus Supabase's own. After a restore, delete them again ([restore.md](restore.md)).
+Backups still hold an erased person: weekly artifacts 30 days by default (`BACKUP_RETENTION_DAYS`), plus Supabase's own. After a restore, delete them again ([restore.md](restore.md)).
 
 ## `enrollment()` states
 

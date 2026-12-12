@@ -510,7 +510,8 @@ describe('a Retry toast belongs to its workout', () => {
 
 describe('a step after the save fails', () => {
   it('does not offer Retry and does not insert twice', async () => {
-    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    // logger.error writes through console.warn (then reports, with no reporter here).
+    const error = vi.spyOn(console, 'warn').mockImplementation(() => {})
     logSession.mockResolvedValue({ ok: true, data: { id: 7 } })
     await startWorkout()
     hoisted.openSheetFails = true
@@ -523,7 +524,7 @@ describe('a step after the save fails', () => {
     expect(addSession).toHaveBeenCalledTimes(1)
     expect(state()).toBe('none|false')
     expect(fetchLog).toHaveBeenCalledTimes(1)
-    expect(error).toHaveBeenCalled()
+    expect(error).toHaveBeenCalledWith(expect.stringMatching(/^\[after save: /), expect.anything())
     error.mockRestore()
   })
 })
