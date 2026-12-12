@@ -69,7 +69,7 @@ Going back to a build before migration 019 (invite first) while the Before User 
 Things that expire without anyone touching the code. Put the date you did each on its line.
 
 - [ ] **Node LTS, April 2027**: Node 22 leaves LTS. Move `.nvmrc`, `netlify.toml` (`NODE_VERSION`), the `engines` fields and the `setup-node` inputs together, in one pull request.
-- [ ] **`PG_MAJOR` in `backup.yml`** against the Postgres major Supabase runs (Project Settings, Database). `pg_dump` must be at least the server's, or the backup fails the week Supabase upgrades.
+- [ ] **`PG_MAJOR` in `backup.yml`** (or the repository variable `BACKUP_PG_MAJOR`, which replaces it) against the Postgres major Supabase runs (Project Settings, Database). `pg_dump` must be at least the server's, or the backup fails the week Supabase upgrades.
 - [ ] **The Supabase CA**: the bundled root `lib/db/supabase-root-2021-ca.pem` expires **2031-04-26**. Before then, replace the file with the root Supabase publishes (Project Settings, Database, SSL), update the fingerprint and expiry in its header, and check **Backup Database** and **Generate Training Blocks** (dry run). If you set `DATABASE_CA`, check its expiry too and replace the secret (GitHub and Netlify) before it passes.
 - [ ] **The `age` key**: both offline copies still exist and still open a recent backup ([restore.md](restore.md)).
 - [ ] **Dependabot majors**: re-read the `ignore` entries in `.github/dependabot.yml` and the Tailwind and Supabase majors.

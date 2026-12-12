@@ -90,6 +90,8 @@ DATABASE_TLS            # optional: `no-verify` keeps TLS on but skips the certi
 BACKUP_DATABASE_URL     # secret of backup.yml, in the GitHub environment `backup`: the session pooler URL, no `sslmode=`
 BACKUP_AGE_PUBLIC_KEY   # secret of backup.yml: your age PUBLIC key (the private key stays offline)
 BACKUP_RETENTION_DAYS   # optional GitHub variable (the environment `backup`'s wins over the repository's): days backup.yml keeps the backup (default 30); must equal operator.backups.retentionDays (doctor compares)
+BACKUP_PG_MAJOR         # optional GitHub variable: the pg_dump client major backup.yml installs (default 17; at least the server's)
+BACKUP_SCHEMAS          # optional GitHub variable: the schemas backup.yml dumps, space-separated (default `public auth`; must include public)
 SPOTTER_NO_DOTENV       # shell: '1' makes the Node CLIs read no env file (CI sets it)
 MIGRATIONS_DIR          # shell: `node db/migrate.ts` applies this folder alone
 VITE_SUPABASE_URL       # frontend build (also the smoke script and smoke.yml secrets of that name)

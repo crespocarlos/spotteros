@@ -115,7 +115,7 @@ export const WORKFLOW_NEEDS: Record<string, WorkflowNeeds> = {
     environment: 'backup',
     secrets: ['BACKUP_AGE_PUBLIC_KEY', 'BACKUP_DATABASE_URL'],
     optionalSecrets: ['DATABASE_CA'],
-    optionalVariables: ['BACKUP_RETENTION_DAYS', 'ENABLE_SCHEDULED'],
+    optionalVariables: ['BACKUP_PG_MAJOR', 'BACKUP_RETENTION_DAYS', 'BACKUP_SCHEMAS', 'ENABLE_SCHEDULED'],
     backupsOnly: true,
   },
   'ci.yml': { title: 'CI', secrets: [], optionalSecrets: [], optionalVariables: [] },

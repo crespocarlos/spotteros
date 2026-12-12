@@ -11,6 +11,7 @@
  * (`.env.production` with --env production or prod; without the flag it asks, and --yes takes local), mode 600, never over
  * an existing env file: doctor says what one lacks. With --yes the variables come from the shell under their own names, never
  * from flags, so no secret lands in the shell history or the process list; nothing typed for a password or key is echoed or printed back.
+ * Without --short-name, a name over 12 characters gets a short name made from its leading words (printed before anything is written).
  *
  * It reads no env file but the one it would write, and that only for its database host. It touches a database only through
  * `npm run migrate`, and only after the printed host is confirmed (interactive) or `--migrate` is given (--yes). Then it runs
@@ -23,6 +24,7 @@ import { join, resolve } from 'node:path';
 import { createInterface, type Interface } from 'node:readline/promises';
 import { Writable } from 'node:stream';
 import { parseArgs } from 'node:util';
+import { deriveShortName } from '../frontend/brand-config.ts';
 import {
   type Answers,
   type BrandAnswers,
@@ -237,7 +239,7 @@ async function askBrand(ask: Prompter, options: Options, files: Files): Promise<
   for (;;) {
     const name = await ask.text('Product name (empty to skip)', options.name ?? '');
     if (name === '') return { overwrite };
-    const shortName = await ask.text('Short name for the home screen, at most 12 characters', options.shortName ?? (name.length <= 12 ? name : ''));
+    const shortName = await ask.text('Short name for the home screen, at most 12 characters', options.shortName ?? deriveShortName(name));
     const accent = await ask.text('Accent colour (#rrggbb; empty keeps the current one)', options.accent ?? '');
     const brand: BrandAnswers = { name, shortName, ...(accent ? { accent } : {}) };
     try {

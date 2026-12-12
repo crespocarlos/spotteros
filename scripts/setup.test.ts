@@ -141,9 +141,19 @@ test('plans refuse, keep or adapt', async (t) => {
       check: (plan) => assert.ok(!plan.ok && /brand\.name must not contain/.test(plan.errors.join())),
     },
     {
-      name: 'a name too long for the short name needs one',
+      name: 'a name too long for the short name, with none given: one is derived, written and shown',
       answers: { brand: { name: 'The Long Lifting Club' } },
-      check: (plan) => assert.ok(!plan.ok && /brand\.shortName/.test(plan.errors.join())),
+      check: (plan) => {
+        assert.ok(plan.ok, printable(plan));
+        const config = JSON.parse(plan.writes[0]?.content ?? '') as { brand: unknown };
+        assert.deepEqual(config.brand, { name: 'The Long Lifting Club', shortName: 'The Long' });
+        assert.match(plan.notes.join('\n'), /brand\.shortName: "The Long"/);
+      },
+    },
+    {
+      name: 'a short name given over 12 characters is still refused',
+      answers: { brand: { name: 'The Long Lifting Club', shortName: 'Long Lifting Club' } },
+      check: (plan) => assert.ok(!plan.ok && /brand\.shortName is longer than 12/.test(plan.errors.join())),
     },
     {
       name: 'an accent below the contrast rules is written as given, with the build warning and the nearest passing colour; one that is not a colour is refused',
@@ -169,9 +179,9 @@ test('plans refuse, keep or adapt', async (t) => {
         assert.ok(plan.writes.some((w) => w.path === '.env.production'));
         assert.deepEqual(plan.commands[0]?.args, ['--prod', '--yes']);
         assert.equal(plan.commands[0]?.confirm, undefined, '--migrate already said yes');
-        const numbers = (migrated: boolean) => steps(plan, answers, migrated).map((item) => item.split('.')[0]);
-        assert.deepEqual(numbers(true), ['2', '5', '6', '7', '8', '9', '10', '11', '12']);
-        assert.deepEqual(numbers(false), ['2', '4', '5', '6', '7', '8', '9', '10', '11', '12'], 'a migrate that failed keeps step 4');
+        const numbers = (migrated: boolean) => steps(plan, answers, migrated).map((item) => /^(\d+)\./.exec(item)?.[1] ?? 'soon after');
+        assert.deepEqual(numbers(true), ['1', '2', '5', '6', '7', '8', '9', '10', '11', '12', 'soon after']);
+        assert.deepEqual(numbers(false), ['1', '2', '4', '5', '6', '7', '8', '9', '10', '11', '12', 'soon after'], 'a migrate that failed keeps step 4');
       },
     },
     {
@@ -192,13 +202,35 @@ test('plans refuse, keep or adapt', async (t) => {
       check: (plan, answers) => {
         assert.ok(plan.ok);
         assert.deepEqual(plan.commands, []);
-        assert.match(steps(plan, answers)[0] ?? '', /^2\. Name it/);
+        assert.match(steps(plan, answers)[1] ?? '', /^2\. Name it/);
       },
     },
   ];
   for (const c of cases) {
     const answers: Answers = { ...BASE, ...c.answers };
     await t.test(c.name, () => c.check(planSetup(answers, { ...FILES, ...c.files }), answers));
+  }
+});
+
+test('every checklist line ends with a link to a heading that exists, in every variant', () => {
+  /** GitHub's heading anchors: lower case, punctuation dropped, spaces to hyphens. */
+  const anchors = (doc: string): Set<string> =>
+    new Set(
+      [...readFileSync(join(ROOT, doc), 'utf8').matchAll(/^#{1,6} (.+)$/gm)].map((m) =>
+        (m[1] ?? '')
+          .toLowerCase()
+          .replace(/[^\p{L}\p{N} _-]/gu, '')
+          .replace(/ /g, '-'),
+      ),
+    );
+  const variants: Answers[] = [BASE, { ...BASE, noKey: true, values: VALUES }, { ...BASE, values: VALUES }, { ...BASE, envTarget: 'production', brand: undefined }];
+  for (const answers of variants) {
+    for (const item of steps(planSetup(answers, FILES), answers)) {
+      const link = / See (\S+)#(\S+)$/.exec(item);
+      assert.ok(link, `no doc link at the end: ${item}`);
+      const [, doc = '', anchor = ''] = link;
+      assert.ok(anchors(doc).has(anchor), `${doc} has no heading #${anchor}`);
+    }
   }
 });
 
