@@ -6,6 +6,7 @@ import type { EnrollmentState, Profile, Schedule, SessionRow } from '../types'
 import { readActiveWorkout } from '../utils/activeWorkout'
 import { localDate, localToday } from '../utils/dates'
 import { buildLog } from '../utils/statsUtils'
+import { readText } from '../utils/storage'
 import { hasStoredSession, USER_ID_KEY } from '../utils/userData'
 import { applyWeekAdjustment, type WeekAdjustment, weekAdjustment } from '../utils/weekAdjust'
 import { applySetsMultiplier, blockWeek } from '../utils/weekPlan'
@@ -35,7 +36,7 @@ const prescription = (schedule: Schedule): { day: string; pinned: WeekAdjustment
  */
 const readOwnCachedSchedule = (): { owner: string; schedule: Schedule } | null => {
   try {
-    const owner = localStorage.getItem(USER_ID_KEY)
+    const owner = readText(USER_ID_KEY)
     const schedule = owner ? data.readCachedSchedule(owner) : null
     return owner && schedule ? { owner, schedule } : null
   } catch (error) {

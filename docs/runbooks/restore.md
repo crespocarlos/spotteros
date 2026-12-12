@@ -10,7 +10,7 @@ Sundays 03:30 UTC, or on demand (Actions, **Backup Database**):
 pg_dump --format=custom --no-owner --no-privileges --schema=public --schema=auth <BACKUP_DATABASE_URL> | age --recipient <BACKUP_AGE_PUBLIC_KEY> --output <file>
 ```
 
-The encrypted file is uploaded as the artifact `db-backup-<date>` and kept 30 days. It goes through a pipe, so no unencrypted copy is written to the runner's disk (only the `pg_restore --list` table of contents is).
+The encrypted file is uploaded as the artifact `db-backup-<date>` and kept for `BACKUP_RETENTION_DAYS` days (a variable of the environment `backup`, else of the repository; default 30), which must equal `operator.backups.retentionDays`, the days the notice promises. It goes through a pipe, so no unencrypted copy is written to the runner's disk (only the `pg_restore --list` table of contents is).
 
 The job fails and opens an issue labelled `backup` when `pg_dump` fails, the dump does not list the data of `public.sessions` and `public.allowed_users`, or the output is not an `age` file or is under 10 kB.
 
@@ -26,13 +26,13 @@ The job fails and opens an issue labelled `backup` when `pg_dump` fails, the dum
 2. Store the **private key offline**: a password manager entry **and** a printed or USB copy elsewhere. If it is lost, every backup is unreadable. If it leaks, anyone who gets an artifact can read it. Never make it a GitHub secret.
 3. Add the secrets ([github-settings.md](github-settings.md)): `BACKUP_AGE_PUBLIC_KEY`, and `BACKUP_DATABASE_URL` in the `backup` environment. That URL is the **session pooler** URL, port 5432, the same value as `DATABASE_URL_DIRECT`, without `sslmode=` (the job sets `verify-full` against the bundled Supabase root, or `DATABASE_CA` when set).
 4. Check that `PG_MAJOR` in `backup.yml` is at least your Supabase Postgres major version.
-5. **Before merging**, verify the pinned `upload-artifact` action. A SHA that does not resolve fails at "Set up job" and opens no issue.
+5. **Before merging**, verify the pinned `upload-artifact` action: the SHA and version in the `uses:` line of `backup.yml`. A SHA that does not resolve fails at "Set up job" and opens no issue.
    ```bash
-   gh api repos/actions/upload-artifact/git/ref/tags/v4.6.2 --jq .object.sha
+   gh api repos/actions/upload-artifact/git/ref/tags/<version> --jq .object.sha
    ```
-   It must print `ea165f8d65b6e75b540449e92b4886f43607fa02`.
+   It must print the SHA of that `uses:` line.
 6. Run the workflow once by hand and watch it pass. **The first run may fail on the `auth` schema** (the pooler role can be refused on it). If so, remove `--schema=auth` from `pg_dump` in the workflow and note that accounts are afterwards restored by inviting people again.
-7. The `backup-check` job in `smoke.yml` (Mondays) opens an issue when the newest `db-backup-*` artifact is older than 10 days. GitHub switches scheduled workflows off after 60 days without repository activity, which silences the backup and that check together. Push something or open the Actions tab every couple of months.
+7. The `backup-check` job in `smoke.yml` (Mondays) opens an issue when the newest `db-backup-*` artifact is older than 10 days. In a **public** repository, GitHub switches scheduled workflows off after 60 days without repository activity, which silences the block run, the backup and that check together. A private repository, which the template asks for ([self-hosting.md](../self-hosting.md), step 1, and `npm run doctor` warns on a public one), is not affected. On a public one, push something every couple of months.
 
 ## Restore
 
@@ -58,7 +58,7 @@ Bringing data back into production is a decision, not a script. Restore into a s
 
 ## Deleted data and backups
 
-A deleted person is gone from the live database at once, but a copy stays in each backup until it ages out: the weekly artifacts for 30 days, Supabase's own for as long as its plan keeps them.
+A deleted person is gone from the live database at once, but a copy stays in each backup until it ages out: the weekly artifacts for 30 days by default (`BACKUP_RETENTION_DAYS`), Supabase's own for as long as its plan keeps them.
 **Restoring an old backup brings deleted people back.** After any restore, run the deletions again. Keep a list of who asked (short id and date) in your own notes.
 
 ## Restore drill

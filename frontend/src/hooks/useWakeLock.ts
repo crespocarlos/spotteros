@@ -3,7 +3,7 @@ import { logger } from '../logger'
 
 const release = (sentinel: WakeLockSentinel | null | undefined): void => {
   try {
-    void Promise.resolve(sentinel?.release()).catch(() => undefined)
+    void Promise.resolve(sentinel?.release()).catch((error: unknown) => logger.warn('wake', error))
   } catch (error) {
     logger.warn('wake', error)
     /* already released */

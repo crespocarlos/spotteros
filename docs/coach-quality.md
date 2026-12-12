@@ -4,20 +4,14 @@ How the planner is measured, what still fails and what nobody has measured. The 
 
 ## Results
 
-27 profiles, 17 validators, run against the deterministic planner (`--fallback-only`, also what a model run falls back to). Regenerate with `SPOTTER_NO_DOTENV=1 npm run coach:eval`. `coach/evals/report.md` has every per-validator number; a test fails when it is stale.
+The eval profiles run against the deterministic planner (`--fallback-only`, also what a model run falls back to). Regenerate with `SPOTTER_NO_DOTENV=1 npm run coach:eval`. The counts (profiles, validators, the headline and every per-validator number) are in [`coach/evals/report.md`](../coach/evals/report.md), the one place they live; a test fails when it is stale.
 
 Validators are split by `independence` in `coach/evals/validators.ts`:
 
-- **Independent** (11): judged against a standard written apart from the planner (`coach/evals/standards.ts`, the app's `parseSchedule`, the exercise bank). The planner can fail these.
-- **Consistency checks of shared logic** (6): they apply the planner's own bands, muscle credit, logging kind, novelty rule or disliked-pick rule. A pass shows the plan agrees with itself, not that it is right.
+- **Independent**: judged against a standard written apart from the planner (`coach/evals/standards.ts`, the app's `parseSchedule`, the exercise bank). The planner can fail these.
+- **Consistency checks of shared logic**: they apply the planner's own bands, muscle credit, logging kind, novelty rule or disliked-pick rule. A pass shows the plan agrees with itself, not that it is right.
 
 The headline counts only the independent checks.
-
-| | Passed |
-|---|---|
-| **Independent checks (headline)** | **254/255** |
-| Consistency checks of shared logic | 95/116 |
-| All checks | 349/371 |
 
 Do not read the headline as "good". The windows in `coach/evals/standards.ts` were written by the author of the planner tables: the widest range still called right for each goal. A coach should read that file and move any that look wrong.
 
@@ -62,7 +56,7 @@ The volume drop against earlier runs is deliberate: caps on sets per exercise, n
 - `judge.ts`, `rubric.md`: the opt-in live judge, six criteria scored 1 to 5.
 - `record.ts`, `recordings.ts`: the opt-in recording of real runs and their offline replay ("Recorded real runs" below).
 
-Tests fail when `report.md` is stale, when an independent validator fails anywhere except the one named failure, and when volume, frequency or push-pull fall below their floors (`coach/evals/run.test.ts`). The counts written in this file are copied from `report.md` by hand: update them when the report changes.
+Tests fail when `report.md` is stale, when an independent validator fails anywhere except the one named failure, and when volume, frequency or push-pull fall below their floors (`coach/evals/run.test.ts`).
 
 ## What is unmeasured
 

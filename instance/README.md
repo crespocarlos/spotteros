@@ -64,7 +64,7 @@ The privacy notice (`#/privacy`) and the delete sheet state facts about your dep
 | `operator.database` | The company that hosts the database and the sign-in, and keeps its own backups | Supabase |
 | `operator.mailProvider` | The company that sends the sign-in email with custom SMTP. Empty: the sentence is left out | empty |
 | `operator.backups.enabled` | `true`: you keep an encrypted weekly backup (`backup.yml`). `false`: the notice and the delete sheet promise no backup of yours | `true` |
-| `operator.backups.retentionDays` | How many days a backup copy is kept, 1 to 3650. Printed only with `enabled` true | 30 |
+| `operator.backups.retentionDays` | How many days a backup copy is kept, 1 to 3650. Printed only with `enabled` true. `backup.yml` keeps it for the GitHub variable `BACKUP_RETENTION_DAYS` (default 30): set both to the same number, at least 10. GitHub keeps an artifact at most 90 days in a public repository and 400 in a private one; `npm run doctor` checks both | 30 |
 
 Names are 1 to 40 characters with no `<`, `>`, `&` or `"`.
 

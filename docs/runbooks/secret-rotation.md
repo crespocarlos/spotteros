@@ -11,7 +11,7 @@ Rotate once a year, and **immediately** when a value was pasted somewhere it sho
 | Supabase JWT signing key | Project Settings, JWT Keys: rotate. Everyone is signed out. | Sign in. **Smoke Check** (the JWKS lists the new key). |
 | Google OAuth client | Google Cloud Console, Credentials: new client secret (the ID stays). Update it in Supabase, Authentication, Providers, Google. | Google sign-in on a phone. |
 | Email provider (SMTP) | New API key at the provider, paste it in Supabase, Authentication, Emails, SMTP, delete the old one. | Request an email code. |
-| Backup `age` key | Make a new key pair (`age-keygen`), set the new `BACKUP_AGE_PUBLIC_KEY`, run **Backup Database**, restore that one once. **Keep the old private key** until the last backup encrypted to it has expired (30 days). | The restore drill ([restore.md](restore.md)). |
+| Backup `age` key | Make a new key pair (`age-keygen`), set the new `BACKUP_AGE_PUBLIC_KEY`, run **Backup Database**, restore that one once. **Keep the old private key** until the last backup encrypted to it has expired (30 days by default, `BACKUP_RETENTION_DAYS`). | The restore drill ([restore.md](restore.md)). |
 | A GitHub personal access token | Revoke it and create a new one with the least scope. | The call that used it. |
 
 **Database password order:** have the new strings ready for every place, change the password in Supabase last, then paste them in quickly. Builds started in between fail at the migrate step and can be re-run. A leaked password is rotated first and tidied up after.

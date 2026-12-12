@@ -283,7 +283,8 @@ export const useActiveWorkout = ({
     try {
       step()
     } catch (error) {
-      console.error(`The workout was saved, but could not ${what}`, error)
+      // The save succeeded; a step after it that throws is a defect.
+      logger.error(`after save: ${what}`, error)
     }
   }
 
@@ -431,7 +432,10 @@ export const useActiveWorkout = ({
         }),
       )
       // The full history comes back in the background; a failure there changes nothing.
-      afterSave('refresh the history', () => void fetchLog().catch(() => {}))
+      afterSave(
+        'refresh the history',
+        () => void fetchLog().catch((error: unknown) => logger.warn('history', error)),
+      )
     } finally {
       savingRef.current = false
       setSaving(false)

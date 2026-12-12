@@ -47,7 +47,10 @@ document.addEventListener('visibilitychange', reportHidden)
 
 // Errors leave the page through one lazy chunk: it sends nothing while signed out and never throws.
 setErrorReporter((scope, error) => {
-  import('./clientOps').then((m) => m.reportClientError(scope, error)).catch(() => undefined)
+  // A chunk that cannot load (offline) is expected; never `logger.error` here, which would report again.
+  import('./clientOps')
+    .then((m) => m.reportClientError(scope, error))
+    .catch((failure: unknown) => logger.warn('report', failure))
 })
 // What no code caught: an exception in an event handler, a promise nobody awaited.
 window.addEventListener('error', (e) => logger.error('error', e.error ?? e.message))
