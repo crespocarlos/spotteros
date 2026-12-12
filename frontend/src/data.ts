@@ -835,7 +835,7 @@ export function createData(getClient: () => DataClient, storage: StorageLike | n
     return guidanceInFlight
   }
 
-  /** One function call for the account module (terms, export, delete, invite): the same session handling and error mapper as every read here. */
+  /** One function call for the account module (export, delete, invite): the same session handling and error mapper as every read here. */
   const rpc = <T>(name: string, args?: Record<string, unknown>): Promise<Result<T | null>> =>
     attempt<T>((c) => c.rpc(name, args))
 
