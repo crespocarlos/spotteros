@@ -8,20 +8,8 @@
  *   npm run upgrade -- --apply --ack-required   # the same when a release in between lists a "Required action"
  *   npm run upgrade -- --bridge                 # once, when this repository shares no history with the template (add --yes to do it)
  *
- * The target is the newest `vX.Y.Z` tag on the template's `main`, else `main` itself when the template has no tag.
- * It prints the CHANGELOG.md sections between the version you are on and the target, and `--apply` stops before
- * merging when one of them has a "Required action" line, until you pass `--ack-required`. It also lists the variables
- * those releases renamed, newly require or no longer read, from the target's `scripts/upgrade-notes.json`: advice
- * only, never a second stop. After a merge it records
- * the merged version in `instance/template-version` (VERSION_FILE), which the template ignores and you track, so it
- * never conflicts. It refuses a tag older than that version, an unknown tag, a dirty working tree and a missing
- * `upstream` remote (`npm run upstream:link`).
- *
- * A repository made with GitHub's "Use this template", or from a history-free export of the template, has no
- * common ancestor with it, and a plain merge would conflict on every file. `--bridge` records the template's `main` (what
- * "Use this template" copies; `--to <tag>` when you created the repository from that release) as already merged and keeps every file of yours as it is (`git merge -s ours`), so that later merges only bring what the
- * template changed afterwards. Run it right after you create the repository, or after you have brought your tree
- * level with the template by hand: whatever the template has and you lack at that moment is not merged later.
+ * The target defaults to the newest `vX.Y.Z` tag on the template's `main`; a "Required action" in between stops `--apply`
+ * until `--ack-required`. Behaviour and the bridge: docs/self-hosting.md, "Updating from the template".
  */
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -129,9 +117,7 @@ export function catalogReminder(incoming: readonly string[], modes: Readonly<Rec
   const maybe = brought.filter((kind) => modes[kind] === 'overlay');
   const parts = [
     ...(due.length > 0
-      ? [
-          `the template brings a ${due.join(' and ')} sync that runs after yours on your database: after the merge run ${run(due)} and commit what it writes in instance/migrations/, then deploy (npm run migrate refuses until then)`,
-        ]
+      ? [`the template brings a ${due.join(' and ')} sync that runs after yours: after the merge run ${run(due)} and commit what it writes, then deploy (npm run migrate refuses until then)`]
       : []),
     ...(maybe.length > 0
       ? [
@@ -429,7 +415,7 @@ export function planUpgrade(state: UpgradeState): UpgradePlan {
   if (!state.related) {
     lines.push('this repository shares no history with the template (made with "Use this template", or from a history-free export).');
     lines.push(
-      `a plain merge would conflict on every file. First time: npm run upgrade -- --bridge (it records the template's main as merged, or with --to <tag> the release you created this repository from; it lists what it would skip and asks for --yes; read the header of scripts/upgrade.ts).`,
+      'a plain merge would conflict on every file. First time: npm run upgrade -- --bridge, which lists what it would skip and asks for --yes (docs/self-hosting.md#updating-from-the-template).',
     );
     lines.push('already bridged before? Then the template rewrote its history. Do NOT bridge again: that would skip every change in the rewrite. Read `git log upstream/main` and merge by hand.');
     return { blockers, lines, required };
@@ -463,9 +449,7 @@ export function planUpgrade(state: UpgradeState): UpgradePlan {
   }
   const { groups, docs, unclassified } = exposureOf(state.changedFiles);
   if (groups.length > 0 || unclassified.length > 0) {
-    lines.push(
-      `before merging, read the code this merge makes you run. It is not a short list: each file below runs with a secret or with your people's data, so link only a template you trust (git diff HEAD...${refOf(state.target)} -- <file>):`,
-    );
+    lines.push(`before merging, read the code this merge makes you run: each file below runs with a secret or your people's data (git diff HEAD...${refOf(state.target)} -- <file>):`);
     for (const group of groups) lines.push(` - ${listed(group)}`);
     if (unclassified.length > 0) lines.push(` - unclassified, no rule says where these run, so read each: ${unclassified.join(', ')}`);
   }

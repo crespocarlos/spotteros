@@ -1,21 +1,10 @@
 #!/usr/bin/env node
 /**
- * Postgres migration runner.
- * Applies any unapplied db/migrations/*.sql files in filename order, each in one transaction, and
- * records them in a _migrations table in the database itself, so it is idempotent.
+ * Applies pending db/migrations/*.sql, then instance/migrations/*.sql, in filename order, each in one transaction,
+ * recorded in `_migrations`. Prints the host and plan first; a non-local host needs --yes.
  *
- * A deployment's own migrations (instance/migrations/, db/migration-files.ts) apply after every template one, in
- * filename order, recorded as `instance/NNN_name.sql`. Two files with the same number in one directory, or a `.sql`
- * file not named `NNN_description.sql`, stop the run before anything is written.
- *
- * Usage:
- *   node db/migrate.ts [--prod] [--yes]
+ *   node db/migrate.ts [--prod] [--yes]       # DATABASE_URL_DIRECT, else DATABASE_URL
  *   MIGRATIONS_DIR=<dir> node db/migrate.ts   # apply only that directory, no instance migrations (tests)
- *
- * Reads DATABASE_URL_DIRECT (the direct connection, port 5432), else DATABASE_URL: from the shell, else from
- * .env.local, or .env.production with --prod (lib/env/load-env.ts). It prints the host and the pending files
- * before it writes anything. A host other than this machine needs --yes to apply them (the Netlify build and
- * migrate.yml pass it); nothing pending needs no --yes.
  */
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';

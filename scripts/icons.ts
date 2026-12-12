@@ -2,20 +2,9 @@
 /**
  * Renders the app's icons (the home-screen set, the iOS touch icons and favicon.ico) from one logo.
  *
+ * A build product: `frontend/vite.config.ts` calls `ensureIcons` into a git-ignored folder (instance/README.md, "Logo").
+ *
  *   npm run icons                 # instance/icons/ as it is, else instance/logo.svg, else instance/logo.example.svg
- *
- * The icons are a build product: `frontend/vite.config.ts` calls `ensureIcons` when the dev server starts and
- * when the app is built, and serves the folder as its public directory. The folder is ignored by git, so a
- * deployment's logo never changes a tracked file. Nothing is rendered when the logo, the accent and this file
- * are the ones the folder was rendered from; `npm run icons` renders regardless. A deployment with no SVG logo
- * puts a ready-made set in `instance/icons/` (every file of `ICON_NAMES`), which is copied and never rendered.
- *
- * The logo is a square SVG (a `viewBox` with equal width and height) that fills its whole square, background
- * included. The "any" icons are the logo as it is. The maskable icons and the iOS touch icons need an opaque
- * square, so they draw the logo on your `theme.accent` (the maskable ones at 80% inside the safe zone the OS
- * crops to): a logo with a transparent background, or one in the accent colour, looks best there.
- *
- * Needs `@resvg/resvg-js` (a development dependency, like Vite itself): it runs in the build, never in the app.
  */
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -121,9 +110,7 @@ export function iconSource(instance: URL = INSTANCE): IconSource {
 function prebuiltIcons(dir: URL): Map<string, Buffer> {
   const missing = ICON_NAMES.filter((name) => !existsSync(new URL(name, dir)));
   if (missing.length > 0) {
-    throw new Error(
-      `instance/${PREBUILT} is missing ${missing.join(', ')}: a ready-made icon set needs every file of the set (instance/README.md); add them, or remove the folder to render the icons from instance/logo.svg`,
-    );
+    throw new Error(`instance/${PREBUILT} is missing ${missing.join(', ')}: add them, or remove the folder to render the icons from instance/logo.svg (instance/README.md#logo)`);
   }
   return new Map(ICON_NAMES.map((name) => [name, readFileSync(new URL(name, dir))]));
 }
@@ -172,19 +159,15 @@ export function ensureIcons(instance: URL = INSTANCE, out: URL = ICONS_DIR, forc
   return { files: files.size, ...report };
 }
 
-/**
- * Stops the build when the old public folder still holds files: until icons became a build product they were tracked
- * in `frontend/public/`, and nothing there is served any more, so a deployment's own icons left there would be
- * replaced without a word.
- */
 // Files an editor or a placeholder leaves behind; anything else, dot-prefixed or not, was meant to be served.
 const JUNK = new Set(['.DS_Store', '.gitkeep']);
 
+/** Stops the build when the old `frontend/public/` still holds files, which are no longer served. */
 export function refuseLeftoverPublic(dir: URL = new URL('../frontend/public/', import.meta.url)): void {
   const left = existsSync(dir) ? readdirSync(dir).filter((name) => !JUNK.has(name)) : [];
   if (left.length === 0) return;
   throw new Error(
-    `frontend/public/ holds ${left.length} file${left.length === 1 ? '' : 's'} (${left.slice(0, 3).join(', ')}${left.length > 3 ? ', ...' : ''}), but nothing there is served any more. Icons are built from instance/logo.svg, or copied from a ready-made set in instance/icons/. Move your icons to instance/icons/ or delete the folder: see "Required action" under icons in CHANGELOG.md and instance/README.md. Other static files (such as .well-known/) have no home in the template yet.`,
+    `frontend/public/ holds ${left.length} file${left.length === 1 ? '' : 's'} (${left.slice(0, 3).join(', ')}${left.length > 3 ? ', ...' : ''}), but nothing there is served any more: use instance/logo.svg or move your icons to instance/icons/, then delete the folder (CHANGELOG.md, "Required action" under icons; instance/README.md#logo)`,
   );
 }
 

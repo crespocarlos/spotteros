@@ -1,6 +1,5 @@
-// Every read and write of the app goes through this module. It talks to Supabase directly
-// (PostgREST through `supabase.ts`, with the signed-in person's token): Postgres decides what the person may see and
-// change (row-level security and the functions in db/migrations/), not a server in between.
+// Every read and write of the app goes through this module, straight to Supabase with the person's token: row-level
+// security and the functions in db/migrations/ decide what they may see and change.
 //
 //   enrollment()      who am I, am I on the list, what state is my account in (also binds on first sign-in)
 //   save_profile()    validate and save the training profile
@@ -8,9 +7,8 @@
 //   last_sets()       the latest logged sets of each exercise key
 //   schedules, preferences, sessions, session_sets, schedule_swaps   plain table reads; the policies key them to the person
 //
-// `createData(getClient, storage)` builds the API around any client with the shape of `DataClient` (supabase.ts), so
-// the tests drive it with a stub. The app uses the instance at the bottom, whose client the sign-in
-// module registers (auth.ts), so this file never imports the code that needs a browser.
+// `createData` takes any `DataClient`, so tests drive it with a stub; auth.ts registers the app's client, so this file
+// never imports browser-only code.
 import { INVITE_REQUIRED_PATTERN } from '../../lib/auth/inviteOnly.ts'
 import { EQUIPMENT_LIST } from './constants/equipment.ts'
 import { logger } from './logger.ts'

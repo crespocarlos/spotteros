@@ -8,18 +8,9 @@
  *   node db/gen-guidance-migration.ts --next     write db/migrations/NNN_*.sql (the next number) when the
  *                                                 bank's guidance changed since the last guidance migration
  *
- * The row is the bank's guidance with two changes: its keys are sorted (so reordering the JSON never
- * changes the version) and each alternative is `{ id, name }` with the bank's real name, so the app
- * can show it and open it without the bank. The first migration creates the table and inserts every
- * row; a later one upserts only the rows that changed since the previous guidance migration, deletes
- * the ones that are gone and gives every other row the new version. Every row always carries the same
- * `content_version` (a hash of all the guidance), so the app asks for one value and downloads the
- * rows only when it changed. Each migration lists a hash per row in its header (`-- row <id> <hash>`):
- * that is what the next one compares with. Run `--next` after editing the guidance in the bank, then
- * `node db/migrate.ts`. It touches no database.
- *
- * A deployment with `instance/exercises.json`, a language other than English (or a sync of its own already) gets its sync in
- * `instance/migrations/` instead, for the merged bank (lib/catalog/load.ts): see `nextInstanceMigration`.
+ * Every row carries one `content_version` (a hash of all the guidance), and each migration's header lists a hash per
+ * row (`-- row <id> <hash>`) that the next one compares with. With an overlay or another language the sync goes to
+ * `instance/migrations/` (`nextInstanceMigration`). Touches no database.
  */
 import { createHash } from 'node:crypto';
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';

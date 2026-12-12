@@ -24,9 +24,7 @@ export function priceOf(model: string, env: Record<string, string | undefined> =
   const input = priceFromEnv('COACH_PRICE_INPUT_PER_MTOK', env.COACH_PRICE_INPUT_PER_MTOK);
   const output = priceFromEnv('COACH_PRICE_OUTPUT_PER_MTOK', env.COACH_PRICE_OUTPUT_PER_MTOK);
   if (input !== null && output !== null) return { input, output };
-  throw new Error(
-    `no price known for ${model}: add it to PRICES in coach/model/prices.ts (from the current price list), set COACH_PRICE_INPUT_PER_MTOK and COACH_PRICE_OUTPUT_PER_MTOK (USD per million tokens), or pick one of ${Object.keys(PRICES).join(', ')}`,
-  );
+  throw new Error(`no price known for ${model}: add it to coach/model/prices.ts, set COACH_PRICE_INPUT_PER_MTOK and COACH_PRICE_OUTPUT_PER_MTOK, or pick one of ${Object.keys(PRICES).join(', ')}`);
 }
 
 export const dollars = (tokensIn: number, tokensOut: number, price: { input: number; output: number }): number => (tokensIn * price.input + tokensOut * price.output) / 1_000_000;

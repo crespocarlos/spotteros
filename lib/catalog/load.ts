@@ -1,14 +1,6 @@
 /**
- * The exercise bank and the equipment list as everything reads them: the template's `data/exercises.json` and
- * `data/equipment.json`, merged with the deployment's optional overlays `instance/exercises.json` and
- * `instance/equipment.json` (instance/README.md, "Your own exercises and equipment"). Without an overlay the result is
- * the template's file as it is. An overlay that breaks a rule throws with every problem it has: nothing reads half of one.
- *
- * An overlay is `{ "add": [entries], "override": { "<id or key>": { fields } } }`. `add` appends whole new entries;
- * `override` replaces the listed fields of a template entry. A template entry cannot be removed. Before the overlay, a
- * deployment in another language gets the template's translation of its words (`data/i18n/<language>/`, `translate`). The bank's full rules
- * (vocabulary, cue length, guidance) are checked on the merged bank by `validateBank` (scripts/exercises/validate.ts),
- * which the coach and `npm run validate:exercises` run; the equipment list has no other check, so it is checked here.
+ * The exercise bank and the equipment list as everything reads them: the template's files, then its translation, then
+ * the deployment's overlays (`{ add, override }`; instance/README.md). A broken overlay throws with every problem it has.
  */
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';

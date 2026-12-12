@@ -1,20 +1,10 @@
 #!/usr/bin/env node
 /**
- * Finish a deletion that stopped half way: `delete_my_account()` removes the person's data and then asks
- * Supabase to delete the sign-in account; when that last step is refused, the answer says
- * `auth_deleted: false` and this script finishes it (or tells you to use the dashboard).
+ * Finishes a deletion whose sign-in account was not removed (`auth_deleted: false`) by running `delete_my_account()`
+ * again as that person, so it is safe to repeat. A dry run without --yes; requires DATABASE_URL.
  *
  *   node scripts/admin/purge.ts --user-id <uuid> [--yes]
  *   node scripts/admin/purge.ts --email <email> [--yes]   looks the id up in auth.users, then in allowed_users
- *
- * Without --yes it only prints the database host, who the person is and how many rows they have (a dry
- * run). It is a RETRY of the delete the person already did: when the database is not allowed to delete the
- * sign-in account, this tries the same delete directly on its own connection and prints the real error; the
- * Supabase dashboard (Authentication, Users) is the real fallback.
- *
- * It runs `delete_my_account()` as that person (the JWT claims are set for the transaction), so it
- * deletes exactly what the person's own delete would, in the same order, and is safe to repeat.
- * Requires DATABASE_URL (`.env.local`, or `.env.production` with --prod): run it against the database you mean.
  */
 import { type Fail, type FlagSpec, parseFlags } from '../../lib/cli/args.ts';
 import type { Db } from '../../lib/db/client.ts';

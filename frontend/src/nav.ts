@@ -1,15 +1,6 @@
 // The browser history entries this app owns, and the only listener of `popstate` and `hashchange`.
-//
-// An entry is an `overlay` (the workout owns one, pushed on Start; each open sheet owns one) or a
-// `route` (a place the page is at: the first entry, and any entry the person made by editing the
-// hash or pressing Forward). The owner of an overlay pushes it and pops it when it ends, so Back
-// never finds a leftover; an overlay that Back removes is published to its owner (`onPopped`), and
-// owners never read the stack themselves. Switching tabs never pushes: it replaces the hash of the
-// current entry (`replaceHash`).
-//
-// Every entry we create carries `{ navToken, navKind, navDepth }` in `history.state`; the depth is
-// its position above the first entry. After a reload the browser keeps those marks, so the stack
-// is rebuilt from where the page is (see `ensureBooted`) and a landing is classified by its depth.
+// An `overlay` (the workout, each open sheet) is pushed and popped by its owner, who hears of Back through `onPopped`;
+// tabs replace the hash and never push. Each entry's `{ navToken, navKind, navDepth }` rebuilds the stack after a reload.
 
 export type EntryKind = 'overlay' | 'route'
 

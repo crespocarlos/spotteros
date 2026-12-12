@@ -7,10 +7,7 @@
  *   node scripts/admin/invite.ts revoke <id>                          the code stops working
  *   node scripts/admin/invite.ts reset-attempts --email <address>     clears the failed-attempt counters of an address (a lockout)
  *
- * The friend signs in (Google or an email code: the sign-in page is open to any address, the list is what
- * keeps strangers out) and enters the code under "Have an invite code?" on the not-enrolled screen; the
- * database function `redeem_invite` enrols the address they signed in with. Requires DATABASE_URL.
- * Docs: docs/runbooks/people.md and docs/runbooks/security.md.
+ * Requires DATABASE_URL. Docs: docs/runbooks/people.md and docs/runbooks/security.md.
  */
 import { createHash, randomBytes } from 'node:crypto';
 import { type Fail, usageFailure } from '../../lib/cli/args.ts';

@@ -1,20 +1,6 @@
 /**
- * Load one of the repository's env files into process.env for a command-line script.
- *
- * - By default the file is `.env.local`: a local or development database and key. With `--prod` on the command
- *   line it is `.env.production`, so reaching production is always typed in the command.
- * - `--prod` is removed from the argument list it is read from (process.argv by default), so a command's own
- *   argument parser never sees it. Every CLI calls this before it parses its arguments.
- * - A plain `.env` stops the command: it used to be read and held production values, and guessing which of the
- *   two it holds now would be wrong one time in two.
- * - A variable that is already set (even to an empty string) is never overridden, so Netlify, CI and
- *   an explicit `VAR=x node ...` always win over the file.
- * - No `.env.local` is fine: production builds and CI have none. With `--prod`, a missing `.env.production` is an error.
- * - SPOTTER_NO_DOTENV=1 skips every file. The CLI tests set it so a developer's real file cannot fill in a
- *   variable a test removed on purpose.
- * - The name of the file loaded goes to stderr, never a value.
- *
- * Needs Node 22.18 or newer (`process.loadEnvFile`), which `engines` already requires.
+ * Loads `.env.local`, or `.env.production` with `--prod` (removed from the arguments), into process.env for a CLI.
+ * A variable already set wins, SPOTTER_NO_DOTENV=1 skips every file, and a plain `.env` stops the command.
  */
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';

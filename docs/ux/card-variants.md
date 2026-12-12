@@ -21,6 +21,7 @@ The swipe is the only "complete everything" gesture and is not reachable by keyb
 |---|---|
 | Row padding | `py-card-y`, `px-card-x` |
 | Columns | `[title block 1fr \| How to 3rem]` |
+| With Feedback (`onOptions`) | `[title block 1fr \| Feedback + How to 5.5rem]`: the speech-bubble icon (a 44 px square in the same absolute group) right before "How to" on a closed row, "Feedback" on the pill line of the open one; the column stays, so the name wraps the same open or closed |
 | Line 1 | name, `text-card-title`, wraps to any number of lines, never truncated |
 | How to | absolute 44 px button, text right edge on the right content edge, baseline on the title's first-line baseline; adds no height |
 | Line 2 (meta) | 4 px under the name, same left edge: prescription then `0/4` with a dot per set (role `img`, label "2 of 4 sets done"). Done: a check, then the prescription |
