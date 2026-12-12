@@ -12,8 +12,8 @@
  * other file in that folder is ignored.
  *
  * The logo is a square SVG (a `viewBox` with equal width and height) that fills its whole square, background
- * included. The "any" icons are the logo as it is. The maskable icons and the iOS touch icons need an opaque
- * square, so they draw the logo on your `theme.accent` (the maskable ones at 80% inside the safe zone the OS
+ * included. The "any" icons are the logo as it is. The maskable icon and the iOS touch icon need an opaque
+ * square, so they draw the logo on your `theme.accent` (the maskable one at 80% inside the safe zone the OS
  * crops to): a logo with a transparent background, or one in the accent colour, looks best there.
  *
  * Needs `@resvg/resvg-js` (a development dependency, like Vite itself): it runs in the build, never in the app.
