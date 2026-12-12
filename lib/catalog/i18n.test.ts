@@ -3,10 +3,10 @@ import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { loadValidBank } from '../../scripts/exercises/validate.ts';
 import { staleTranslations } from '../../scripts/i18n-sources.ts';
 import { LANGUAGES } from '../i18n/language.ts';
 import { GUIDANCE_TEXT_FIELDS, loadBank, loadEquipment, translateList, translationPath, translationSource } from './load.ts';
+import { loadValidBank } from './validate.ts';
 
 // The template's catalogue in each language (data/i18n/<language>/) and how a deployment reads it: template, then the
 // translation, then the deployment's own overlay (docs/i18n.md, "The catalogue").

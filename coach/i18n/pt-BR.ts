@@ -1,6 +1,6 @@
 // The coach's words that reach the schedule, in Brazilian Portuguese. The shape and the comments are those of ./en.ts.
 
-/** The movement patterns (scripts/exercises/vocab.ts), for a gap no entry of `gaps` names. */
+/** The movement patterns (lib/catalog/vocab.ts), for a gap no entry of `gaps` names. */
 const PATTERNS: Record<string, string> = {
   'horizontal-push': 'empurrar na horizontal',
   'vertical-push': 'empurrar na vertical',

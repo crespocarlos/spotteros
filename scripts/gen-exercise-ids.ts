@@ -9,8 +9,8 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { loadBank } from '../lib/catalog/load.ts';
+import { normalizeName } from '../lib/catalog/validate.ts';
 import legacyNames from './exercises/legacy-names.json' with { type: 'json' };
-import { normalizeName } from './exercises/validate.ts';
 
 const ROOT = join(import.meta.dirname, '..');
 const OUTPUT = join(ROOT, 'frontend', 'src', 'generated', 'exercise-ids.json');

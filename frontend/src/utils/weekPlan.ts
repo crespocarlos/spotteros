@@ -2,9 +2,10 @@
 // schedule keeps the week-1 prescription the coach wrote, and the week's `sets_multiplier` scales the
 // sets shown. The week's `load_multiplier` reaches the suggested weight (`progression.ts`) through
 // `currentDeload`; the deload line on Today and Plan says the week is lighter.
+import { blockWeekCount } from '../../../lib/schedule/weeks.ts'
 import { shiftDay } from '../stats/weeks.ts'
 import type { Exercise, Schedule } from '../types.ts'
-import { blockProgress, blockWeekCount } from './dates.ts'
+import { blockProgress } from './dates.ts'
 import { parsePrescription } from './prescription.ts'
 import type { Deload } from './progression.ts'
 
