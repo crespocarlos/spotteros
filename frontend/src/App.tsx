@@ -4,8 +4,6 @@ import { syncTimezone } from './clientOps'
 import { AuthGate } from './components/AuthGate'
 import { PlanView } from './components/PlanView'
 import { SheetHost } from './components/SheetHost'
-import { TermsGate } from './components/TermsGate'
-import { TERMS_VERSION, termsOutdated } from './constants/copy'
 import { useActiveWorkout } from './hooks/useActiveWorkout'
 import { useAppData } from './hooks/useAppData'
 import { useAuthSession } from './hooks/useAuthSession'
@@ -42,7 +40,6 @@ export const App = (): JSX.Element => {
     useAuthSession()
   const [showPreferencesForm, setShowPreferencesForm] = useState(false)
   const [editingAnswers, setEditingAnswers] = useState(false)
-  const [termsAccepted, setTermsAccepted] = useState(false)
   const { route, setRoute } = useRoute()
   const d = useAppData(auth, authState, showPreferencesForm || editingAnswers, setAuthUnavailable)
   const { enrollmentState, profile, schedule, handleFailure } = d
@@ -96,31 +93,6 @@ export const App = (): JSX.Element => {
       }
       return screen(
         <NotEnrolled {...blocked} onJoined={d.checkEnrollmentAgain} onFailure={handleFailure} />,
-      )
-    }
-
-    // Everyone on the list accepts the privacy notice once per version (the server keeps which). The
-    // gate asks when the stored version is not the app's (`termsOutdated`: an earlier month, or other
-    // operator facts in the same month; never a later month), and never in the middle of a workout:
-    // it appears after the workout ends.
-    const { termsVersion } = enrollmentState
-    if (
-      termsOutdated(termsVersion, TERMS_VERSION) &&
-      !termsAccepted &&
-      !readActiveWorkout(d.storageKey)
-    ) {
-      return screen(
-        route === 'privacy' ? (
-          <PublicPrivacy onBack={() => setRoute('today')} />
-        ) : (
-          <TermsGate
-            onAccepted={() => setTermsAccepted(true)}
-            onFailure={handleFailure}
-            onLogout={handleLogout}
-            returning={Boolean(termsVersion) || enrollmentState.state !== 'needs_preferences'}
-            updated={Boolean(termsVersion)}
-          />
-        ),
       )
     }
 

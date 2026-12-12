@@ -76,9 +76,6 @@ export const tooNewNext =
 
 // ---------- words used on more than one screen, and the calendar and unit words the formatters use ----------
 
-/** Beside every note the coach wrote. */
-export const coachDisclaimer = 'General training guidance, not medical advice.'
-
 /** January first. */
 export const months = [
   'Jan',

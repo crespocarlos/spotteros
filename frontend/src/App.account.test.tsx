@@ -1,23 +1,13 @@
-// The privacy notice before sign-in, the terms gate, the invite code, export and delete, through the App.
+// The privacy notice before sign-in, the invite code, export and delete, through the App.
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/preact'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { App } from './App'
 import type { AuthData } from './auth'
-import { TERMS_VERSION } from './constants/copy'
-import * as account from './i18n/en/account'
 import { resetEntries } from './nav'
 import { DELETION_RETENTION } from './operator'
 import { resetSheets } from './sheets'
-import { type FakeHistory, installFakeHistory, settle } from './testing/fakeHistory'
+import { installFakeHistory, settle } from './testing/fakeHistory'
 import type { Schedule } from './types'
-
-const {
-  screeningAck: SCREENING_ACK,
-  screeningAdvice: SCREENING_ADVICE,
-  addedIntro: TERMS_ADDED_INTRO,
-  label: TERMS_LABEL,
-  returningIntro: TERMS_RETURNING_INTRO,
-} = account
 
 const loadSession = vi.fn<() => Promise<AuthData | null>>()
 const signOut = vi.fn(async () => {})
@@ -54,13 +44,11 @@ vi.mock('./data', () => ({
   newClientId: () => 'client-id-test',
 }))
 
-const acceptTerms = vi.fn()
 const redeemInvite = vi.fn()
 const exportMyData = vi.fn()
 const deleteMyAccount = vi.fn()
 vi.mock('./accountApi', () => ({
   accountApi: {
-    acceptTerms: (...a: unknown[]) => acceptTerms(...a),
     redeemInvite: (...a: unknown[]) => redeemInvite(...a),
     exportMyData: () => exportMyData(),
     deleteMyAccount: () => deleteMyAccount(),
@@ -96,16 +84,15 @@ const signedIn = (enrollment: Record<string, unknown>): void => {
   loadProfile.mockResolvedValue({ ok: true, data: { profile: null } })
 }
 
-let fake: FakeHistory
 beforeEach(() => {
   localStorage.clear()
   localStorage.setItem('spotter_user_id', 'u1')
   localStorage.setItem('sb-test-auth-token', '{}')
   for (const m of [loadSession, loadEnrollment, loadSchedule, loadSessions, loadProfile])
     m.mockReset()
-  for (const m of [acceptTerms, redeemInvite, exportMyData, deleteMyAccount, signOut]) m.mockReset()
+  for (const m of [redeemInvite, exportMyData, deleteMyAccount, signOut]) m.mockReset()
   signOut.mockImplementation(async () => {})
-  fake = installFakeHistory()
+  installFakeHistory()
 })
 afterEach(() => {
   vi.restoreAllMocks()
@@ -118,7 +105,7 @@ afterEach(() => {
 describe('the privacy notice before sign-in', () => {
   it('#/privacy shows the notice, the processors and the disclaimer without a session, and Back returns to sign-in', async () => {
     loadSession.mockResolvedValue(null)
-    fake = installFakeHistory({ entries: [{ state: null, hash: '#/privacy' }] })
+    installFakeHistory({ entries: [{ state: null, hash: '#/privacy' }] })
     render(<App />)
     await flush()
     expect(screen.getByRole('heading', { name: 'Privacy' })).toBeTruthy()
@@ -129,161 +116,6 @@ describe('the privacy notice before sign-in', () => {
     expect(screen.getByText(DELETION_RETENTION)).toBeTruthy()
     expect(screen.getByText('Export my data', { exact: false })).toBeTruthy()
     expect(screen.queryByText('sign-in screen')).toBeNull()
-  })
-})
-
-describe('the terms gate', () => {
-  it('asks before anything else when no version was accepted, and only continues once the box is ticked and the server has it', async () => {
-    signedIn({ state: 'active', name: 'Ana' })
-    acceptTerms.mockResolvedValue({ ok: true, data: null })
-    render(<App />)
-    await flush()
-    expect(await screen.findByText('One thing before you start')).toBeTruthy()
-    expect(screen.queryByText('Push day')).toBeNull()
-    fireEvent.click(screen.getByRole('radio', { name: 'No' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
-    await flush()
-    expect(acceptTerms).not.toHaveBeenCalled()
-    expect(screen.getByText('Tick the box to continue.')).toBeTruthy()
-    // "No" adds nothing to tick: the notice's box is the only one.
-    expect(screen.getAllByRole('checkbox')).toHaveLength(1)
-    fireEvent.click(screen.getByRole('checkbox', { name: TERMS_LABEL }))
-    fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
-    await flush()
-    expect(acceptTerms).toHaveBeenCalledWith(TERMS_VERSION)
-    expect(screen.getByText('Push day')).toBeTruthy()
-  })
-
-  it('needs the health answer, and after a "yes" the "I understand" tick, before Continue; only the version is sent', async () => {
-    signedIn({ state: 'active', name: 'Ana' })
-    acceptTerms.mockResolvedValue({ ok: true, data: null })
-    render(<App />)
-    await flush()
-    await screen.findByText('One thing before you start')
-    fireEvent.click(screen.getByRole('checkbox', { name: TERMS_LABEL }))
-    fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
-    await flush()
-    expect(screen.getByText('Answer the health question to continue.')).toBeTruthy()
-
-    fireEvent.click(screen.getByRole('radio', { name: 'Yes' }))
-    expect(screen.getByText(SCREENING_ADVICE)).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
-    await flush()
-    expect(acceptTerms).not.toHaveBeenCalled()
-    expect(screen.getByText('Tick "I understand" to continue.')).toBeTruthy()
-
-    fireEvent.click(screen.getByRole('checkbox', { name: SCREENING_ACK }))
-    fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
-    await flush()
-    expect(acceptTerms.mock.calls).toEqual([[TERMS_VERSION]])
-    expect(screen.getByText('Push day')).toBeTruthy()
-  })
-
-  it('asks again when the accepted version is older than the app, and not when it is current', async () => {
-    signedIn({ state: 'active', name: 'Ana', termsVersion: '2000-01' })
-    render(<App />)
-    await flush()
-    expect(await screen.findByText('One thing before you start')).toBeTruthy()
-    cleanup()
-    signedIn({ state: 'active', name: 'Ana', termsVersion: TERMS_VERSION })
-    render(<App />)
-    await flush()
-    expect(screen.queryByText('One thing before you start')).toBeNull()
-    expect(screen.getByText('Push day')).toBeTruthy()
-  })
-
-  it('never asks for a version older than the one stored, only for an older stored one', async () => {
-    signedIn({ state: 'active', name: 'Ana', termsVersion: '2099-12' })
-    render(<App />)
-    await flush()
-    expect(screen.queryByText('One thing before you start')).toBeNull()
-    expect(screen.getByText('Push day')).toBeTruthy()
-  })
-
-  it('says why it appeared for someone who was already using the app, and not for a new friend', async () => {
-    signedIn({ state: 'active', name: 'Ana' })
-    render(<App />)
-    await flush()
-    expect(await screen.findByText(TERMS_ADDED_INTRO)).toBeTruthy()
-    expect(screen.queryByText(TERMS_RETURNING_INTRO)).toBeNull()
-    cleanup()
-    signedIn({ state: 'needs_preferences' })
-    render(<App />)
-    await flush()
-    await screen.findByText('One thing before you start')
-    expect(screen.queryByText(TERMS_ADDED_INTRO)).toBeNull()
-    expect(screen.queryByText(TERMS_RETURNING_INTRO)).toBeNull()
-  })
-
-  it('tells someone who accepted an older version that the notice was updated', async () => {
-    signedIn({ state: 'active', name: 'Ana', termsVersion: '2026-11' })
-    render(<App />)
-    await flush()
-    expect(
-      await screen.findByText('We updated the privacy notice. Please read and continue.'),
-    ).toBeTruthy()
-    expect(screen.queryByText(TERMS_ADDED_INTRO)).toBeNull()
-  })
-
-  it('does not interrupt a workout in progress: it appears once the workout ends', async () => {
-    signedIn({ state: 'active', name: 'Ana' })
-    localStorage.setItem('workout_7::active', JSON.stringify({ day: 0, startedAt: Date.now() }))
-    render(<App />)
-    await flush()
-    expect(screen.queryByText('One thing before you start')).toBeNull()
-    expect(screen.getByText('Push day')).toBeTruthy()
-    cleanup()
-    localStorage.removeItem('workout_7::active')
-    render(<App />)
-    await flush()
-    expect(await screen.findByText('One thing before you start')).toBeTruthy()
-  })
-
-  it('Continue is disabled while the acceptance is being saved', async () => {
-    signedIn({ state: 'active', name: 'Ana' })
-    let finish: (v: unknown) => void = () => {}
-    acceptTerms.mockImplementation(() => new Promise((resolve) => (finish = resolve)))
-    render(<App />)
-    await flush()
-    fireEvent.click(await screen.findByRole('radio', { name: 'No' }))
-    fireEvent.click(screen.getByRole('checkbox'))
-    fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
-    await flush()
-    const saving = screen.getByRole('button', { name: 'Saving…' }) as HTMLButtonElement
-    expect(saving.disabled).toBe(true)
-    fireEvent.click(saving)
-    expect(acceptTerms).toHaveBeenCalledTimes(1)
-    await act(async () => finish({ ok: true, data: null }))
-    await flush()
-    expect(screen.getByText('Push day')).toBeTruthy()
-  })
-
-  it('also stands before onboarding, and keeps the person on it when saving fails', async () => {
-    signedIn({ state: 'needs_preferences' })
-    acceptTerms.mockResolvedValue({ ok: false, error: { kind: 'offline' } })
-    render(<App />)
-    await flush()
-    fireEvent.click(await screen.findByRole('radio', { name: 'No' }))
-    fireEvent.click(screen.getByRole('checkbox'))
-    fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
-    await flush()
-    expect(screen.getByText(/Could not save that/)).toBeTruthy()
-    expect(screen.getByText('One thing before you start')).toBeTruthy()
-  })
-
-  it('the notice can be read from the gate and Back returns to it', async () => {
-    signedIn({ state: 'active', name: 'Ana' })
-    render(<App />)
-    await flush()
-    const link = await screen.findByText('Read the privacy notice')
-    expect(link.getAttribute('href')).toBe('#/privacy')
-    act(() => fake.editHash('#/privacy'))
-    await flush()
-    expect(await screen.findByText('Not medical advice')).toBeTruthy()
-    expect(screen.queryByText('One thing before you start')).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: /^Back/ }))
-    await flush()
-    expect(await screen.findByText('One thing before you start')).toBeTruthy()
   })
 })
 
@@ -309,7 +141,7 @@ describe('an invite code', () => {
     redeemInvite.mockResolvedValueOnce({ ok: true, data: { joined: true } })
     loadEnrollment.mockResolvedValue({
       ok: true,
-      data: { state: 'needs_preferences', termsVersion: TERMS_VERSION },
+      data: { state: 'needs_preferences' },
     })
     fireEvent.click(screen.getByRole('button', { name: 'Join' }))
     await flush()
@@ -355,7 +187,7 @@ describe('an invite code', () => {
 
 describe('export and delete in Settings', () => {
   const openAccount = async (row: string): Promise<void> => {
-    signedIn({ state: 'active', name: 'Ana', termsVersion: TERMS_VERSION })
+    signedIn({ state: 'active', name: 'Ana' })
     render(<App />)
     await flush()
     fireEvent.click(screen.getByRole('button', { name: 'Settings' }))

@@ -15,12 +15,9 @@ test.describe('Plan', () => {
     await expect(page.getByRole('heading', { name: /^Day \d+ of \d+$/ })).toBeVisible()
   })
 
-  test('shows where the block stands, the coach note with its disclaimer and the four weeks', async ({
-    page,
-  }) => {
+  test('shows where the block stands, the coach note and the four weeks', async ({ page }) => {
     await expect(page.getByText(/days left/)).toBeVisible()
     await expect(page.getByRole('heading', { name: "Coach's note" })).toBeVisible()
-    await expect(page.getByText('General training guidance, not medical advice.')).toBeVisible()
     await expect(page.getByRole('heading', { name: 'The four weeks' })).toBeVisible()
     await expect(page.getByText('Deload')).toBeVisible()
     await expect(page.locator('[aria-current="step"]')).toHaveCount(1)

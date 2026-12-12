@@ -210,7 +210,7 @@ test('the no-key mode: COACH_FALLBACK_ONLY=true here, or the repository variable
   assert.equal(byName(diagnose({ ...base, github: repo(['COACH_FALLBACK_ONLY']) }), 'github COACH_FALLBACK_ONLY'), undefined, 'no key: nothing to warn about');
 });
 
-test('the no-key variable beside a COACH_API_KEY secret is a warning: doctor cannot read the value, so the key may be unused', () => {
+test('the no-key variable beside a COACH_API_KEY secret is advice (info): doctor cannot read the value, so the key may be unused', () => {
   const github = readGitHub(
     ORIGIN,
     fakeGh({
@@ -221,10 +221,10 @@ test('the no-key variable beside a COACH_API_KEY secret is a warning: doctor can
   );
   const checks = diagnose({ ...base, github });
   const check = byName(checks, 'github COACH_FALLBACK_ONLY');
-  assert.equal(check?.level, 'warn');
+  assert.equal(check?.level, 'info');
   assert.equal(check?.detail, 'COACH_API_KEY is set and COACH_FALLBACK_ONLY exists: if it is true the key is unused; delete the variable to use the model');
   assert.equal(byName(checks, 'github generate-workout.yml')?.level, 'ok');
-  assert.ok(fails(checks, true), '--strict fails until one of the two is removed');
+  assert.equal(fails(check ? [check] : [], true), false, 'advice: --strict does not fail on it');
 });
 
 test('Google sign-in is optional: an unset client id is info, never a warning', () => {

@@ -44,12 +44,11 @@ describe('the sign-in screen', () => {
     expect((shell.firstElementChild as HTMLElement).className).toContain('px-4')
   })
 
-  it('says what the app is, that it is invite-only, and links privacy and the disclaimer', () => {
+  it('says what the app is, that it is invite-only, and links privacy', () => {
     render(<AuthGate onAuth={() => {}} />)
     expect(screen.getByText(/training plan built around your goals/)).toBeTruthy()
     expect(screen.getByText(/Invite-only/)).toBeTruthy()
     expect(screen.getByRole('link', { name: 'Privacy' }).getAttribute('href')).toBe('#/privacy')
-    expect(screen.getByText(/not medical advice/)).toBeTruthy()
   })
 
   it('sets the email input attributes', () => {

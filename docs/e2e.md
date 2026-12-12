@@ -23,7 +23,7 @@ The pull-request job runs the same command as `npm run test:e2e -- --project=sma
 
 ## Against a local Supabase
 
-`e2e/local-supabase/first-sign-in.spec.ts` runs with its own config, `playwright.local-supabase.config.ts`, against the real services of the Supabase CLI's local stack (Docker). Nothing is faked: GoTrue mails the code to the local Mailpit and the spec reads it there, `enrollment()` binds the person enrolled by `people.ts enroll`, the notice gate calls `accept_terms`, onboarding calls `save_profile`, and a reload must come back to the waiting screen with no gate, so the session, the grants and the row-level security policies of the migrations all worked. The workflow then checks with `people.ts list` that the row is bound. The build has no Google client id, so the sign-in screen shows no Google button; any request outside the app and the local API fails the test.
+`e2e/local-supabase/first-sign-in.spec.ts` runs with its own config, `playwright.local-supabase.config.ts`, against the real services of the Supabase CLI's local stack (Docker). Nothing is faked: GoTrue mails the code to the local Mailpit and the spec reads it there, `enrollment()` binds the person enrolled by `people.ts enroll`, onboarding calls `save_profile`, and a reload must come back to the waiting screen, so the session, the grants and the row-level security policies of the migrations all worked. The workflow then checks with `people.ts list` that the row is bound. The build has no Google client id, so the sign-in screen shows no Google button; any request outside the app and the local API fails the test.
 
 The local stack is set up by `e2e/local-supabase/supabase/config.jsonc`: as production, "Confirm email" on and a template that carries `{{ .Token }}` ([runbooks/supabase-cutover.md](runbooks/supabase-cutover.md)). The schema comes from the repo's own runner, not the CLI. The global setup (`e2e/local-supabase/global-setup.ts`) refuses an API or Mailpit URL that is not `127.0.0.1` or `localhost`, before any test runs. It then asks for codes for a throwaway address until one arrives with a code: the auth server fetches the templates from the gateway at start, often before the gateway listens, and sends the default email (a link, no code) until it fetches again.
 
@@ -59,7 +59,7 @@ The session sits in `localStorage` under `sb-e2e-auth-token`, so the app starts 
 
 ## Personas and helpers
 
-`e2e/support/fixtures.ts` defines the personas (`active`, `long-history`, `no-history`, `unenrolled`, `holding`, `needs-preferences`, `needs-terms`, `old-block`). Dates are relative to today. `openApp({ persona, route, signedIn, storage, mutate })` starts a test; `mutate(world)` changes the data before the app asks for it.
+`e2e/support/fixtures.ts` defines the personas (`active`, `long-history`, `no-history`, `unenrolled`, `holding`, `needs-preferences`, `old-block`). Dates are relative to today. `openApp({ persona, route, signedIn, storage, mutate })` starts a test; `mutate(world)` changes the data before the app asks for it.
 
 `e2e/support/layout.ts` has the layout checks (`expectNoHorizontalOverflow`, `expectNoClipping`, `expectTapTargets` at 44 x 44, `expectNoTruncation`, `expectTextMin`, `expectSmallScreenReady`) and `screenshot(page, name)`, which writes git-ignored review pictures to `e2e/screenshots/<project>/<name>.png`. They are not baselines.
 

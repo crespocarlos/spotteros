@@ -6,18 +6,18 @@ When you deploy this template and invite friends, you decide why and how their d
 
 | What | Where |
 |---|---|
-| Name, email, sign-in, the date each person accepted the notice | Supabase (database and auth), in the region you picked when you created the project (Project Settings, General) |
+| Name, email, sign-in, and the date a person accepted the notice if an earlier release asked them to | Supabase (database and auth), in the region you picked when you created the project (Project Settings, General) |
 | Training profile (experience, goal, days, equipment, injuries, free-text notes), blocks, workouts, sets, effort ratings, error reports | Supabase |
 | Training answers, notes and a summary of recent workouts, sent to write each block (never the name or email) | Your model provider, through your `COACH_API_KEY` (Anthropic by default, [coach.md](coach.md)) |
 | Request details such as IP addresses | Netlify, which serves the app |
 | The email with the sign-in code | Supabase's mailer, or your own SMTP provider |
 | Your encrypted weekly backup, if you run `backup.yml` | A GitHub Actions artifact in your repository ([runbooks/restore.md](runbooks/restore.md)) |
 
-Injuries and health notes are health data, a special category under the GDPR. The app stores what people choose to type about injuries; it does not store the answer to the health question asked before onboarding (only the accepted notice version is kept).
+Injuries and health notes are health data, a special category under the GDPR. The app stores what people choose to type about injuries.
 
 ## What the config states for you
 
-The privacy notice prints your deployment's facts from the `operator` object of `instance/spotter.config.json`: who runs the app, the model company, the host, the database company, the mail provider and your backups ([instance/README.md](../instance/README.md)). A changed fact asks everyone to accept the notice again. The rest of the notice is the template's draft wording; [privacy-review.md](privacy-review.md) is the checklist of every sentence to confirm.
+The privacy notice prints your deployment's facts from the `operator` object of `instance/spotter.config.json`: who runs the app, the model company, the host, the database company, the mail provider and your backups ([instance/README.md](../instance/README.md)). A changed fact changes the page at the next deploy; nobody is asked to accept it. The rest of the notice is the template's draft wording; [privacy-review.md](privacy-review.md) is the checklist of every sentence to confirm.
 
 ## What you must decide and do
 
@@ -34,5 +34,5 @@ The privacy notice prints your deployment's facts from the `operator` object of 
 - It does not make the notice true for your deployment: you review it ([privacy-review.md](privacy-review.md)).
 - It does not sign DPAs, pick a data region or answer requests by email.
 - It does not check people's age, delete inactive accounts or expire old workouts.
-- It gives general training guidance, not medical advice: the health question only tells someone who answers "yes" to check with a doctor first. It never blocks anyone and decides nothing.
+- It gives general training guidance, not medical advice, and screens no one's health: the notice's "Not medical advice" section is the one disclaimer.
 - It does not monitor your providers or tell you when their terms change.

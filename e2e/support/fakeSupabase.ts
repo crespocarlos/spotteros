@@ -215,20 +215,13 @@ export class FakeSupabase {
         }
         return { ok: true }
       }
-      case 'accept_terms':
-        w.enrollment = { ...w.enrollment, termsVersion: String(args.version) }
-        return { ok: true }
       case 'set_timezone':
         return { ok: true }
       case 'report_error':
         return { ok: true }
       case 'redeem_invite':
         if (args.code === 'GOOD-CODE') {
-          w.enrollment = {
-            state: 'needs_preferences',
-            name: 'Sam',
-            termsVersion: w.enrollment.termsVersion ?? '',
-          }
+          w.enrollment = { state: 'needs_preferences', name: 'Sam' }
           return { ok: true }
         }
         return { ok: false, error: 'invalid_code' }

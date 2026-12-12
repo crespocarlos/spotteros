@@ -42,7 +42,7 @@ Editing any other file makes your repository diverge, and each template change t
 
 - A new thing a deployment must own goes under `instance/` with an example file and a schema entry, and a `customize` field when the page can edit it. Never edit a tracked file for it.
 - A fact the privacy notice states about a deployment is an `operator` key, never a literal in `frontend/src/i18n/en/account.ts` (or another language's copy of it).
-- User-facing text lives in the dictionaries (`frontend/src/i18n/`, [i18n.md](i18n.md)); a language other than English enters the terms version's digest like an operator fact.
-- The terms version is `TEMPLATE_TERMS_VERSION` plus a digest of the printed operator facts that differ from `DEFAULT_OPERATOR`. A change to the notice's wording, or to a DEFAULT fact, needs a `TEMPLATE_TERMS_VERSION` bump (a changed default would otherwise change what default deployments say with nobody asked, and shift the digests of the others). A new `operator` key with a default every deployment then has needs nothing: only differing facts enter a digest. A new printed fact goes into `printedFacts` (`frontend/operator-config.ts`).
+- User-facing text lives in the dictionaries (`frontend/src/i18n/`, [i18n.md](i18n.md)).
+- A change to the notice's wording, or to a `DEFAULT_OPERATOR` fact, changes what default deployments say at their next build: it is a CHANGELOG entry so their owners can re-read the notice.
 - A change to `instance/spotter.config.schema.json` or to `SURFACE` is a CHANGELOG entry.
 - The **Downstream merge** job of CI checks this contract on every pull request: a deployment on the previous release, with its own config, logo and overlays (one exercise's cues, one equipment item), merges the change with no conflict and builds ([runbooks/releases.md](runbooks/releases.md#the-downstream-merge-check)).
