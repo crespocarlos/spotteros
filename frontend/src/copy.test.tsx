@@ -25,8 +25,8 @@ const schedule: Schedule = {
 }
 const noop = (): void => {}
 
-// Words the app does not use: a vendor name, and older names for a block. Every word on screen comes from the
-// dictionaries (no text in JSX: Biome `noJsxLiterals` and `i18n/jsxText.test.ts`), so they are scanned here, every
+// Words the app does not use: a vendor name, and older names for a block. JSX text is enforced by Biome
+// `noJsxLiterals` and `i18n/jsxText.test.ts`; other .ts text keeps to the dictionaries by convention. Scanned here, every
 // language. The admin page's description, for the people who run the deployment, is the one message that names the
 // database's console (docs/admin.md), so only the old terms are checked there.
 const FORBIDDEN = /supabase|programme/i

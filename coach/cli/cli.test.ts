@@ -438,9 +438,10 @@ test('coach:run stops before selecting anyone when the database lacks the migrat
   await db.query('DELETE FROM _migrations WHERE name = $1', [REQUIRED_MIGRATION]);
   const before = await counts(db);
   const dir = outDir();
-  const run = await runCli(['--all-expired', '--fallback-only', '--alert-file', join(dir, 'alert.json')], url);
+  const run = await runCli(['--all-expired', '--fallback-only', '--alert-file', join(dir, 'alert.json'), '--summary-file', join(dir, 'summary.md')], url);
   assert.equal(run.status, 1);
   assert.match(run.stderr, /migration 022_block_requests\.sql is not applied: run npm run migrate/);
+  assert.match(readFileSync(join(dir, 'summary.md'), 'utf8'), /stopped before it had a summary/);
   assert.deepEqual(await counts(db), before, 'nothing was written');
   const alert = JSON.parse(readFileSync(join(dir, 'alert.json'), 'utf8')) as AlertPayload;
   assert.deepEqual(
