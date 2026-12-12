@@ -1,5 +1,6 @@
 import coachBands from '../data/coach-bands.json' with { type: 'json' };
 import type { Language } from '../lib/i18n/language.ts';
+import { DEFAULT_BLOCK_WEEKS, MIN_BLOCK_WEEKS } from '../lib/schedule/weeks.ts';
 import type { Band, Experience, Goal, Phase, ProfileInput, Role } from './types.ts';
 import { RunError } from './types.ts';
 
@@ -198,9 +199,7 @@ export const FLAG_CODES = ['notes_ignored', 'request_unsatisfiable', 'plan_conce
 /** How many past blocks the generator loads: enough to see a streak of 10. */
 export const HISTORY_BLOCKS = 12;
 
-/** Weeks in a block unless `COACH_BLOCK_WEEKS` says otherwise. */
-export const DEFAULT_BLOCK_WEEKS = 4;
-export const MIN_BLOCK_WEEKS = 2;
+/** The longest `COACH_BLOCK_WEEKS`; the default and the shortest are lib/schedule/weeks.ts's. */
 export const MAX_BLOCK_WEEKS = 8;
 /**
  * The block length from `COACH_BLOCK_WEEKS` (a whole number of weeks, 2 to 8); unset or empty gives the

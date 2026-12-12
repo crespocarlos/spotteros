@@ -1,5 +1,6 @@
 import { writeFileSync } from 'node:fs';
 import { catalogSyncProblems } from '../../db/catalog-sync.ts';
+import { type Fail, type FlagSpec, parseFlags, usageFailure } from '../../lib/cli/args.ts';
 import { createDb } from '../../lib/db/client.ts';
 import { inCi } from '../../lib/env/ci.ts';
 import { loadLocalEnv } from '../../lib/env/load-env.ts';
@@ -17,10 +18,7 @@ const MS_PER_MINUTE = 60000;
 
 const USAGE = 'usage: run (--all-expired | --new-only | --user <id|id-prefix|email>) [--fallback-only] [--model <id>] [--dry-run] [--summary-file <path>] [--alert-file <path>]';
 
-function fail(message: string): never {
-  console.error(`${message}\n${USAGE}`);
-  process.exit(1);
-}
+const fail: Fail = usageFailure(USAGE);
 const say = (message: string) => console.error(message);
 const warn = (message: string) => console.warn(`warning: ${message}`);
 /** Under CI the log is public on a public repository: the full text of an error is printed only on a local terminal. */
@@ -42,26 +40,30 @@ interface Args {
   alertFile: string;
 }
 
-/** The value after a flag. A missing value, or another flag, is an error: swallowing `--dry-run` as a model name would turn a preview into a save. */
-function value(flag: string, next: string | undefined): string {
-  if (next === undefined || next.startsWith('--')) fail(`${flag} needs a value`);
-  return next;
-}
+const FLAGS = {
+  'all-expired': { type: 'boolean' },
+  'new-only': { type: 'boolean' },
+  'fallback-only': { type: 'boolean' },
+  'dry-run': { type: 'boolean' },
+  user: { type: 'string' },
+  model: { type: 'string' },
+  'summary-file': { type: 'string' },
+  'alert-file': { type: 'string' },
+} satisfies FlagSpec;
 
 function parseArgs(argv: string[]): Args {
-  const args: Args = { allExpired: false, newOnly: false, user: '', fallbackOnly: false, model: defaultModelOf(process.env), dryRun: false, summaryFile: '', alertFile: '' };
-  for (let i = 0; i < argv.length; i++) {
-    const arg = argv[i];
-    if (arg === '--all-expired') args.allExpired = true;
-    else if (arg === '--new-only') args.newOnly = true;
-    else if (arg === '--fallback-only') args.fallbackOnly = true;
-    else if (arg === '--dry-run') args.dryRun = true;
-    else if (arg === '--user') args.user = value(arg, argv[++i]);
-    else if (arg === '--model') args.model = value(arg, argv[++i]);
-    else if (arg === '--summary-file') args.summaryFile = value(arg, argv[++i]);
-    else if (arg === '--alert-file') args.alertFile = value(arg, argv[++i]);
-    else fail(`unknown argument: ${arg}`);
-  }
+  // A missing value, or another flag, is an error: swallowing `--dry-run` as a model name would turn a preview into a save.
+  const flags = parseFlags(argv, FLAGS, { fail });
+  const args: Args = {
+    allExpired: flags['all-expired'] ?? false,
+    newOnly: flags['new-only'] ?? false,
+    user: flags.user ?? '',
+    fallbackOnly: flags['fallback-only'] ?? false,
+    model: flags.model ?? defaultModelOf(process.env),
+    dryRun: flags['dry-run'] ?? false,
+    summaryFile: flags['summary-file'] ?? '',
+    alertFile: flags['alert-file'] ?? '',
+  };
   if ([args.allExpired, args.newOnly, Boolean(args.user)].filter(Boolean).length !== 1) fail('pass exactly one of --all-expired, --new-only and --user <id|id-prefix|email>');
   if (!args.model) fail('--model needs an id');
   return args;

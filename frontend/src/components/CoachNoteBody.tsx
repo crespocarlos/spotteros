@@ -1,6 +1,5 @@
 import type { JSX } from 'preact'
 import { useId, useState } from 'preact/hooks'
-import * as app from '../i18n/en/app'
 import * as session from '../i18n/en/session'
 import type { Schedule } from '../types'
 import { Button } from '../ui/Button'
@@ -61,7 +60,6 @@ export const CoachNoteBody = ({ schedule }: CoachNoteBodyProps): JSX.Element | n
           </div>
         </>
       )}
-      <p class="text-caption text-text-muted">{app.coachDisclaimer}</p>
     </Card>
   )
 }

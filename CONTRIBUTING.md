@@ -15,15 +15,15 @@ npm run knip                                        # unused files, exports, dep
 npm run build -w frontend && npm run check:budget   # run if you touch frontend/
 ```
 
-The budget check needs a build with the Supabase client: with no `.env.local`, build with placeholders (`VITE_SUPABASE_URL=https://x.supabase.co VITE_SUPABASE_ANON_KEY=x`), as CI does.
+The budget check needs a build with the Supabase client: with no `.env.local`, build with placeholders (`VITE_SUPABASE_URL=https://x.supabase.co VITE_SUPABASE_ANON_KEY=x`), as CI does ([docs/toolchain.md](docs/toolchain.md#budget)).
 
 Run the first three checks before you open a PR.
 
 ## Rules
 
 - Biome sets the style. Do not add ESLint or Prettier.
-- Migrations are expand-only: add a new file in `db/migrations/`, never edit an applied one, do not drop, rename or retype a column ([docs/runbooks/migrations.md](docs/runbooks/migrations.md)).
-- A new table needs row-level security, a policy and a line in `db/tests/inventory-lib.ts`.
+- Migrations are expand-only: add a new file in `db/migrations/`, never edit an applied one, do not drop, rename or retype a column ([docs/runbooks/migrations.md](docs/runbooks/migrations.md#expand-deploy-contract)).
+- A new table needs row-level security, a policy and a line in `db/rls-contract.ts`.
 - The frontend has a size budget (`npm run check:budget`). New code goes in the entry; a lazy chunk is only for a large, rarely opened screen ([docs/toolchain.md](docs/toolchain.md#budget)).
 - Do not commit secrets or an env file (`.env.local`, `.env.production`).
 

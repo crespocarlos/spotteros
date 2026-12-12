@@ -53,7 +53,8 @@ flowchart LR
 | Data access | PostgREST under row-level security, plus SQL functions for rules a policy cannot express. | `db/migrations/`, [rls.md](rls.md) |
 | Coach | A TypeScript planner that builds a block and saves it in one transaction. | `coach/`, [coach.md](coach.md) |
 | Model | Any LLM behind the `ModelClient` interface, called only by the coach with the deployer's key (`COACH_API_KEY`). | `coach/model/llm.ts`, `coach/model/provider.ts` |
-| Hosting | Netlify serves a static build. The build runs the migrations first. | `netlify.toml` |
+| Shared rules | What the app, the coach, the build and the scripts all read: the catalogue's loader, validator and vocabulary; the schedule's shape and a block's weeks. Outside its tests, nothing in `lib/` imports `coach/`, `frontend/` or `db/`. | `lib/catalog/`, `lib/schedule/` |
+| Hosting | Netlify serves a static build. Its command builds, then migrates, and publishes only when both succeed ([runbooks/migrations.md](runbooks/migrations.md#expand-deploy-contract)). | `netlify.toml` |
 
 Other jobs, off until `ENABLE_SCHEDULED` is `true` (runbooks: [runbooks/](runbooks/README.md)):
 
@@ -65,11 +66,11 @@ Other jobs, off until `ENABLE_SCHEDULED` is `true` (runbooks: [runbooks/](runboo
 
 ## Trust boundaries
 
-1. **The browser is untrusted.** It holds the public anon key and a person's own token. Row-level security is the only barrier between that token and everyone else's rows: every table has RLS on, policies exist only for `authenticated`, `anon` holds nothing, and every `SECURITY DEFINER` function fixes `search_path = ''`. `npm run test:db` enforces the inventory (`db/tests/inventory-lib.ts`).
+1. **The browser is untrusted.** It holds the public anon key and a person's own token. Row-level security is the only barrier between that token and everyone else's rows: every table has RLS on, policies exist only for `authenticated`, `anon` holds nothing, and every `SECURITY DEFINER` function fixes `search_path = ''`. `npm run test:db` enforces the inventory (`db/rls-contract.ts`).
 2. **Identity comes from the token, never from the request.** Functions read `auth.uid()`. A person is a row of `allowed_users`, bound to a Supabase account on first sign-in by the first `enrollment()` call. Coach logs, alerts and run summaries name people by an 8-character id prefix, never by name or email. `scripts/admin/people.ts list` prints names and emails, so keep its output out of issues and CI logs.
 3. **The coach, the migrations, the backup and the admin CLIs are trusted operators.** They connect as the database owner and bypass RLS on purpose. The owner credentials live only in GitHub secrets (`DATABASE_URL`, `BACKUP_DATABASE_URL`), the Netlify build environment (`DATABASE_URL_DIRECT`) and the operator's shell or `.env.production` (read only with `--prod`). Rotate them together ([runbooks/secret-rotation.md](runbooks/secret-rotation.md)). Never make one a `VITE_*` variable: those reach the browser.
 4. **The model gets no name or email field, but it gets what people type.** The coach sends questionnaire answers, free-text notes (injuries, things to avoid, favourites, remarks), notes on workouts and exercises, and a summary of recent sessions to the model provider through the deployer's account. Free text goes as typed and can contain health details. The privacy notice says so, and a deployer must keep it true.
-5. **The backup holds everything, so its key is the boundary.** `backup.yml` dumps `public` and `auth` (emails and identities included) into an `age`-encrypted artifact kept 30 days by default (`BACKUP_RETENTION_DAYS`). It is safe only while the age private key stays offline and the GitHub environment `backup` stays restricted to `main` ([runbooks/restore.md](runbooks/restore.md)).
+5. **The backup holds everything, so its key is the boundary.** `backup.yml` dumps `public` and `auth` by default (`BACKUP_SCHEMAS`; emails and identities included) into an `age`-encrypted artifact kept 30 days by default (`BACKUP_RETENTION_DAYS`). It is safe only while the age private key stays offline and the GitHub environment `backup` stays restricted to `main` ([runbooks/restore.md](runbooks/restore.md)).
 6. **Invite codes are bearer secrets.** A code is stored only as a hash, shown once, single-use and expiring, with rate-limited attempts (`invites`, `invite_attempts`, `redeem_invite`). Send one privately.
 7. **Static headers do the browser-side work.** `netlify.toml` sends an enforcing CSP, HSTS and the cache rules. A new origin the app talks to goes into the policy and into `lib/headers.test.ts`.
 
@@ -153,7 +154,7 @@ Results and what is unmeasured: [coach-quality.md](coach-quality.md).
 
 ## This deployment's settings
 
-`instance/spotter.config.json` holds what makes a deployment yours: the product name, the theme and the operator facts the privacy notice states. It is read at build time and injected as `__BRAND__`, `__OPERATOR__` and `__NOTICE_DIGEST__` ([instance/README.md](../instance/README.md)). The icon set is rendered from `instance/logo.svg`, or copied from `instance/icons/`, into the ignored `frontend/.generated/`. The template never tracks those files, so merging template updates does not conflict with it.
+`instance/spotter.config.json` holds what makes a deployment yours: the product name, the theme and the operator facts the privacy notice states. It is read at build time and injected as `__BRAND__` and `__OPERATOR__` ([instance/README.md](../instance/README.md)). The icon set is rendered from `instance/logo.svg`, or copied from `instance/icons/`, into the ignored `frontend/.generated/`. The template never tracks those files, so merging template updates does not conflict with it.
 
 ## Where to read next
 

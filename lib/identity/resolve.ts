@@ -1,5 +1,6 @@
 import type { Queryable } from '../db/client.ts';
 import { PublicError } from '../errors.ts';
+import { UUID } from '../util/uuid.ts';
 
 /** A row of `allowed_users` as the operator tools see it. */
 export interface Person {
@@ -15,7 +16,6 @@ export interface Person {
 /** The shortest id prefix `resolveUser` accepts, and the length of `shortId`. */
 const MIN_PREFIX = 8;
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const HEX_PREFIX = /^[0-9a-f-]{8,36}$/;
 const COLUMNS = 'id, user_id, name, email, removed_at';
 

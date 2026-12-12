@@ -7,7 +7,7 @@ import test from 'node:test';
 import { pathToFileURL } from 'node:url';
 import { loadInstance } from '../../frontend/brand-config.ts';
 import { loadEquipment } from '../../lib/catalog/load.ts';
-import { loadValidBank } from '../exercises/validate.ts';
+import { loadValidBank } from '../../lib/catalog/validate.ts';
 import { checkLogo } from '../icons.ts';
 import {
   describeConflicts,

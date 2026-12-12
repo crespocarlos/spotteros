@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { pathToFileURL } from 'node:url';
 import { Resvg } from '@resvg/resvg-js';
-import { checkLogo, ensureIcons, ICON_NAMES, ico, onBackground, refuseLeftoverPublic, renderIcons } from './icons.ts';
+import { checkLogo, ensureIcons, ICON_NAMES, ico, onBackground, renderIcons } from './icons.ts';
 
 const EXAMPLE = readFileSync(new URL('../instance/logo.example.svg', import.meta.url), 'utf8');
 
@@ -71,7 +71,7 @@ test('icons are rendered once: again only when the logo or the accent changed, o
   assert.deepEqual(readdirSync(out).sort(), [...ICON_NAMES].sort(), 'only the icons are in the served folder');
 });
 
-test('a ready-made set in instance/icons/ is served as it is, a missing file stops with its name, and files no longer produced are removed', () => {
+test('a ready-made set in instance/icons/ is served as it is, extra files there are ignored, a missing file stops with its name, and files no longer produced are removed', () => {
   const root = mkdtempSync(join(tmpdir(), 'icons-'));
   const instance = pathToFileURL(`${root}/instance/`);
   const out = pathToFileURL(`${root}/generated/public/`);
@@ -81,6 +81,8 @@ test('a ready-made set in instance/icons/ is served as it is, a missing file sto
   // A logo that could not even be rendered: with a ready-made set it is never read.
   writeFileSync(new URL('logo.svg', instance), 'not an svg');
   for (const name of ICON_NAMES) writeFileSync(new URL(name, own), `bytes of ${name}`);
+  // A set made for an earlier, larger list: the extra sizes are not served.
+  writeFileSync(new URL('icon-384x384.png', own), 'an extra size');
   mkdirSync(out, { recursive: true });
   writeFileSync(new URL('icon-64x64.png', out), 'left by an older set');
 
@@ -97,23 +99,11 @@ test('a ready-made set in instance/icons/ is served as it is, a missing file sto
   assert.throws(() => ensureIcons(instance, out), /instance\/icons\/ is missing icon-192x192\.png, favicon\.ico/);
 });
 
-test('files left in the old frontend/public/ stop the build: nothing there is served any more', () => {
-  const dir = pathToFileURL(`${mkdtempSync(join(tmpdir(), 'public-'))}/`);
-  assert.doesNotThrow(() => refuseLeftoverPublic(new URL('absent/', dir)));
-  writeFileSync(new URL('.DS_Store', dir), '');
-  assert.doesNotThrow(() => refuseLeftoverPublic(dir));
-  mkdirSync(new URL('.well-known/', dir));
-  assert.throws(() => refuseLeftoverPublic(dir), /holds 1 file \(\.well-known\)/, 'a dot folder was served too');
-  rmSync(new URL('.well-known/', dir), { recursive: true });
-  writeFileSync(new URL('icon-192x192.png', dir), 'x');
-  assert.throws(() => refuseLeftoverPublic(dir), /frontend\/public\/ holds 1 file \(icon-192x192\.png\).*instance\/logo\.svg.*instance\/icons\/.*CHANGELOG\.md/s);
-});
-
 test('each icon is rendered at the size its name says', () => {
   const files = renderIcons(EXAMPLE, '#0a0f0e');
-  assert.equal(widthOf(files.get('icon-72x72.png') as Buffer), 72);
-  assert.equal(widthOf(files.get('maskable-icon-384x384.png') as Buffer), 384);
-  assert.equal(widthOf(files.get('apple-touch-icon-167x167.png') as Buffer), 167);
+  assert.equal(widthOf(files.get('icon-192x192.png') as Buffer), 192);
+  assert.equal(widthOf(files.get('maskable-icon-512x512.png') as Buffer), 512);
+  assert.equal(widthOf(files.get('apple-touch-icon-180x180.png') as Buffer), 180);
 });
 
 test('maskable icons keep the logo inside the safe zone on your background; plain icons fill the square', () => {

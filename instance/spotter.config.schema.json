@@ -7,7 +7,7 @@
   "properties": {
     "$schema": { "type": "string" },
     "language": {
-      "description": "Optional. The language of the app's screens and its privacy notice, chosen at build time: \"en\" (the default) or \"pt-BR\" (Brazilian Portuguese, whose privacy notice is a draft translation to have reviewed before launch). A language other than English becomes part of the notice version, so switching asks everyone to accept the notice again.",
+      "description": "Optional. The language of the app's screens and its privacy notice, chosen at build time: \"en\" (the default) or \"pt-BR\" (Brazilian Portuguese, whose privacy notice is a draft translation to have reviewed before launch).",
       "enum": ["en", "pt-BR"]
     },
     "theme": {
@@ -52,7 +52,7 @@
       }
     },
     "operator": {
-      "description": "Optional facts about this deployment that the privacy notice and the delete sheet state. Leave a key out to keep the template's fact. A fact that differs from the template's becomes part of the notice version, so changing one asks everyone to accept the notice again on their next visit.",
+      "description": "Optional facts about this deployment that the privacy notice and the delete sheet state. Leave a key out to keep the template's fact. A changed fact changes the page at the next build.",
       "type": "object",
       "additionalProperties": false,
       "properties": {

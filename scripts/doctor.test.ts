@@ -32,6 +32,50 @@ const fakeGh = (answers: Record<string, GhResult>): GhApi & { calls: string[]; a
 };
 const byName = (checks: Check[], name: string): Check | undefined => checks.find((c) => c.name === name);
 
+test('doctor fails only on an old Node or a bad instance config, and advises on the rest without printing values', () => {
+  const ok: DoctorInput = {
+    ...base,
+    env: { VITE_SUPABASE_URL: 'https://x.supabase.co', VITE_SUPABASE_ANON_KEY: 'anon-secret', VITE_SUPPORT_EMAIL: 'a@b.co', DATABASE_URL: 'postgres://u:pw@h/db', COACH_API_KEY: 'sk-secret' },
+    github: { skipped: 'gh is not installed' },
+  };
+  const instance = { brand: 'Spotter', operator: DEFAULT_OPERATOR, source: 'own file' as const, icons: 'logo' as const };
+  const clean = diagnose(ok);
+  // GitHub not read here is its own warning (below); everything else is clean.
+  assert.ok(clean.filter((c) => c.name !== 'github').every((c) => c.level === 'ok' || c.level === 'info'));
+  assert.ok(!JSON.stringify(clean).includes('secret') && !JSON.stringify(clean).includes('pw@'));
+
+  const bad = diagnose({ ...ok, nodeVersion: '20.11.0', env: {}, instance: { error: 'instance config: brand.name must be a non-empty string' }, remotes: ['origin'] });
+  assert.deepEqual(
+    bad.filter((c) => c.level === 'fail').map((c) => c.name),
+    ['node', 'instance config'],
+  );
+  // One key name for every provider.
+  assert.equal(byName(diagnose({ ...ok, env: { ...ok.env, COACH_API_KEY: 'k', COACH_PROVIDER: 'openai-compatible' } }), 'COACH_API_KEY')?.level, 'ok');
+  // Another provider while the notice still names the template's model company is a failure that names the key to set.
+  const noticeCheck = (operator = DEFAULT_OPERATOR) =>
+    byName(diagnose({ ...ok, env: { ...ok.env, COACH_PROVIDER: 'openai-compatible' }, instance: { ...instance, operator } }), 'operator.model.company');
+  assert.equal(noticeCheck()?.level, 'fail');
+  assert.equal(noticeCheck({ ...DEFAULT_OPERATOR, model: { company: 'Mistral AI', product: '' } }), undefined);
+  // A deployment (its own config) with no logo and no ready-made icons is told it shows the template's example logo.
+  const iconsCheck = (icons: 'example' | 'logo' | 'prebuilt') => byName(diagnose({ ...ok, instance: { ...instance, icons } }), 'icons');
+  assert.equal(iconsCheck('example')?.level, 'info');
+  assert.match(iconsCheck('example')?.detail ?? '', /instance\/logo\.svg.*instance\/icons\//);
+  assert.equal(iconsCheck('prebuilt')?.level, 'ok');
+  // COACH_BLOCK_WEEKS is checked only when set, and its value is never printed.
+  const weeksCheck = (value: string) => byName(diagnose({ ...ok, env: { ...ok.env, COACH_BLOCK_WEEKS: value } }), 'COACH_BLOCK_WEEKS');
+  assert.equal(weeksCheck('')?.level, undefined, 'empty is the default and needs no check');
+  assert.equal(weeksCheck('6')?.level, 'ok');
+  const badWeeks = weeksCheck('12');
+  assert.equal(badWeeks?.level, 'warn');
+  assert.match(badWeeks?.detail ?? '', /2 to 8/);
+  assert.doesNotMatch(badWeeks?.detail ?? '', /12/);
+  assert.equal(byName(bad, 'template remote')?.level, 'info');
+  assert.equal(
+    diagnose({ ...ok, remotes: null }).some((c) => c.name === 'template remote'),
+    false,
+  );
+});
+
 test('doctor warns while a catalog sync of instance/migrations/ is still to write (strict fails), and fails on a broken overlay', () => {
   const cases: [DoctorInput['catalog'], Check['level'] | undefined, RegExp][] = [
     [undefined, undefined, /^$/],
@@ -46,16 +90,25 @@ test('doctor warns while a catalog sync of instance/migrations/ is still to writ
   }
 });
 
-test('doctor stops on a theme the build rejects, with the build message, the ratio, the floor and the nearest passing colour', () => {
+test('doctor warns on a theme colour below a contrast rule, with the build message, the ratio, the floor and the nearest passing colour, and fails on one that is not a colour', () => {
   const path = mkdtempSync(join(tmpdir(), 'doctor-'));
   try {
-    writeFileSync(join(path, 'spotter.config.json'), JSON.stringify({ brand: { name: 'Fit', shortName: 'Fit' }, theme: { accent: '#ffff00' } }));
+    const write = (theme: Record<string, string>) => writeFileSync(join(path, 'spotter.config.json'), JSON.stringify({ brand: { name: 'Fit', shortName: 'Fit' }, theme }));
     const dir = pathToFileURL(`${path}/`);
+    write({ accent: '#ffff00' });
     const instance = gatherInstance(dir);
-    assert.ok('error' in instance, 'the config is rejected');
-    assert.match(instance.error, /theme\.accent .*contrast 1\.\d\d, needs 4\b.*nearest passing theme\.accent is #[0-9a-f]{6}/);
-    assert.throws(() => loadInstance(dir), { message: instance.error }, 'the message the build stops with');
-    assert.equal(byName(diagnose({ ...base, instance }), 'instance config')?.level, 'fail');
+    assert.ok(!('error' in instance), 'the build accepts the config');
+    assert.deepEqual(instance.warnings, loadInstance(dir).warnings, 'the lines the build prints');
+    const check = byName(diagnose({ ...base, instance }), 'theme contrast');
+    assert.equal(check?.level, 'warn');
+    assert.match(check?.detail ?? '', /theme\.accent .*contrast 1\.\d\d, needs 4\b.*nearest passing theme\.accent is #[0-9a-f]{6}/);
+    assert.equal(byName(diagnose({ ...base, instance }), 'instance config')?.level, 'ok');
+
+    write({ accent: '#ffff0' });
+    const broken = gatherInstance(dir);
+    assert.ok('error' in broken, 'not a colour: the build stops');
+    assert.throws(() => loadInstance(dir), { message: broken.error }, 'the message the build stops with');
+    assert.equal(byName(diagnose({ ...base, instance: broken }), 'instance config')?.level, 'fail');
   } finally {
     rmSync(path, { recursive: true, force: true });
   }
@@ -210,7 +263,7 @@ test('the no-key mode: COACH_FALLBACK_ONLY=true here, or the repository variable
   assert.equal(byName(diagnose({ ...base, github: repo(['COACH_FALLBACK_ONLY']) }), 'github COACH_FALLBACK_ONLY'), undefined, 'no key: nothing to warn about');
 });
 
-test('the no-key variable beside a COACH_API_KEY secret is a warning: doctor cannot read the value, so the key may be unused', () => {
+test('the no-key variable beside a COACH_API_KEY secret is advice (info): doctor cannot read the value, so the key may be unused', () => {
   const github = readGitHub(
     ORIGIN,
     fakeGh({
@@ -221,10 +274,10 @@ test('the no-key variable beside a COACH_API_KEY secret is a warning: doctor can
   );
   const checks = diagnose({ ...base, github });
   const check = byName(checks, 'github COACH_FALLBACK_ONLY');
-  assert.equal(check?.level, 'warn');
-  assert.equal(check?.detail, 'COACH_API_KEY is set and COACH_FALLBACK_ONLY exists: if it is true the key is unused; delete the variable to use the model');
+  assert.equal(check?.level, 'info');
+  assert.match(check?.detail ?? '', /if it is true the key is unused; delete the variable to use the model$/);
   assert.equal(byName(checks, 'github generate-workout.yml')?.level, 'ok');
-  assert.ok(fails(checks, true), '--strict fails until one of the two is removed');
+  assert.equal(fails(check ? [check] : [], true), false, 'advice: --strict does not fail on it');
 });
 
 test('Google sign-in is optional: an unset client id is info, never a warning', () => {
@@ -343,7 +396,7 @@ test('doctor checks the newly required names of the upgrade notes itself, here a
   const required = checks.filter((c) => c.name === 'required NEW_LOCAL');
   assert.equal(fails(required, false), false);
   assert.equal(fails(required, true), true);
-  // Netlify is never read: its required and renamed names join the line of what to check there by hand.
+  // Netlify unread (no CLI): its required and renamed names join the line of what to check there by hand.
   assert.match(
     byName(checks, 'netlify')?.detail ?? '',
     /check .*VITE_OTP_LENGTH; that these newly required ones are set: NEW_SITE \(v2\.0\.0\); and that no old name is left: OLD_SITE is now VITE_SUPPORT_EMAIL \(v2\.0\.0\)$/,

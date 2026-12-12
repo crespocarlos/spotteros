@@ -81,9 +81,6 @@ export const tooNewNext =
 
 // ---------- words used on more than one screen, and the calendar and unit words the formatters use ----------
 
-/** Beside every note the coach wrote. */
-export const coachDisclaimer = 'Orientação geral de treino, não conselho médico.'
-
 /** January first. */
 export const months = [
   'jan',

@@ -4,14 +4,14 @@
  * It listens on 127.0.0.1 only and writes `instance/spotter.config.json` and `instance/logo.svg`; the next build or dev
  * server start renders the icon set from them (`scripts/icons.ts`). It never touches a database or the network. Every value goes
  * through the build's own checks (`parseBrand`, `parseTheme`, `checkLogo`, a trial render), so what the page accepts is what the
- * build accepts. An `operator` object already in the config is kept as it is: the page does not edit it (instance/README.md).
+ * build accepts; a colour below a contrast rule gets the build's warning (`themeWarning`, with the nearest passing colour). An `operator` object already in the config is kept as it is: the page does not edit it (instance/README.md).
  * The page is a development tool: it is not part of the app and nothing of it reaches the bundle.
  */
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { buildInstanceConfig, parseBrand, type SavedSections, savedSections } from '../frontend/brand-config.ts';
-import { DEFAULT_ACCENT, DEFAULT_APP_BG, LIGHT_APP_BG, type Mode, parseTheme } from '../frontend/theme-config.ts';
+import { DEFAULT_ACCENT, DEFAULT_APP_BG, LIGHT_APP_BG, type Mode, parseTheme, themeWarning } from '../frontend/theme-config.ts';
 import { PAGE } from './customize-page.ts';
 import { checkLogo, renderIcons } from './icons.ts';
 
@@ -54,6 +54,9 @@ export function configFrom(input: Customization, sections: SavedSections = {}): 
   if (input.logo !== undefined) checkLogo(input.logo);
   return config;
 }
+
+/** The warning the build would print for a checked config's theme (a colour below a contrast rule), or undefined. */
+const contrastWarning = (config: Record<string, unknown>): string | undefined => themeWarning(parseTheme(config.theme));
 
 /** The logo to draw icons from: the new one, else the deployment's, else the template's. */
 function currentLogo(dirs: Dirs, fresh: string | undefined): string {
@@ -168,8 +171,8 @@ export function createCustomizeServer(dirs: Dirs, token: string = randomBytes(24
         if (typeof given !== 'string' || !sameToken(given, token)) return send(res, 403, { error: 'missing or wrong token' });
         const input = parseInput(await readBody(req));
         if (req.url === '/check') {
-          prepare(input, dirs);
-          return send(res, 200, { ok: true });
+          const warning = contrastWarning(prepare(input, dirs));
+          return send(res, 200, { ok: true, ...(warning ? { warning } : {}) });
         }
         return send(res, 200, { ok: true, wrote: save(input, dirs) });
       } catch (error) {

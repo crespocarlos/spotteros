@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { isRecord, readJson, removeKey, writeJson } from './storage'
+import { isRecord } from '../../../lib/util/record.ts'
+import { readJson, removeKey, writeJson } from './storage'
 
 const isNumber = (v: unknown): v is number => typeof v === 'number'
 

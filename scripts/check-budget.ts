@@ -4,17 +4,8 @@
  *
  *   node scripts/check-budget.ts [dist-dir]      (default: frontend/dist, after `npm run build -w frontend`)
  *
- * - Initial JavaScript: the entry HTML's module script plus its modulepreloads (its static imports), gzipped, at most
- *   128 kB.
- * - Supabase client: the initial `supabase` vendor chunk must hold the client, at least 10 kB gzip (about 30 kB in
- *   full). A build with no `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` drops it (`src/auth.ts` then never creates
- *   one; about 1 kB of auth helpers stays in the chunk), so it would measure less than the app ships; it fails here.
- *   Placeholder values are enough (`.github/workflows/ci.yml`).
- * - Precache: the real total on disk (uncompressed) of every file the generated `sw.js` precaches (every script and
- *   stylesheet, the page, the manifest and the `includeAssets` icons; the large manifest icons are not in it), at most
- *   575 KiB. A listed file that is missing is an error.
- * - Offline: `index.html` and every built `assets/*.js` and `assets/*.css` must be in that precache, so every screen,
- *   the lazy ones included, opens with no network.
+ * Limits the gzipped initial JavaScript and the uncompressed precache, requires the Supabase client in the initial JS,
+ * and requires every built script and stylesheet to be precached (docs/toolchain.md#budget).
  */
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -108,7 +99,7 @@ export function violations(m: Measurement): string[] {
   const out: string[] = [];
   if (m.supabaseGzipBytes < MIN_SUPABASE_CLIENT_GZIP_BYTES)
     out.push(
-      `no Supabase client in the initial JS (${SUPABASE_CHUNK} chunk ${(m.supabaseGzipBytes / 1000).toFixed(2)} kB gzip, under ${MIN_SUPABASE_CLIENT_GZIP_BYTES / 1000} kB), so this build measures less than the app ships: rebuild with VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY set (placeholders are enough, e.g. https://x.supabase.co and x)`,
+      `no Supabase client in the initial JS (${SUPABASE_CHUNK} chunk ${(m.supabaseGzipBytes / 1000).toFixed(2)} kB gzip, under ${MIN_SUPABASE_CLIENT_GZIP_BYTES / 1000} kB): rebuild with VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY set, placeholders will do (docs/toolchain.md#budget)`,
     );
   if (m.initialGzipBytes > MAX_INITIAL_GZIP_BYTES) out.push(`initial JS ${(m.initialGzipBytes / 1000).toFixed(2)} kB gzip is over ${MAX_INITIAL_GZIP_BYTES / 1000} kB`);
   if (m.precacheBytes > MAX_PRECACHE_BYTES) out.push(`precache ${(m.precacheBytes / 1024).toFixed(2)} KiB is over ${MAX_PRECACHE_BYTES / 1024} KiB`);

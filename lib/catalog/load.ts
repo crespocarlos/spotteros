@@ -1,19 +1,12 @@
 /**
- * The exercise bank and the equipment list as everything reads them: the template's `data/exercises.json` and
- * `data/equipment.json`, merged with the deployment's optional overlays `instance/exercises.json` and
- * `instance/equipment.json` (instance/README.md, "Your own exercises and equipment"). Without an overlay the result is
- * the template's file as it is. An overlay that breaks a rule throws with every problem it has: nothing reads half of one.
- *
- * An overlay is `{ "add": [entries], "override": { "<id or key>": { fields } } }`. `add` appends whole new entries;
- * `override` replaces the listed fields of a template entry. A template entry cannot be removed. Before the overlay, a
- * deployment in another language gets the template's translation of its words (`data/i18n/<language>/`, `translate`). The bank's full rules
- * (vocabulary, cue length, guidance) are checked on the merged bank by `validateBank` (scripts/exercises/validate.ts),
- * which the coach and `npm run validate:exercises` run; the equipment list has no other check, so it is checked here.
+ * The exercise bank and the equipment list as everything reads them: the template's files, then its translation, then
+ * the deployment's overlays (`{ add, override }`; instance/README.md). A broken overlay throws with every problem it has.
  */
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { type Language, readLanguage } from '../i18n/language.ts';
+import { isRecord } from '../util/record.ts';
 
 const ROOT = join(import.meta.dirname, '..', '..');
 
@@ -39,7 +32,6 @@ type Overlay = 'exercises.json' | 'equipment.json';
 
 type Check = (value: unknown) => string | null;
 
-const isObject = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === 'object' && !Array.isArray(v);
 const text: Check = (v) => (typeof v === 'string' && v.trim() !== '' ? null : 'must be a non-empty string');
 const EQUIPMENT_KEY = /^[a-z0-9_]+$/;
 
@@ -58,7 +50,7 @@ const BANK: Spec = {
     name: text,
     aliases: (v) => (Array.isArray(v) && v.every((a) => typeof a === 'string') ? null : 'must be an array of strings'),
     cues: text,
-    guidance: (v) => (isObject(v) ? null : 'must be an object'),
+    guidance: (v) => (isRecord(v) ? null : 'must be an object'),
   },
   // The rest is validateBank's: it sees the merged bank.
   checkAdded: () => [],
@@ -81,16 +73,16 @@ function merge<T extends object>(template: readonly T[], overlay: unknown, spec:
   const { idField } = spec;
   const errors: string[] = [];
   const allowed = Object.keys(spec.overrides).join(', ');
-  if (!isObject(overlay)) throw new Error(`${file}: must be an object with "add" and/or "override"`);
+  if (!isRecord(overlay)) throw new Error(`${file}: must be an object with "add" and/or "override"`);
   for (const key of Object.keys(overlay)) if (key !== 'add' && key !== 'override') errors.push(`unknown key "${key}" (allowed: add, override; a template entry cannot be removed)`);
   const add = overlay.add ?? [];
   const override = overlay.override ?? {};
   if (!Array.isArray(add)) errors.push('"add" must be an array of entries');
-  if (!isObject(override)) errors.push(`"override" must be an object keyed by ${idField}`);
+  if (!isRecord(override)) errors.push(`"override" must be an object keyed by ${idField}`);
   const known = new Set(template.map((entry) => (entry as Record<string, unknown>)[idField]));
   const added = new Set<string>();
   for (const [i, entry] of (Array.isArray(add) ? add : []).entries()) {
-    if (!isObject(entry) || typeof entry[idField] !== 'string') {
+    if (!isRecord(entry) || typeof entry[idField] !== 'string') {
       errors.push(`add[${i}]: must be an object with a string "${idField}"`);
       continue;
     }
@@ -100,10 +92,10 @@ function merge<T extends object>(template: readonly T[], overlay: unknown, spec:
     added.add(id);
     errors.push(...spec.checkAdded(entry).map((problem) => `add[${i}] "${id}": ${problem}`));
   }
-  const overrides = isObject(override) ? override : {};
+  const overrides = isRecord(override) ? override : {};
   for (const [id, fields] of Object.entries(overrides)) {
     if (!known.has(id)) errors.push(`override "${id}": no template entry has this ${idField}${added.has(id) ? ' (it is one of yours: edit it under "add")' : ''}`);
-    if (!isObject(fields) || Object.keys(fields).length === 0) {
+    if (!isRecord(fields) || Object.keys(fields).length === 0) {
       errors.push(`override "${id}": must be an object with at least one of ${allowed}`);
       continue;
     }
@@ -158,13 +150,13 @@ const textOrTexts: Check = (v) => (text(v) === null || (Array.isArray(v) && v.le
  */
 function translate<T extends object>(template: readonly T[], translation: unknown, spec: Spec, file: string): T[] {
   const { idField } = spec;
-  if (!isObject(translation)) throw new Error(`${file}: must be an object keyed by ${idField}`);
+  if (!isRecord(translation)) throw new Error(`${file}: must be an object keyed by ${idField}`);
   const byId = new Map(template.map((entry) => [String((entry as Record<string, unknown>)[idField]), entry as Record<string, unknown>]));
   const errors: string[] = [];
   for (const [id, fields] of Object.entries(translation)) {
     const entry = byId.get(id);
     if (entry === undefined) errors.push(`"${id}": no template entry has this ${idField}`);
-    if (!isObject(fields)) {
+    if (!isRecord(fields)) {
       errors.push(`"${id}": must be an object of ${Object.keys(spec.overrides).join(', ')}`);
       continue;
     }
@@ -173,8 +165,8 @@ function translate<T extends object>(template: readonly T[], translation: unknow
       if (field === 'source') {
         if (typeof value !== 'string') errors.push(`"${id}": "source" must be the hash of the English it translates (translationSource)`);
       } else if (field === 'guidance') {
-        if (!isObject(value)) errors.push(`"${id}": "guidance" must be an object`);
-        else if (entry !== undefined && !isObject(entry.guidance)) errors.push(`"${id}": "guidance" given, but the template entry has none`);
+        if (!isRecord(value)) errors.push(`"${id}": "guidance" must be an object`);
+        else if (entry !== undefined && !isRecord(entry.guidance)) errors.push(`"${id}": "guidance" given, but the template entry has none`);
         else
           for (const [key, words] of Object.entries(value)) {
             if (!(GUIDANCE_TEXT_FIELDS as readonly string[]).includes(key)) errors.push(`"${id}": "guidance.${key}" is not translated (only ${GUIDANCE_TEXT_FIELDS.join(', ')})`);
@@ -190,7 +182,7 @@ function translate<T extends object>(template: readonly T[], translation: unknow
     if (fields === undefined) return entry;
     const own = entry as Record<string, unknown>;
     const { source: _source, ...words } = fields;
-    const guidance = isObject(words.guidance) ? { guidance: { ...(own.guidance as Record<string, unknown>), ...words.guidance } } : {};
+    const guidance = isRecord(words.guidance) ? { guidance: { ...(own.guidance as Record<string, unknown>), ...words.guidance } } : {};
     return { ...entry, ...words, ...guidance };
   });
 }
@@ -203,7 +195,7 @@ function translate<T extends object>(template: readonly T[], translation: unknow
  * refreshes the hashes).
  */
 export function translationSource(name: Overlay, entry: Readonly<Record<string, unknown>>): string {
-  const guidance = isObject(entry.guidance) ? entry.guidance : {};
+  const guidance = isRecord(entry.guidance) ? entry.guidance : {};
   const english = name === 'exercises.json' ? [entry.name, entry.aliases, entry.cues, ...GUIDANCE_TEXT_FIELDS.map((f) => guidance[f] ?? null)] : [entry.label, entry.category];
   return createHash('sha256').update(JSON.stringify(english)).digest('hex').slice(0, 12);
 }

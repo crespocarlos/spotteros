@@ -1,4 +1,4 @@
-// The account functions the app calls rarely: accept the terms, reserve and redeem an invite, export and delete.
+// The account functions the app calls rarely: reserve and redeem an invite, export and delete.
 // It calls the database through `data.rpc`, so it
 // shares the session refresh and the one error mapper of data.ts. Every failure comes back as a value.
 import { type DataFailure, data, type Result } from './data.ts'
@@ -44,18 +44,6 @@ const RESERVE_REASONS: readonly string[] = ['invalid_code', 'too_many_attempts',
 
 /** `publicRpc` calls without a session (`data.publicRpc`): only `reserveInvite` uses it. */
 export const createAccountApi = (rpc: Rpc, publicRpc: Rpc) => {
-  /** Record that the person accepted this version of the privacy notice. */
-  const acceptTerms = async (version: string): Promise<Result<null>> => {
-    const res = await rpc<Reply>('accept_terms', { version })
-    if (!res.ok) return res
-    if (res.data?.ok) return ok(null)
-    // The server already holds a newer version than this one: the person accepted at least this.
-    if (res.data?.error === 'older_version') return ok(null)
-    if (res.data?.error === 'removed') return fail('removed')
-    if (res.data?.error === 'not_enrolled') return fail('not_enrolled')
-    return fail('error', String(res.data?.error ?? 'unexpected answer'))
-  }
-
   /** Use an invite code: the person is put on the list from the address they signed in with. */
   const redeemInvite = async (code: string): Promise<Result<RedeemOutcome>> => {
     const res = await rpc<Reply>('redeem_invite', { code })
@@ -100,7 +88,7 @@ export const createAccountApi = (rpc: Rpc, publicRpc: Rpc) => {
     return ok({ authDeleted: res.data.auth_deleted !== false })
   }
 
-  return { acceptTerms, redeemInvite, reserveInvite, exportMyData, deleteMyAccount }
+  return { redeemInvite, reserveInvite, exportMyData, deleteMyAccount }
 }
 
 export const accountApi = createAccountApi(data.rpc, data.publicRpc)

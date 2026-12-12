@@ -1,6 +1,6 @@
 import { cleanup, renderHook } from '@testing-library/preact'
 import { afterEach, describe, expect, it } from 'vitest'
-import { USER_ID_KEY, unitKey } from '../utils/userData'
+import { USER_ID_KEY, unitKey } from '../utils/storage'
 import { useWeightUnitState } from './useWeightUnit'
 
 afterEach(() => {

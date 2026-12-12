@@ -38,7 +38,7 @@ test('accepting records the version and the time on the caller own row only, and
   assert.equal((await enrollment(bia)).termsVersion, undefined);
 });
 
-test('a newer version replaces the older one (the app asks again when TERMS_VERSION changes)', async () => {
+test('a newer version replaces the older one', async () => {
   const first = (await rowOf(ana))?.terms_first_at;
   assert.match(first, /^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$/);
   await db.query("update allowed_users set terms_first_at = '2020-01-01 00:00:00', terms_at = '2020-01-01 00:00:00' where user_id = $1", [ana]);

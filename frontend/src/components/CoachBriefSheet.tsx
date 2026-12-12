@@ -21,7 +21,6 @@ export const CoachBrief = ({ day, onClose }: CoachBriefProps): JSX.Element => (
     <div class="mb-6 rounded-control bg-surface-2 px-4 py-3">
       <p class="text-sm leading-relaxed text-text-primary">{day.coach_brief}</p>
     </div>
-    <p class="-mt-4 mb-6 text-caption text-text-muted">{app.coachDisclaimer}</p>
     <Button full variant="secondary" onClick={onClose}>
       {app.close}
     </Button>

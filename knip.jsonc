@@ -1,5 +1,7 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
+  // `npm run doctor` runs the forker's own Netlify CLI when it is installed (scripts/doctor-platforms.ts): not a dependency.
+  "ignoreBinaries": ["netlify"],
   // Test files are entries, so an export only a test would use still counts; an export nothing
   // imports is reported and should lose its `export`.
   "workspaces": {

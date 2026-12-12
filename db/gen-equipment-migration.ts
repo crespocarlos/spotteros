@@ -1,20 +1,10 @@
 #!/usr/bin/env node
 /**
- * The equipment catalog lives in two places that must agree: data/equipment.json (the list the
- * app shows and the coach reads) and the `equipment_catalog` table (what save_profile validates
- * against inside Postgres). A test fails when they differ.
+ * Keeps the `equipment_catalog` table (what save_profile validates against) equal to data/equipment.json; a test fails
+ * when they differ. With an overlay the sync goes to `instance/migrations/` (`nextInstanceMigration`). Touches no database.
  *
  *   node db/gen-equipment-migration.ts            print the INSERT block for every key
- *   node db/gen-equipment-migration.ts --next     write db/migrations/NNN_equipment_catalog.sql
- *                                                      (the next number), which makes the table
- *                                                      equal the JSON: inserts missing keys and
- *                                                      deletes keys that are gone
- *
- * Run `--next` after adding or removing an item in equipment.json, then `node db/migrate.ts`.
- * It touches no database.
- *
- * A deployment with `instance/equipment.json` (or a sync of its own already) gets its sync in
- * `instance/migrations/` instead, for the merged list (lib/catalog/load.ts): see `nextInstanceMigration`.
+ *   node db/gen-equipment-migration.ts --next     write the next NNN_equipment_catalog.sql, which inserts missing keys and deletes gone ones
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';

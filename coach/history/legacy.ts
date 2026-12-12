@@ -1,4 +1,4 @@
-import { normalizeName } from '../../scripts/exercises/validate.ts';
+import { normalizeName } from '../../lib/catalog/validate.ts';
 import type { BankEntry } from '../types.ts';
 
 // What a schedule saved before the coach wrote ids and numbers holds: prescription and rest as text, exercises by

@@ -6,6 +6,7 @@ import test from 'node:test'
 import { pathToFileURL } from 'node:url'
 import {
   buildInstanceConfig,
+  deriveShortName,
   LANGUAGES,
   loadBrand,
   loadInstance,
@@ -13,7 +14,6 @@ import {
   parseBrand,
   savedSections,
 } from '../brand-config.ts'
-import { factsDigest, noticeDigest, printedFacts } from '../operator-config.ts'
 import {
   applyTheme,
   contrast,
@@ -23,8 +23,8 @@ import {
   MUTED_TEXT,
   mix,
   parseTheme,
+  themeWarning,
 } from '../theme-config.ts'
-import { termsOutdated, termsVersionFor } from './constants/copy.ts'
 import { DEFAULT_OPERATOR } from './operatorFacts.ts'
 
 const dir = (files: Record<string, string>): URL => {
@@ -64,53 +64,39 @@ test('a bad file stops the build with a message that names the field', () => {
   assert.throws(() => loadBrand(dir({ 'spotter.config.example.json': '{' })), /cannot read/)
 })
 
-test('the terms version carries a digest of the operator facts that differ from the template, and only of those', () => {
+test('a short name derived from a long name fits the 12-character label and passes parseBrand', () => {
+  const cases: [string, string][] = [
+    ['Lift Club', 'Lift Club'],
+    ['Twelve Chars', 'Twelve Chars'],
+    ['The Long Lifting Club', 'The Long'],
+    ['Strengthhouse Collective', 'Strengthhous'],
+    ['😀😀😀😀😀😀😀 Club', '😀😀😀😀😀😀'],
+  ]
+  for (const [name, expected] of cases) {
+    const shortName = deriveShortName(name)
+    assert.equal(shortName, expected, name)
+    assert.equal(parseBrand({ brand: { name, shortName } }).shortName, expected)
+  }
+})
+
+test("the operator facts: a key left out keeps the template's fact, and a bad one names the field", () => {
   const brand = { name: 'x', shortName: 'x' }
   const load = (operator?: unknown) =>
     loadOperator(dir({ 'spotter.config.example.json': JSON.stringify({ brand, operator }) }))
-  // The digest of a build with Google sign-in on, the template's default.
-  const digest = (operator?: unknown) => noticeDigest(load(operator).facts, true, 'en')
-  assert.equal(digest(), '', "no operator object: the template's facts and its plain version")
-  assert.equal(digest({ mailProvider: '', hosting: ' Netlify ' }), '', 'keys equal to the defaults')
+  assert.deepEqual(load().facts, DEFAULT_OPERATOR, "no operator object: the template's facts")
+  assert.deepEqual(
+    load({ mailProvider: '', hosting: ' Netlify ' }).facts,
+    DEFAULT_OPERATOR,
+    'keys equal to the defaults',
+  )
 
   const own = load({ model: { company: 'Mistral AI' }, backups: { enabled: false } })
-  const ownDigest = noticeDigest(own.facts, true, 'en')
-  assert.match(ownDigest, /^[0-9a-f]{8}$/)
   assert.deepEqual(
     own.facts.model,
     { company: 'Mistral AI', product: '' },
     "the template's product name does not follow another company",
   )
-  assert.equal(
-    digest({ backups: { enabled: false }, model: { product: '', company: 'Mistral AI' } }),
-    ownDigest,
-    'key order and a spelled-out default do not matter',
-  )
-  assert.equal(
-    digest({ model: { company: 'Mistral AI' }, backups: { enabled: false, retentionDays: 7 } }),
-    ownDigest,
-    'retention days are not printed without a backup',
-  )
-  assert.notEqual(digest({ model: { company: 'Mistral AI' } }), ownDigest, 'a printed fact')
-  assert.notEqual(digest({ backups: { retentionDays: 7 } }), '', 'printed with the backup on')
-
-  // A key the template adds later arrives with the same default in every deployment.
-  const printed = printedFacts(own.facts)
-  const defaults = printedFacts(DEFAULT_OPERATOR)
-  assert.equal(factsDigest(printed, defaults), ownDigest)
-  assert.equal(
-    factsDigest({ ...printed, region: 'EU' }, { ...defaults, region: 'EU' }),
-    ownDigest,
-    'a new defaulted key changes no digest',
-  )
-  assert.notEqual(
-    factsDigest({ ...printed, region: 'US' }, { ...defaults, region: 'EU' }),
-    ownDigest,
-  )
-
-  // A build without Google sign-in prints a notice without Google: its own digest.
-  assert.match(noticeDigest(DEFAULT_OPERATOR, false, 'en'), /^[0-9a-f]{8}$/)
-  assert.notEqual(noticeDigest(own.facts, false, 'en'), ownDigest)
+  assert.equal(own.facts.backups.enabled, false)
 
   const bad: [unknown, RegExp][] = [
     [{ model: { company: '' } }, /operator\.model\.company must be a non-empty string/],
@@ -123,7 +109,7 @@ test('the terms version carries a digest of the operator facts that differ from 
   for (const [raw, message] of bad) assert.throws(() => load(raw), message)
 })
 
-test('the language is checked against LANGUAGES and enters the digest only when it is not English', () => {
+test('the language is checked against LANGUAGES', () => {
   const brand = { name: 'x', shortName: 'x' }
   const instance = (language?: unknown) =>
     loadInstance(dir({ 'spotter.config.example.json': JSON.stringify({ brand, language }) }))
@@ -136,23 +122,6 @@ test('the language is checked against LANGUAGES and enters the digest only when 
   // `npm run setup` rewrites the file around a new brand: the saved language stays.
   const saved = savedSections(JSON.stringify({ brand, language: 'en' }), 'x.json')
   assert.equal(buildInstanceConfig(brand, saved).language, 'en')
-
-  assert.equal(noticeDigest(DEFAULT_OPERATOR, true, 'en'), '', 'an English build keeps its version')
-  assert.match(noticeDigest(DEFAULT_OPERATOR, true, 'pt-BR'), /^[0-9a-f]{8}$/)
-})
-
-test('the gate asks again when the facts of the build differ from the ones a person accepted, and never goes back a month', () => {
-  const template = termsVersionFor('')
-  const own = termsVersionFor('0a1b2c3d')
-  assert.equal(own, `${template}.0a1b2c3d`)
-  assert.equal(termsOutdated(undefined, template), true, 'nothing accepted yet')
-  assert.equal(termsOutdated(template, template), false)
-  assert.equal(termsOutdated(template, own), true, 'the template version, then a changed fact')
-  assert.equal(termsOutdated(own, own), false)
-  assert.equal(termsOutdated(own, termsVersionFor('ffffffff')), true, 'whatever the digest order')
-  assert.equal(termsOutdated(own, template), true, 'back to the template facts')
-  assert.equal(termsOutdated('2020-01.0a1b2c3d', template), true, 'an earlier month')
-  assert.equal(termsOutdated('2999-01', own), false, 'a later month: a stale build does not ask')
 })
 
 test('a theme replaces only the tokens it names, derives the hover and pressed shades, and is built into the CSS', () => {
@@ -165,51 +134,56 @@ test('a theme replaces only the tokens it names, derives the hover and pressed s
   assert.match(themed, /--color-surface:\s*#0f172a;/, 'other tokens stay')
 })
 
-test('a theme that would make the app unreadable stops the build with the field and the numbers', () => {
+test('a theme that is not a theme stops the build with the field', () => {
   const bad: [unknown, RegExp][] = [
     [{ accent: 'red' }, /theme\.accent must be a colour like #6366f1/],
     [{ accent: '#fff' }, /theme\.accent must be a colour/],
-    [{ accent: '#ffff00' }, /too light for white button text \(contrast 1\.\d+/],
-    [{ accent: '#1a1a80' }, /too dark to read as text on the background \(contrast \d\.\d+/],
     [{ colour: '#000000' }, /unknown key "theme\.colour"/],
     ['dark', /"theme" must be an object/],
+    [{ mode: 'sepia' }, /theme\.mode must be "dark" or "light"/],
+  ]
+  for (const [raw, message] of bad) assert.throws(() => parseTheme(raw), message)
+})
+
+test('a colour that would make the app hard to read is kept as given, with a warning naming the field, the numbers and the nearest passing colour', () => {
+  const unreadable: [Record<string, string>, RegExp][] = [
+    [{ accent: '#ffff00' }, /too light for white button text \(contrast 1\.\d+/],
+    [{ accent: '#1a1a80' }, /too dark to read as text on the background \(contrast \d\.\d+/],
     [
       { appBg: '#ffffff' },
       /theme\.appBg does not suit the dark theme \(.*contrast 3\.\d+.*"light"/,
     ],
-    [{ appBg: '#3a3f4a' }, /theme\.appBg does not suit the dark theme/],
+    [{ appBg: '#3a3f4a', accent: '#0f766e' }, /theme\.appBg does not suit the dark theme/],
     [{ mode: 'light', appBg: '#111318' }, /theme\.appBg does not suit the light theme/],
-    [{ mode: 'sepia' }, /theme\.mode must be "dark" or "light"/],
     [{ mode: 'light', accent: '#e0e7ff' }, /too light for white button text/],
   ]
-  for (const [raw, message] of bad) assert.throws(() => parseTheme(raw), message)
-  // A contrast failure names the nearest colour of the same field that passes every rule, the other colour kept.
-  const nearest = (raw: Record<string, string>): string => {
-    try {
-      parseTheme(raw)
-    } catch (error) {
-      return (
-        /nearest passing theme\.\w+ is (#[0-9a-f]{6})/.exec((error as Error).message)?.[1] ?? ''
-      )
-    }
-    return ''
-  }
-  for (const raw of [
-    { accent: '#ffff00' },
-    { accent: '#1a1a80' },
-    { mode: 'light', accent: '#e0e7ff' },
-    { appBg: '#3a3f4a', accent: '#0f766e' },
-  ]) {
+  for (const [raw, message] of unreadable) {
+    const theme = parseTheme(raw)
+    assert.deepEqual(theme, raw, 'the build uses the colours as given')
+    const warning = themeWarning(theme) ?? ''
+    assert.match(warning, message)
+    // The nearest colour of the same field that passes every rule, the other colour kept.
     const field = 'appBg' in raw ? 'appBg' : 'accent'
-    const fix = nearest(raw)
-    assert.match(fix, /^#[0-9a-f]{6}$/, JSON.stringify(raw))
-    assert.doesNotThrow(() => parseTheme({ ...raw, [field]: fix }), JSON.stringify(raw))
+    const fix = /nearest passing theme\.(\w+) is (#[0-9a-f]{6})/.exec(warning)
+    assert.equal(fix?.[1], field, JSON.stringify(raw))
+    assert.equal(themeWarning(parseTheme({ ...raw, [field]: fix?.[2] })), undefined)
   }
+  // The build carries the warning and still loads the config.
+  const brand = { name: 'x', shortName: 'x' }
+  const loaded = loadInstance(
+    dir({ 'spotter.config.json': JSON.stringify({ brand, theme: { accent: '#ffff00' } }) }),
+  )
+  assert.equal(loaded.theme.accent, '#ffff00')
+  assert.match(loaded.warnings.join(), /nearest passing theme\.accent/)
   assert.ok(
     contrast('#ffffff', '#6366f1') >= MIN_ON_ACCENT,
     'the template accent passes its own rule',
   )
-  assert.deepEqual(parseTheme({ accent: '#6366f1' }), { accent: '#6366f1' })
+  assert.equal(themeWarning(parseTheme({ accent: '#6366f1' })), undefined)
+  assert.deepEqual(
+    loadInstance(dir({ 'spotter.config.json': JSON.stringify({ brand }) })).warnings,
+    [],
+  )
 })
 
 test('the literals theme-config checks against are the tokens index.css holds', () => {

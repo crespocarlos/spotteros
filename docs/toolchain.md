@@ -6,7 +6,7 @@ How the repository is built, checked and guarded. Commands: [AGENTS.md](../AGENT
 
 - One npm workspace (`frontend`) and one root `package-lock.json`. `coach/`, `lib/`, `db/` and `scripts/` belong to the root package (`"type": "module"`).
 - Node 22.18 or newer, set in `.nvmrc`, `engines.node` and `.npmrc` (`engine-strict=true`); `netlify.toml` sets `NODE_VERSION`. 22.18 is the first release that strips TypeScript types by default. Dependabot does not update `.nvmrc`: raise it and `netlify.toml` together by hand.
-- Netlify production command: `npm ci && npm run build -w frontend && npm run migrate -- --yes` (a failed build never migrates; Netlify publishes only after the whole command succeeds). A static site, no functions.
+- Netlify serves a static site, no functions; its production command builds, then migrates ([runbooks/migrations.md](runbooks/migrations.md#expand-deploy-contract)).
 
 ## TypeScript everywhere
 
@@ -31,7 +31,7 @@ How the repository is built, checked and guarded. Commands: [AGENTS.md](../AGENT
 
 ## Expand-only migrations
 
-Migrations run in the Netlify build before the frontend is built, so the previous frontend must keep working against the new schema. `db/tests/expand-only.test.ts` rejects in every migration, the baseline `000_schema_v1.sql` included: `DROP`, `RENAME`, `ALTER COLUMN ... TYPE`, `ADD COLUMN ... NOT NULL` without a default and `SET NOT NULL`. `-- approved-destructive: <reason>` exempts a file. The scan ignores comments, strings and quoted identifiers but scans `DO $$ ... $$` blocks. Remove things in a later migration, after the frontend that stopped using them has shipped.
+`db/tests/expand-only.test.ts` keeps every migration expand-only, because the Netlify build migrates before the new frontend is published: what it rejects, the exemption and the expand, deploy, contract order are in [runbooks/migrations.md](runbooks/migrations.md#expand-deploy-contract).
 
 ## Frontend bundle
 
@@ -52,7 +52,7 @@ Migrations run in the Netlify build before the frontend is built, so the previou
 
 - `registerType: 'prompt'`: a deploy's service worker installs in the background and waits. `main.tsx` registers it through `virtual:pwa-register` (no `registerSW.js`); `workbox-window` is a chunk of its own.
 - `src/updateGate.ts` holds two steps: the waiting worker's take-over (`onNeedRefresh`), then the reload once the new worker controls the page. `createUpdater` (in the same file, wired by `main.tsx`) builds both: one permanent `controllerchange` listener, set at startup, queues the reload, whoever made the worker take over. vite-plugin-pwa's own `onNeedReload` is a no-op: it fires only on a page that was already controlled when it registered, and without it the plugin would reload at once. The first install's claim of the page is not a new version and reloads nothing. The page reloads once. The gate runs a step only when all of these hold:
-  - the app reported `idle`: on the plan, `useActiveWorkout` once it has looked for a stored workout and none is running; off the plan, `App.tsx` on a settled screen (blocked, error or waiting screens) with no workout stored. A stored workout off the plan (Preferences opened mid-workout) reports `active`. Sign-in (the code step included), the onboarding and preference forms, the terms gate, the invite screen and the loading screen stay `unknown`, so a code read in the mail app or a half-filled form is never reloaded away;
+  - the app reported `idle`: on the plan, `useActiveWorkout` once it has looked for a stored workout and none is running; off the plan, `App.tsx` on a settled screen (blocked, error or waiting screens) with no workout stored. A stored workout off the plan (Preferences opened mid-workout) reports `active`. Sign-in (the code step included), the onboarding and preference forms, the invite screen and the loading screen stay `unknown`, so a code read in the mail app or a half-filled form is never reloaded away;
   - no sheet is open (`sheets.ts` reports it), so the effort prompt after Done is never cut short;
   - the page is off screen.
 - Until then the running page keeps its own version's precache. Closing the app fully lets the waiting worker take over on its own at the next start; a reload with the app still open keeps the old version.
@@ -66,7 +66,7 @@ Migrations run in the Netlify build before the frontend is built, so the previou
 
 ## CI and dependencies
 
-- `ci.yml` runs five parallel jobs with timeouts: `test`, `typecheck-lint` (`typecheck`, `biome ci .`, `knip`, and a non-failing `npm audit --omit=dev` report), `build` (build with placeholder Supabase settings, then `check:budget`), `ui` and `actionlint` (lints `.github/workflows/`). No secrets.
+- `ci.yml` runs seven parallel jobs with timeouts: `test`, `typecheck-lint` (`typecheck`, `biome ci .`, `knip`, and a non-failing `npm audit --omit=dev` report), `build` (build with placeholder Supabase settings, then `check:budget`), `downstream` (the template repository only: [runbooks/releases.md](runbooks/releases.md#the-downstream-merge-check)), `ui`, `e2e` (one phone: [e2e.md](e2e.md#what-ci-runs)) and `actionlint` (lints `.github/workflows/`). No secrets.
 - Other workflows: [runbooks/README.md](runbooks/README.md). `scripts/workflows.test.ts` fails when an action is not pinned by SHA, a job has no timeout, an input or secret is interpolated into a shell script, a workflow reads a secret that is not listed for it in the test, or a scheduled job loses its `ENABLE_SCHEDULED` gate. It also keeps the safety properties of the migration and the backup. It does not check step names or script wording.
 - Every action is pinned by full commit SHA with the tag in a trailing comment. Verify a SHA against its tag before changing it. `.github/dependabot.yml` updates npm and github-actions weekly.
 - `actionlint` is a release binary, not an action: `ci.yml` fixes its version and checks the archive's sha256 against the release's checksums file. Dependabot does not update it; change the version and the sha256 together. Its shellcheck and pyflakes passes are off.
