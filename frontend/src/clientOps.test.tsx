@@ -1,4 +1,4 @@
-// The lazy chunk behind the logger, the time zone and the weight unit: what it sends, and when it sends nothing.
+// The module behind the logger, the time zone and the weight unit: what it sends, and when it sends nothing.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const loadSession = vi.fn()

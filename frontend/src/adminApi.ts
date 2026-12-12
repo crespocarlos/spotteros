@@ -1,4 +1,4 @@
-// The in-app admin's calls (docs/admin.md). A lazy chunk: nothing here is needed to open the app. Every call
+// The in-app admin's calls (docs/admin.md). Part of the admin page's lazy chunk. Every call
 // goes through `data.rpc`, so it shares the session refresh and the one error mapper of data.ts, and every
 // failure and every refusal of the database comes back as a value. The database does the checking (each
 // `admin_*` function refuses anyone who is not an admin); this module only reads the answers.

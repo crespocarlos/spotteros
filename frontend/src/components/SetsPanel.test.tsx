@@ -37,6 +37,8 @@ vi.mock('../data', () => ({
   },
   newClientId: () => 'id',
 }))
+// The weight unit's server calls are not under test here.
+vi.mock('../clientOps', () => ({ saveWeightUnit: vi.fn(), syncWeightUnit: vi.fn() }))
 
 const day: Day = {
   title: 'Push day',

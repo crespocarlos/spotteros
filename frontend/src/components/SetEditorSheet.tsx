@@ -17,8 +17,7 @@ interface SetEditorSheetProps {
 
 /**
  * The sheet the value pill of an exercise opens: large weight and reps steppers (or seconds), the
- * target, last time and Done. It is one lazy chunk (`SetEditorSheet`, with the steppers): the circles
- * and the pill are in the entry chunk, so confirming sets works offline; the numbers need the chunk once.
+ * target, last time and Done.
  */
 export const SetEditorSheet = ({
   exercise,

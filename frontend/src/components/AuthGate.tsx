@@ -7,6 +7,7 @@ import { googleSignInOn } from '../googleSignInOn'
 import { useCooldown } from '../hooks/useCooldown'
 import * as app from '../i18n/en/app'
 import * as session from '../i18n/en/session'
+import { emailFromCredential, reserveThenSignIn } from '../inviteFirst'
 import { logger } from '../logger'
 import { Button } from '../ui/Button'
 import { Field } from '../ui/Field'
@@ -59,21 +60,18 @@ const emailProblem = (err: unknown): string => {
 
 const inviteRequired = (err: unknown): boolean => mapError(err).kind === 'invite_required'
 
-type InviteModule = typeof import('../inviteFirst')
-
 const typed = (code: string): boolean => code.replace(/[\s-]/g, '') !== ''
 
 /**
- * Reserve the address with the typed invite code, then run `signIn` (the lazy `inviteFirst` chunk
- * is loaded only when a code was typed). An error from `signIn` is thrown as it is.
+ * Reserve the address with the typed invite code, then run `signIn` (only when a code was typed).
+ * An error from `signIn` is thrown as it is.
  */
 async function withInvite<T>(
   code: string,
-  emailOf: (m: InviteModule) => string | null,
+  email: string | null,
   signIn: () => Promise<T>,
 ): Promise<{ value: T } | { inviteError: string }> {
-  const m = await import('../inviteFirst')
-  const res = await m.reserveThenSignIn({ code, email: emailOf(m), signIn })
+  const res = await reserveThenSignIn({ code, email, signIn })
   return res.ok ? { value: res.value } : { inviteError: res.message }
 }
 
@@ -111,7 +109,7 @@ export const AuthGate = ({ onAuth }: AuthGateProps): JSX.Element => {
   useEffect(() => {
     const parent = googleRef.current
     if (!google || !parent) return
-    // A lazy chunk: a build without Google leaves it out.
+    // A lazy chunk: a build without Google leaves it out, and a build with it loads it only when this screen draws.
     import('../googleSignIn')
       .then(({ renderGoogleButton }) =>
         renderGoogleButton(parent, async (credential, rawNonce) => {
@@ -123,10 +121,8 @@ export const AuthGate = ({ onAuth }: AuthGateProps): JSX.Element => {
               onAuthRef.current(await signInWithGoogleToken(credential, rawNonce))
               return
             }
-            const res = await withInvite(
-              code,
-              (m) => m.emailFromCredential(credential),
-              () => signInWithGoogleToken(credential, rawNonce),
+            const res = await withInvite(code, emailFromCredential(credential), () =>
+              signInWithGoogleToken(credential, rawNonce),
             )
             if ('inviteError' in res) setInviteError(res.inviteError)
             else onAuthRef.current(res.value)
@@ -148,11 +144,7 @@ export const AuthGate = ({ onAuth }: AuthGateProps): JSX.Element => {
     setLoading(true)
     try {
       if (typed(invite)) {
-        const res = await withInvite(
-          invite,
-          () => address,
-          () => requestEmailCode(address),
-        )
+        const res = await withInvite(invite, address, () => requestEmailCode(address))
         if ('inviteError' in res) {
           setInviteError(res.inviteError)
           return

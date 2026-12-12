@@ -1,17 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/preact'
-import {
-  afterEach,
-  beforeAll,
-  beforeEach,
-  describe,
-  expect,
-  it,
-  type MockInstance,
-  vi,
-} from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest'
 import type { AuthData } from '../auth'
 import { SheetHost } from '../components/SheetHost'
-import { preloadSheets } from '../components/sheetSlots'
 import { Toast } from '../components/Toast'
 import { resetEntries } from '../nav'
 import { resetSheets } from '../sheets'
@@ -58,6 +48,8 @@ vi.mock('../data', () => ({
   },
   newClientId: () => `client-${++clientCounter}`,
 }))
+// The weight unit's server calls are not under test here.
+vi.mock('../clientOps', () => ({ saveWeightUnit: vi.fn(), syncWeightUnit: vi.fn() }))
 
 const KEY = 'workout_1'
 const schedule: Schedule = {
@@ -135,9 +127,6 @@ const back = async (): Promise<void> => {
   fake.back()
   await flush()
 }
-
-// The effort rating is a chunk of its own (warmSets loads it on a phone): loaded once, so it draws when opened.
-beforeAll(() => preloadSheets())
 
 beforeEach(() => {
   localStorage.clear()
