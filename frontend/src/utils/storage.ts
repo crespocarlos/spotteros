@@ -1,10 +1,13 @@
 // The one place the app touches `localStorage` for its own JSON. Every call is guarded: a private
 // window, a full disk or a blocked store answers with "nothing there" instead of throwing, and the
-// failure is reported with `logger.warn`, once per key and message, so it is not silent.
+// failure is reported with `logger.warn`, once per key, action and message, so it is not silent.
 
 import { logger } from '../logger.ts'
 
-const report = (key: string, error: unknown): void => logger.warn(`storage "${key}"`, error)
+type Action = 'read' | 'write' | 'remove'
+
+const report = (key: string, action: Action, error: unknown): void =>
+  logger.warn(`storage ${action} "${key}"`, error)
 
 /** The stored value when it parses and `guard` accepts it; otherwise null (a missing key is not a failure). */
 export const readJson = <T>(key: string, guard: (value: unknown) => value is T): T | null => {
@@ -14,7 +17,7 @@ export const readJson = <T>(key: string, guard: (value: unknown) => value is T):
     const value: unknown = JSON.parse(raw)
     return guard(value) ? value : null
   } catch (error) {
-    report(key, error)
+    report(key, 'read', error)
     return null
   }
 }
@@ -24,7 +27,7 @@ export const readText = (key: string): string | null => {
   try {
     return localStorage.getItem(key)
   } catch (error) {
-    report(key, error)
+    report(key, 'read', error)
     return null
   }
 }
@@ -33,7 +36,7 @@ export const writeJson = (key: string, value: unknown): void => {
   try {
     localStorage.setItem(key, JSON.stringify(value))
   } catch (error) {
-    report(key, error)
+    report(key, 'write', error)
   }
 }
 
@@ -41,7 +44,7 @@ export const removeKey = (key: string): void => {
   try {
     localStorage.removeItem(key)
   } catch (error) {
-    report(key, error)
+    report(key, 'remove', error)
   }
 }
 
@@ -56,7 +59,7 @@ const readTabText = (key: string): string | null => {
   try {
     return sessionStorage.getItem(key)
   } catch (error) {
-    report(key, error)
+    report(key, 'read', error)
     return null
   }
 }
@@ -66,7 +69,7 @@ const writeTabText = (key: string, value: string | null): void => {
     if (value === null) sessionStorage.removeItem(key)
     else sessionStorage.setItem(key, value)
   } catch (error) {
-    report(key, error)
+    report(key, value === null ? 'remove' : 'write', error)
   }
 }
 

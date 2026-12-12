@@ -34,7 +34,7 @@ describe('storage helpers', () => {
     expect(warn).toHaveBeenCalledTimes(2)
   })
 
-  it('never throws when the store is unavailable, and warns once per key', () => {
+  it('never throws when the store is unavailable, and warns once per key and action', () => {
     const fail = (): never => {
       throw new Error('blocked')
     }
@@ -43,8 +43,8 @@ describe('storage helpers', () => {
     writeJson('k', 1)
     removeKey('k')
     writeJson('k', 2)
-    expect(warn).toHaveBeenCalledTimes(1)
+    expect(warn).toHaveBeenCalledTimes(3)
     removeKey('z')
-    expect(warn).toHaveBeenCalledTimes(2)
+    expect(warn).toHaveBeenCalledTimes(4)
   })
 })
