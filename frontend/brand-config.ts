@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { LANGUAGES, type Language, parseLanguage } from '../lib/i18n/language.ts'
 import { type OperatorConfig, parseOperator } from './operator-config.ts'
-import { parseTheme, type Theme } from './theme-config.ts'
+import { parseTheme, type Theme, themeWarning } from './theme-config.ts'
 
 // The deployment's own name, read at build time from `instance/spotter.config.json` (or the example beside it)
 // by vite.config.ts and the e2e config. Pure parsing plus one file read, so a node test can run it.
@@ -21,6 +21,8 @@ export interface Instance {
   theme: Theme
   operator: OperatorConfig
   language: Language
+  /** What the build prints and still builds with: a theme colour below a contrast rule (`themeWarning`). */
+  warnings: string[]
 }
 
 const ROOT_KEYS = ['$schema', 'brand', 'theme', 'operator', 'language']
@@ -107,9 +109,9 @@ export function loadBrand(dir: URL): Brand {
 }
 
 /**
- * Every check the build runs on `<dir>`'s config (brand, theme with its contrast rules, operator facts, language), in the
- * build's order; throws the first failure's message. vite.config.ts and `npm run doctor` both call it, so doctor
- * passes exactly the configs the build accepts.
+ * Every check the build runs on `<dir>`'s config (brand, theme, operator facts, language), in the build's order; throws
+ * the first failure's message. A theme colour below a contrast rule is not a failure: it is in `warnings`. vite.config.ts
+ * and `npm run doctor` both call it, so doctor passes exactly the configs the build accepts and warns where it warns.
  */
 export function loadInstance(dir: URL): Instance {
   return checkInstance(readConfig(dir))
@@ -118,12 +120,11 @@ export function loadInstance(dir: URL): Instance {
 function checkInstance(raw: unknown): Instance {
   const brand = parseBrand(raw)
   const root = raw as Record<string, unknown>
-  return {
-    brand,
-    theme: parseTheme(root.theme),
-    operator: parseOperator(root.operator),
-    language: parseLanguage(root.language),
-  }
+  const theme = parseTheme(root.theme)
+  const operator = parseOperator(root.operator)
+  const language = parseLanguage(root.language)
+  const warning = themeWarning(theme)
+  return { brand, theme, operator, language, warnings: warning === undefined ? [] : [warning] }
 }
 
 /** The sections of a saved config that a new brand is written beside. */

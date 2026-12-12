@@ -15,7 +15,7 @@ test('readLanguage reads the language key alone: a config the build would refuse
   const dir = mkdtempSync(join(tmpdir(), 'language-'));
   assert.equal(readLanguage(dir), 'en', 'no config: English');
   const file = join(dir, 'spotter.config.json');
-  // A theme with no contrast at all: `loadInstance` refuses it; the coach and the catalogue do not read it.
+  // A theme with unknown keys: `loadInstance` refuses it; the coach and the catalogue do not read it.
   writeFileSync(file, JSON.stringify({ language: 'pt-BR', theme: { colors: { accent: '#ffffff', bg: '#ffffff' } } }));
   assert.equal(readLanguage(dir), 'pt-BR');
   writeFileSync(file, JSON.stringify({ language: 'en' }));

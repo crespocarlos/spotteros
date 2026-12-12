@@ -6,7 +6,8 @@
  *   npm run doctor                 # exits 1 only for a failure; a warning is something that will break, info is advice
  *   npm run doctor -- --strict     # warnings fail too: the gate before launch (docs/runbooks/launch.md)
  *
- * It runs the build's own checks on the instance config (`loadInstance`: brand, theme contrast, operator facts).
+ * It runs the build's own checks on the instance config (`loadInstance`: brand, theme, operator facts); a theme colour
+ * below a contrast rule is a warning, as in the build.
  * With the GitHub CLI signed in and a GitHub `origin`, it also reads the repository's settings and the NAMES of its
  * Actions secrets and variables (`gh api`, GET only) and compares them with what each workflow needs; the one variable
  * whose value it reads is BACKUP_RETENTION_DAYS (the `backup` environment's, else the repository's), a day count it
@@ -63,7 +64,7 @@ export interface DoctorInput {
   /** The brand, the operator facts the privacy notice states and where they came from, or the message of the error that stopped loading them. */
   /** `language` is the build's (`language` of the config); absent is English. */
   /** `tracked`: whether git tracks the own file (it is git-ignored, so a deploy from the repository may lack it); absent when unknown. */
-  instance: { brand: string; operator: Operator; source: 'own file' | 'template example'; icons: IconSource; language?: Language; tracked?: boolean } | { error: string };
+  instance: { brand: string; operator: Operator; source: 'own file' | 'template example'; icons: IconSource; language?: Language; tracked?: boolean; warnings?: string[] } | { error: string };
   /** The git remotes, or null when this is not a git checkout. */
   remotes: string[] | null;
   /** The repository on GitHub, or why it was not read. */
@@ -415,7 +416,9 @@ export function diagnose(input: DoctorInput): Check[] {
   if ('error' in input.instance) {
     checks.push({ level: 'fail', name: 'instance config', detail: `${input.instance.error} (the build stops on the same error)` });
   } else {
-    checks.push({ level: 'ok', name: 'instance config', detail: `brand "${input.instance.brand}" from the ${input.instance.source}; the theme and the operator facts pass the build's checks` });
+    checks.push({ level: 'ok', name: 'instance config', detail: `brand "${input.instance.brand}" from the ${input.instance.source}; the build accepts the theme and the operator facts` });
+    // A colour below a contrast rule builds as given; the build prints the same line.
+    for (const warning of input.instance.warnings ?? []) checks.push({ level: 'warn', name: 'theme contrast', detail: `${warning} (the build warns and uses the colour as given)` });
     // The own config is git-ignored: missing, or on disk but not committed, the deploy ships the template's example.
     if (input.instance.source === 'template example') {
       checks.push({
@@ -617,10 +620,18 @@ export function readGitHub(originUrl: string | null, gh: GhApi): DoctorInput['gi
 /** The instance config as the build loads it (`loadInstance`), or the message the build would stop with. */
 export function gatherInstance(dir: URL): DoctorInput['instance'] {
   try {
-    const { brand, operator, language } = loadInstance(dir);
+    const { brand, operator, language, warnings } = loadInstance(dir);
     const own = existsSync(new URL('spotter.config.json', dir));
     const tracked = own ? gatherTracked(dir) : undefined;
-    return { brand: brand.name, operator: operator.facts, source: own ? 'own file' : 'template example', icons: iconSource(dir), language, ...(tracked === undefined ? {} : { tracked }) };
+    return {
+      brand: brand.name,
+      operator: operator.facts,
+      source: own ? 'own file' : 'template example',
+      icons: iconSource(dir),
+      language,
+      ...(warnings.length > 0 ? { warnings } : {}),
+      ...(tracked === undefined ? {} : { tracked }),
+    };
   } catch (error) {
     return { error: (error as Error).message };
   }

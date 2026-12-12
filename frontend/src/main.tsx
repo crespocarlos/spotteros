@@ -8,7 +8,7 @@ import { logger, setErrorReporter } from './logger'
 import { setDayZone } from './stats/localDay'
 import { createUpdater, updateGate } from './updateGate'
 import { reloadApp } from './utils/reloadApp'
-import { migrateStorageKeys, rememberedZone } from './utils/storage'
+import { rememberedZone } from './utils/storage'
 
 // A new deploy's service worker waits. Taking over, and then the reload once it controls this page (also when
 // another open page made it take over), both go through the gate: only with no workout, no open sheet and the
@@ -59,9 +59,7 @@ window.addEventListener('unhandledrejection', (e) => logger.error('reject', e.re
 
 // The days of the app follow the zone the server holds for the person: read the remembered one now, so the
 // first render is not drawn in the device's zone and corrected later (syncTimezone confirms it once signed in).
-// The key carry-over comes first: nothing has read storage yet (every read is inside a function).
 try {
-  migrateStorageKeys(localStorage)
   setDayZone(rememberedZone(localStorage))
 } catch (error) {
   logger.warn('zone', error)

@@ -6,7 +6,7 @@ import { defineConfig, loadEnv, normalizePath } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
 import { loadEquipment } from '../lib/catalog/load.ts'
 import { loadValidBank } from '../scripts/exercises/validate.ts'
-import { ensureIcons, ICONS_DIR, iconSource, refuseLeftoverPublic } from '../scripts/icons.ts'
+import { ensureIcons, ICONS_DIR, iconSource } from '../scripts/icons.ts'
 import { loadInstance } from './brand-config'
 import { exampleConfigRefusal, launchWarnings } from './build-warnings'
 import { i18nLanguage } from './i18n-language'
@@ -25,9 +25,13 @@ const vendorChunk = (id: string): string | undefined => {
 }
 
 // The deployment's config, checked as a whole (`instance/spotter.config.json`, else the example beside it;
-// instance/README.md): the brand, the theme with its contrast rules and the operator facts. `npm run doctor` runs
-// the same function, so it accepts exactly what this build accepts.
-const { brand, theme, operator, language } = loadInstance(new URL('../instance/', import.meta.url))
+// instance/README.md): the brand, the theme and the operator facts. `npm run doctor` runs the same function, so it
+// accepts exactly what this build accepts. A theme colour below a contrast rule is built as given and said in the
+// log, with the nearest passing colour (doctor warns the same).
+const { brand, theme, operator, language, warnings } = loadInstance(
+  new URL('../instance/', import.meta.url),
+)
+for (const line of warnings) console.warn(`!!! WARNING: ${line}`)
 
 // The dictionaries: the app imports `src/i18n/en/<area>`, and a build in another language gets
 // `src/i18n/<language>/<area>` in its place (i18n-language.ts; docs/i18n.md). The tests get English.
@@ -58,8 +62,7 @@ if (!appBg) throw new Error('--color-app-bg is missing from src/index.css')
 // The icon set and favicon are made from the deployment's logo (or copied from its ready-made `instance/icons/`)
 // into an ignored folder that is this build's public directory, so the dev server and the build serve them at `/`
 // and no tracked file changes with the logo. Nothing is made when the folder is up to date (scripts/icons.ts).
-// Files left in the old `frontend/public/` stop the build: they would no longer be served.
-refuseLeftoverPublic()
+// `frontend/public/` is not served.
 ensureIcons()
 // No own config: the build reads the template's example (said in the build log; a Netlify production build stops).
 const exampleConfig = !existsSync(new URL('../instance/spotter.config.json', import.meta.url))
@@ -191,11 +194,11 @@ export default defineConfig({
       // the running page keeps its own version's precache (docs/toolchain.md, "Updates").
       registerType: 'prompt',
       injectRegister: false,
-      // Precached besides the code: the favicon only. The home-screen icons (the 192 px icon, the 180 px
-      // apple-touch icon and the larger manifest icons) are read by the OS at install time, so they stay out of
-      // the precache (about 95 KiB of the precache budget, see docs/toolchain.md and scripts/check-budget.ts); they
-      // are served from the generated public directory and the manifest below lists them (scripts/icons.test.ts
-      // fails when it names a file the generator does not produce).
+      // Precached besides the code: the favicon only. The home-screen icons (the 192 and 512 px icons, the
+      // maskable 512 and the 180 px apple-touch icon) are read by the OS at install time, so they stay out of
+      // the precache (see docs/toolchain.md and scripts/check-budget.ts); they are served from the generated
+      // public directory and the manifest below lists them (scripts/icons.test.ts fails when it names a file the
+      // generator does not produce).
       includeManifestIcons: false,
       includeAssets: ['favicon.ico'],
       manifest: {
@@ -207,58 +210,10 @@ export default defineConfig({
         theme_color: appBg,
         icons: [
           {
-            src: '/icon-72x72.png',
-            sizes: '72x72',
-            type: 'image/png',
-            purpose: 'any',
-          },
-          {
-            src: '/icon-96x96.png',
-            sizes: '96x96',
-            type: 'image/png',
-            purpose: 'any',
-          },
-          {
-            src: '/icon-128x128.png',
-            sizes: '128x128',
-            type: 'image/png',
-            purpose: 'any',
-          },
-          {
-            src: '/icon-144x144.png',
-            sizes: '144x144',
-            type: 'image/png',
-            purpose: 'any',
-          },
-          {
-            src: '/icon-152x152.png',
-            sizes: '152x152',
-            type: 'image/png',
-            purpose: 'any',
-          },
-          {
             src: '/icon-192x192.png',
             sizes: '192x192',
             type: 'image/png',
             purpose: 'any',
-          },
-          {
-            src: '/maskable-icon-192x192.png',
-            sizes: '192x192',
-            type: 'image/png',
-            purpose: 'maskable',
-          },
-          {
-            src: '/icon-384x384.png',
-            sizes: '384x384',
-            type: 'image/png',
-            purpose: 'any',
-          },
-          {
-            src: '/maskable-icon-384x384.png',
-            sizes: '384x384',
-            type: 'image/png',
-            purpose: 'maskable',
           },
           {
             src: '/icon-512x512.png',

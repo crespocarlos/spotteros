@@ -7,8 +7,8 @@ What a deployment may change without conflicting with a template update. What a 
 | Path | What it is |
 |---|---|
 | `instance/spotter.config.json` | Name, short name, theme, language, and the operator facts the privacy notice states (model company, host, backups). Keys: [instance/README.md](../instance/README.md). Schema: `instance/spotter.config.schema.json` |
-| `instance/logo.svg` | Your logo. The build and the dev server render the icon set and favicon from it into `frontend/.generated/`, which git ignores |
-| `instance/icons/` | Optional: a ready-made icon set, for a deployment with no SVG logo. Used as it is instead of rendering |
+| `instance/logo.svg` | Your logo. The build and the dev server render the five icon files (favicon, iOS touch icon, home-screen 192 and 512, maskable 512) from it into `frontend/.generated/`, which git ignores |
+| `instance/icons/` | Optional: a ready-made set of the same five files, for a deployment with no SVG logo. Used as it is instead of rendering; other files there are ignored. Names: [instance/README.md](../instance/README.md#logo) |
 | `instance/template-version` | The template version you last merged. `npm run upgrade -- --apply` writes and commits it; do not edit it |
 | `instance/migrations/` | Optional: your own schema changes, `NNN_description.sql`, applied after the template's. Not ignored: commit them as usual. [runbooks/migrations.md](runbooks/migrations.md#your-own-migrations) |
 | `instance/rls-expected.json` | Optional: the policies, grants and functions your own migrations add, in the shape of `EXPECTED` (`db/tests/inventory-lib.ts`), so the access inventory accepts them. Not ignored |
@@ -22,7 +22,7 @@ The template ships `*.example.*` files and does not track these, so a merge neve
 
 | Group | What | How |
 |---|---|---|
-| Configurable | Name, theme, logo, operator facts in the privacy notice, the app's language (one of the template's languages: `en` or `pt-BR`, for the screens, the exercise catalogue and what the coach writes, [i18n.md](i18n.md); the Portuguese privacy notice is a draft to have reviewed, [privacy-review.md](privacy-review.md#translations)) | `instance/` ([instance/README.md](../instance/README.md)) |
+| Configurable | Name, theme (a colour below a contrast rule builds as given, with a warning and the nearest passing colour), logo, operator facts in the privacy notice, the app's language (one of the template's languages: `en` or `pt-BR`, for the screens, the exercise catalogue and what the coach writes, [i18n.md](i18n.md); the Portuguese privacy notice is a draft to have reviewed, [privacy-review.md](privacy-review.md#translations)) | `instance/` ([instance/README.md](../instance/README.md)) |
 | Configurable | New exercises and equipment; the name, aliases, cues and guidance of a template exercise; the label and group of a template item | Overlays `instance/exercises.json`, `instance/equipment.json` ([instance/README.md](../instance/README.md#your-own-exercises-and-equipment)) |
 | Configurable | Model provider, model, block length, support email, sign-in code length | Variables: `COACH_PROVIDER`, `COACH_MODEL`, `COACH_BLOCK_WEEKS`, `VITE_SUPPORT_EMAIL`, `VITE_OTP_LENGTH` ([self-hosting.md](self-hosting.md#variables)) |
 | Patch and expect conflicts | On-screen copy (the dictionaries in `frontend/src/i18n/`), onboarding questions, removing a template exercise or item, or changing what a template exercise trains (pattern, muscles, equipment, roles; an overlay can add your own entry for it instead) | Edit tracked files (`frontend/src/`, `data/exercises.json`, `data/equipment.json`); each template change to the same file can conflict |

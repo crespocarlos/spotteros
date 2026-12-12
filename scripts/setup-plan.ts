@@ -9,7 +9,7 @@
  */
 import { parseEnv } from 'node:util';
 import { buildInstanceConfig, deriveShortName, savedSections } from '../frontend/brand-config.ts';
-import { parseTheme } from '../frontend/theme-config.ts';
+import { parseTheme, themeWarning } from '../frontend/theme-config.ts';
 import { dbHost } from '../lib/db/client.ts';
 
 export type EnvTarget = 'local' | 'production';
@@ -345,12 +345,15 @@ export function planSetup(answers: Answers, files: Files): PlanResult {
     notes.push(`${CONFIG_PATH}: kept, it is already there (replace it with --overwrite-config; its operator and theme are carried over)`);
   } else {
     try {
-      const content = `${JSON.stringify(buildConfig(answers.brand, files), null, 2)}\n`;
+      const config = buildConfig(answers.brand, files);
+      const content = `${JSON.stringify(config, null, 2)}\n`;
       writes.push({ path: CONFIG_PATH, content, mode: CONFIG_MODE, overwrite: files.config !== null, preview: `${CONFIG_PATH}:\n${content}` });
       wroteConfig = true;
       const shortName = shortNameOf(answers.brand);
       if (!answers.brand.shortName?.trim() && shortName !== answers.brand.name.trim())
         notes.push(`brand.shortName: "${shortName}", made from the name, which is over 12 characters (the home-screen label); choose another with --short-name`);
+      const warning = themeWarning(parseTheme(config.theme));
+      if (warning !== undefined) notes.push(`${CONFIG_PATH}: ${warning} (the build warns and uses the colour as given)`);
     } catch (error) {
       errors.push((error as Error).message);
     }
