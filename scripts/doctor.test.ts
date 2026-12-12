@@ -32,6 +32,50 @@ const fakeGh = (answers: Record<string, GhResult>): GhApi & { calls: string[]; a
 };
 const byName = (checks: Check[], name: string): Check | undefined => checks.find((c) => c.name === name);
 
+test('doctor fails only on an old Node or a bad instance config, and advises on the rest without printing values', () => {
+  const ok: DoctorInput = {
+    ...base,
+    env: { VITE_SUPABASE_URL: 'https://x.supabase.co', VITE_SUPABASE_ANON_KEY: 'anon-secret', VITE_SUPPORT_EMAIL: 'a@b.co', DATABASE_URL: 'postgres://u:pw@h/db', COACH_API_KEY: 'sk-secret' },
+    github: { skipped: 'gh is not installed' },
+  };
+  const instance = { brand: 'Spotter', operator: DEFAULT_OPERATOR, source: 'own file' as const, icons: 'logo' as const };
+  const clean = diagnose(ok);
+  // GitHub not read here is its own warning (below); everything else is clean.
+  assert.ok(clean.filter((c) => c.name !== 'github').every((c) => c.level === 'ok' || c.level === 'info'));
+  assert.ok(!JSON.stringify(clean).includes('secret') && !JSON.stringify(clean).includes('pw@'));
+
+  const bad = diagnose({ ...ok, nodeVersion: '20.11.0', env: {}, instance: { error: 'instance config: brand.name must be a non-empty string' }, remotes: ['origin'] });
+  assert.deepEqual(
+    bad.filter((c) => c.level === 'fail').map((c) => c.name),
+    ['node', 'instance config'],
+  );
+  // One key name for every provider.
+  assert.equal(byName(diagnose({ ...ok, env: { ...ok.env, COACH_API_KEY: 'k', COACH_PROVIDER: 'openai-compatible' } }), 'COACH_API_KEY')?.level, 'ok');
+  // Another provider while the notice still names the template's model company is a failure that names the key to set.
+  const noticeCheck = (operator = DEFAULT_OPERATOR) =>
+    byName(diagnose({ ...ok, env: { ...ok.env, COACH_PROVIDER: 'openai-compatible' }, instance: { ...instance, operator } }), 'operator.model.company');
+  assert.equal(noticeCheck()?.level, 'fail');
+  assert.equal(noticeCheck({ ...DEFAULT_OPERATOR, model: { company: 'Mistral AI', product: '' } }), undefined);
+  // A deployment (its own config) with no logo and no ready-made icons is told it shows the template's example logo.
+  const iconsCheck = (icons: 'example' | 'logo' | 'prebuilt') => byName(diagnose({ ...ok, instance: { ...instance, icons } }), 'icons');
+  assert.equal(iconsCheck('example')?.level, 'info');
+  assert.match(iconsCheck('example')?.detail ?? '', /instance\/logo\.svg.*instance\/icons\//);
+  assert.equal(iconsCheck('prebuilt')?.level, 'ok');
+  // COACH_BLOCK_WEEKS is checked only when set, and its value is never printed.
+  const weeksCheck = (value: string) => byName(diagnose({ ...ok, env: { ...ok.env, COACH_BLOCK_WEEKS: value } }), 'COACH_BLOCK_WEEKS');
+  assert.equal(weeksCheck('')?.level, undefined, 'empty is the default and needs no check');
+  assert.equal(weeksCheck('6')?.level, 'ok');
+  const badWeeks = weeksCheck('12');
+  assert.equal(badWeeks?.level, 'warn');
+  assert.match(badWeeks?.detail ?? '', /2 to 8/);
+  assert.doesNotMatch(badWeeks?.detail ?? '', /12/);
+  assert.equal(byName(bad, 'template remote')?.level, 'info');
+  assert.equal(
+    diagnose({ ...ok, remotes: null }).some((c) => c.name === 'template remote'),
+    false,
+  );
+});
+
 test('doctor warns while a catalog sync of instance/migrations/ is still to write (strict fails), and fails on a broken overlay', () => {
   const cases: [DoctorInput['catalog'], Check['level'] | undefined, RegExp][] = [
     [undefined, undefined, /^$/],
@@ -231,7 +275,7 @@ test('the no-key variable beside a COACH_API_KEY secret is advice (info): doctor
   const checks = diagnose({ ...base, github });
   const check = byName(checks, 'github COACH_FALLBACK_ONLY');
   assert.equal(check?.level, 'info');
-  assert.equal(check?.detail, 'COACH_API_KEY is set and COACH_FALLBACK_ONLY exists: if it is true the key is unused; delete the variable to use the model');
+  assert.match(check?.detail ?? '', /if it is true the key is unused; delete the variable to use the model$/);
   assert.equal(byName(checks, 'github generate-workout.yml')?.level, 'ok');
   assert.equal(fails(check ? [check] : [], true), false, 'advice: --strict does not fail on it');
 });

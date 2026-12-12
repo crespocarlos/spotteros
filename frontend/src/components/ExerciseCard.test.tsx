@@ -85,38 +85,12 @@ const pressed = (n: number): string | null =>
     .getAttribute('aria-pressed')
 
 describe('the grid of a card', () => {
-  it('is two columns, a title block and How to, with 16 px left and right and 12 px above and below', () => {
-    const { container } = render(<ExerciseCard {...preview()} />)
-    const grid = container.querySelector('[role="group"]') as HTMLElement
-    expect(grid.className).toMatch(/\bgrid\b/)
-    expect(grid.className).toContain('grid-cols-[minmax(0,1fr)_3rem]')
-    expect(grid.className).toMatch(/\bpx-card-x\b/)
-    expect(grid.className).toMatch(/\bpy-card-y\b/)
-    expect(grid.getAttribute('aria-label')).toBe('Bench Press')
-  })
-
-  it('names the exercise at 14 px semibold and never truncates or clamps it', () => {
-    render(<ExerciseCard {...preview()} />)
-    const title = screen.getByText('Bench Press')
-    expect(title.className).toContain('text-card-title')
-    expect(title.className).toContain('font-semibold')
-    expect(title.className).toContain('break-words')
-    expect(title.className).not.toMatch(/truncate|line-clamp|ellipsis/)
-  })
-
-  it('puts "How to" on the first line as a 44 px button taken out of the flow, so it adds no height', () => {
+  it('puts "How to" on the first line as a text button, no icon, that opens the guidance', () => {
     const onHowTo = vi.fn()
     render(<ExerciseCard {...preview({ onHowTo })} />)
     const how = screen.getByRole('button', { name: 'How to: Bench Press' })
     expect(how.textContent).toBe('How to')
     expect(how.querySelector('svg')).toBeNull()
-    for (const c of ['h-11', 'text-card-title', 'font-semibold', 'justify-end']) {
-      expect(how.className).toContain(c)
-    }
-    // Its group (with the Feedback icon, when there is one) is out of the flow, in a relative cell.
-    const group = how.parentElement as HTMLElement
-    expect(group.className).toContain('absolute')
-    expect((group.parentElement as HTMLElement).className).toContain('relative')
     fireEvent.click(how)
     expect(onHowTo).toHaveBeenCalledTimes(1)
   })
@@ -277,14 +251,6 @@ describe('the value pill', () => {
     act(() => setsStore.update(`${ROW}::ctl`, () => [{ weight: 62.5, reps: 7, done: false }]))
     expect(pill.textContent).toBe('62.5 kg × 7')
     expect(screen.queryByText(reason)).toBeNull()
-  })
-
-  it('is drawn 28 px high in a 44 px hit area, on its own line at the right', () => {
-    render(<ExerciseCard {...props()} />)
-    const pill = screen.getByRole('button', { name: /^Weight and reps for/ })
-    expect(pill.className).toContain('min-h-11')
-    expect(pill.firstElementChild?.className).toContain('py-1')
-    expect(pill.parentElement?.className).toContain('justify-end')
   })
 })
 

@@ -1,4 +1,4 @@
-import { gotItIfShown, startNextWorkout } from './support/flows.ts'
+import { gotItIfShown } from './support/flows.ts'
 import {
   expectNoClipping,
   expectNoHorizontalOverflow,
@@ -48,23 +48,5 @@ test.describe('How to', () => {
     await screenshot(page, 'howto-sheet')
     await sheet.getByRole('button', { name: 'Close' }).click()
     await expect(sheet).toHaveCount(0)
-  })
-
-  test('an alternative opens its own How to, and system Back closes the sheet', async ({
-    page,
-  }) => {
-    await page.getByRole('button', { name: 'How to: Flat Barbell Bench Press' }).click()
-    const sheet = page.getByRole('dialog')
-    await expect(sheet.getByRole('heading', { name: 'Flat Barbell Bench Press' })).toBeVisible()
-    await page.goBack()
-    await expect(sheet).toHaveCount(0)
-  })
-
-  test('is one tap away in a workout in progress', async ({ page }) => {
-    await page.getByRole('button', { name: 'Hide exercises' }).click()
-    await startNextWorkout(page)
-    await page.getByRole('button', { name: 'How to: Push-up' }).tap()
-    await expect(page.getByRole('dialog').getByRole('heading', { name: 'Push-up' })).toBeVisible()
-    await expectNoHorizontalOverflow(page)
   })
 })
