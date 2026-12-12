@@ -24,12 +24,13 @@ The coach writes `schema_version` on every schedule it saves (`SCHEDULE_VERSION`
 - **Up to `SCHEDULE_VERSION`**: read normally.
 - **Newer**: the app is older than its data (a Netlify rollback, or a phone that has not updated). It shows "This version of the app can't show your block." with Reload, instead of drawing the block wrongly.
 
-Four SQL functions also read `schedules.content`, through jsonpath and without looking at `schema_version` (`db/migrations/000_schema_v1.sql`; no later migration redefines them):
+Five SQL functions also read `schedules.content`, directly or through `exercise_choice_name`, with jsonpath and without looking at `schema_version` (`db/migrations/000_schema_v1.sql`; no later migration redefines them):
 
 | Function | Keys it reads |
 |---|---|
 | `exercise_choice_name` | `days[].exercises[].id` and `.name`, `days[].exercises[].swapOptions[].id` and `.name`; the same exercise keys in `schedule_history.content` |
 | `rate_exercise` | `block_id`, and the keys of `exercise_choice_name` |
+| `exclude_exercise` | the keys of `exercise_choice_name` |
 | `swap_exercise` | `block_id` (a number), `days[].exercises[].day_index`, `.slot_index`, `.id`, `.swapOptions[].id` |
 | `unswap_exercise` | `block_id`, `days[].exercises[].day_index`, `.slot_index`, `.id` |
 

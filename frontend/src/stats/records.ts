@@ -1,8 +1,7 @@
 // What a personal record is, in one place: the Progress charts (`exerciseProgress`) and the workout's
 // "PR" marker both read it. A set counts when it carries weight (above 0 kg) and 1 to 12 reps; its value is
-// the estimated one-rep max (Epley, `lib/training/e1rm.ts`, shared with the coach), to 0.1 kg. A record beats
-// every earlier value; an equal one is not a record, and the first value of an exercise is the baseline, not a record.
-import { epley } from '../../../lib/training/e1rm.ts'
+// the estimated one-rep max (Epley), to 0.1 kg. A record beats every earlier value; an equal one is not a
+// record, and the first value of an exercise is the baseline, not a record.
 import type { SetRow } from '../types.ts'
 import type { SetsRow } from '../utils/setEntries.ts'
 
@@ -11,6 +10,10 @@ export type CountedSet = Pick<SetRow, 'weight_kg' | 'reps'>
 
 /** Epley's estimate is only trusted up to this many reps; a longer set says more about endurance. */
 export const E1RM_MAX_REPS = 12
+
+/** Epley's estimate: `weight × (1 + reps / 30)`, and the weight itself for a single. */
+export const epley = (weightKg: number, reps: number): number =>
+  reps <= 1 ? weightKg : weightKg * (1 + reps / 30)
 
 const round1 = (n: number): number => Math.round(n * 10) / 10
 

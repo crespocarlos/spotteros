@@ -7,8 +7,8 @@ name: Backup Database
 # A weekly, encrypted copy of the database that the owner holds, apart from Supabase's own backups.
 # `pg_dump` streams into `age` encrypted to a PUBLIC key, so the dump never exists unencrypted on the
 # runner's disk, and the private key (which can decrypt it) is never on GitHub: it stays offline with the
-# owner. The encrypted file is kept as a workflow artifact for BACKUP_RETENTION_DAYS days (a repository variable,
-# default 30): the days the privacy notice promises (operator.backups.retentionDays), which `npm run doctor` compares.
+# owner. The encrypted file is kept as a workflow artifact for BACKUP_RETENTION_DAYS days (a variable of the
+# environment `backup`, else of the repository; default 30): the days the privacy notice promises (operator.backups.retentionDays), which `npm run doctor` compares.
 # Restore: docs/runbooks/restore.md (the drill has NOT been done yet: do it once before trusting this).
 # The dump is checked BEFORE it is encrypted (the private key is not here, so it cannot be opened afterwards):
 # the stream is tee'd into `pg_restore --list`, which must name public.sessions and public.allowed_users.

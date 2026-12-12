@@ -9,7 +9,8 @@
  * It runs the build's own checks on the instance config (`loadInstance`: brand, theme contrast, operator facts).
  * With the GitHub CLI signed in and a GitHub `origin`, it also reads the repository's settings and the NAMES of its
  * Actions secrets and variables (`gh api`, GET only) and compares them with what each workflow needs; the one variable
- * whose value it reads is BACKUP_RETENTION_DAYS, a day count it compares with the privacy notice's. The template's
+ * whose value it reads is BACKUP_RETENTION_DAYS (the `backup` environment's, else the repository's), a day count it
+ * compares with the privacy notice's. The template's
  * upgrade notes (scripts/upgrade-notes.json, checked by upgrade-notes.test.ts) name each renamed and newly required
  * variable: one still set under its old name and missing under its new one, here or on GitHub, is a warning that names
  * both and the release that renamed it, and so is a newly required one that is missing.
@@ -48,8 +49,11 @@ export interface GitHubFacts {
   hasIssues: boolean;
   secrets: Names;
   variables: Names;
-  /** The value of the repository variable BACKUP_RETENTION_DAYS (not a secret: compared with the notice); absent when unset or unread. */
-  backupRetentionDays?: string;
+  /**
+   * BACKUP_RETENTION_DAYS as backup.yml sees it (not a secret: compared with the notice): the `backup` environment's
+   * variable, else the repository's, else null (unset); or why it could not be read. Absent when not read.
+   */
+  backupRetention?: { value: string | null; from: 'environment' | 'repository' | 'default' } | { error: string };
   environments: Record<Environment, Names>;
 }
 
@@ -142,9 +146,14 @@ export const WORKFLOW_NEEDS: Record<string, WorkflowNeeds> = {
 /** The site's build variables: no Netlify CLI is a dependency, so they are listed for a check by hand. */
 const NETLIFY_ENV = ['DATABASE_URL_DIRECT', 'VITE_SUPABASE_URL', 'VITE_SUPABASE_ANON_KEY', 'VITE_GOOGLE_CLIENT_ID (optional: unset, no Google sign-in)', 'VITE_SUPPORT_EMAIL', 'VITE_OTP_LENGTH'];
 const PER_PAGE = 100;
-/** The repository variable backup.yml reads for the artifact's retention-days, and the workflow's value without it. */
+/** The variable backup.yml reads for the artifact's retention-days, and the workflow's value without it. */
 const BACKUP_RETENTION_VARIABLE = 'BACKUP_RETENTION_DAYS';
 const WORKFLOW_RETENTION_DAYS = 30;
+/**
+ * The age up to which smoke.yml's backup-check counts the newest backup as fresh (`age_days -le 10`; workflows.test.ts
+ * keeps the two equal). A backup kept fewer days can expire inside that window, and the check then opens its issue.
+ */
+export const BACKUP_FRESHNESS_DAYS = 10;
 /** GitHub's longest artifact retention: 90 days in a public repository, up to 400 in a private one (its Actions setting). */
 const MAX_ARTIFACT_DAYS = { public: 90, private: 400 };
 const GH_TIMEOUT_MS = 15_000;
@@ -159,13 +168,16 @@ function truncation(list: Names, what: string): Check[] {
 }
 
 /**
- * The days backup.yml keeps the encrypted backup (the repository variable BACKUP_RETENTION_DAYS, else 30) against the
- * days the privacy notice promises (operator.backups.retentionDays), and against what GitHub can keep at all.
+ * The days backup.yml keeps the encrypted backup (BACKUP_RETENTION_DAYS of the `backup` environment, else of the
+ * repository, else 30) against the days the privacy notice promises (operator.backups.retentionDays), against what GitHub
+ * can keep at all, and against smoke.yml's freshness check.
  */
 function diagnoseRetention(github: GitHubFacts, days: number): Check {
   const name = `github ${BACKUP_RETENTION_VARIABLE}`;
-  if (!('names' in github.variables) || (github.variables.names.includes(BACKUP_RETENTION_VARIABLE) && github.backupRetentionDays === undefined)) {
-    return { level: 'info', name, detail: `could not read it: check by hand that the repository variable is ${days}, the days the privacy notice promises` };
+  const read = github.backupRetention;
+  if (read === undefined || 'error' in read) {
+    const why = read === undefined ? '' : ` (${read.error})`;
+    return { level: 'info', name, detail: `could not read it${why}: check by hand that it is ${days}, the days the privacy notice promises (the environment "backup" wins over the repository)` };
   }
   const limit = github.private ? MAX_ARTIFACT_DAYS.private : MAX_ARTIFACT_DAYS.public;
   if (days > limit) {
@@ -176,17 +188,21 @@ function diagnoseRetention(github: GitHubFacts, days: number): Check {
       detail: `the privacy notice promises ${days} days (operator.backups.retentionDays), but GitHub keeps a backup artifact at most ${limit} days in ${where}: lower it in instance/spotter.config.json`,
     };
   }
-  const raw = github.backupRetentionDays?.trim();
-  const kept = raw === undefined ? WORKFLOW_RETENTION_DAYS : /^\d+$/.test(raw) ? Number(raw) : Number.NaN;
+  const raw = read.value?.trim() ?? null;
+  const kept = raw === null ? WORKFLOW_RETENTION_DAYS : /^\d+$/.test(raw) ? Number(raw) : Number.NaN;
+  const where = read.from === 'environment' ? `the variable ${BACKUP_RETENTION_VARIABLE} of the environment "backup"` : `the repository variable ${BACKUP_RETENTION_VARIABLE}`;
   if (!Number.isInteger(kept) || kept < 1) {
-    return { level: 'warn', name, detail: `must be a whole number of days; the backup upload stops on any other value: set it to ${days}` };
+    return { level: 'warn', name, detail: `${where} must be a whole number of days; the backup upload stops on any other value: set it to ${days}` };
   }
   if (kept !== days) {
-    const why = raw === undefined ? ` (the workflow's default: the variable is not set)` : '';
+    const why = raw === null ? ` (the workflow's default: the variable is not set)` : read.from === 'environment' ? ' (the environment "backup" sets it)' : '';
+    return { level: 'warn', name, detail: `the privacy notice promises ${days} days, but backup.yml keeps the backup ${kept}${why}: set ${where} to ${days}` };
+  }
+  if (kept < BACKUP_FRESHNESS_DAYS) {
     return {
       level: 'warn',
       name,
-      detail: `the privacy notice promises ${days} days, but backup.yml keeps the backup ${kept}${why}: set the repository variable ${BACKUP_RETENTION_VARIABLE} to ${days}`,
+      detail: `the backup is kept ${kept} days, but smoke.yml's weekly check counts a backup up to ${BACKUP_FRESHNESS_DAYS} days old as fresh: a backup that expires first opens a stale-backup issue the check would not otherwise open (a late weekly run, a check run by hand at the end of the week). Keep at least ${BACKUP_FRESHNESS_DAYS} days (operator.backups.retentionDays and ${BACKUP_RETENTION_VARIABLE})`,
     };
   }
   const setting =
@@ -551,13 +567,24 @@ function namesFrom(result: GhResult, key: string): Names {
   return { names, truncated: typeof total === 'number' && total > list.length };
 }
 
-/** The value of one repository variable in a variables list answer, or undefined. Only for a variable that is not a secret by design. */
-function variableValue(result: GhResult, name: string): string | undefined {
-  if (!result.ok) return undefined;
-  const list = (result.json as { variables?: unknown } | null)?.variables;
-  if (!Array.isArray(list)) return undefined;
-  const value = (list.find((item: unknown) => (item as { name?: unknown } | null)?.name === name) as { value?: unknown } | undefined)?.value;
-  return typeof value === 'string' ? value : undefined;
+/** One variable's value from `gh api .../variables/<name>`: null for a 404 (unset), or why it could not be read. */
+function variableAt(result: GhResult): { value: string | null } | { error: string } {
+  if (!result.ok) return result.status === 404 ? { value: null } : { error: result.status ? `HTTP ${result.status}` : result.message };
+  const value = (result.json as { value?: unknown } | null)?.value;
+  return typeof value === 'string' ? { value } : { error: 'unexpected answer' };
+}
+
+/**
+ * BACKUP_RETENTION_DAYS as the backup job sees it: it runs in the environment `backup`, whose variable wins over the
+ * repository's. A day count, not a secret by design: the one variable value doctor reads.
+ */
+function readRetention(repo: string, gh: GhApi): NonNullable<GitHubFacts['backupRetention']> {
+  const env = variableAt(gh(`repos/${repo}/environments/backup/variables/${BACKUP_RETENTION_VARIABLE}`));
+  if ('error' in env) return env;
+  if (env.value !== null) return { value: env.value, from: 'environment' };
+  const repository = variableAt(gh(`repos/${repo}/actions/variables/${BACKUP_RETENTION_VARIABLE}`));
+  if ('error' in repository) return repository;
+  return repository.value !== null ? { value: repository.value, from: 'repository' } : { value: null, from: 'default' };
 }
 
 /** The repository's settings and the names of its secrets and variables, read through `gh`; or why it was not read. */
@@ -575,15 +602,13 @@ export function readGitHub(originUrl: string | null, gh: GhApi): DoctorInput['gi
   const { private: isPrivate, has_issues: hasIssues } = (meta.json ?? {}) as { private?: unknown; has_issues?: unknown };
   if (typeof isPrivate !== 'boolean' || typeof hasIssues !== 'boolean') return { skipped: `unexpected answer for ${repo}` };
   const envSecrets = (env: Environment): Names => namesFrom(gh(`repos/${repo}/environments/${env}/secrets?per_page=${PER_PAGE}`), 'secrets');
-  const variables = gh(`repos/${repo}/actions/variables?per_page=${PER_PAGE}`);
-  const backupRetentionDays = variableValue(variables, BACKUP_RETENTION_VARIABLE);
   return {
     repo,
     private: isPrivate,
     hasIssues,
     secrets: namesFrom(gh(`repos/${repo}/actions/secrets?per_page=${PER_PAGE}`), 'secrets'),
-    variables: namesFrom(variables, 'variables'),
-    ...(backupRetentionDays === undefined ? {} : { backupRetentionDays }),
+    variables: namesFrom(gh(`repos/${repo}/actions/variables?per_page=${PER_PAGE}`), 'variables'),
+    backupRetention: readRetention(repo, gh),
     environments: { production: envSecrets('production'), backup: envSecrets('backup') },
   };
 }
