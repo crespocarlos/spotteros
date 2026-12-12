@@ -96,7 +96,15 @@ test('an excluded anchored main lift is replaced, never offered as a swap, and t
   const db = await open();
   await seedPerson(db, { name: 'new', userId: USER, legacy: false });
   const first = await buildForUser(db, { personId: personIdOf('new'), ...opts });
-  const firstSchedule = planToSchedule({ skeleton: first.skeleton, plan: first.plan, bank: first.bank, equipmentLabels: loadEquipmentLabels(), fromDate: '2026-11-01', swap: first.swap });
+  const firstSchedule = planToSchedule({
+    skeleton: first.skeleton,
+    plan: first.plan,
+    bank: first.bank,
+    equipmentLabels: loadEquipmentLabels(),
+    fromDate: '2026-11-01',
+    swap: first.swap,
+    language: 'en',
+  });
   await saveBlock(db, { userId: USER, skeleton: first.skeleton, plan: first.plan, schedule: firstSchedule, result: first.result });
   // The main lift of the first day, which the next (intensity) block would anchor.
   const mainSlot = first.skeleton.days[0]?.slots.find((s) => s.role === 'main' && s.rotation === 'anchor');
@@ -120,6 +128,7 @@ test('an excluded anchored main lift is replaced, never offered as a swap, and t
     fromDate: '2026-11-29',
     adjustments: built.adjustments,
     swap: built.swap,
+    language: 'en',
   });
   const offered = schedule.days.flatMap((d) => d.exercises.flatMap((e) => e.swapOptions.map((o) => o.id)));
   assert.ok(offered.length > 0);

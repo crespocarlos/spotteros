@@ -16,7 +16,7 @@ after(async () => {
 
 const run = runPipeline({ profile: must(PROFILES.a, 'fixture profile a'), blockNumber: 5, phase: 'intensity' });
 const plan = { ...run.result.plan, briefs: Object.fromEntries(run.skeleton.days.map((d) => [d.index, 'brief'])), note: 'note' };
-const schedule = planToSchedule({ skeleton: run.skeleton, plan, bank: loadBank(), equipmentLabels: loadEquipmentLabels(), fromDate: '2026-12-01' });
+const schedule = planToSchedule({ skeleton: run.skeleton, plan, bank: loadBank(), equipmentLabels: loadEquipmentLabels(), fromDate: '2026-12-01', language: 'en' });
 const audit = { model: 'm-1', promptVersion: 'coach-x', inputHash: 'h'.repeat(64) };
 const slotCount = run.skeleton.days.reduce((n, d) => n + d.slots.length, 0);
 /** When the seeded people asked for a new block. */

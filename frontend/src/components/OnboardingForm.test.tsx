@@ -151,4 +151,12 @@ describe('the preferences form', () => {
     await settle()
     expect(bar(container).style.bottom).toBe('300px')
   })
+
+  it('says, before the first block, which language the program will be written in', () => {
+    form()
+    expect(screen.getByText(/Your program will be written in English\./)).toBeTruthy()
+    cleanup()
+    form({ updateOnly: true, onCancel: () => {} })
+    expect(screen.queryByText(/Your program will be written in/)).toBeNull()
+  })
 })

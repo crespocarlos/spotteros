@@ -3,8 +3,9 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFil
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { PROMPT_VERSION } from '../config.ts';
+import { promptVersionFor } from '../config.ts';
 import { modelAnswer } from '../fixtures.ts';
+import { deploymentLanguage } from '../i18n/index.ts';
 import type { ModelClient, ModelRequest } from '../model/llm.ts';
 import { dollars, PRICES } from '../model/prices.ts';
 import { loadCases } from './cases.ts';
@@ -16,6 +17,9 @@ import { recordingDir, replayRecordings } from './recordings.ts';
 import { generateFor } from './replay.ts';
 import { renderReport, summarizeRecorded } from './report.ts';
 import { parseArgs } from './run.ts';
+
+/** The prompt these profiles are asked in: they name no language, so the deployment's (`coach-<version>` in English). */
+const CURRENT_PROMPT = promptVersionFor(deploymentLanguage());
 
 const caseNamed = (name: string): Generated => {
   const c = loadCases().find((x) => x.name === name);
@@ -60,7 +64,7 @@ test('--record saves every call of the configured provider and model with its me
   assert.equal(process.exitCode ?? 0, 0);
   const file = join(recordingDir(root, 'anthropic', 'claude-sonnet-5-5'), 'ledger-adapt-4d.json');
   const r = readRecording(file);
-  assert.deepEqual([r.provider, r.model, r.promptVersion, r.recordedAt, r.profile], ['anthropic', 'claude-sonnet-5-5', PROMPT_VERSION, '2026-12-11', 'ledger-adapt-4d']);
+  assert.deepEqual([r.provider, r.model, r.promptVersion, r.recordedAt, r.profile], ['anthropic', 'claude-sonnet-5-5', CURRENT_PROMPT, '2026-12-11', 'ledger-adapt-4d']);
   assert.equal(r.inputHash, await hashOf(ledger));
   assert.equal(r.attempts, fake.requests.length);
   assert.equal(r.calls.length, fake.requests.length);
@@ -185,7 +189,7 @@ test('the replay of recorded real runs gives the per-model numbers, and a stale 
   // Its planner block misses volume, frequency and push-pull (report.md), so its fallback gives the validator counts something to count.
   const short = caseNamed('intermediate-strength-3d-gym-30min');
   const fresh = caseNamed('new-person-no-history-3d');
-  const base = { provider: 'anthropic', model: 'model-a', promptVersion: PROMPT_VERSION, recordedAt: '2026-12-11', maxAttempts: 3 };
+  const base = { provider: 'anthropic', model: 'model-a', promptVersion: CURRENT_PROMPT, recordedAt: '2026-12-11', maxAttempts: 3 };
   // Cut off once, then a good answer: accepted on the second attempt.
   writeFixture(root, {
     ...base,
@@ -261,7 +265,7 @@ test('the replay of recorded real runs gives the per-model numbers, and a stale 
   assert.deepEqual(sb.promptVersions, ['coach-0.0.1']);
   const report = renderReport({ rows: [], modelRows: [], modelNotes: [], recorded: models });
   const section = report.slice(report.indexOf('### openai-compatible / model-b'));
-  assert.ok(section.includes('coach-0.0.1') && section.includes(PROMPT_VERSION), 'the stale section names both prompts');
+  assert.ok(section.includes('coach-0.0.1') && section.includes(CURRENT_PROMPT), 'the stale section names both prompts');
 });
 
 test('a recording that is not JSON is refused with its path', async () => {

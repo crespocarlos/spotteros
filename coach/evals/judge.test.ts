@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { DEFAULT_MODEL, MAX_ATTEMPTS } from '../config.ts';
 import { legacyUserMessage } from '../fixtures/legacy/prompt-2.0.2/user-message.ts';
+import { coachWords, dayTitle, deploymentLanguage } from '../i18n/index.ts';
 import { anthropicClient, type MessagesApi, type ModelClient, type ModelRequest } from '../model/llm.ts';
 import { type Fetch, openaiCompatibleClient } from '../model/openai.ts';
 import { buildUserMessage } from '../model/prompt.ts';
@@ -183,7 +184,8 @@ test('what the judge reads is the profile, the days with their exercises and pre
   const text = describeForJudge(g.case, g.schedule);
   assert.match(text, /Profile: intermediate lifter, goal hypertrophy, 4 days a week, 60-minute sessions/);
   assert.match(text, /Lighter weeks: 3, 4/);
-  assert.match(text, /Day 1: Upper A \(about \d+ min\)/);
+  // The day title is in the deployment's language (the profile names none).
+  assert.match(text, new RegExp(`Day 1: ${dayTitle('Upper A', coachWords(deploymentLanguage()))} \\(about \\d+ min\\)`));
   assert.match(text, /- .+: \d+ \/ \d+ to \d+, rest \d+s, (weight_reps|reps|time)/);
   assert.ok(text.length < 6000, `${text.length} characters`);
 });

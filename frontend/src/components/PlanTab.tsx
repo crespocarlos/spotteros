@@ -1,5 +1,6 @@
 import type { JSX } from 'preact'
 import * as app from '../i18n/en/app'
+import { LANGUAGE, languageName } from '../i18n/format'
 import type { Schedule } from '../types'
 import { Button } from '../ui/Button'
 import { Card } from '../ui/Card'
@@ -109,6 +110,12 @@ export const PlanTab = ({
             schedule.days.length,
           )}
         </p>
+        {/* A block keeps the language it was written in (unstamped: English) until the next one. */}
+        {(schedule.language ?? 'en') !== LANGUAGE && (
+          <p class="text-caption text-text-muted">
+            {app.blockLanguage(languageName(schedule.language ?? 'en'))}
+          </p>
+        )}
       </Card>
 
       {hasNote && <CoachNote schedule={schedule} />}

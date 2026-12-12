@@ -38,7 +38,15 @@ test('a disliked anchored main is released and a liked exercise is chosen in the
   assert.equal(at(baseline.plan, mainKey), main.exerciseId, 'anchored without a rating');
 
   // A liked exercise: the best alternative of a non-main slot of the baseline, which it did not choose.
-  const schedule = planToSchedule({ skeleton: baseline.skeleton, plan: baseline.plan, bank: baseline.bank, equipmentLabels: loadEquipmentLabels(), fromDate: '2026-12-02', swap: baseline.swap });
+  const schedule = planToSchedule({
+    skeleton: baseline.skeleton,
+    plan: baseline.plan,
+    bank: baseline.bank,
+    equipmentLabels: loadEquipmentLabels(),
+    fromDate: '2026-12-02',
+    swap: baseline.swap,
+    language: 'en',
+  });
   const inBaseline = new Set(baseline.plan.slots.map((p) => p.exerciseId));
   const liked = schedule.days
     .flatMap((d) => d.exercises)
@@ -75,6 +83,7 @@ test('a disliked anchored main is released and a liked exercise is chosen in the
     fromDate: '2026-12-02',
     adjustments: next.adjustments,
     swap: next.swap,
+    language: 'en',
   });
   assert.match(saved.adaptations?.find((a) => a.code === 'ratings_used')?.text ?? '', /^Used your ratings: swapped out .+; brought in .+\.$/);
 });

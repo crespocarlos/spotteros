@@ -140,7 +140,7 @@ export const EquipmentStep = ({ values, errors, update, setEquipment }: StepProp
               selected={sameSet(owned, preset.keys)}
               onClick={() => setEquipment(preset.keys)}
             >
-              {preset.label}
+              {onboarding.presets[preset.key]}
             </Chip>
           ))}
         </div>

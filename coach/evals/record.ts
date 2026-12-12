@@ -1,6 +1,6 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { MAX_ATTEMPTS, MAX_OUTPUT_TOKENS, PROMPT_VERSION } from '../config.ts';
+import { MAX_ATTEMPTS, MAX_OUTPUT_TOKENS } from '../config.ts';
 import type { ModelClient } from '../model/llm.ts';
 import { dollars, priceOf } from '../model/prices.ts';
 import { createModelClient, defaultModelOf, type Env, modelSetupProblem, providerOf } from '../model/provider.ts';
@@ -127,7 +127,7 @@ export async function runRecord({
         const recording: Recording = {
           provider,
           model,
-          promptVersion: PROMPT_VERSION,
+          promptVersion: result.promptVersion,
           recordedAt: today(),
           profile: g.case.name,
           inputHash: result.inputHash,

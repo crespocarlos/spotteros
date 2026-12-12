@@ -18,15 +18,23 @@
  * that is what the next one compares with. Run `--next` after editing the guidance in the bank, then
  * `node db/migrate.ts`. It touches no database.
  *
- * A deployment with `instance/exercises.json` (or a sync of its own already) gets its sync in
+ * A deployment with `instance/exercises.json`, a language other than English (or a sync of its own already) gets its sync in
  * `instance/migrations/` instead, for the merged bank (lib/catalog/load.ts): see `nextInstanceMigration`.
  */
 import { createHash } from 'node:crypto';
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { loadBank } from '../lib/catalog/load.ts';
+import { catalogLanguage, INSTANCE_ROOT, loadBank, translationPath } from '../lib/catalog/load.ts';
 import { nextMigrationNumber } from './baseline.ts';
 import { CATALOG_SYNCS, INSTANCE_DIR, instanceMode, lastMatching, readSyncText } from './migration-files.ts';
+
+/**
+ * Whether the deployment's guidance syncs go in `instance/migrations/`: `instanceMode`, or a deployment in another
+ * language, whose guidance is the template's translation (`data/i18n/<language>/exercises.json`), not the English the
+ * template's own syncs write.
+ */
+export const guidanceInInstance = ({ instanceRoot = INSTANCE_ROOT, instanceDir = INSTANCE_DIR }: { instanceRoot?: string; instanceDir?: string } = {}): boolean =>
+  instanceMode('guidance', { instanceRoot, instanceDir }) || translationPath('exercises.json', catalogLanguage(instanceRoot)) !== null;
 
 const MIGRATIONS = join(import.meta.dirname, 'migrations');
 const VERSION_LINE = /^-- content_version: ([0-9a-f]{16})$/m;
@@ -200,7 +208,7 @@ export function nextInstanceMigration(rows: readonly GuidanceRow[] = guidanceRow
 if (import.meta.main) {
   if (!process.argv.includes('--next')) {
     process.stdout.write(syncSql(guidanceRows(loadBank())));
-  } else if (instanceMode('guidance')) {
+  } else if (guidanceInInstance()) {
     const next = nextInstanceMigration();
     if (next === null) {
       console.log('exercise_guidance is up to date with data/exercises.json and instance/exercises.json: no migration written');

@@ -7,8 +7,8 @@
   "properties": {
     "$schema": { "type": "string" },
     "language": {
-      "description": "Optional. The language of the app's screens and its privacy notice, chosen at build time. \"en\" (the default). A language other than English becomes part of the notice version, so switching asks everyone to accept the notice again.",
-      "enum": ["en"]
+      "description": "Optional. The language of the app's screens and its privacy notice, chosen at build time: \"en\" (the default) or \"pt-BR\" (Brazilian Portuguese, whose privacy notice is a draft translation to have reviewed before launch). A language other than English becomes part of the notice version, so switching asks everyone to accept the notice again.",
+      "enum": ["en", "pt-BR"]
     },
     "theme": {
       "description": "Optional colours. Leave a key out to keep the template colour. A colour that makes button text or links unreadable stops the build.",

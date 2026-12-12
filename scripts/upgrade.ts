@@ -27,6 +27,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { BASELINE, REPLACED_BY_BASELINE } from '../db/baseline.ts';
+import { guidanceInInstance } from '../db/gen-guidance-migration.ts';
 import { CATALOG_SYNCS, type CatalogSync, INSTANCE_DIR, instanceMode, lastMatching, nameProblems, SQL_FILE } from '../db/migration-files.ts';
 import { INSTANCE_ROOT, mergeOverlay, overlayExists } from '../lib/catalog/load.ts';
 import { describeNote, NOTES_FILE, parseUpgradeNotesText, type UpgradeNote } from './upgrade-notes.ts';
@@ -115,7 +116,8 @@ export type CatalogMode = 'own-sync' | 'overlay' | null;
 
 /** The mode of each catalog in this checkout. */
 const catalogModes = (): Record<CatalogSync, CatalogMode> => {
-  const mode = (kind: CatalogSync): CatalogMode => (lastMatching(INSTANCE_DIR, CATALOG_SYNCS[kind].file) !== null ? 'own-sync' : instanceMode(kind) ? 'overlay' : null);
+  const inInstance = (kind: CatalogSync): boolean => (kind === 'guidance' ? guidanceInInstance() : instanceMode(kind));
+  const mode = (kind: CatalogSync): CatalogMode => (lastMatching(INSTANCE_DIR, CATALOG_SYNCS[kind].file) !== null ? 'own-sync' : inInstance(kind) ? 'overlay' : null);
   return { equipment: mode('equipment'), guidance: mode('guidance') };
 };
 

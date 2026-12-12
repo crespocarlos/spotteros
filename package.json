@@ -39,14 +39,14 @@
     "test:node": "export SPOTTER_NO_DOTENV=1 && npm run check:suites && npm run gen:types -- --check && npm run gen:exercise-ids -- --check && npm run test:db && npm run test:lib && npm run test:scripts && npm run test:coach && npm run test:frontend && npm run test:demo"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "1.12.0",
+    "@anthropic-ai/sdk": "1.18.0",
     "pg": "^8.23.1"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.9",
     "@electric-sql/pglite": "^0.6.0",
     "@electric-sql/pglite-socket": "^0.3.0",
-    "@playwright/test": "^1.65.1",
+    "@playwright/test": "^1.65.2",
     "@resvg/resvg-js": "^2.6.2",
     "@types/node": "^24",
     "@types/pg": "^8.23.1",

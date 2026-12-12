@@ -8,6 +8,7 @@ import { loadBlockHistory, phaseHistory } from '../history/ledger.ts';
 import type { BlockRequest } from '../history/request.ts';
 import { readRequest, requestLine } from '../history/request.ts';
 import { lastTimeFor } from '../history/sets.ts';
+import { deploymentLanguage } from '../i18n/index.ts';
 import type { GenerateResult } from '../model/generate.ts';
 import { generateBlock } from '../model/generate.ts';
 import type { ModelClient } from '../model/llm.ts';
@@ -301,6 +302,8 @@ export async function buildForUser(
     seed,
     preferences,
     timeLeft,
+    // The same language `runBatch` writes the schedule in (coach/run/batch.ts).
+    language: deploymentLanguage(),
   });
   log(
     `model run: ${generated.attempts} attempt${generated.attempts === 1 ? '' : 's'}, last stop reason ${generated.stopReason ?? 'none'}, ${generated.usage.outputTokens} output tokens, ${generated.usage.inputTokens} input tokens`,

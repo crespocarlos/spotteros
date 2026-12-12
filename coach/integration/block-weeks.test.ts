@@ -60,12 +60,12 @@ test('the model is told the real block length: the system prompt and the user me
       `coach/model/prompts/system.md must keep the phrase "${phrase}": systemPromptFor rewrites it for other block lengths (LENGTH_PHRASES in coach/model/generate.ts)`,
     );
   }
-  assert.equal(systemPromptFor(4, system), system, 'four weeks sends the prompt file as it is');
-  const six = systemPromptFor(6, system);
+  assert.equal(systemPromptFor(4, system, 'en'), system, 'four weeks sends the prompt file as it is');
+  const six = systemPromptFor(6, system, 'en');
   assert.match(six, /six-week block/);
   assert.match(six, /all six weeks/);
   assert.doesNotMatch(six, /four-week|all four weeks/);
-  assert.throws(() => systemPromptFor(6, 'a prompt that never states the length'), /no longer says/);
+  assert.throws(() => systemPromptFor(6, 'a prompt that never states the length', 'en'), /no longer says/);
 
   const g = generateCase(found, 6);
   const message = JSON.parse(buildUserMessage({ skeleton: g.skeleton, candidates: g.candidates, profile: found.profile, facts: { lines: [] } })) as { block: { weeks: number; deload_week: number } };
