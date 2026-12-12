@@ -62,7 +62,7 @@ The build and `npm run doctor` load the config only through `loadInstance` (`fro
 
 - Brand: `parseBrand` in `frontend/brand-config.ts`, reached in the app as `brand` from `frontend/src/brand.ts`. Never write the product name as a literal in the app or e2e. Component tests use a fixed "Spotter" brand (`vitest.config.ts`) and may write it.
 - Theme: `parseTheme` in `frontend/theme-config.ts` holds the contrast rules; the `theme-tokens` plugin in `vite.config.ts` rewrites token values in `src/index.css` with the parsed theme.
-- Operator facts (who runs the app, model company, host, database company, mail provider, backups): `parseOperator` in `frontend/operator-config.ts`, reached in the app as `operator` from `frontend/src/operator.ts` (a lazy chunk). The privacy notice and the delete sheet state them from there: never write a company name or a backup promise as a literal in the notice. A printed fact that differs from `DEFAULT_OPERATOR`, or a build without `VITE_GOOGLE_CLIENT_ID` (its notice leaves Google out), enters the digest in `TERMS_VERSION` (`noticeDigest`, the one owner, over `printedFacts`/`factsDigest`; the build computes it in `vite.config.ts`), so a changed fact asks everyone again with nothing to set.
+- Operator facts (who runs the app, model company, host, database company, mail provider, backups): `parseOperator` in `frontend/operator-config.ts`, reached in the app as `operator` from `frontend/src/operator.ts`. The privacy notice and the delete sheet state them from there: never write a company name or a backup promise as a literal in the notice. A printed fact that differs from `DEFAULT_OPERATOR`, or a build without `VITE_GOOGLE_CLIENT_ID` (its notice leaves Google out), enters the digest in `TERMS_VERSION` (`noticeDigest`, the one owner, over `printedFacts`/`factsDigest`; the build computes it in `vite.config.ts`), so a changed fact asks everyone again with nothing to set.
 - Icons: `ensureIcons` in `scripts/icons.ts`, called by `vite.config.ts`, fills the ignored `frontend/.generated/public/` (Vite's public directory): the files of `instance/icons/` as they are when that folder exists, else the set rendered from `instance/logo.svg` (else the example). No icon is tracked, and a non-empty `frontend/public/` stops the build. A new static file needs another home.
 - Node-run modules reached from `*.test.ts` import it with the `.ts` extension.
 
@@ -89,6 +89,7 @@ DATABASE_CA             # optional: a different CA to verify against (PEM, `\n` 
 DATABASE_TLS            # optional: `no-verify` keeps TLS on but skips the certificate check, with a warning (a non-Supabase host with no public CA); any other value is refused
 BACKUP_DATABASE_URL     # secret of backup.yml, in the GitHub environment `backup`: the session pooler URL, no `sslmode=`
 BACKUP_AGE_PUBLIC_KEY   # secret of backup.yml: your age PUBLIC key (the private key stays offline)
+BACKUP_RETENTION_DAYS   # optional GitHub variable (the environment `backup`'s wins over the repository's): days backup.yml keeps the backup (default 30); must equal operator.backups.retentionDays (doctor compares)
 SPOTTER_NO_DOTENV       # shell: '1' makes the Node CLIs read no env file (CI sets it)
 MIGRATIONS_DIR          # shell: `node db/migrate.ts` applies this folder alone
 VITE_SUPABASE_URL       # frontend build (also the smoke script and smoke.yml secrets of that name)
@@ -122,16 +123,16 @@ Locally these live in `.env.local` (development) or `.env.production` (read with
   - The exceptions: tests that check template facts may import the template files, and `constants/equipment.ts` imports `data/equipment.json`, which the `instance-equipment` plugin in `vite.config.ts` replaces with the merged list at build time.
   - With an overlay, the gen scripts write their syncs into `instance/migrations/`. `npm run migrate` refuses while one is still to write (`db/catalog-sync.ts`), so the deploy fails before publishing; `npm run doctor` warns ([docs/runbooks/migrations.md](docs/runbooks/migrations.md#your-own-migrations)).
 - `data/coach-bands.json` is read by `coach/config.ts` and the Progress charts (`frontend/src/stats/bands.test.ts` keeps them equal).
-- Migrations: never edit an applied one; every one is expand-only. `000_schema_v1.sql` is the baseline that replaced `001` to `018` (`REPLACED_BY_BASELINE` in `db/migrate.ts`); new files start at `019`. `allowed_users.id` (uuid) is the identity every CLI, log and alert uses (`lib/identity/resolve.ts`).
+- Migrations: never edit an applied one; every one is expand-only. `001` to `018` were folded into `000_schema_v1.sql`, so new files start at `019`. `allowed_users.id` (uuid) is the identity every CLI, log and alert uses (`lib/identity/resolve.ts`).
 - `frontend/src/App.tsx` stays at most 300 lines: it composes hooks and screens.
 - `frontend/src/nav.ts` is the only `popstate`/`hashchange` listener.
 - `frontend/src/sheets.ts` holds the one open sheet. Slots are the total map `SLOTS satisfies { [K in SheetId]: Slot<K> }` in `components/sheetSlots.tsx`.
-- `logger.error` also reports through the lazy `clientOps.ts` (`report_error`).
+- `logger.error` also reports through `clientOps.ts` (`report_error`).
 - Every `ui/` component has a test. Charts are hand-built SVG, no chart library, each `role="img"` with `<title>`/`<desc>`.
 - Blocked and error screens are built on `StatusScreen`: one next step and an "Email support" `mailto:` from `utils/support.ts`.
 - `constants/copy.ts`: `TERMS_VERSION` is `TEMPLATE_TERMS_VERSION` (`YYYY-MM`), plus `.<8 hex>` (`noticeDigest`) when the build's printed operator facts differ from the defaults or the build has no `VITE_GOOGLE_CLIENT_ID`. `accept_terms` stores either form and refuses only an earlier month; the gate asks through `termsOutdated`. A changed notice wording or `DEFAULT_OPERATOR` fact needs a `TEMPLATE_TERMS_VERSION` bump (`termsText.test.tsx` asks for it or a new hash); a new defaulted operator key needs nothing. `DELETION_RETENTION` (`frontend/src/operator.ts`) is the one backup sentence, in the notice and the delete sheet; it promises the owner's backup only when `operator.backups.enabled`.
 - The YouTube embed is `youtube-nocookie.com`, tap to play; `utils/youtube.ts` accepts only https YouTube hosts.
-- `exerciseApi.ts` reaches tables through `data.query`, `accountApi.ts` through `data.rpc`; both are lazy chunks. `utils/applySwaps.ts` runs in the entry.
+- `exerciseApi.ts` reaches tables through `data.query`, `accountApi.ts` through `data.rpc`. `utils/applySwaps.ts` runs in the entry.
 - `release.ts`, `purge.ts`, `admin.ts grant|revoke` and `people.ts set-email|remove` are a dry run unless `--yes`; they print the database host first.
 
 ## Conventions
@@ -140,12 +141,12 @@ Locally these live in `.env.local` (development) or `.env.production` (read with
 
 - **Preact, not React**: import from `preact` and `preact/hooks`.
 - User-facing text lives in `frontend/src/i18n/en/`. Enforced in `.tsx`: no text between JSX tags (Biome `noJsxLiterals`) and none in `aria-label`, `placeholder`, `title`, `alt` or `label` (`i18n/jsxText.test.ts`); `.ts` files keep to it by convention. Lists through `formatList`, numbers through `formatNumber` (`i18n/format.ts`). [docs/i18n.md](docs/i18n.md)
-- Five area files per language, by when their screens load (`app` in the entry, `session`, `progress`, `onboarding`, `account`); each non-English one ends with `export type Parity = ParityCheck<typeof en, typeof self>` (`i18n/types.ts`), so `tsc` reports drift from English in that file.
+- Five area files per language, by area (`app`, `session`, `progress`, `onboarding`, `account`); each non-English one ends with `export type Parity = ParityCheck<typeof en, typeof self>` (`i18n/types.ts`), so `tsc` reports drift from English in that file.
 - No `any` (`noExplicitAny: error`). Unused variables and imports are errors.
 - 2-space indent, LF. `frontend/`: width 100, no semicolons. `coach/`, `lib/`, `db/`, `scripts/`: width 200, semicolons.
 - **No bare `catch {}`.** Route a swallowed error through `logger.warn` (expected) or `logger.error` (a defect: also reported).
 - Days come from `stats/localDay` (`localToday`, `localDay`), which use the stored time zone, never `Date` getters. Every date is LOCAL (`utils/dates.ts`).
-- **The entry is at its budget.** New code goes in a lazy chunk listed in `frontend/lazy-chunks.json` (`check:budget` fails on an unlisted one). A lazy chunk a workout needs offline is also listed in `frontend/offline-chunks.json`, which precaches it (`check:budget` fails when one is missing from the precache). Run `npm run check:budget` after any change, on a build with `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` set (placeholders do): without them the build drops the Supabase client and `check:budget` refuses it ([docs/toolchain.md](docs/toolchain.md#budget)). Progress (calendar and charts) is one lazy chunk, `StatsBody`.
+- **Bundle budget.** New code goes in the entry with static imports. A lazy chunk (`lazyComponent` or a dynamic `import()`) is kept only for a large screen most people rarely open (`StatsBody`, `OnboardingForm`, `ImportHistory`, `ExerciseOptionsSheet`, `AdminPage`, the `exercise-ids` map) or the optional Google sign-in. Every built script and stylesheet is precached, so every screen works offline. Run `npm run check:budget` after any change, on a build with `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` set (placeholders do): it limits the entry and its static imports (gzip) and the precache total, fails when a built file is not precached, and refuses a build without the Supabase client ([docs/toolchain.md](docs/toolchain.md#budget)).
 
 Data and state:
 
@@ -187,7 +188,7 @@ Tests:
 - **Data format:** dates and timestamps are `TEXT` (`YYYY-MM-DD`, UTC). JSON stays `TEXT` with a `::jsonb` check. Ids are `bigint generated always as identity`. Every `user_id` is `uuid`. Schedules are JSON in `schedules.content` (shape in `frontend/src/types.ts`), stamped with `schema_version` (`lib/schedule/version.ts`; when to bump it: [docs/compatibility.md](docs/compatibility.md)).
 - **Migrations:** `db/migrations/NNN_description.sql`, applied in filename order, each in one transaction, tracked in `_migrations`.
   - A schema change is a new file; never edit an applied one.
-  - **Baseline:** `000_schema_v1.sql` holds the schema of the 18 files it replaced. A database that applied all of them gets its `_migrations` row without running it; one with only some is refused ([docs/runbooks/migrations.md](docs/runbooks/migrations.md)). The gen scripts never reuse `001` to `018`.
+  - **Baseline:** `001` to `018` were folded into `000_schema_v1.sql`, so new files start at `019`.
   - **Expand-only:** a migration may not `DROP`, `RENAME`, change a column type or add `NOT NULL` without a default unless it carries `-- approved-destructive: <reason>` (`db/tests/expand-only.test.ts`), because the build migrates before the frontend deploys.
   - `npm run gen:types` regenerates `lib/db/types.ts` after a schema change.
   - **A deployment's own migration** goes in `instance/migrations/NNN_description.sql`, never `db/migrations/`: applied after every template one, recorded as `instance/NNN_...` (`db/migration-files.ts`). The runner refuses two files with one number in a folder, or a `.sql` not named `NNN_description.sql`, before applying anything; `npm run upgrade` runs the same checks on the post-merge folder. Its grants, policies and functions go in `instance/rls-expected.json` (add-only: never a template table or function), not `EXPECTED`. `migrate()` and `makeScratchDb` apply instance migrations only with `instanceDir`: `main()` passes it, the inventory, expand-only, smoke, guidance and profile tests opt in (the last two compare the tables with the merged catalog), so the template's other tests and `gen:types` stay template-only.

@@ -156,14 +156,16 @@ import { AuthGate } from './components/AuthGate'
 
 const AuthGateLazy = (): JSX.Element => <AuthGate onAuth={noop} />
 
-// Words the app does not use: a vendor name, and older names for a block.
+// Words the app does not use: a vendor name, and older names for a block. The privacy notice is the one screen that
+// names the services handling data (docs/ux/glossary.md), so only the old terms are checked there.
 const FORBIDDEN = /supabase|programme/i
+const OLD_TERMS = /programme/i
 
 describe('the words on every screen', () => {
-  it.each(SCREENS)('%s has no vendor name and no old term', (_name, draw) => {
+  it.each(SCREENS)('%s has no vendor name and no old term', (name, draw) => {
     installFakeHistory()
     const { container } = render(draw())
-    expect(container.textContent ?? '').not.toMatch(FORBIDDEN)
+    expect(container.textContent ?? '').not.toMatch(name === 'privacy' ? OLD_TERMS : FORBIDDEN)
   })
 
   it('the open help list, the open exercise previews and the glossary use one term each', () => {

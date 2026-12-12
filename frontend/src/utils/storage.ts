@@ -1,14 +1,13 @@
 // The one place the app touches `localStorage` for its own JSON. Every call is guarded: a private
 // window, a full disk or a blocked store answers with "nothing there" instead of throwing, and the
-// first failure per key is reported once with `console.warn` so it is not silent.
+// failure is reported with `logger.warn`, once per key, action and message, so it is not silent.
 
-const warned = new Set<string>()
+import { logger } from '../logger.ts'
 
-const report = (key: string, action: string, error: unknown): void => {
-  if (warned.has(key)) return
-  warned.add(key)
-  console.warn(`Storage ${action} failed for "${key}"`, error)
-}
+type Action = 'read' | 'write' | 'remove'
+
+const report = (key: string, action: Action, error: unknown): void =>
+  logger.warn(`storage ${action} "${key}"`, error)
 
 /** The stored value when it parses and `guard` accepts it; otherwise null (a missing key is not a failure). */
 export const readJson = <T>(key: string, guard: (value: unknown) => value is T): T | null => {
@@ -17,6 +16,16 @@ export const readJson = <T>(key: string, guard: (value: unknown) => value is T):
     if (raw === null) return null
     const value: unknown = JSON.parse(raw)
     return guard(value) ? value : null
+  } catch (error) {
+    report(key, 'read', error)
+    return null
+  }
+}
+
+/** A value stored as plain text (not JSON), such as the device owner's user id; null when missing or unreadable. */
+export const readText = (key: string): string | null => {
+  try {
+    return localStorage.getItem(key)
   } catch (error) {
     report(key, 'read', error)
     return null
@@ -71,6 +80,3 @@ export const forgetInviteCode = (): void => writeTabText(INVITE_CODE_KEY, null)
 
 export const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
-
-/** Tests only: forget which keys were already reported. */
-export const resetStorageWarnings = (): void => warned.clear()

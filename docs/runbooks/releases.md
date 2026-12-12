@@ -19,7 +19,7 @@ Every change to `instance/spotter.config.schema.json`, to [the customization sur
 
 ## The upgrade notes that `npm run doctor` and `npm run upgrade` read
 
-`scripts/upgrade-notes.json` is the machine-readable half of the CHANGELOG, for variables and secrets only. When a change renames a variable or secret, makes a new one required, or stops reading one, add it to the entry of its release (`"Unreleased"` until you cut it), beside the CHANGELOG line, which still carries the "Required action" marker. An illustration (`NEW_SECRET` is made up; the real file holds the rename and the removal):
+`scripts/upgrade-notes.json` is the machine-readable half of the CHANGELOG, for variables and secrets only. When a change renames a variable or secret, makes a new one required, or stops reading one, add it to the entry of its release (`"Unreleased"` until you cut it), beside the CHANGELOG line, which still carries the "Required action" marker. An illustration (`NEW_SECRET` is made up; the real file holds no notes now):
 
 ```json
 { "notes": [

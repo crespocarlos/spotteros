@@ -25,8 +25,7 @@ import { createHash } from 'node:crypto';
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { catalogLanguage, INSTANCE_ROOT, loadBank, translationPath } from '../lib/catalog/load.ts';
-import { nextMigrationNumber } from './baseline.ts';
-import { CATALOG_SYNCS, INSTANCE_DIR, instanceMode, lastMatching, readSyncText } from './migration-files.ts';
+import { CATALOG_SYNCS, INSTANCE_DIR, instanceMode, lastMatching, nextMigrationNumber, readSyncText } from './migration-files.ts';
 
 /**
  * Whether the deployment's guidance syncs go in `instance/migrations/`: `instanceMode`, or a deployment in another

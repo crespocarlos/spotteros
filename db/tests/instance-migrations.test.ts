@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { migrate, runMigrations } from '../migrate.ts';
+import { BASELINE, nextMigrationNumber } from '../migration-files.ts';
 import type { ScratchDb } from '../testing/scratch.ts';
 import { makeScratchDb } from '../testing/scratch.ts';
 
@@ -147,4 +148,12 @@ test('a README beside the instance migrations is ignored', async () => {
   } finally {
     await db.close();
   }
+});
+
+test('a new template migration never takes 001 to 018 (folded into the baseline); an instance one starts at 001', () => {
+  const dir = folder({ [BASELINE]: '' });
+  assert.equal(nextMigrationNumber(dir), '019');
+  writeFileSync(join(dir, '019_later.sql'), '');
+  assert.equal(nextMigrationNumber(dir), '020');
+  assert.equal(nextMigrationNumber(folder({}), 0), '001');
 });

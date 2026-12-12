@@ -1,17 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/preact'
-import {
-  afterEach,
-  beforeAll,
-  beforeEach,
-  describe,
-  expect,
-  it,
-  type MockInstance,
-  vi,
-} from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest'
 import type { AuthData } from '../auth'
 import { SheetHost } from '../components/SheetHost'
-import { preloadSheets } from '../components/sheetSlots'
 import { Toast } from '../components/Toast'
 import { resetEntries } from '../nav'
 import { resetSheets } from '../sheets'
@@ -58,6 +48,8 @@ vi.mock('../data', () => ({
   },
   newClientId: () => `client-${++clientCounter}`,
 }))
+// The weight unit's server calls are not under test here.
+vi.mock('../clientOps', () => ({ saveWeightUnit: vi.fn(), syncWeightUnit: vi.fn() }))
 
 const KEY = 'workout_1'
 const schedule: Schedule = {
@@ -135,9 +127,6 @@ const back = async (): Promise<void> => {
   fake.back()
   await flush()
 }
-
-// The effort rating is a chunk of its own (warmSets loads it on a phone): loaded once, so it draws when opened.
-beforeAll(() => preloadSheets())
 
 beforeEach(() => {
   localStorage.clear()
@@ -510,7 +499,8 @@ describe('a Retry toast belongs to its workout', () => {
 
 describe('a step after the save fails', () => {
   it('does not offer Retry and does not insert twice', async () => {
-    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    // logger.error writes through console.warn (then reports, with no reporter here).
+    const error = vi.spyOn(console, 'warn').mockImplementation(() => {})
     logSession.mockResolvedValue({ ok: true, data: { id: 7 } })
     await startWorkout()
     hoisted.openSheetFails = true
@@ -523,7 +513,7 @@ describe('a step after the save fails', () => {
     expect(addSession).toHaveBeenCalledTimes(1)
     expect(state()).toBe('none|false')
     expect(fetchLog).toHaveBeenCalledTimes(1)
-    expect(error).toHaveBeenCalled()
+    expect(error).toHaveBeenCalledWith(expect.stringMatching(/^\[after save: /), expect.anything())
     error.mockRestore()
   })
 })

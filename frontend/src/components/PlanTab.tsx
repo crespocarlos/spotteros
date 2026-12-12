@@ -6,10 +6,9 @@ import { Button } from '../ui/Button'
 import { Card } from '../ui/Card'
 import { coachLines } from '../utils/coachLines'
 import { blockProgress, blockWeekCount, formatDate, localToday } from '../utils/dates'
-import { lazyComponent } from '../utils/lazyComponent'
-import type { WeekAdjustment } from '../utils/weekAdjust'
 import { blockWeek, deloadWeeks } from '../utils/weekPlan'
 import { BlockWeekLine } from './BlockWeekLine'
+import { CoachNoteBody } from './CoachNoteBody'
 import { DaySummary } from './DaySummary'
 
 interface PlanTabProps {
@@ -18,8 +17,6 @@ interface PlanTabProps {
   startDisabled: boolean
   /** The next block is late (`stats/planOverdue`): Today carries the card, so the ended headline points there. */
   nextBlockLate: boolean
-  /** How the sets of `weekDay`'s week were adjusted from the week before; said under the week line. Default: none. */
-  weekAdjustment?: WeekAdjustment
   /** The day the week line reads (`useAppData`'s `weekDay`), so it matches Today; the headline stays on today. */
   weekDay: string
   /** "Start this day instead": begin that day's workout now. */
@@ -29,19 +26,6 @@ interface PlanTabProps {
   /** "What the coach used for this block": opens the summary; shown only when given and the block stores one. */
   onCoachInputs?: () => void
 }
-
-/** A stand-in for the coach's card while its chunk loads. */
-const CoachNoteSkeleton = (): JSX.Element => (
-  <div
-    class="h-24 animate-pulse rounded-card border border-border bg-surface-2"
-    aria-hidden="true"
-  />
-)
-
-const CoachNote = lazyComponent(
-  () => import('./CoachNoteBody').then((m) => m.CoachNoteBody),
-  CoachNoteSkeleton,
-)
 
 // The strip shows weeks that build and the lighter ones (`deloadWeeks`: the week plan's, else the
 // last week). The block's length is its own dates.
@@ -84,7 +68,6 @@ export const PlanTab = ({
   activeDay,
   startDisabled,
   nextBlockLate,
-  weekAdjustment = 'none',
   weekDay,
   onStartDay,
   onNewBlock,
@@ -102,7 +85,7 @@ export const PlanTab = ({
       <Card class="flex flex-col gap-1 p-4">
         <h2 class="text-xl font-semibold text-text-primary">{main}</h2>
         <p class="text-sm text-text-secondary">{sub}</p>
-        {thisWeek && <BlockWeekLine week={thisWeek} adjustment={weekAdjustment} />}
+        {thisWeek && <BlockWeekLine week={thisWeek} />}
         <p class="text-caption text-text-muted">
           {app.dates(
             formatDate(schedule.from_date),
@@ -118,7 +101,7 @@ export const PlanTab = ({
         )}
       </Card>
 
-      {hasNote && <CoachNote schedule={schedule} />}
+      {hasNote && <CoachNoteBody schedule={schedule} />}
 
       <Card class="p-4">
         <h2 class="mb-2 text-base font-semibold text-text-primary">{app.weeksTitle(weeks)}</h2>

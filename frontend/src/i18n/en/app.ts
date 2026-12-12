@@ -2,7 +2,6 @@
 // Today and the workout, and the Plan tab. A message only lazy screens show lives in their group's file instead.
 // One export per message, read as `import * as app from '../i18n/en/app'`: the bundler turns `app.reload` into a
 // plain local, so no key name reaches the bundle (docs/i18n.md).
-import type { WeekAdjustment } from '../../utils/weekAdjust.ts'
 import { plural } from '../format.ts'
 
 // ---------- the shell: the tabs, page and sheet chrome, the shared controls of `ui/`, the status screens ----------
@@ -23,8 +22,6 @@ export const placeWaitingScreen = 'the waiting screen'
 export const placeSignIn = 'sign in'
 /** A lazy part of the screen that could not be fetched (`lazyComponent`). */
 export const partNotLoaded = 'This part could not be loaded.'
-/** When even the crash screen could not be loaded. */
-export const crashFallback = 'Something went wrong. Reload the app to carry on.'
 /** The tab names, by route. */
 export const tabNames = { today: 'Today', plan: 'Plan', progress: 'Progress' }
 /** The tab bar's accessible name. */
@@ -81,13 +78,6 @@ export const tooNewNext =
 
 /** Beside every note the coach wrote. */
 export const coachDisclaimer = 'General training guidance, not medical advice.'
-/** Under the week line on Today and Plan, when this week's sets were adjusted from last week (`utils/weekAdjust.ts`). */
-export const weekAdjust: Record<Exclude<WeekAdjustment, 'none'>, string> = {
-  fewer: 'This week: one set fewer on exercises with 3 or more sets. Last week felt hard.',
-  unfinished:
-    'This week: one set fewer on exercises with 3 or more sets. Last week, some exercises were left undone.',
-  more: "This week: one more set on each workout's first exercise. Last week felt easy.",
-}
 
 /** January first. */
 export const months = [
@@ -315,9 +305,6 @@ export const swapUndoRefused = (name: string) =>
   `Couldn't undo the swap: ${name} is already in this workout.`
 export const swapUndoFailed = "Couldn't undo the swap. Nothing changed."
 
-/** The "How to" slot while its chunk loads or cannot load. */
-export const howToOffline = 'The how-to needs a connection the first time you open it.'
-
 // ---------- the Plan tab, the shell around the tabs (`PlanView`) and the Progress tab's frame ----------
 
 const WEEK_WORDS = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight']
@@ -387,5 +374,5 @@ export const footer = (workouts: number, weeks: number) =>
   `${plural(workouts, { one: `${workouts} workout`, other: `${workouts} workouts` })} · ${plural(weeks, { one: `${weeks} week streak`, other: `${weeks} weeks streak` })}`
 
 // ---------- the Progress tab's frame ----------
-export const progressOffline = 'Progress needs a connection the first time.'
+export const progressLoadFailed = 'Progress could not be loaded. Reload to get the latest version.'
 export const historyFailed = "Couldn't load your history."

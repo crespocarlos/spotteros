@@ -45,7 +45,8 @@ test('the pt-BR language section matches its snapshot', () => {
   // To accept a deliberate change: UPDATE_SNAPSHOTS=1 npm run test:coach (then bump PROMPT_VERSION).
   const file = new URL('../fixtures/prompt/language-pt-BR.txt', import.meta.url);
   const actual = `${languageSection('pt-BR')}\n`;
-  if (process.env.UPDATE_SNAPSHOTS === '1' || !existsSync(file)) writeFileSync(file, actual);
+  if (process.env.UPDATE_SNAPSHOTS === '1') writeFileSync(file, actual);
+  assert.ok(existsSync(file), `the snapshot ${file.pathname} is missing: run UPDATE_SNAPSHOTS=1 npm run test:coach to write it`);
   assert.equal(actual, readFileSync(file, 'utf8'), 'the language section changed: read the diff, then UPDATE_SNAPSHOTS=1 to accept it, then bump PROMPT_VERSION (coach/config.ts)');
   assert.match(actual, /Brazilian Portuguese/);
   assert.match(actual, /exercise ids/);

@@ -1,11 +1,12 @@
 import { array, looseObject, safeParse, string, unknown } from 'valibot'
 import { SCHEDULE_VERSION } from '../../../lib/schedule/version.ts'
+import { logger } from '../logger.ts'
 import type { Schedule } from '../types.ts'
 
 // The shape of `schedules.content`. Only what the app cannot draw without is required: a title, a
 // list of days, each day's list of exercises and each exercise's name. Everything else is optional
 // and tolerated: a missing `rest` or `prescription` gets an empty default, and any other field of
-// the wrong type is dropped (with one console warning), so a block saved by an older writer never
+// the wrong type is dropped (with one `logger.warn`), so a block saved by an older writer never
 // locks a person out. Unknown keys are kept. A block from a newer writer (`schema_version`) is refused.
 const required = looseObject({
   title: string(),
@@ -23,12 +24,8 @@ export type ParsedSchedule =
   | { ok: true; schedule: Schedule }
   | { ok: false; message: string; tooNew?: true }
 
-const warned = new Set<string>()
-const warnOnce = (what: string): void => {
-  if (warned.has(what)) return
-  warned.add(what)
-  console.warn(`The saved schedule was repaired: ${what}`)
-}
+/** Once per list of repaired fields (the logger's dedupe). */
+const warnOnce = (what: string): void => logger.warn('saved schedule repaired', what)
 
 /** Drop `key` of `obj` when it is present but not accepted by `ok` (null is kept: older writers used it); tell `repairs`. */
 const keep = (obj: Rec, key: string, ok: (v: unknown) => boolean, repairs: string[]): void => {

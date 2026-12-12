@@ -27,7 +27,6 @@ import type { Exercise, SetRow } from '../types'
 import { Button } from '../ui/Button'
 import { Collapsible, collapsibleTrigger } from '../ui/Collapsible'
 import { Icon } from '../ui/Icon'
-import { preloadExerciseIds } from '../utils/exerciseKeys'
 import { prefersReducedMotion } from '../utils/motion'
 import {
   prescriptionLabel,
@@ -42,20 +41,6 @@ import { chipLabel, controlKey, setCount, spokenControl } from '../utils/setEntr
 import { setsStore } from '../utils/setsStore'
 import { type SetChange, SetCircles } from './SetCircles'
 import { SwipeRow } from './SwipeRow'
-
-/**
- * Load the editor sheet, the "How to" sheet, the crash screen and the effort rating after Done ahead of need, and
- * the exercise-id map when online; failures are ignored (the chunk is retried when opened). Those chunks are precached, so this
- * works offline too, and once loaded they stay in memory even if another open page switches the app to a new
- * version and its precache replaces this version's files (docs/toolchain.md, "Updates").
- */
-export const warmSets = (): void => {
-  void import('./SetEditorSheet').catch(() => {})
-  void import('./GuidanceSheet').catch(() => {})
-  void import('../screens/Crash').catch(() => {})
-  void import('./EffortPrompt').catch(() => {})
-  if (navigator.onLine) void preloadExerciseIds()
-}
 
 /** What the card needs to log sets; absent while the workout has not started (the card is a preview). */
 export interface SetsConfig {
@@ -289,7 +274,6 @@ const ValuePill = ({ exercise, sets }: { exercise: Exercise; sets: SetsConfig })
         aria-haspopup="dialog"
         aria-label={app.exerciseWeightAndReps(exercise.name, spokenControl(kind, ctl, unit))}
         data-pill
-        onPointerDown={() => void import('./SetEditorSheet').catch(() => {})}
         onClick={() =>
           openSheet('setEditor', {
             exercise,

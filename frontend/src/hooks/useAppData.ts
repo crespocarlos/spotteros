@@ -6,8 +6,8 @@ import type { EnrollmentState, Profile, Schedule, SessionRow } from '../types'
 import { readActiveWorkout } from '../utils/activeWorkout'
 import { localDate, localToday } from '../utils/dates'
 import { buildLog } from '../utils/statsUtils'
+import { readText } from '../utils/storage'
 import { hasStoredSession, USER_ID_KEY } from '../utils/userData'
-import { applyWeekAdjustment, type WeekAdjustment, weekAdjustment } from '../utils/weekAdjust'
 import { applySetsMultiplier, blockWeek } from '../utils/weekPlan'
 import { failureAction } from './failureAction'
 import type { AuthState } from './useAuthSession'
@@ -16,17 +16,13 @@ import type { AuthState } from './useAuthSession'
 const blockStorageKey = (title: string): string => title.replace(/\s+/g, '_').toLowerCase()
 
 /**
- * What sets the sets shown. With a workout running in this block: its start day (a workout that runs
- * past midnight into the next week, or past the block's end, keeps its sets) and the adjustment pinned
- * at its Start (none in a record written before it). Else today, and no pinned adjustment.
+ * The day whose week sets the sets shown: the start day of the workout running in this block (a
+ * workout that runs past midnight into the next week, or past the block's end, keeps its sets),
+ * else today.
  */
-const prescription = (schedule: Schedule): { day: string; pinned: WeekAdjustment | null } => {
+const prescriptionDay = (schedule: Schedule): string => {
   const active = readActiveWorkout(blockStorageKey(schedule.title))
-  if (!active) return { day: localToday(), pinned: null }
-  return {
-    day: localDate(new Date(active.startedAt).toISOString()),
-    pinned: active.adjustment ?? 'none',
-  }
+  return active ? localDate(new Date(active.startedAt).toISOString()) : localToday()
 }
 
 /**
@@ -35,7 +31,7 @@ const prescription = (schedule: Schedule): { day: string; pinned: WeekAdjustment
  */
 const readOwnCachedSchedule = (): { owner: string; schedule: Schedule } | null => {
   try {
-    const owner = localStorage.getItem(USER_ID_KEY)
+    const owner = readText(USER_ID_KEY)
     const schedule = owner ? data.readCachedSchedule(owner) : null
     return owner && schedule ? { owner, schedule } : null
   } catch (error) {
@@ -94,8 +90,6 @@ export interface AppData {
   storageKey: string
   /** The day the block's week (its sets, its deload) is read for: the running workout's start day, else today. */
   weekDay: string
-  /** How the sets of `weekDay`'s week were adjusted from the week before (`utils/weekAdjust.ts`), already in `schedule`. */
-  weekAdjustment: WeekAdjustment
   sessions: SessionRow[]
   /** Show an effort rated on this device; a later history answer cannot take it back. */
   setEffort: (sessionId: number, effort: number | null) => void
@@ -164,23 +158,14 @@ export const useAppData = (
   const unconfirmedNoSession = authState === 'checking' && !hadStoredSession
   const shown = foreign || unconfirmedNoSession ? null : rawSchedule
   // The week's sets, applied on read (`utils/weekPlan.ts`) for the running workout's start day, else
-  // today, then adjusted from how the week before went (`utils/weekAdjust.ts`); keyed on the multiplier
-  // and the adjustment, not the day or the history, so the schedule object changes only when the
+  // today; keyed on the multiplier, not the day, so the schedule object changes only when the
   // prescription does. The key comes from the saved title, never from the scaled schedule. `weekDay` is
-  // returned so the week line, the adjustment line and the suggested weight read the same week. A
-  // running workout keeps the adjustment it started with; otherwise none until the history has been
-  // read, so the card never shows the planned sets and then one fewer.
-  const current = shown ? prescription(shown) : null
-  const weekDay = current?.day ?? localToday()
-  const week = shown ? blockWeek(shown, weekDay) : null
-  const setsMultiplier = week?.setsMultiplier ?? 1
-  const adjustment: WeekAdjustment =
-    current?.pinned ??
-    (shown && sessionsReady ? weekAdjustment({ schedule: shown, sessions, week }) : 'none')
+  // returned so the week line and the suggested weight read the same week.
+  const weekDay = shown ? prescriptionDay(shown) : localToday()
+  const setsMultiplier = shown ? (blockWeek(shown, weekDay)?.setsMultiplier ?? 1) : 1
   const schedule = useMemo(
-    () =>
-      shown ? applyWeekAdjustment(applySetsMultiplier(shown, setsMultiplier), adjustment) : null,
-    [shown, setsMultiplier, adjustment],
+    () => (shown ? applySetsMultiplier(shown, setsMultiplier) : null),
+    [shown, setsMultiplier],
   )
   const planConfirmed = scheduleAnswered || schedule === null
   const [scheduleFetchError, setScheduleFetchError] = useState(false)
@@ -474,7 +459,6 @@ export const useAppData = (
     scheduleTooNew,
     storageKey,
     weekDay,
-    weekAdjustment: adjustment,
     sessions,
     setEffort,
     sessionsReady,

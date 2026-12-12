@@ -1,5 +1,6 @@
 import { createContext } from 'preact'
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'preact/hooks'
+import { saveWeightUnit, syncWeightUnit } from '../clientOps'
 import { logger } from '../logger'
 import type { WeightUnit } from '../utils/units'
 import { rememberedUnit } from '../utils/userData'
@@ -32,7 +33,7 @@ export const useWeightUnit = (): WeightUnit => useContext(WeightUnitContext).uni
 
 /**
  * The provider's value, held once at the root: the unit remembered on this device first (so the first render
- * already shows it), then the server's once the person is enrolled. The calls are in the lazy `clientOps` chunk.
+ * already shows it), then the server's once the person is enrolled. The calls are in `clientOps`.
  * A change of person (sign-out does not reload the page) starts again from that person's remembered unit, kg
  * when they have none or nobody is signed in. A unit the person saves wins over a startup read still in flight.
  */
@@ -50,8 +51,7 @@ export const useWeightUnitState = (userId: string | null, enrolled: boolean): We
     if (!userId || !enrolled) return
     let live = true
     const stale = (): boolean => !live || chosen.current
-    import('../clientOps')
-      .then((m) => m.syncWeightUnit(userId, stale))
+    syncWeightUnit(userId, stale)
       .then((server) => {
         if (server && !stale()) setUnitState(server)
       })
@@ -63,7 +63,7 @@ export const useWeightUnitState = (userId: string | null, enrolled: boolean): We
   const setUnit = useCallback(
     async (next: WeightUnit): Promise<boolean> => {
       if (!userId) return false
-      const saved = await import('../clientOps').then((m) => m.saveWeightUnit(userId, next))
+      const saved = await saveWeightUnit(userId, next)
       if (saved) {
         chosen.current = true
         setUnitState(next)

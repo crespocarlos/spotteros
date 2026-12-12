@@ -1,6 +1,5 @@
 import { PublicError } from '../../lib/errors.ts';
 import { shortId } from '../../lib/identity/resolve.ts';
-import { loadBank } from '../bank.ts';
 import { DEFAULT_MAX_USERS_PER_RUN, PERSON_RESERVE_MS, REQUEST_URGENT_AFTER_DAYS } from '../config.ts';
 import { addDays, todayIn } from '../dates.ts';
 import type { DuePerson } from '../history/due.ts';
@@ -11,7 +10,6 @@ import type { ModelClient } from '../model/llm.ts';
 import { dollars, priceOf } from '../model/prices.ts';
 import type { Db, Skeleton } from '../types.ts';
 import { NoValidPlanError, RunError } from '../types.ts';
-import { enrichForUser } from './enrich.ts';
 import { saveBlock } from './persist.ts';
 import { buildForUser } from './run.ts';
 import { loadEquipmentLabels, planToSchedule } from './schedule.ts';
@@ -100,14 +98,6 @@ export interface Summary {
   failed: { person: string; reason: string }[];
   /** Tokens and estimated dollars of the whole run. */
   usage: { inputTokens: number; outputTokens: number; estimatedUsd: number | null };
-  /** Live schedules that got (or, in a dry run, would get) what a new block carries (`enrichForUser`). */
-  enriched: EnrichedSchedule[];
-  /**
-   * Schedules enrichment left alone: `refused` (`enrichForUser` found it unsafe: its block row differs, indexes are
-   * partly stored, no block number or dates) or `failed` (an error, including the step's own
-   * setup, with person `''`). Each is an alert reason (`alerts.ts`).
-   */
-  enrichSkipped: { person: string; status: 'refused' | 'failed'; reason: string }[];
   /**
    * Due people the run's time budget did not reach: never started because less than `PERSON_RESERVE_MS` was left, or
    * started and the budget ran out during their model calls (`fallbackCause: 'budget'`; nothing saved). Their block
@@ -119,31 +109,18 @@ export interface Summary {
   deferred: { person: string; urgent: boolean; requested?: true }[];
 }
 
-/** One schedule enriched, as printed in the run's JSON summary. */
-interface EnrichedSchedule {
-  person: string;
-  title: string;
-  /** The block it now names; null in a dry run that would insert one. */
-  blockId: number | null;
-  insertedBlock: boolean;
-  /** How many exercise names no bank entry matches: they stay without an id and without alternatives. */
-  unresolved: number;
-}
-
 export interface BatchOptions {
   allExpired: boolean;
   /**
-   * Only people waiting for their first block or one they asked for within the window (`newUsers`), for the frequent scheduled run: no enrichment, and a
+   * Only people waiting for their first block or one they asked for within the window (`newUsers`), for the frequent scheduled run: a
    * deferral never alerts (the next frequent run is minutes away). The cap and the time budget apply as with `allExpired`.
    */
   newOnly?: boolean;
-  /** `allowed_users.id` of the one person to build for; '' with `allExpired`, `newOnly` or `enrichOnly` for everyone. */
+  /** `allowed_users.id` of the one person to build for; '' with `allExpired` or `newOnly` for everyone. */
   personId: string;
   fallbackOnly: boolean;
   model: string;
   dryRun: boolean;
-  /** Only enrich live schedules (`enrichSchedules`): no block is built and no model is called. */
-  enrichOnly?: boolean;
   /** `--all-expired` and `--new-only` refuse to start when more people than this are due (default 25). */
   maxUsers?: number | undefined;
   /** Weeks in each block built (`blockWeeks(process.env.COACH_BLOCK_WEEKS)`, parsed by the CLI at startup); when omitted `buildForUser` reads its own `env`. */
@@ -191,9 +168,8 @@ const deferral = (p: DuePerson): Summary['deferred'][number] => {
   return { person: shortId(p.id), urgent: blockOver || requestIsOld(p.requestedAt, p.today), requested: true };
 };
 
-/** Who this run builds for: nobody (enrich-only), first blocks or a block requested in the last 3 hours (new-only), everyone due, or the one person. */
+/** Who this run builds for: first blocks or a block requested in the last 3 hours (new-only), everyone due, or the one person. */
 async function peopleToBuild(db: Db, args: BatchOptions, now: Date): Promise<DuePerson[]> {
-  if (args.enrichOnly) return [];
   if (args.newOnly) return newUsers(db, now);
   if (args.allExpired) return dueUsers(db, args.today ?? now);
   // One `--user` person has no due date to read: if the budget ever deferred them, it is worth a look.
@@ -216,7 +192,7 @@ export async function runBatch(db: Db, args: BatchOptions): Promise<Summary> {
   const ids = due.map((p) => p.id);
   const dueList = ids.map(shortId).join(', ');
   const limit = args.maxUsers ?? DEFAULT_MAX_USERS_PER_RUN;
-  const everyone = !args.enrichOnly && (args.allExpired || args.newOnly === true);
+  const everyone = args.allExpired || args.newOnly === true;
   if (everyone && ids.length > limit && args.newOnly) {
     throw new RunLimitError(
       `${ids.length} people finished onboarding or asked for a new block in the last ${NEW_PROFILE_WINDOW_HOURS} hours, above COACH_MAX_USERS_PER_RUN=${limit}: nothing was built. If that many are expected, run again with a higher limit or leave them to the daily run; otherwise find out who enrolled them or why so many asked (waiting: ${dueList})`,
@@ -237,8 +213,6 @@ export async function runBatch(db: Db, args: BatchOptions): Promise<Summary> {
     skipped: [],
     failed: [],
     usage: { inputTokens: 0, outputTokens: 0, estimatedUsd: 0 },
-    enriched: [],
-    enrichSkipped: [],
     deferred: [],
   };
   const labels = loadEquipmentLabels();
@@ -251,22 +225,6 @@ export async function runBatch(db: Db, args: BatchOptions): Promise<Summary> {
     summary.usage.estimatedUsd = summary.usage.estimatedUsd === null || cost === null ? null : summary.usage.estimatedUsd + cost;
     return cost;
   };
-
-  // Enrichment first: a live `Workout N` with no block row gets its `legacy` row before a due person's next block is
-  // numbered, so the history is recorded and the numbering continues after N. A new-only run skips it: a first block has
-  // no schedule to enrich, and a requester's live schedule was already enriched by a daily run (every daily run enriches
-  // every live schedule, and every block the coach saves has its row), so only a legacy schedule not yet seen by any
-  // daily run since the upgrade could be replaced without its `legacy` row (accepted: the window is one day, once).
-  try {
-    if (!args.newOnly) {
-      await enrichSchedules(db, summary, { personId: args.allExpired || (args.enrichOnly && !args.personId) ? null : args.personId, dryRun: args.dryRun, labels, say, sayDetail });
-    }
-  } catch (error) {
-    // The step's setup (the people query, the bank) failed: the block step still runs.
-    summary.enrichSkipped.push({ person: '', status: 'failed', reason: reasonOf(error) });
-    say(`enrichment did not run: ${reasonOf(error)}`);
-    sayDetail('enrichment', error);
-  }
 
   // A new-only run is followed by another within the hour, and the daily run alerts for anyone still without a block.
   const defer = (p: DuePerson): Summary['deferred'][number] => (args.newOnly ? { ...deferral(p), urgent: false } : deferral(p));
@@ -379,50 +337,5 @@ export async function runBatch(db: Db, args: BatchOptions): Promise<Summary> {
       }
     }
   }
-  // A schedule enrichment left alone is replaced by the block saved (or, in a dry run, that would be saved) for the
-  // same person: nothing is left to alert about.
-  const replaced = new Set(summary.saved.map((s) => s.person));
-  summary.enrichSkipped = summary.enrichSkipped.filter((e) => !replaced.has(e.person));
   return summary;
-}
-
-/**
- * Before the block step: give every live schedule that lacks them (`needsEnrichment`) what a new block carries, each
- * person in their own transaction (`enrichForUser`), so one failure stops no one else. `personId` limits it to one person.
- * No model call, and not counted toward `COACH_MAX_USERS_PER_RUN`. A schedule that has the fields is read and left alone.
- */
-async function enrichSchedules(
-  db: Db,
-  summary: Summary,
-  {
-    personId,
-    dryRun,
-    labels,
-    say,
-    sayDetail,
-  }: { personId: string | null; dryRun: boolean; labels: Readonly<Record<string, string>>; say: (message: string) => void; sayDetail: (who: string, error: unknown) => void },
-): Promise<void> {
-  const people = await db.query(
-    `SELECT au.id, au.user_id FROM allowed_users au JOIN schedules s ON s.user_id = au.user_id
-     WHERE au.removed_at IS NULL AND au.user_id IS NOT NULL AND ($1::uuid IS NULL OR au.id = $1::uuid) ORDER BY au.id`,
-    [personId],
-  );
-  const bank = loadBank();
-  for (const row of people.rows) {
-    const who = shortId(row.id);
-    try {
-      const outcome = await enrichForUser(db, { userId: String(row.user_id), person: who, equipmentLabels: labels, bank, dryRun });
-      if (outcome.status === 'enriched') {
-        summary.enriched.push({ person: who, title: outcome.title, blockId: outcome.blockId, insertedBlock: outcome.insertedBlock, unresolved: outcome.unresolved.length });
-        say(`${who}: ${dryRun ? 'would enrich' : 'enriched'} ${outcome.title}${outcome.insertedBlock ? ' (a legacy block row added)' : ''}`);
-      } else if (outcome.status === 'refused') {
-        summary.enrichSkipped.push({ person: who, status: 'refused', reason: outcome.reason });
-        say(`${who}: not enriched: ${outcome.reason}`);
-      }
-    } catch (error) {
-      summary.enrichSkipped.push({ person: who, status: 'failed', reason: reasonOf(error) });
-      say(`${who}: enrichment failed: ${reasonOf(error)}`);
-      sayDetail(who, error);
-    }
-  }
 }

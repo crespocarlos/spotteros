@@ -1,8 +1,6 @@
-// The words of the precached lazy screens, which open with no connection: the set editor, the "How to" sheet, an
-// exercise's Feedback, Plan's coach note, the weight unit setting, the crash screen, the late-block card, the
-// sign-in screen, the Settings sheet and the effort prompt, plus the disclaimer several lazy screens show. One
-// shared lazy chunk (`i18n-session`), precached (offline-chunks.json). Exercise names, muscles and guidance are the
-// coach's data. One export per message: `import * as session` (docs/i18n.md).
+// The words of the set editor, the "How to" sheet, an exercise's Feedback, Plan's coach note, the weight unit
+// setting, the crash screen, the late-block card, the sign-in screen, the Settings sheet and the effort prompt, plus
+// the disclaimer several screens show. Exercise names, muscles and guidance are the coach's data. One export per message: `import * as session` (docs/i18n.md).
 import { brand } from '../../brand.ts'
 import type { Exclusion, ReasonCode, Refusal } from '../../exerciseApi.ts'
 import type { Exercise } from '../../types.ts'
@@ -119,8 +117,7 @@ export const refusals = {
   excluded: 'Esse exercício está fora do seu plano.',
   already_on_day: 'Esse exercício já está neste treino.',
   note_too_long: 'A observação é longa demais: no máximo 500 caracteres.',
-  unknown_exercise:
-    'Você pode avaliar ou tirar este exercício quando seu plano receber a atualização diária.',
+  unknown_exercise: 'Você pode avaliar ou tirar este exercício quando seu próximo bloco começar.',
 } satisfies Partial<Record<Refusal, string>>
 export const refusedOther = 'Isso não está mais disponível. Nada mudou.'
 /** Why an alternative is offered (`match`, written by the coach). */

@@ -40,16 +40,6 @@ describe('lazyComponent', () => {
     expect(load).toHaveBeenCalledTimes(1)
   })
 
-  it('after preload the first render draws the component at once, with one load', async () => {
-    const load = vi.fn(async () => Real as ComponentType<object>)
-    const Lazy = lazyComponent(load, Skeleton)
-    await Lazy.preload()
-    render(<Lazy />)
-    expect(screen.getByText('real')).toBeTruthy()
-    expect(screen.queryByText('loading')).toBeNull()
-    expect(load).toHaveBeenCalledTimes(1)
-  })
-
   it('after a failed retry the button is Reload and calls the injected reload', async () => {
     const load = vi.fn(async () => {
       throw new Error('offline')

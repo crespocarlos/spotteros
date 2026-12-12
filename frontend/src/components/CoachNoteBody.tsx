@@ -19,7 +19,7 @@ const SHORT_CHARS = 280
 /**
  * Plan's card of what the coach wrote for the block: its note, then the reasons stored with it
  * (`coachLines`, `utils/coachLines.ts`). Long, it shows the first line
- * and opens the rest. Nothing when the block has neither (a lazy chunk, `PlanTab`).
+ * and opens the rest. Nothing when the block has neither (`PlanTab`).
  */
 export const CoachNoteBody = ({ schedule }: CoachNoteBodyProps): JSX.Element | null => {
   const [open, setOpen] = useState(false)

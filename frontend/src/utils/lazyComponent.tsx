@@ -12,9 +12,6 @@ type LoadErrorProps<P> = P & {
   onAction: () => void
 }
 
-/** The component, plus `preload`: load it now, so its first render draws it at once with no fallback. */
-type LazyComponent<P> = ((props: P) => JSX.Element) & { preload: () => Promise<void> }
-
 interface LazyOptions<P> {
   /** Shown when the load fails. Defaults to a generic inline block. */
   Error?: ComponentType<LoadErrorProps<P>>
@@ -53,7 +50,7 @@ export const lazyComponent = <P extends object>(
   load: Loader<P>,
   Fallback: ComponentType<P>,
   options: LazyOptions<P> = {},
-): LazyComponent<P> => {
+): ((props: P) => JSX.Element) => {
   const ErrorView = (options.Error ?? InlineLoadError) as ComponentType<LoadErrorProps<P>>
   const reload = options.reload ?? reloadApp
   let loaded: ComponentType<P> | null = null
@@ -124,6 +121,5 @@ export const lazyComponent = <P extends object>(
     }
     return <Fallback {...props} />
   }
-  // A failed preload is retried by the first render, which shows the error fallback if it fails again.
-  return Object.assign(Lazy, { preload: () => start().then(() => undefined) })
+  return Lazy
 }

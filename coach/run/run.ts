@@ -76,7 +76,7 @@ export interface BuiltBlock {
  * right type. `row` is the raw row and `saved` the parsed one (`rowToProfile`), for the notes and the time zone.
  * Throws an `Error` with a message fit to print otherwise.
  */
-export async function loadProfile(db: Db, userId: string, person: string): Promise<{ profile: Profile; row: Record<string, unknown>; saved: Record<string, unknown> }> {
+async function loadProfile(db: Db, userId: string, person: string): Promise<{ profile: Profile; row: Record<string, unknown>; saved: Record<string, unknown> }> {
   const prefs = await db.query('SELECT * FROM preferences WHERE user_id = $1', [userId]);
   const row = prefs.rows[0] as Record<string, unknown> | undefined;
   if (!row) throw new RunError(`"${person}" has no saved training profile`);
@@ -121,7 +121,7 @@ function liveNumber(content: unknown): number {
   try {
     parsed = JSON.parse(content);
   } catch {
-    return 0; // not JSON: it names no number (enrichment reports such a schedule)
+    return 0; // not JSON: it names no number
   }
   const title = typeof parsed === 'object' && parsed !== null ? (parsed as { title?: unknown }).title : undefined;
   return typeof title === 'string' ? (titleNumber(title) ?? 0) : 0;
@@ -176,8 +176,7 @@ export async function buildForUser(
   const bank = loadBank();
   const history = await loadBlockHistory(db, userId);
   const highest = await db.query('SELECT MAX(number) AS highest FROM blocks WHERE user_id = $1', [userId]);
-  // The live schedule's `Workout N` counts too: one with no block row yet (the batch's enrichment records it first; a
-  // dry run or coach:generate does not) must not be followed by a lower number.
+  // The live schedule's `Workout N` counts too: one with no block row must not be followed by a lower number.
   const live = await db.query('SELECT content FROM schedules WHERE user_id = $1', [userId]);
   const blockNumber = Math.max(Number(highest.rows[0]?.highest ?? 0), liveNumber(live.rows[0]?.content)) + 1;
   const phase = nextPhase(phaseHistory(history)[0]);

@@ -6,10 +6,5 @@
     "lib": ["ES2023", "DOM", "DOM.Iterable"],
     "types": ["node"]
   },
-  "include": [
-    "**/*.ts",
-    "../playwright.config.ts",
-    "../playwright.local-supabase.config.ts",
-    "../frontend/src/env.d.ts"
-  ]
+  "include": ["**/*.ts", "../frontend/src/env.d.ts"]
 }

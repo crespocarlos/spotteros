@@ -91,6 +91,7 @@ export async function loadSetHistory(db: Db, userId: string, { sessions = SETS_S
 export function topScore(sets: readonly LoggedSet[]): number {
   let best = 0;
   for (const s of sets) {
+    // A trend score (w·(1 + reps/30) at every rep count), not the app's record e1RM (frontend/src/stats/records.ts).
     const score = s.seconds !== null ? s.seconds : s.weightKg > 0 ? s.weightKg * (1 + (s.reps ?? 0) / 30) : (s.reps ?? 0);
     if (score > best) best = score;
   }

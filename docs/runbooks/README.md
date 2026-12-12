@@ -28,7 +28,7 @@ The scheduled runs of `generate-workout.yml`, `smoke.yml` and `backup.yml` stay 
 |---|---|---|---|
 | `ci.yml` | every pull request and push | none | |
 | `dependabot-scope.yml` | a pull request Dependabot opens, in a deployment only: closes it | none | [maintaining-a-downstream.md](../maintaining-a-downstream.md#dependency-updates) |
-| `generate-workout.yml` | daily 08:00 UTC; with the variable `COACH_FIRST_BLOCK_RUN=true` also first blocks, or a block requested in the last 3 hours (`--new-only`), at :10 and :40 except 07:00 to 08:59 UTC (about 1,320 billed minutes a month); manual (`dry_run`, `user`, `enrich_only`) | `COACH_API_KEY`, `DATABASE_URL`, `DATABASE_CA` | [model-down.md](model-down.md) |
+| `generate-workout.yml` | daily 08:00 UTC; with the variable `COACH_FIRST_BLOCK_RUN=true` also first blocks, or a block requested in the last 3 hours (`--new-only`), at :10 and :40 except 07:00 to 08:59 UTC (about 1,320 billed minutes a month); manual (`dry_run`, `user`) | `COACH_API_KEY`, `DATABASE_URL`, `DATABASE_CA` | [model-down.md](model-down.md) |
 | `smoke.yml` | daily 06:15 UTC; manual. Mondays 06:20 UTC: `backup-check` | `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` | [smoke.md](smoke.md) |
 | `backup.yml` | Sundays 03:30 UTC; manual; environment `backup` | `BACKUP_DATABASE_URL`, `DATABASE_CA`, `BACKUP_AGE_PUBLIC_KEY` | [restore.md](restore.md) |
 | `e2e.yml` | manual | none | [e2e.md](../e2e.md) |
