@@ -2,6 +2,7 @@
 // subscribes to its own exercise (`subscribe(rowKey)`), so confirming a set re-renders only that
 // exercise, not the card. The draft lives on the device under `${storageKey}::sets` until the
 // workout is saved (a reload keeps it) and is removed with the other workout keys.
+import { isRecord } from '../../../lib/util/record.ts'
 import {
   clampReps,
   clampSeconds,
@@ -10,7 +11,7 @@ import {
   type SetEntry,
   type SetsRow,
 } from './setEntries.ts'
-import { isRecord, readJson, removeKey, writeJson } from './storage.ts'
+import { readJson, removeKey, writeJson } from './storage.ts'
 
 type Draft = Record<string, SetsRow>
 type Listener = () => void

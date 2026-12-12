@@ -32,6 +32,63 @@ const GOOGLE_STUB = `window.google = { accounts: { id: {
   },
 } } };`
 
+/**
+ * The Data API functions the fake answers, each with the argument names the app sends it. The `rpc` switch handles
+ * exactly these (tsc checks both ways); `db/tests/fake-supabase.test.ts` checks them against the migrated database.
+ */
+export const FAKE_RPCS = {
+  enrollment: [],
+  is_admin: [],
+  save_profile: ['mode', 'profile'],
+  set_timezone: ['tz'],
+  report_error: ['payload'],
+  redeem_invite: ['code'],
+  log_session: ['payload'],
+  last_sets: ['keys'],
+  export_my_data: [],
+  delete_my_account: [],
+  rate_exercise: ['exercise_id', 'rating', 'reasons', 'note'],
+  exclude_exercise: ['exercise_id'],
+  include_exercise: ['exercise_id'],
+  block_request_status: [],
+  request_new_block: ['reason'],
+  swap_exercise: ['block_id', 'day_index', 'slot_index', 'exercise_id'],
+  unswap_exercise: ['block_id', 'day_index', 'slot_index'],
+} as const satisfies Record<string, readonly string[]>
+
+/** The tables the fake serves (`/rest/v1/<table>`); the `table` switch handles exactly these. */
+export const FAKE_TABLES = [
+  'preferences',
+  'schedules',
+  'sessions',
+  'session_sets',
+  'exercise_guidance',
+  'schedule_swaps',
+  'exercise_exclusions',
+] as const
+
+type FakeRpc = keyof typeof FAKE_RPCS
+type FakeTable = (typeof FAKE_TABLES)[number]
+
+const isFakeRpc = (name: string): name is FakeRpc => Object.hasOwn(FAKE_RPCS, name)
+const isFakeTable = (name: string): name is FakeTable =>
+  (FAKE_TABLES as readonly string[]).includes(name)
+
+/**
+ * Why PostgREST would find no function for this call (its 404 PGRST202), or null: a name not in `FAKE_RPCS`, a key
+ * the function does not take, or a listed argument missing. None of the listed functions has a default, so every
+ * listed argument is required (`db/tests/fake-supabase.test.ts` checks the lists equal the required parameters).
+ */
+const unmatchedCall = (name: string, args: Record<string, unknown>): string | null => {
+  if (!isFakeRpc(name)) return `no function ${name} in FAKE_RPCS`
+  const listed: readonly string[] = FAKE_RPCS[name]
+  const sent = Object.keys(args)
+  const extra = sent.filter((k) => !listed.includes(k))
+  const missing = listed.filter((k) => !sent.includes(k))
+  if (extra.length === 0 && missing.length === 0) return null
+  return `no function ${name}(${listed.join(', ')}) matches the keys (${sent.join(', ')})`
+}
+
 const b64url = (value: unknown): string => Buffer.from(JSON.stringify(value)).toString('base64url')
 
 /** A well-formed (unsigned) JWT: the app decodes nothing from it, but the shape is the real one. */
@@ -117,6 +174,11 @@ export class FakeSupabase {
   readonly requests: string[] = []
   /** Requests to a host that is neither the dev server nor this fake: aborted, and a failure of the test. */
   readonly foreign: string[] = []
+  /**
+   * Requests the real Data API would answer 404: a function not in `FAKE_RPCS` or called with other keys than it
+   * lists, a table not in `FAKE_TABLES`. Answered 404 as PostgREST does, and a failure of the test.
+   */
+  readonly unmatched: string[] = []
   /** The next function call of this name answers with this HTTP status instead (to test failures). */
   readonly failNext = new Map<string, number>()
   /** The network is down: every request to Supabase fails the way a lost connection does. */
@@ -172,6 +234,8 @@ export class FakeSupabase {
       const status = this.failNext.get(name)
       const args = (parseBody(body) as Record<string, unknown> | null) ?? {}
       this.rpcCalls.push({ name, args })
+      const unmatched = unmatchedCall(name, args)
+      if (unmatched) return this.notFound('PGRST202', unmatched)
       if (status) {
         this.failNext.delete(name)
         return json({ code: 'XX000', message: 'server error', details: null, hint: null }, status)
@@ -183,6 +247,12 @@ export class FakeSupabase {
     return json({ message: `not found: ${path}` }, 404)
   }
 
+  /** PostgREST's 404 for a function or table it does not have, recorded in `unmatched`. */
+  private notFound(code: 'PGRST202' | 'PGRST205', message: string): FakeReply {
+    this.unmatched.push(message)
+    return json({ code, message, details: null, hint: null }, 404)
+  }
+
   private auth(path: string): FakeReply {
     if (path.endsWith('/logout')) return empty(204)
     if (path.endsWith('/user')) return json(authUser())
@@ -192,10 +262,15 @@ export class FakeSupabase {
 
   /** The functions of `db/migrations`, in the small part the screens use. */
   private rpc(name: string, args: Record<string, unknown>): unknown {
+    // For the type: `respond` already answered an unlisted name with a 404.
+    if (!isFakeRpc(name)) return { ok: false, error: `unknown function ${name}` }
     const w = this.world
     switch (name) {
       case 'enrollment':
         return w.enrollment
+      case 'is_admin':
+        // No persona is an admin: Settings shows no Admin row (the admin page has no e2e).
+        return false
       case 'save_profile': {
         const mode = args.mode
         const profile = args.profile as Record<string, unknown>
@@ -215,20 +290,13 @@ export class FakeSupabase {
         }
         return { ok: true }
       }
-      case 'accept_terms':
-        w.enrollment = { ...w.enrollment, termsVersion: String(args.version) }
-        return { ok: true }
       case 'set_timezone':
         return { ok: true }
       case 'report_error':
         return { ok: true }
       case 'redeem_invite':
         if (args.code === 'GOOD-CODE') {
-          w.enrollment = {
-            state: 'needs_preferences',
-            name: 'Sam',
-            termsVersion: w.enrollment.termsVersion ?? '',
-          }
+          w.enrollment = { state: 'needs_preferences', name: 'Sam' }
           return { ok: true }
         }
         return { ok: false, error: 'invalid_code' }
@@ -294,8 +362,11 @@ export class FakeSupabase {
         if (open.row) open.row.ended_at = new Date().toISOString()
         return { ok: true }
       }
-      default:
-        return { ok: false, error: `unknown function ${name}` }
+      default: {
+        // Only for tsc: every name of FAKE_RPCS has a case, so this is never reached.
+        const unhandled: never = name
+        return { ok: false, error: `unknown function ${unhandled}` }
+      }
     }
   }
 
@@ -439,6 +510,7 @@ export class FakeSupabase {
 
   /** PostgREST tables: the reads and the one update the app makes. Arrays, like a real response. */
   private table(method: string, url: URL, body: string | null, table: string): FakeReply {
+    if (!isFakeTable(table)) return this.notFound('PGRST205', `not served: ${table}`)
     const w = this.world
     const offset = Number(url.searchParams.get('offset') ?? 0)
     const limit = url.searchParams.has('limit') ? Number(url.searchParams.get('limit')) : 1000
@@ -487,8 +559,11 @@ export class FakeSupabase {
       }
       case 'exercise_exclusions':
         return json([...w.exclusions].sort((a, b) => b.created_at.localeCompare(a.created_at)))
-      default:
-        return json([])
+      default: {
+        // Only for tsc: every name of FAKE_TABLES has a case, so this is never reached; same answer as the guard.
+        const unhandled: never = table
+        return this.notFound('PGRST205', `not served: ${unhandled}`)
+      }
     }
   }
 }

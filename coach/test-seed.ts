@@ -110,58 +110,6 @@ export async function seedPerson(
   }
 }
 
-/** The equipment of the gym in the synthetic legacy fixture: every legacy exercise of Workout 27 fits it. */
-export const LEGACY_PROFILE = {
-  ...PROFILE,
-  equipment: [
-    'dumbbells',
-    'barbell',
-    'ez_bar',
-    'adjustable_bench',
-    'cable_system',
-    'cable_crossover',
-    'pec_deck',
-    'leg_press',
-    'leg_extension',
-    'leg_curl',
-    'smith_machine',
-    'squat_rack',
-    'machine_shoulder_press',
-    'pulldown_machine',
-    'machine_row',
-    'preacher_curl',
-    'lateral_raise_machine',
-    'back_extension_bench',
-    'stability_ball',
-    'ab_wheel',
-    'floor_mat',
-  ],
-};
-
-/**
- * A schedule as a writer from before set logging saved it (the synthetic "Workout 27", from
- * `fixtures/legacy/frozen/current_schedule.md`): names, prescriptions, rest and muscles, but no `id`, no
- * `day_index`/`slot_index`, no `swapOptions` and no `block_id`. `extra` names are appended to the first day
- * (a name the bank does not know stays without an id).
- */
-export function legacySchedule(extra: readonly string[] = []): { title: string; from_date: string; to_date: string; days: { title: string; exercises: Record<string, unknown>[] }[] } {
-  const [block] = parseLegacyBlocks(readFileSync(new URL('./fixtures/legacy/frozen/current_schedule.md', import.meta.url), 'utf8'));
-  if (!block) throw new Error('the frozen current schedule has no block');
-  const days = block.days.map((d) => ({
-    title: d.title,
-    exercises: d.exercises.map((e) => ({
-      name: e.name,
-      prescription: e.prescription,
-      rest: e.rest,
-      ...(e.machine ? { machine: e.machine } : {}),
-      ...(e.cues ? { cues: e.cues } : {}),
-      muscle_groups: e.muscleGroups,
-    })),
-  }));
-  for (const name of extra) days[0]?.exercises.push({ name, prescription: '3 / 10', rest: '60s', muscle_groups: [] });
-  return { title: `Workout ${block.number}`, from_date: block.fromDate, to_date: block.toDate, days };
-}
-
 /** A model that answers every request with the first candidate of each slot and a brief per day. */
 export function firstChoice(): { client: ModelClient; calls: ModelRequest[] } {
   const calls: ModelRequest[] = [];

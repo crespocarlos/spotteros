@@ -87,5 +87,4 @@ test('the bands and thresholds come from data/coach-bands.json', async () => {
   assert.equal(LOW_EFFORT, json.effort.low);
   assert.equal(SKIP_RATE_LIMIT, json.skips.rateLimit);
   assert.equal(SKIP_MIN_WORKOUTS, json.skips.minWorkouts);
-  assert.equal(SKIP_MIN_WORKOUTS, 4);
 });

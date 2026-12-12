@@ -1,13 +1,10 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/preact'
 import { options } from 'preact'
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { App } from './App'
 import type { AuthData } from './auth'
 import { DayCard } from './components/DayCard'
-import { preloadSheets } from './components/sheetSlots'
-import { TERMS_VERSION } from './constants/copy'
 import { resetEntries } from './nav'
-import { preloadScreens } from './screens/lazy'
 import { resetSheets } from './sheets'
 import { installFakeHistory, settle } from './testing/fakeHistory'
 import type { Schedule, SessionRow } from './types'
@@ -85,10 +82,6 @@ const flush = async (): Promise<void> => {
 }
 
 let emitAuth: (a: AuthData | null) => void = () => {}
-
-// The screens and sheets that load as chunks of their own: loaded once, so each draws on its first render, as on a
-// phone that has them (warmSets, the sign-in preload), and no assertion races the import.
-beforeAll(() => Promise.all([preloadScreens(), preloadSheets()]))
 
 beforeEach(() => {
   localStorage.clear()
@@ -181,7 +174,7 @@ describe('cache-first start', () => {
     loadSession.mockResolvedValue(auth())
     loadEnrollment.mockResolvedValue({
       ok: true,
-      data: { state: 'active', termsVersion: TERMS_VERSION },
+      data: { state: 'active' },
     })
     loadSchedule.mockResolvedValue({ ok: true, data: { schedule, fromCache: false } })
     loadSessions.mockResolvedValue({
@@ -197,7 +190,7 @@ describe('cache-first start', () => {
     loadSession.mockResolvedValue(auth())
     loadEnrollment.mockResolvedValue({
       ok: true,
-      data: { state: 'active', termsVersion: TERMS_VERSION },
+      data: { state: 'active' },
     })
     loadSchedule.mockResolvedValue({ ok: true, data: { schedule, fromCache: false } })
     loadSessions.mockResolvedValueOnce({ ok: false, error: { kind: 'offline' } })
@@ -218,7 +211,7 @@ describe('cache-first start', () => {
     loadSession.mockResolvedValue(auth())
     loadEnrollment.mockResolvedValue({
       ok: true,
-      data: { state: 'active', termsVersion: TERMS_VERSION },
+      data: { state: 'active' },
     })
     loadSchedule.mockResolvedValue({ ok: false, error: { kind: 'schedule_too_new' } })
     loadSessions.mockResolvedValue({ ok: true, data: logOf([]) })
@@ -260,7 +253,7 @@ describe('what the update gate hears off the plan', () => {
         loadSession.mockResolvedValue(auth())
         loadEnrollment.mockResolvedValue({
           ok: true,
-          data: { state: 'active', termsVersion: TERMS_VERSION },
+          data: { state: 'active' },
         })
         loadSchedule.mockResolvedValue({ ok: false, error: { kind: 'not_found' } })
         loadSessions.mockReturnValue(pending())
@@ -324,7 +317,7 @@ const activeSetup = (): void => {
   loadSession.mockResolvedValue(auth())
   loadEnrollment.mockResolvedValue({
     ok: true,
-    data: { state: 'active', termsVersion: TERMS_VERSION },
+    data: { state: 'active' },
   })
   loadSchedule.mockResolvedValue({ ok: true, data: { schedule, fromCache: false } })
   loadSessions.mockResolvedValue({ ok: true, data: logOf([]) })
@@ -333,7 +326,7 @@ const activeSetup = (): void => {
 describe('the waiting screen when the connection drops', () => {
   const holding = {
     ok: true,
-    data: { state: 'preferences_holding', holdingSubState: 'waiting', termsVersion: TERMS_VERSION },
+    data: { state: 'preferences_holding', holdingSubState: 'waiting' },
   }
   const offline = { ok: false, error: { kind: 'offline' } }
   const NOTICE = "Can't reach the server, trying again."
@@ -459,7 +452,7 @@ describe('Start waits for the server', () => {
     loadSession.mockResolvedValue(auth())
     loadEnrollment.mockResolvedValue({
       ok: true,
-      data: { state: 'active', termsVersion: TERMS_VERSION },
+      data: { state: 'active' },
     })
     let answer: (v: unknown) => void = () => {}
     loadSchedule.mockReturnValue(new Promise((r) => (answer = r)))
@@ -491,7 +484,7 @@ describe('Start waits for the server', () => {
     loadSession.mockResolvedValue(auth())
     loadEnrollment.mockResolvedValue({
       ok: true,
-      data: { state: 'active', termsVersion: TERMS_VERSION },
+      data: { state: 'active' },
     })
     loadSchedule.mockResolvedValue({ ok: true, data: { schedule, fromCache } })
     loadSessions.mockResolvedValue({ ok: true, data: logOf([]) })

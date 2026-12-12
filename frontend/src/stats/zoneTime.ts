@@ -1,6 +1,7 @@
 // A wall-clock time in a time zone as an instant: "2024-03-10 02:30 in America/New_York" to a UTC timestamp.
 // Pure: the zone's offset comes from `Intl.DateTimeFormat`, never from the device's `Date` getters, so the result is
 // the same on every device for one stored zone (`stats/localDay`).
+import { DAY_MS } from '../../../lib/util/days.ts'
 
 export interface WallTime {
   y: number
@@ -52,8 +53,8 @@ export const wallTimeInstant = (w: WallTime, tz: string | undefined): Date | nul
   if (Number.isNaN(asUtc) || new Date(asUtc).toISOString().slice(0, 10) !== wanted) return null
   if (w.h > 23 || w.mi > 59 || w.s > 59) return null
   // Two candidates, one per offset the zone has around that time: the earliest one that reads back as `w` wins.
-  const before = asUtc - offsetAt(asUtc - 86_400_000, tz)
-  const after = asUtc - offsetAt(asUtc + 86_400_000, tz)
+  const before = asUtc - offsetAt(asUtc - DAY_MS, tz)
+  const after = asUtc - offsetAt(asUtc + DAY_MS, tz)
   const reads = (ms: number): boolean => ms + offsetAt(ms, tz) === asUtc
   const matches = [before, after].filter(reads).sort((a, b) => a - b)
   return new Date(matches[0] ?? Math.max(before, after))

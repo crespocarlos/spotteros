@@ -1,18 +1,19 @@
 import { registerSW } from 'virtual:pwa-register'
 import { render } from 'preact'
 import { App } from './App'
+import { reportClientError } from './clientOps'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import './index.css'
 import { logger, setErrorReporter } from './logger'
 import { setDayZone } from './stats/localDay'
 import { createUpdater, updateGate } from './updateGate'
 import { reloadApp } from './utils/reloadApp'
-import { migrateStorageKeys, rememberedZone } from './utils/userData'
+import { rememberedZone } from './utils/storage'
 
 // A new deploy's service worker waits. Taking over, and then the reload once it controls this page (also when
 // another open page made it take over), both go through the gate: only with no workout, no open sheet and the
-// page off screen, unless the person pressed Reload (updateGate.ts). `workbox-window` is its own lazy chunk,
-// loaded after the page has loaded.
+// page off screen, unless the person pressed Reload (updateGate.ts). `workbox-window` is its own chunk (the
+// plugin loads it with a dynamic import after the page has loaded), precached with the rest.
 let registration: ServiceWorkerRegistration | undefined
 const sw = navigator.serviceWorker as ServiceWorkerContainer | undefined
 const hadController = Boolean(sw?.controller)
@@ -41,13 +42,16 @@ const updateSW = registerSW({
   },
   onRegisterError: (error) => logger.warn('sw', error),
 })
+// The runtime cache older versions filled with lazy chunks; remove this once those installs are gone (mid-2027).
+if ('caches' in window) caches.delete('lazy-chunks').catch((error) => logger.warn('sw', error))
 const reportHidden = (): void => updateGate.setHidden(document.visibilityState === 'hidden')
 reportHidden()
 document.addEventListener('visibilitychange', reportHidden)
 
-// Errors leave the page through one lazy chunk: it sends nothing while signed out and never throws.
+// Errors leave the page through `clientOps`: it sends nothing while signed out and never throws. Never
+// `logger.error` on a failure here, which would report again.
 setErrorReporter((scope, error) => {
-  import('./clientOps').then((m) => m.reportClientError(scope, error)).catch(() => undefined)
+  reportClientError(scope, error).catch((failure: unknown) => logger.warn('report', failure))
 })
 // What no code caught: an exception in an event handler, a promise nobody awaited.
 window.addEventListener('error', (e) => logger.error('error', e.error ?? e.message))
@@ -55,9 +59,7 @@ window.addEventListener('unhandledrejection', (e) => logger.error('reject', e.re
 
 // The days of the app follow the zone the server holds for the person: read the remembered one now, so the
 // first render is not drawn in the device's zone and corrected later (syncTimezone confirms it once signed in).
-// The key carry-over comes first: nothing has read storage yet (every read is inside a function).
 try {
-  migrateStorageKeys(localStorage)
   setDayZone(rememberedZone(localStorage))
 } catch (error) {
   logger.warn('zone', error)

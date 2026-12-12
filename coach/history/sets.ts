@@ -1,5 +1,5 @@
-import { DEFAULT_BLOCK_WEEKS } from '../config.ts';
-import { storedBlockWeeks } from '../dates.ts';
+import { DEFAULT_BLOCK_WEEKS, storedBlockWeeks } from '../../lib/schedule/weeks.ts';
+import { DAY_MS, daysBetween } from '../../lib/util/days.ts';
 import type { Db } from '../types.ts';
 
 /** One logged set. Weight is 0 for a bodyweight or timed set; a timed set has seconds and no reps. */
@@ -32,7 +32,6 @@ const SETS_SESSIONS_PER_EXERCISE = 12;
 const STALL_WINDOW_DAYS = 56;
 /** A plateau needs this many build-week sessions of the exercise inside the window. */
 export const STALL_MIN_BUILD_SESSIONS = 4;
-const DAY_MS = 86400000;
 
 /**
  * The last sessions of every exercise the person has logged sets for, newest first (one query,
@@ -91,6 +90,7 @@ export async function loadSetHistory(db: Db, userId: string, { sessions = SETS_S
 export function topScore(sets: readonly LoggedSet[]): number {
   let best = 0;
   for (const s of sets) {
+    // A trend score (w·(1 + reps/30) at every rep count), not the app's record e1RM (frontend/src/stats/records.ts).
     const score = s.seconds !== null ? s.seconds : s.weightKg > 0 ? s.weightKg * (1 + (s.reps ?? 0) / 30) : (s.reps ?? 0);
     if (score > best) best = score;
   }
@@ -115,7 +115,7 @@ export function isBuildSession(session: Pick<ExerciseSession, 'loggedAt' | 'bloc
   const stored = current && session.blockId !== null && session.blockId === current.blockId ? current : null;
   const from = stored?.fromDate ?? session.blockFrom;
   if (!from) return null;
-  const days = Math.floor((Date.parse(`${session.loggedAt.slice(0, 10)}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / DAY_MS);
+  const days = daysBetween(from, session.loggedAt.slice(0, 10));
   if (!Number.isFinite(days)) return null;
   const week = Math.floor(days / 7) + 1;
   const lastWeek = from && session.blockTo ? storedBlockWeeks(from, session.blockTo) : DEFAULT_BLOCK_WEEKS;

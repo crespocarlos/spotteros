@@ -80,7 +80,7 @@ const exportCsv = async (): Promise<
   return { ok: true, csv: historyCsv(sessions.data.sessions, sets.data) }
 }
 
-/** "Export my data", "Import workouts" and "Delete my account" (the content of the `account` sheet; a lazy chunk). */
+/** "Export my data", "Import workouts" and "Delete my account" (the content of the `account` sheet). */
 export const AccountData = ({
   mode,
   onSignOut,

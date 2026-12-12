@@ -7,11 +7,9 @@
  *   node scripts/admin/people.ts set-email --user <id|id-prefix|email> --email <new> [--yes]
  *   node scripts/admin/people.ts remove --user <id|id-prefix|email> [--yes]       sets removed_at; the data stays
  *
- * Every command prints the database host first. set-email and remove change a person who exists, so they
- * are a dry run without --yes, like admin.ts and release.ts; enroll only adds a row and refuses an address
- * that has one, like `invite.ts create`. Erasing a person is purge.ts; freeing a row for another account is
- * release.ts. Requires DATABASE_URL.
+ * Prints the database host first; set-email and remove are a dry run without --yes. Requires DATABASE_URL.
  */
+import { type Fail, type FlagSpec, parseFlags, usageFailure } from '../../lib/cli/args.ts';
 import type { Db, Queryable } from '../../lib/db/client.ts';
 import { createDb } from '../../lib/db/client.ts';
 import { loadLocalEnv } from '../../lib/env/load-env.ts';
@@ -19,6 +17,8 @@ import { resolveUser, shortId } from '../../lib/identity/resolve.ts';
 import { dbHost } from './target.ts';
 
 const USAGE = 'usage: people.ts list [--all] | enroll --name <name> --email <address> | set-email --user <id|id-prefix|email> --email <new> [--yes] | remove --user <id|id-prefix|email> [--yes]';
+const fail: Fail = usageFailure(USAGE);
+const FLAGS = { all: { type: 'boolean' }, yes: { type: 'boolean' }, name: { type: 'string' }, email: { type: 'string' }, user: { type: 'string' } } satisfies FlagSpec;
 
 /** Trimmed and lower case: the form `enrollment()` compares. The unique index is on the exact text, so a case or space variant would slip past it. */
 const normaliseEmail = (value: string): string => value.trim().toLowerCase();
@@ -122,11 +122,6 @@ export async function listPeople(db: Db, { all = false }: { all?: boolean } = {}
   }));
 }
 
-function fail(message: string): never {
-  console.error(`${message}\n${USAGE}`);
-  process.exit(1);
-}
-
 interface Args {
   all: boolean;
   yes: boolean;
@@ -135,18 +130,10 @@ interface Args {
   user: string;
 }
 
+/** The argument after a valued flag is its value whatever it is; a valued flag at the end reads as ''. */
 function parseArgs(rest: string[]): Args {
-  const args: Args = { all: false, yes: false, name: '', email: '', user: '' };
-  for (let i = 0; i < rest.length; i++) {
-    const flag = rest[i];
-    if (flag === '--all') args.all = true;
-    else if (flag === '--yes') args.yes = true;
-    else if (flag === '--name') args.name = rest[++i] ?? '';
-    else if (flag === '--email') args.email = rest[++i] ?? '';
-    else if (flag === '--user') args.user = rest[++i] ?? '';
-    else fail(`unknown argument: ${flag}`);
-  }
-  return args;
+  const v = parseFlags(rest, FLAGS, { fail, lenient: true });
+  return { all: v.all ?? false, yes: v.yes ?? false, name: v.name ?? '', email: v.email ?? '', user: v.user ?? '' };
 }
 
 const inUse = (r: { email: string; owner: string | null }): string => `the email ${r.email} is already used by ${r.owner ? `person ${r.owner}` : 'another person'}`;
@@ -207,7 +194,7 @@ async function main(): Promise<void> {
         console.log(r.changed ? `Set the email of person ${label} to ${r.email}.` : `no change: the email of person ${label} is already ${r.email}`);
         if (r.movedOnce) {
           console.log(
-            `WARNING: this person was already moved once and is bound to an account. Signing in with the same account works. A different account gets account_conflict; to let it in, release the row first:\n  node scripts/admin/release.ts ${label} --yes\nTheir next sign-in then moves their data to the new account, and the next coach:run writes a fresh schedule.`,
+            `WARNING: this person was already moved once, so a different account gets account_conflict. To let one in, release the row first (docs/runbooks/people.md#stuck-account):\n  node scripts/admin/release.ts ${label} --yes`,
           );
         } else {
           console.log('The person signs in with the new address. If it is a different account, their next sign-in binds or moves their data to it.');

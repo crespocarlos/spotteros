@@ -4,24 +4,12 @@
  *
  *   VITE_SUPABASE_URL=https://<ref>.supabase.co VITE_SUPABASE_ANON_KEY=<anon key> node scripts/smoke.ts
  *
- *   1. the Data API refuses `anon` for every table of the schema (GET /rest/v1/<table>): 401 or 403 (or a body
- *      with code 42501) is a refusal, a 200 means a grant or a policy leaked (even an empty list: anon must hold
- *      nothing). A 404 (PGRST205) is a pass only for a table no role is meant to reach (`_migrations`, ...); a
- *      table of the contract that is missing from the schema cache FAILS;
- *   2. it refuses `anon` for `enrollment` and every other function a signed-in person may call
- *      (POST /rest/v1/rpc/<name> with a body that names the REAL parameters, `RPC_ARGS`, because PostgREST finds
- *      a function by its argument names): the same answers. A 404 (PGRST202, "no function matches") is NOT a
- *      pass: it would also be the answer for a leaked grant called with the wrong arguments;
- *   3. the JWKS (/auth/v1/.well-known/jwks.json) lists at least one key (Supabase signs sessions with an
- *      asymmetric key; an empty list means the project still uses the legacy secret and the API checks differ).
- *
- * It reads (a GET and a POST that must be refused) and writes nothing. It refuses to run without both variables
- * and never loads an env file (`.env.local` or `.env.production`: name the project on purpose). It never prints the
- * key. `runSmoke` takes an injectable `fetch`, which is how the tests run it without a network.
+ * It checks that `anon` is refused for every table and every function a signed-in person may call (an rpc 404 is
+ * not a pass), and that the JWKS lists a key. Writes nothing, never loads an env file, never prints the key.
  * Docs: docs/runbooks/smoke.md.
  */
 import { createdTables, DEFAULT_DIR, INSTANCE_DIR } from '../db/migration-files.ts';
-import { type Expected, instanceContract } from '../db/tests/inventory-lib.ts';
+import { type Expected, instanceContract } from '../db/rls-contract.ts';
 
 /** Answers that mean "refused": not allowed. PostgREST also words it as code 42501 in the body. */
 const REFUSED = new Set([401, 403]);

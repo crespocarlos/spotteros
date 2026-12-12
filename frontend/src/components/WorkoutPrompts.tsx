@@ -1,4 +1,5 @@
 import type { JSX } from 'preact'
+import { DAY_MS } from '../../../lib/util/days.ts'
 import * as app from '../i18n/en/app'
 import { SHEET_TITLE_ID } from '../sheets'
 import { Button } from '../ui/Button'
@@ -47,7 +48,7 @@ export const describeStart = (startedAt: number, now: number = Date.now()): stri
   today.setHours(0, 0, 0, 0)
   const day = new Date(start)
   day.setHours(0, 0, 0, 0)
-  const days = Math.round((today.getTime() - day.getTime()) / 86400000)
+  const days = Math.round((today.getTime() - day.getTime()) / DAY_MS)
   if (days === 0) return app.staleToday(clock(start))
   if (days === 1) return app.staleYesterday(clock(start))
   const date = start.toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' })

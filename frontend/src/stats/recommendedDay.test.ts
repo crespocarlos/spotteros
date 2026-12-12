@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
+import { BONUS_TITLES } from '../../../lib/schedule/bonus.ts'
 import { isBonusDay, LONG_BREAK_DAYS, recommendedDay } from './recommendedDay.ts'
 
 const day = (title: string) => ({ title })
@@ -105,6 +106,12 @@ describe('recommendedDay', () => {
       assert.equal(isBonusDay(day(' bonus day ')), true)
       assert.equal(isBonusDay(day('Upper A')), false)
       assert.equal(isBonusDay(day('Bonus-free')), false)
+    })
+
+    it("is recognised in every language the coach writes (BONUS_TITLES, the coach's own words: coach/i18n/i18n.test.ts)", () => {
+      for (const title of Object.values(BONUS_TITLES))
+        assert.equal(isBonusDay(day(title)), true, title)
+      assert.equal(isBonusDay(day('Bônus')), true)
     })
 
     it('is not a cycle member: after Lower B the next is Upper A, never Bonus', () => {

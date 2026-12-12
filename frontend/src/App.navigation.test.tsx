@@ -1,11 +1,8 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/preact'
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { App } from './App'
 import type { AuthData } from './auth'
-import { preloadSheets } from './components/sheetSlots'
-import { TERMS_VERSION } from './constants/copy'
 import { resetEntries } from './nav'
-import { preloadScreens } from './screens/lazy'
 import { resetSheets } from './sheets'
 import { type FakeHistory, installFakeHistory, settle } from './testing/fakeHistory'
 import type { Schedule, SessionRow } from './types'
@@ -89,7 +86,7 @@ const activeSetup = (sessions: SessionRow[] = []): void => {
   loadSession.mockResolvedValue(user)
   loadEnrollment.mockResolvedValue({
     ok: true,
-    data: { state: 'active', name: 'Ana', termsVersion: TERMS_VERSION },
+    data: { state: 'active', name: 'Ana' },
   })
   loadSchedule.mockResolvedValue({ ok: true, data: { schedule, fromCache: false } })
   loadSessions.mockResolvedValue({ ok: true, data: { sessions, log: {} } })
@@ -99,9 +96,6 @@ const activeSetup = (sessions: SessionRow[] = []): void => {
 }
 
 let fake: FakeHistory
-
-// The screens and sheets that load as chunks of their own: loaded once, so each draws on its first render.
-beforeAll(() => Promise.all([preloadScreens(), preloadSheets()]))
 
 beforeEach(() => {
   localStorage.clear()
@@ -248,7 +242,7 @@ describe('the tab bar', () => {
     activeSetup()
     loadEnrollment.mockResolvedValue({
       ok: true,
-      data: { state: 'needs_preferences', termsVersion: TERMS_VERSION },
+      data: { state: 'needs_preferences' },
     })
     loadSchedule.mockResolvedValue({ ok: false, error: { kind: 'not_found' } })
     render(<App />)

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readdirSync, readFileSync } from 'node:fs'
 import { describe, it } from 'node:test'
 import { contrastRatio, tokenColor } from '../testing/contrast.ts'
-import { compact, niceMax, PAD_TOP, PLOT_H, STEP, ticks, xOf, yOf } from './layout.ts'
+import { compact, niceMax, PAD_TOP, PLOT_H, ticks, xOf, yOf } from './layout.ts'
 import { INK, MARK_TOKENS, TEXT_TOKENS } from './palette.ts'
 
 const read = (path: string): string => readFileSync(new URL(path, import.meta.url), 'utf8')
@@ -85,7 +85,6 @@ describe('chart motion', () => {
 
 describe('layout', () => {
   it('a column is a 44 px touch target', () => {
-    assert.equal(STEP, 44)
     assert.equal(xOf(0), 22)
     assert.equal(xOf(2), 110)
   })

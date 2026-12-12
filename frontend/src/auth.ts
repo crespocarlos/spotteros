@@ -3,7 +3,7 @@ import { setClientProvider } from './data'
 import { logger } from './logger'
 import { type AppClient, createClient } from './supabase'
 import { recordsStore } from './utils/recordsStore'
-import { clearUserData } from './utils/userData'
+import { clearUserData } from './utils/storage'
 
 export interface AuthData {
   access_token: string

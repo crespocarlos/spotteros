@@ -56,7 +56,7 @@ export const PAGE = `<!doctype html>
     <label>Background
       <span class="row"><input type="color" id="appBgPick" aria-label="Background colour picker"><input type="text" id="appBg" maxlength="7" spellcheck="false" aria-label="Background as six hex digits"></span>
     </label>
-    <p class="hint">Choosing a theme sets its standard background. A custom background must suit the theme (dark enough for the dark theme, light enough for the light one), and the accent must keep white button text readable. The check below uses the same rules as the build.</p>
+    <p class="hint">Choosing a theme sets its standard background. A custom background should suit the theme (dark enough for the dark theme, light enough for the light one), and the accent should keep white button text readable. The check below uses the same rules as the build: a colour that breaks one is saved as given, with a warning and the nearest colour that passes.</p>
   </fieldset>
 
   <fieldset>
@@ -117,7 +117,8 @@ export const PAGE = `<!doctype html>
     timer = setTimeout(function () {
       post("/check").then(function (r) {
         if (mine !== serial) return;
-        if (r.ok) { say("Looks good. Save to write it.", "good"); $("save").disabled = false; }
+        if (r.ok && r.warning) { say(r.warning + ". The build warns and uses it as given: you can still save it.", "bad"); $("save").disabled = false; }
+        else if (r.ok) { say("Looks good. Save to write it.", "good"); $("save").disabled = false; }
         else { say(r.error, "bad"); }
       }).catch(function (e) { if (mine === serial) say("Could not reach the server: " + e.message, "bad"); });
     }, 200);

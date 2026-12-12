@@ -9,13 +9,16 @@
  * which database it read (`.env.local`, or `.env.production` with --prod). Reports hold a route, a short message and stack and
  * the build id, never text a person typed; the person is shown by short id, never by name or email. Requires DATABASE_URL.
  */
+import { type Fail, usageFailure } from '../../lib/cli/args.ts';
 import type { Db } from '../../lib/db/client.ts';
 import { createDb } from '../../lib/db/client.ts';
 import { loadLocalEnv } from '../../lib/env/load-env.ts';
 import { resolveUser, shortId } from '../../lib/identity/resolve.ts';
+import { DAY_MS } from '../../lib/util/days.ts';
 import { dbHost } from './target.ts';
 
 const USAGE = 'usage: errors.ts list [--days <n>] [--user <id|id-prefix|email>] [--limit <n>] | summary [--days <n>]';
+const fail: Fail = usageFailure(USAGE);
 const DEFAULT_DAYS = 7;
 const DEFAULT_LIMIT = 50;
 
@@ -40,7 +43,7 @@ export interface Counted {
   builds: string[];
 }
 
-const sinceOf = (days: number, now: Date): string => new Date(now.getTime() - days * 86_400_000).toISOString();
+const sinceOf = (days: number, now: Date): string => new Date(now.getTime() - days * DAY_MS).toISOString();
 
 function checkDays(days: number): number {
   if (!Number.isInteger(days) || days < 1 || days > 3650) throw new Error('--days must be a whole number from 1 to 3650');
@@ -92,11 +95,6 @@ export const formatRow = (r: ErrorRow): string =>
   `${r.at}  ${(r.person ?? '(removed)').padEnd(12)} ${oneLine(r.route).padEnd(12)} build ${oneLine(r.build).slice(0, 8) || '-'}  ${r.count > 1 ? `${r.count}x ` : ''}${oneLine(r.message)}`;
 export const formatCounted = (c: Counted): string =>
   `${String(c.count).padStart(4)}x  ${c.people} ${c.people === 1 ? 'person' : 'people'}  last ${c.last}  builds ${c.builds.map((b) => oneLine(b).slice(0, 8)).join(',') || '-'}  ${oneLine(c.message)}`;
-
-function fail(message: string): never {
-  console.error(`${message}\n${USAGE}`);
-  process.exit(1);
-}
 
 async function main(): Promise<void> {
   loadLocalEnv();

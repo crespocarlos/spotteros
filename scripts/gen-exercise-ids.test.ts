@@ -3,8 +3,8 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
 import bank from '../data/exercises.json' with { type: 'json' };
+import { normalizeName } from '../lib/catalog/validate.ts';
 import legacyNames from './exercises/legacy-names.json' with { type: 'json' };
-import { normalizeName } from './exercises/validate.ts';
 import { buildExerciseIds, serialize } from './gen-exercise-ids.ts';
 
 const FILE = join(import.meta.dirname, '..', 'frontend', 'src', 'generated', 'exercise-ids.json');
