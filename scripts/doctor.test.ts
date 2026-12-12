@@ -8,7 +8,7 @@ import { pathToFileURL } from 'node:url';
 import { loadInstance } from '../frontend/brand-config.ts';
 import { DEFAULT_OPERATOR } from '../frontend/src/operatorFacts.ts';
 import { type Check, type DoctorInput, diagnose, fails, type GhApi, type GhResult, gatherInstance, readGitHub } from './doctor.ts';
-import { loadUpgradeNotes, type UpgradeNote } from './upgrade-notes.ts';
+import type { UpgradeNote } from './upgrade-notes.ts';
 
 const base: DoctorInput = {
   nodeVersion: '22.18.0',
@@ -242,8 +242,8 @@ test('Google sign-in is optional: an unset client id is info, never a warning', 
 });
 
 test('a variable renamed by the upgrade notes and still set under its old name only is a warning (a failure with --strict), here and on GitHub', () => {
-  // The template's real notes: ANTHROPIC_API_KEY became COACH_API_KEY in v0.2.0, in the env and as a GitHub secret.
-  const notes = loadUpgradeNotes();
+  // ANTHROPIC_API_KEY became COACH_API_KEY in v0.2.0, in the env and as a GitHub secret.
+  const notes: UpgradeNote[] = [{ version: 'v0.2.0', renamed: [{ from: 'ANTHROPIC_API_KEY', to: 'COACH_API_KEY', where: ['env', 'github-secret'] }], required: [], removed: [] }];
   const gh = (secrets: string[], production: string[] = []) =>
     readGitHub(
       ORIGIN,

@@ -2,7 +2,6 @@
 // Today and the workout, and the Plan tab. A message only lazy screens show lives in their group's file instead.
 // One export per message, read as `import * as app from '../i18n/en/app'`: the bundler turns `app.reload` into a
 // plain local, so no key name reaches the bundle (docs/i18n.md).
-import type { WeekAdjustment } from '../../utils/weekAdjust.ts'
 import { plural } from '../format.ts'
 
 // ---------- the shell: the tabs, page and sheet chrome, the shared controls of `ui/`, the status screens ----------
@@ -79,13 +78,6 @@ export const tooNewNext =
 
 /** Beside every note the coach wrote. */
 export const coachDisclaimer = 'General training guidance, not medical advice.'
-/** Under the week line on Today and Plan, when this week's sets were adjusted from last week (`utils/weekAdjust.ts`). */
-export const weekAdjust: Record<Exclude<WeekAdjustment, 'none'>, string> = {
-  fewer: 'This week: one set fewer on exercises with 3 or more sets. Last week felt hard.',
-  unfinished:
-    'This week: one set fewer on exercises with 3 or more sets. Last week, some exercises were left undone.',
-  more: "This week: one more set on each workout's first exercise. Last week felt easy.",
-}
 
 /** January first. */
 export const months = [

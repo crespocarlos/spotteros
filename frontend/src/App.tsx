@@ -231,7 +231,6 @@ export const App = (): JSX.Element => {
     authState,
     schedule,
     storageKey: d.storageKey,
-    weekAdjustment: d.weekAdjustment,
     fetchLog: d.fetchLog,
     handleFailure,
     addSession: d.addSession,

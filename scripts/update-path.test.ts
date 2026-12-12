@@ -4,7 +4,6 @@ import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { BASELINE, REPLACED_BY_BASELINE } from '../db/baseline.ts';
 import type { CatalogSync } from '../db/migration-files.ts';
 import { DEFAULT_OPERATOR } from '../frontend/src/operatorFacts.ts';
 import { diagnose } from './doctor.ts';
@@ -27,8 +26,6 @@ const state = (over: Partial<UpgradeState> = {}): UpgradeState => ({
   overlayProblems: [],
   changedMigrations: [],
   migrationProblems: [],
-  missingReplacedMigrations: [],
-  missingDeletedHere: [],
   changedFiles: [],
   divergedFiles: [],
   ...over,
@@ -379,50 +376,6 @@ test('bridge needs --yes, then a later apply merges only what the template chang
       /your 005_guidance_sync\.sql differs .*: delete db\/migrations\/005_guidance_sync\.sql, merge, then .*delete from _migrations where name = '005_guidance_sync\.sql'.*, then run node db\/gen-guidance-migration\.ts --next/,
     );
     assert.doesNotMatch(blocked.out, /new commit/);
-  } finally {
-    rmSync(root, { recursive: true, force: true });
-  }
-});
-
-test('a branch behind v0.3.0 is blocked, by merge or by bridge, from the template that replaced the migrations with the baseline', () => {
-  const root = mkdtempSync(join(tmpdir(), 'upgrade-'));
-  try {
-    const template = join(root, 'template');
-    const mine = join(root, 'mine');
-    const migrations = join(template, 'db', 'migrations');
-    mkdirSync(migrations, { recursive: true });
-    git(template, 'init', '-q', '-b', 'main');
-    // The fork took the template when it had 001 to 016, like v0.2.0.
-    for (const name of REPLACED_BY_BASELINE.slice(0, 16)) writeFileSync(join(migrations, name), `-- ${name}\n`);
-    commit(template, 'v0.2.0');
-    git(root, 'clone', '-q', template, mine);
-    git(mine, 'remote', 'rename', 'origin', 'upstream');
-    // The template then shipped 017 and 018 (v0.3.0) and replaced all 18 with the baseline.
-    for (const name of REPLACED_BY_BASELINE.slice(16)) writeFileSync(join(migrations, name), `-- ${name}\n`);
-    commit(template, 'v0.3.0');
-    for (const name of REPLACED_BY_BASELINE) rmSync(join(migrations, name));
-    writeFileSync(join(migrations, BASELINE), '-- baseline\n');
-    commit(template, 'baseline');
-
-    const before = git(mine, 'rev-parse', 'HEAD');
-    for (const args of [[], ['--apply']]) {
-      const result = upgrade(mine, ...args);
-      assert.equal(result.code, 1);
-      assert.match(result.out, /error: .*lacks 017_delete_revokes_invite\.sql, 018_terms_version_digest\.sql: merge the template tag v0\.3\.0 first/);
-    }
-    assert.equal(git(mine, 'rev-parse', 'HEAD'), before, 'nothing was merged');
-
-    // A repository with no shared history cannot bridge onto the baseline either: it is told to take the files by hand.
-    const unrelated = join(root, 'unrelated');
-    mkdirSync(join(unrelated, 'db', 'migrations'), { recursive: true });
-    git(unrelated, 'init', '-q', '-b', 'main');
-    for (const name of REPLACED_BY_BASELINE.slice(0, 16)) writeFileSync(join(unrelated, 'db', 'migrations', name), `-- ${name}\n`);
-    commit(unrelated, 'own');
-    git(unrelated, 'remote', 'add', 'upstream', template);
-    const bridged = upgrade(unrelated, '--bridge', '--yes');
-    assert.equal(bridged.code, 1);
-    assert.match(bridged.out, /lacks 017_delete_revokes_invite\.sql, 018_terms_version_digest\.sql: .*git checkout upstream-tags\/v0\.3\.0 -- db\/migrations\/017_delete_revokes_invite\.sql/);
-    assert.equal(git(unrelated, 'rev-list', '--count', 'HEAD'), '1', 'nothing was bridged');
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

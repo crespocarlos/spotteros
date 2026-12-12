@@ -2,7 +2,6 @@
 // Today and the workout, and the Plan tab. A message only lazy screens show lives in their group's file instead.
 // One export per message, read as `import * as app from '../i18n/en/app'`: the bundler turns `app.reload` into a
 // plain local, so no key name reaches the bundle (docs/i18n.md).
-import type { WeekAdjustment } from '../../utils/weekAdjust.ts'
 import { plural } from '../format.ts'
 
 /** "1 série", "0 séries", "3 séries": pt-BR gives 0 the "one" plural form, so 0 takes the plural word. */
@@ -84,14 +83,6 @@ export const tooNewNext =
 
 /** Beside every note the coach wrote. */
 export const coachDisclaimer = 'Orientação geral de treino, não conselho médico.'
-/** Under the week line on Today and Plan, when this week's sets were adjusted from last week (`utils/weekAdjust.ts`). */
-export const weekAdjust: Record<Exclude<WeekAdjustment, 'none'>, string> = {
-  fewer:
-    'Nesta semana: uma série a menos nos exercícios com 3 ou mais séries. A semana passada foi pesada.',
-  unfinished:
-    'Nesta semana: uma série a menos nos exercícios com 3 ou mais séries. Na semana passada, alguns exercícios ficaram por fazer.',
-  more: 'Nesta semana: uma série a mais no primeiro exercício de cada treino. A semana passada foi leve.',
-}
 
 /** January first. */
 export const months = [
