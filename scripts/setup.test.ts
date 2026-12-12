@@ -146,9 +146,15 @@ test('plans refuse, keep or adapt', async (t) => {
       check: (plan) => assert.ok(!plan.ok && /brand\.shortName/.test(plan.errors.join())),
     },
     {
-      name: 'an accent below the contrast rules is refused',
+      name: 'an accent below the contrast rules is written as given, with the build warning and the nearest passing colour; one that is not a colour is refused',
       answers: { brand: { name: 'Lift', accent: '#111111' } },
-      check: (plan) => assert.ok(!plan.ok && /theme\.accent/.test(plan.errors.join())),
+      check: (plan, answers) => {
+        assert.ok(plan.ok);
+        assert.equal((JSON.parse(plan.writes[0]?.content ?? '') as { theme: { accent: string } }).theme.accent, '#111111');
+        assert.match(plan.notes.join('\n'), /theme\.accent .*nearest passing theme\.accent is #[0-9a-f]{6}.*the build warns/);
+        const refused = planSetup({ ...answers, brand: { name: 'Lift', accent: '#11111' } }, FILES);
+        assert.ok(!refused.ok && /theme\.accent must be a colour/.test(refused.errors.join()));
+      },
     },
     {
       name: 'a service role key is refused as the anon key',

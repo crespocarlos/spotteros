@@ -58,12 +58,12 @@ The Node CLIs (`db/migrate.ts`, the admin scripts, `coach:*`, `doctor`) load one
 
 Deployment settings live in `instance/` ([instance/README.md](instance/README.md), [docs/customization-surface.md](docs/customization-surface.md)). Upstream tracks only the example config, the schema and the README.
 
-The build and `npm run doctor` load the config only through `loadInstance` (`frontend/brand-config.ts`), which runs `parseBrand`, `parseTheme` (the contrast rules and the nearest passing colour) and `parseOperator`, so doctor accepts exactly what the build accepts. A new config section joins there.
+The build and `npm run doctor` load the config only through `loadInstance` (`frontend/brand-config.ts`), which runs `parseBrand`, `parseTheme` and `parseOperator` and returns `warnings` (a theme colour below a contrast rule, from `themeWarning`, with the nearest passing colour: the build prints it and builds, doctor warns), so doctor accepts exactly what the build accepts. A new config section joins there.
 
 - Brand: `parseBrand` in `frontend/brand-config.ts`, reached in the app as `brand` from `frontend/src/brand.ts`. Never write the product name as a literal in the app or e2e. Component tests use a fixed "Spotter" brand (`vitest.config.ts`) and may write it.
-- Theme: `parseTheme` in `frontend/theme-config.ts` holds the contrast rules; the `theme-tokens` plugin in `vite.config.ts` rewrites token values in `src/index.css` with the parsed theme.
+- Theme: `parseTheme` in `frontend/theme-config.ts` refuses only a malformed theme; `themeWarning` there holds the contrast rules; the `theme-tokens` plugin in `vite.config.ts` rewrites token values in `src/index.css` with the parsed theme.
 - Operator facts (who runs the app, model company, host, database company, mail provider, backups): `parseOperator` in `frontend/operator-config.ts`, reached in the app as `operator` from `frontend/src/operator.ts`. The privacy notice and the delete sheet state them from there: never write a company name or a backup promise as a literal in the notice. A changed fact changes the page at the next build; nobody is asked to accept anything.
-- Icons: `ensureIcons` in `scripts/icons.ts`, called by `vite.config.ts`, fills the ignored `frontend/.generated/public/` (Vite's public directory): the files of `instance/icons/` as they are when that folder exists, else the set rendered from `instance/logo.svg` (else the example). No icon is tracked, and a non-empty `frontend/public/` stops the build. A new static file needs another home.
+- Icons: `ensureIcons` in `scripts/icons.ts`, called by `vite.config.ts`, fills the ignored `frontend/.generated/public/` (Vite's public directory): the five files of `ICON_NAMES` (favicon, 180 px touch icon, 192 and 512 px icons, maskable 512), copied from `instance/icons/` when that folder exists (other files there are ignored), else rendered from `instance/logo.svg` (else the example). No icon is tracked, and `frontend/public/` is not served. A new static file needs another home.
 - Node-run modules reached from `*.test.ts` import it with the `.ts` extension.
 
 ## Environment variables

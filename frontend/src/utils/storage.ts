@@ -111,38 +111,6 @@ const UNIT_PREFIX = 'spotter_weight_unit:'
 export const unitKey = (userId: string): string => `${UNIT_PREFIX}${userId}`
 
 /**
- * One-time carry-over: earlier builds stored the app's keys under `cebola_`. Each is copied to its `spotter_`
- * twin (unless that already exists) and removed, so a device keeps its plan, drafts and running workout. Runs at
- * startup before anything reads storage (`main.tsx`). The old owner marker is copied first and left in place: an
- * earlier build still open in another window, or a rollback, would otherwise find no owner and clear the device.
- * Remove in the next major, with `LEGACY_TIMER_KEY` in `useActiveWorkout.ts`.
- */
-const OLD_PREFIX = 'cebola_'
-const OLD_USER_ID_KEY = `${OLD_PREFIX}user_id`
-
-export function migrateStorageKeys(storage: StorageLike): void {
-  const old: string[] = []
-  try {
-    for (let i = 0; i < storage.length; i++) {
-      const key = storage.key(i)
-      if (key?.startsWith(OLD_PREFIX) && key !== OLD_USER_ID_KEY) old.push(key)
-    }
-  } catch (error) {
-    logger.warn('storage-keys', error)
-  }
-  for (const key of [OLD_USER_ID_KEY, ...old]) {
-    try {
-      const twin = `spotter_${key.slice(OLD_PREFIX.length)}`
-      const value = storage.getItem(key)
-      if (value !== null && storage.getItem(twin) === null) storage.setItem(twin, value)
-      if (key !== OLD_USER_ID_KEY) storage.removeItem(key)
-    } catch (error) {
-      logger.warn('storage-keys', error)
-    }
-  }
-}
-
-/**
  * The zone remembered for the person who owns this device's data, read synchronously so the very first render
  * already counts its days in it; null when none, or when the value is not a zone this browser knows.
  */
@@ -175,9 +143,7 @@ export function rememberedUnit(storage: StorageLike, userId?: string | null): We
     return 'kg'
   }
 }
-/** Cache Storage left by earlier builds (the service worker cached function responses); nothing reads it now. */
-export const LEGACY_FUNCTIONS_CACHE = 'functions-cache'
-const CACHES_TO_CLEAR = [SCHEDULE_CACHE, LEGACY_FUNCTIONS_CACHE]
+const CACHES_TO_CLEAR = [SCHEDULE_CACHE]
 /** The Supabase client keeps its own session under keys with this prefix. */
 const SESSION_KEY_PREFIX = 'sb-'
 
