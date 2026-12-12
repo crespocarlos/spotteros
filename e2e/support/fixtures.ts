@@ -1,20 +1,7 @@
 // The data every e2e test starts from: people (personas), a 4-day active block, a history of 55 workouts over
 // four blocks (the two oldest saved before sessions carried a block_id) and the how-to text of the exercises. Shapes follow `frontend/src/types.ts` and what
 // `frontend/src/data.ts` reads; dates are relative to today so "this week" and "last workout" read naturally.
-import { loadInstance } from '../../frontend/brand-config.ts'
-import { noticeDigest } from '../../frontend/operator-config.ts'
-import { termsVersionFor } from '../../frontend/src/constants/copy.ts'
 import type { EnrollmentState, Exercise, Guidance, Schedule } from '../../frontend/src/types.ts'
-
-/**
- * The version the build under test asks people to accept: the template's, with the digest of the deployment's own
- * operator facts or language when they differ. The build has Google sign-in on (`VITE_GOOGLE_CLIENT_ID` in
- * playwright.config.ts).
- */
-const INSTANCE = loadInstance(new URL('../../instance/', import.meta.url))
-export const TERMS_VERSION = termsVersionFor(
-  noticeDigest(INSTANCE.operator.facts, true, INSTANCE.language),
-)
 
 export const E2E_USER = { id: '5b1f4e0e-6f1a-4c63-9b6e-0e2e2e2e2e2e', email: 'sam@example.test' }
 
@@ -474,7 +461,6 @@ export type PersonaName =
   | 'unenrolled'
   | 'holding'
   | 'needs-preferences'
-  | 'needs-terms'
   | 'old-block'
   | 'legacy'
   | 'legacy-enriched'
@@ -588,7 +574,7 @@ const preferencesRow = (): Record<string, unknown> => ({
 export const world = (persona: PersonaName): World => {
   const block = withSlots(activeBlock())
   const base = (): World => ({
-    enrollment: { state: 'active', name: 'Sam', termsVersion: TERMS_VERSION },
+    enrollment: { state: 'active', name: 'Sam' },
     preferences: preferencesRow(),
     schedule: block,
     ...history(block),
@@ -637,7 +623,6 @@ export const world = (persona: PersonaName): World => {
         enrollment: {
           state: 'preferences_holding',
           name: 'Sam',
-          termsVersion: TERMS_VERSION,
           holdingSubState: 'waiting',
         },
         schedule: null,
@@ -647,16 +632,11 @@ export const world = (persona: PersonaName): World => {
     case 'needs-preferences':
       return {
         ...base(),
-        enrollment: { state: 'needs_preferences', name: 'Sam', termsVersion: TERMS_VERSION },
+        enrollment: { state: 'needs_preferences', name: 'Sam' },
         preferences: null,
         schedule: null,
         sessions: [],
         sets: [],
       }
-    case 'needs-terms': {
-      const w = world('needs-preferences')
-      const { termsVersion: _gone, ...enrollment } = w.enrollment
-      return { ...w, enrollment }
-    }
   }
 }

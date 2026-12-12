@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto'
 import { DEFAULT_OPERATOR, type Operator } from './src/operatorFacts.ts'
 
 // The deployment facts the privacy notice states, read at build time from the `operator` object of
@@ -41,49 +40,6 @@ function text(value: unknown, path: string, fallback: string, max: number, allow
     throw new Error(`instance config: ${path} must not contain < > & " or control characters`)
   return out
 }
-
-type Printed = Record<string, string | number | boolean>
-
-/** The facts the notice prints, by config key. The retention days are printed only with the operator's own backup. */
-export const printedFacts = (op: Operator): Printed => ({
-  description: op.description,
-  'model.company': op.model.company,
-  'model.product': op.model.product,
-  hosting: op.hosting,
-  database: op.database,
-  mailProvider: op.mailProvider,
-  'backups.enabled': op.backups.enabled,
-  ...(op.backups.enabled ? { 'backups.retentionDays': op.backups.retentionDays } : {}),
-})
-
-/**
- * The fingerprint of what a notice says differently from the template's: the first 8 hex digits of the SHA-256 of
- * the printed facts that differ from `defaults`, sorted by key. '' when none differs. Only differing facts count,
- * so a key the template adds later (with a default every deployment then has) changes no deployment's digest; a
- * changed DEFAULT does, and needs a `TEMPLATE_TERMS_VERSION` bump (docs/customization-surface.md).
- */
-export function factsDigest(printed: Printed, defaults: Printed): string {
-  const differing = Object.keys(printed)
-    .filter((key) => printed[key] !== defaults[key])
-    .sort()
-    .map((key) => [key, printed[key]])
-  if (differing.length === 0) return ''
-  return createHash('sha256').update(JSON.stringify(differing)).digest('hex').slice(0, 8)
-}
-
-/**
- * The digest in a build's terms version, its one owner: the printed operator facts, plus Google sign-in, which the
- * notice names only when the build has a client id (`VITE_GOOGLE_CLIENT_ID`). People accepted the notice with the
- * facts it stated, so a changed fact, or switching Google on or off, asks everyone again with nothing to set. '' for
- * the template's facts with Google on. The notice's language counts the same way: an English build keeps the
- * version it had, a build in another language (`language` of the instance config) gets its own digest, so the
- * people who accepted the English words are asked again in theirs.
- */
-export const noticeDigest = (facts: Operator, googleSignIn: boolean, language: string): string =>
-  factsDigest(
-    { ...printedFacts(facts), googleSignIn, language },
-    { ...printedFacts(DEFAULT_OPERATOR), googleSignIn: true, language: 'en' },
-  )
 
 /** Checks the `operator` object of a parsed config; throws a message that names the field. */
 export function parseOperator(raw: unknown): OperatorConfig {
@@ -131,7 +87,5 @@ export function parseOperator(raw: unknown): OperatorConfig {
     mailProvider: text(root.mailProvider, 'operator.mailProvider', d.mailProvider, NAME_MAX, true),
     backups: { enabled, retentionDays },
   }
-
-  // The terms version's digest is `noticeDigest(facts, googleSignIn, language)`, made by the build (vite.config.ts).
   return { facts }
 }

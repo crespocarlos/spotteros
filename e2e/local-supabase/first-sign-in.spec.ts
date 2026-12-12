@@ -1,6 +1,6 @@
 // A real first sign-in against a local Supabase (playwright.local-supabase.config.ts, docs/e2e.md). Nothing is faked:
 // GoTrue mails the code to the local Mailpit, `enrollment()` binds the person enrolled by `people.ts enroll`,
-// `accept_terms` and `save_profile` run under row-level security, and a reload reads it all back from Postgres.
+// `save_profile` runs under row-level security, and a reload reads it all back from Postgres.
 import { expect, type Page, test } from '@playwright/test'
 import { TEMPLATE_CODE } from './global-setup.ts'
 
@@ -52,7 +52,7 @@ const keepLocal = async (page: Page): Promise<string[]> => {
 const card = (page: Page, name: RegExp) =>
   page.locator('label', { has: page.getByRole('radio', { name }) })
 
-test('an enrolled person signs in with an email code, accepts the notice, sets up and waits for the first block', async ({
+test('an enrolled person signs in with an email code, sets up and waits for the first block', async ({
   page,
 }) => {
   const foreign = await keepLocal(page)
@@ -66,12 +66,7 @@ test('an enrolled person signs in with an email code, accepts the notice, sets u
   // The last digit submits.
   await page.getByLabel('Code').fill(await readCode(email))
 
-  // The person was enrolled by email before signing in: `enrollment()` binds the account, then the notice gate.
-  await expect(page.getByText('One thing before you start')).toBeVisible()
-  await card(page, /^No$/).click()
-  await page.getByRole('checkbox').check()
-  await page.getByRole('button', { name: 'Continue' }).click()
-
+  // The person was enrolled by email before signing in: `enrollment()` binds the account, then onboarding.
   await expect(page.getByRole('heading', { name: 'Set up your training' })).toBeVisible()
   await card(page, /Intermediate/).click()
   await card(page, /Strength and size/).click()
@@ -87,10 +82,9 @@ test('an enrolled person signs in with an email code, accepts the notice, sets u
   const waiting = page.getByText(/first block is being prepared/)
   await expect(waiting).toBeVisible()
 
-  // A reload keeps the session and reads the person back from the database: no gate, no onboarding.
+  // A reload keeps the session and reads the person back from the database: no onboarding.
   await page.reload()
   await expect(waiting).toBeVisible()
-  await expect(page.getByText('One thing before you start')).toHaveCount(0)
   await expect(page.getByRole('heading', { name: 'Set up your training' })).toHaveCount(0)
 
   // No Google client id: no Google script is loaded, and the app makes no request elsewhere.

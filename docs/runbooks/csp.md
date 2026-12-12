@@ -40,7 +40,7 @@ The service worker precaches `index.html`. A deploy that changes only `netlify.t
 
 ## Post-deploy checklist
 
-Run it in a normal browser window **and** in the installed PWA (iOS and Android) after every deploy that touches `netlify.toml` or the sign-in, video, export or terms code. Keep the console open: a violation reads `Refused to ... because it violates the following Content Security Policy directive`.
+Run it in a normal browser window **and** in the installed PWA (iOS and Android) after every deploy that touches `netlify.toml` or the sign-in, video or export code. Keep the console open: a violation reads `Refused to ... because it violates the following Content Security Policy directive`.
 
 ```bash
 curl -sI https://<site>/ | grep -i -E 'content-security|strict-transport|permissions|referrer|nosniff'
@@ -51,13 +51,12 @@ The built page must carry `<meta name="build">`.
 1. **Google sign-in**, when `VITE_GOOGLE_CLIENT_ID` is set (sign out first): the button draws, sign-in completes.
 2. **Email code sign-in**: the code arrives and is accepted.
 3. **The plan**: Today, Plan and Progress load. Start a workout: the rest timer beeps and the screen stays on.
-4. **Terms gate**: with an account that has not accepted the current version, the card appears (not mid-workout) and Continue saves.
-5. **Invite redeem**: a new address and an unused code reach onboarding.
-6. **Export**: Settings, Export my data, on iOS and Android. If the share sheet or file save fails, the text box shows the document to copy.
-7. **First real delete** (once, on a throwaway account; [security.md](security.md)).
-8. **Video embed**: open a "How to" and press play, on iOS too. A blank frame means `frame-src`. "Video unavailable" can mean `Referrer-Policy`; check it first after a header change.
-9. **Offline**: reload with the network off; the app opens. Back online, reload, then switch to another app or tab and back (no workout running): the new version appears.
-10. **Privacy**: `#/privacy` opens signed out.
+4. **Invite redeem**: a new address and an unused code reach onboarding.
+5. **Export**: Settings, Export my data, on iOS and Android. If the share sheet or file save fails, the text box shows the document to copy.
+6. **First real delete** (once, on a throwaway account; [security.md](security.md)).
+7. **Video embed**: open a "How to" and press play, on iOS too. A blank frame means `frame-src`. "Video unavailable" can mean `Referrer-Policy`; check it first after a header change.
+8. **Offline**: reload with the network off; the app opens. Back online, reload, then switch to another app or tab and back (no workout running): the new version appears.
+9. **Privacy**: `#/privacy` opens signed out.
 
 ## Revert
 

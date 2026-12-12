@@ -62,7 +62,7 @@ The build and `npm run doctor` load the config only through `loadInstance` (`fro
 
 - Brand: `parseBrand` in `frontend/brand-config.ts`, reached in the app as `brand` from `frontend/src/brand.ts`. Never write the product name as a literal in the app or e2e. Component tests use a fixed "Spotter" brand (`vitest.config.ts`) and may write it.
 - Theme: `parseTheme` in `frontend/theme-config.ts` holds the contrast rules; the `theme-tokens` plugin in `vite.config.ts` rewrites token values in `src/index.css` with the parsed theme.
-- Operator facts (who runs the app, model company, host, database company, mail provider, backups): `parseOperator` in `frontend/operator-config.ts`, reached in the app as `operator` from `frontend/src/operator.ts`. The privacy notice and the delete sheet state them from there: never write a company name or a backup promise as a literal in the notice. A printed fact that differs from `DEFAULT_OPERATOR`, or a build without `VITE_GOOGLE_CLIENT_ID` (its notice leaves Google out), enters the digest in `TERMS_VERSION` (`noticeDigest`, the one owner, over `printedFacts`/`factsDigest`; the build computes it in `vite.config.ts`), so a changed fact asks everyone again with nothing to set.
+- Operator facts (who runs the app, model company, host, database company, mail provider, backups): `parseOperator` in `frontend/operator-config.ts`, reached in the app as `operator` from `frontend/src/operator.ts`. The privacy notice and the delete sheet state them from there: never write a company name or a backup promise as a literal in the notice. A changed fact changes the page at the next build; nobody is asked to accept anything.
 - Icons: `ensureIcons` in `scripts/icons.ts`, called by `vite.config.ts`, fills the ignored `frontend/.generated/public/` (Vite's public directory): the files of `instance/icons/` as they are when that folder exists, else the set rendered from `instance/logo.svg` (else the example). No icon is tracked, and a non-empty `frontend/public/` stops the build. A new static file needs another home.
 - Node-run modules reached from `*.test.ts` import it with the `.ts` extension.
 
@@ -94,7 +94,7 @@ SPOTTER_NO_DOTENV       # shell: '1' makes the Node CLIs read no env file (CI se
 MIGRATIONS_DIR          # shell: `node db/migrate.ts` applies this folder alone
 VITE_SUPABASE_URL       # frontend build (also the smoke script and smoke.yml secrets of that name)
 VITE_SUPABASE_ANON_KEY  # frontend build: the public anon/publishable key
-VITE_GOOGLE_CLIENT_ID   # optional, frontend build: unset, no Google button (the emailed code alone) and the notice leaves Google out (its terms version gets a digest)
+VITE_GOOGLE_CLIENT_ID   # optional, frontend build: unset, no Google button (the emailed code alone) and the notice leaves Google out
 VITE_SUPPORT_EMAIL      # LAUNCH-BLOCKING, frontend build: the address on the privacy page, behind "Email support" and on the crash screen (unset: no link, the build warns)
 VITE_OTP_LENGTH         # LAUNCH-BLOCKING, frontend build: digits of the emailed code, must equal Supabase's Email OTP length (6 to 10; default 6)
 ```
@@ -110,7 +110,7 @@ Locally these live in `.env.local` (development) or `.env.production` (read with
 - **Coach and exercise bank.** [docs/coach.md](docs/coach.md), [docs/coach-quality.md](docs/coach-quality.md)
 - **Exercise options.** A swap is a `schedule_swaps` row applied on read; the saved schedule is never edited. [docs/ux/exercise-options.md](docs/ux/exercise-options.md)
 - **Exercise guidance.** [docs/guidance.md](docs/guidance.md), [docs/guidance-review.md](docs/guidance-review.md)
-- **Security, privacy, headers.** A new origin the app talks to goes into the `netlify.toml` CSP AND `lib/headers.test.ts`. Everyone accepts `TERMS_VERSION`. [docs/runbooks/csp.md](docs/runbooks/csp.md), [docs/runbooks/security.md](docs/runbooks/security.md), [docs/privacy-review.md](docs/privacy-review.md), [SECURITY.md](SECURITY.md)
+- **Security, privacy, headers.** A new origin the app talks to goes into the `netlify.toml` CSP AND `lib/headers.test.ts`. The privacy notice is a page (`#/privacy`), not something people accept. [docs/runbooks/csp.md](docs/runbooks/csp.md), [docs/runbooks/security.md](docs/runbooks/security.md), [docs/privacy-review.md](docs/privacy-review.md), [SECURITY.md](SECURITY.md)
 - **Phone browser tests.** [docs/e2e.md](docs/e2e.md)
 - **Automation and operations.** `generate-workout.yml` runs `coach:run --all-expired` daily, and `coach:run --new-only` every 30 minutes when `COACH_FIRST_BLOCK_RUN=true`. [docs/runbooks/README.md](docs/runbooks/README.md), [launch](docs/runbooks/launch.md), [model-down](docs/runbooks/model-down.md), [migrations](docs/runbooks/migrations.md), [restore](docs/runbooks/restore.md), [releases](docs/runbooks/releases.md)
 
@@ -130,7 +130,7 @@ Locally these live in `.env.local` (development) or `.env.production` (read with
 - `logger.error` also reports through `clientOps.ts` (`report_error`).
 - Every `ui/` component has a test. Charts are hand-built SVG, no chart library, each `role="img"` with `<title>`/`<desc>`.
 - Blocked and error screens are built on `StatusScreen`: one next step and an "Email support" `mailto:` from `utils/support.ts`.
-- `constants/copy.ts`: `TERMS_VERSION` is `TEMPLATE_TERMS_VERSION` (`YYYY-MM`), plus `.<8 hex>` (`noticeDigest`) when the build's printed operator facts differ from the defaults or the build has no `VITE_GOOGLE_CLIENT_ID`. `accept_terms` stores either form and refuses only an earlier month; the gate asks through `termsOutdated`. A changed notice wording or `DEFAULT_OPERATOR` fact needs a `TEMPLATE_TERMS_VERSION` bump (`termsText.test.tsx` asks for it or a new hash); a new defaulted operator key needs nothing. `DELETION_RETENTION` (`frontend/src/operator.ts`) is the one backup sentence, in the notice and the delete sheet; it promises the owner's backup only when `operator.backups.enabled`.
+- No terms gate: an enrolled person goes straight to onboarding or the app. `accept_terms` and the `terms_*` columns of `allowed_users` stay in the schema (expand-only) but the app no longer calls or reads them. `DELETION_RETENTION` (`frontend/src/operator.ts`) is the one backup sentence, in the notice and the delete sheet; it promises the owner's backup only when `operator.backups.enabled`.
 - The YouTube embed is `youtube-nocookie.com`, tap to play; `utils/youtube.ts` accepts only https YouTube hosts.
 - `exerciseApi.ts` reaches tables through `data.query`, `accountApi.ts` through `data.rpc`. `utils/applySwaps.ts` runs in the entry.
 - `release.ts`, `purge.ts`, `admin.ts grant|revoke` and `people.ts set-email|remove` are a dry run unless `--yes`; they print the database host first.

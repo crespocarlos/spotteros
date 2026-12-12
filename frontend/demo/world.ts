@@ -1,4 +1,4 @@
-// The data `npm run demo` starts from: one person, signed in, with a finished profile and the accepted notice, a block
+// The data `npm run demo` starts from: one person, signed in, with a finished profile, a block
 // planned by the coach's deterministic fallback planner (the plan `npm run coach:generate -- --fallback-only --profile
 // <name>` prints) and a few workouts of that block already logged. Everything is computed from the date and the
 // profile, so every start of the demo is the same. Nothing here reaches the production build.
@@ -8,19 +8,7 @@ import { contentVersion, guidanceRows } from '../../db/gen-guidance-migration.ts
 import { E2E_USER, type SessionDb, type SetDb, type World } from '../../e2e/support/fixtures.ts'
 import { loadBank } from '../../lib/catalog/load.ts'
 import { addDays, DAY_MS } from '../../lib/util/days.ts'
-import { loadInstance } from '../brand-config.ts'
-import { noticeDigest } from '../operator-config.ts'
-import { termsVersionFor } from '../src/constants/copy.ts'
 import type { Exercise, Schedule } from '../src/types.ts'
-
-/**
- * The version the demo build asks people to accept: Google sign-in is off in the demo (no `VITE_GOOGLE_CLIENT_ID`),
- * and the notice is in the instance's language, as the build reads it.
- */
-const INSTANCE = loadInstance(new URL('../../instance/', import.meta.url))
-const TERMS_VERSION = termsVersionFor(
-  noticeDigest(INSTANCE.operator.facts, false, INSTANCE.language),
-)
 
 /** The eval profile (`coach/evals/profiles/`) the demo block is planned for: four gym days. */
 const DEMO_PROFILE = 'intermediate-hypertrophy-4d-gym-intensity'
@@ -177,7 +165,7 @@ export const demoWorld = (today: Date = new Date()): World => {
   const version = contentVersion(rows)
   const { profile } = c
   return {
-    enrollment: { state: 'active', name: 'Sam', termsVersion: TERMS_VERSION },
+    enrollment: { state: 'active', name: 'Sam' },
     preferences: {
       experience: profile.experience,
       goal: profile.goal,

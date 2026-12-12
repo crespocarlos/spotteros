@@ -1,9 +1,6 @@
-// The words of the screens opened now and then, away from a workout: export and delete, the privacy notice, the
-// terms gate, importing workouts, the admin page and asking for a new block.
+// The words of the screens opened now and then, away from a workout: export and delete, the privacy notice,
+// importing workouts, the admin page and asking for a new block.
 // One export per message: `import * as account` (docs/i18n.md).
-//
-// The privacy notice and the terms gate are part of the accepted terms: a change to their words needs a
-// `TEMPLATE_TERMS_VERSION` bump in constants/copy.ts, or a deliberate new hash in termsText.test.tsx.
 import { brand } from '../../brand.ts'
 import type { Operator } from '../../operatorFacts.ts'
 import { formatNumber, plural } from '../format.ts'
@@ -76,8 +73,7 @@ export const deletionRetention = (op: Operator): string => {
 }
 
 /**
- * The notice for one set of operator facts. `google`: the build offers Google sign-in, so Google is named; without
- * it the build's terms version carries a digest (`noticeDigest`, frontend/operator-config.ts).
+ * The notice for one set of operator facts. `google`: the build offers Google sign-in, so Google is named.
  */
 export const sections = (op: Operator, google: boolean): PrivacySection[] => [
   {
@@ -91,13 +87,12 @@ export const sections = (op: Operator, google: boolean): PrivacySection[] => [
     body: [
       `${brand.name} gives general training guidance. It is not medical advice and it does not know your medical history. If you have an injury or a health condition, check with a doctor or physio before you start, and stop if something hurts.`,
       'The plans are written by a computer program (an AI model) from your answers. It can be wrong. You are responsible for how you train.',
-      'Before you start, the app asks one health question. Your answer is not stored or sent anywhere: only that you accepted this notice is kept.',
     ],
   },
   {
     title: 'What is stored about you',
     body: [
-      'Your name and email address, and the date you accepted this notice.',
+      'Your name and email address, and the date you accepted this notice if an earlier version of the app asked you to.',
       'Your training profile: experience, goal, days a week, session length, equipment, injuries and the notes you type.',
       'Your plans (a new training block every few weeks), the coach notes written for them, and your workouts: when you trained, how long, which exercises, the weight, repetitions and effort you logged.',
       'Your phone also keeps a copy of your current plan, the workout in progress and the sign-in itself, so the app opens quickly and works with a weak connection. Signing out or deleting your account clears them.',
@@ -142,9 +137,7 @@ export const sections = (op: Operator, google: boolean): PrivacySection[] => [
   },
   {
     title: 'Changes',
-    body: [
-      'If this notice changes in a way that matters, the app asks you to read and accept it again.',
-    ],
+    body: ['If this notice changes, this page shows the new version.'],
   },
 ]
 
@@ -154,42 +147,6 @@ export const lastUpdated = (date: string) => `Last updated ${date}`
 export const privacyAskInviter = 'Ask the person who invited you.'
 /** The subject of the email the contact link starts (after the app's name). */
 export const supportSubject = 'Privacy'
-
-// ---------- the terms gate before onboarding (`TermsGate`): the health question and the line a person ticks ----------
-// Part of the accepted terms, with the notice above and `disclaimer` in session.ts.
-
-export const termsTitle = 'One thing before you start'
-/** What the gate says the first time it appears for someone who was already using the app and never accepted any version. */
-export const addedIntro =
-  'We added a privacy notice and a health disclaimer. Please read and continue.'
-/** What the gate says to someone who accepted an older version: the notice changed. */
-export const returningIntro = 'We updated the privacy notice. Please read and continue.'
-/** The one line the person ticks before onboarding. */
-export const label = 'I have read the privacy notice and understand this is not medical advice.'
-export const readNotice = 'Read the privacy notice'
-export const continueLabel = 'Continue'
-export const saving = 'Saving…'
-export const otherAccount = 'Use a different account'
-export const saveFailed = 'Could not save that. Check your connection and try again.'
-// What stops Continue, first unmet first.
-export const missingAnswer = 'Answer the health question to continue.'
-export const missingAcknowledge = 'Tick "I understand" to continue.'
-export const missingTick = 'Tick the box to continue.'
-
-export const screeningTitle = 'A health question'
-/**
- * The answer is never stored or sent: a "yes" only asks for `screeningAck` before Continue, and the server keeps
- * the accepted terms version, as for every line here.
- */
-export const screeningQuestion =
-  'Has a doctor told you to avoid exercise, or do you have a heart condition, chest pain or fainting when you are active, or an injury that limits how you move?'
-export const screeningYes = 'Yes'
-export const screeningNo = 'No'
-/** Shown after a "yes". */
-export const screeningAdvice =
-  'Check with a doctor before you start, and show them the kind of training you plan to do. You can still continue.'
-/** The tick a "yes" needs before Continue. */
-export const screeningAck = 'I understand, and I will check with a doctor first.'
 
 // ---------- "Import workouts" from a Strong or Hevy export (`ImportHistory`, its parser and its calls) ----------
 // Not here: the titles an import stores on its workouts (`IMPORT_BLOCK_TITLE`, utils/importCsv.ts), which are data.
