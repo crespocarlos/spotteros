@@ -1,6 +1,5 @@
+import { DEFAULT_BLOCK_WEEKS, storedBlockWeeks } from '../../lib/schedule/weeks.ts';
 import { DAY_MS, daysBetween } from '../../lib/util/days.ts';
-import { DEFAULT_BLOCK_WEEKS } from '../config.ts';
-import { storedBlockWeeks } from '../dates.ts';
 import type { Db } from '../types.ts';
 
 /** One logged set. Weight is 0 for a bodyweight or timed set; a timed set has seconds and no reps. */

@@ -13,7 +13,7 @@ The training block generator, the profile it reads and the data it learns from. 
 
 `data/exercises.json` is the curated bank, reference data and not per-user data. A deployment adds entries or overrides names, cues and guidance in `instance/exercises.json` (and items in `instance/equipment.json`) without editing it ([instance/README.md](../instance/README.md#your-own-exercises-and-equipment)). `lib/catalog/load.ts` (`loadBank`, `loadEquipment`) is the one reader that merges them; the coach's `loadBank` (`coach/bank.ts`) also runs the validator on the result and stops on an error. The coach ignores each entry's `guidance`: guidance reaches the app through `exercise_guidance` ([guidance.md](guidance.md)), never through the schedule or the prompt. A schedule exercise carries only its bank `id`.
 
-- Vocabulary and semantic rules: `scripts/exercises/vocab.ts`. Validate with `npm run validate:exercises`; `npm run test:scripts` runs the validator and coverage tests.
+- Vocabulary and semantic rules: `lib/catalog/vocab.ts`; the validator is `lib/catalog/validate.ts`. Validate with `npm run validate:exercises`; `npm run test:lib` runs the validator and coverage tests.
 - `id` is immutable once published. A historical or alternative name goes in `aliases`, never in a second entry.
 - `equipment` means ALL listed keys are required; alternatives are separate entries. Cardio keys and `no_equipment` are never requirements. A bodyweight exercise uses `[]` or `["floor_mat"]`.
 - `video_id` stays `null` until a person has checked an id. Verified videos live in `guidance.videos`.
@@ -22,7 +22,7 @@ The training block generator, the profile it reads and the data it learns from. 
 
 ## Schedule format
 
-A schedule is JSON text in `schedules.content`. The `Schedule`, `Day` and `Exercise` interfaces in `frontend/src/types.ts` are the shape. `planToSchedule` (`coach/run/schedule.ts`) builds it from a plan.
+A schedule is JSON text in `schedules.content`. The `Schedule`, `Day` and `Exercise` interfaces in `lib/schedule/types.ts` are the shape. `planToSchedule` (`coach/run/schedule.ts`) builds it from a plan.
 
 - Fields beyond the display ones: per exercise `id`, numeric `sets`, `rep_min`, `rep_max`, `rest_s`, `muscle_groups`; per day `estimated_minutes`; per block `adaptations` (`{ code, text }[]` from `adaptReasons`, absent when nothing changed), `block_id`, `deload_weeks` and `week_plan` (`{ week, kind, sets_multiplier, load_multiplier }[]`; the app scales each exercise's sets by the week's `sets_multiplier` on read, rounded up with a floor of 1 like `deloadSets`, and multiplies the suggested weight of a deload week by `load_multiplier`: `frontend/src/utils/weekPlan.ts`, `frontend/src/utils/progression.ts`). For a hold, `rep_min` and `rep_max` are seconds and the prescription ends in `seconds`.
 - `to_date` is `from_date` plus the block's weeks x 7 days, minus one.

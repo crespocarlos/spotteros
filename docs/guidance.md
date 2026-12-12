@@ -4,7 +4,7 @@ The "How to" sheet on every exercise row. The text lives in `data/exercises.json
 
 ## The `guidance` object
 
-Every `main` and `secondary` entry must have one (`rule guidance-required`). Field limits and rules are in `scripts/exercises/guidance.ts`, each with a test in `scripts/exercises/guidance.test.ts`. Rules that need explaining:
+Every `main` and `secondary` entry must have one (`rule guidance-required`). Field limits and rules are in `lib/catalog/guidance.ts`, each with a test in `lib/catalog/guidance.test.ts`. Rules that need explaining:
 
 - `status` is `draft` or `reviewed`. `reviewed_by` and `reviewed_at` (a name and a real, non-future date) are required when reviewed and not allowed on a draft.
 - `needs_review: true` marks a `find_it` line a reviewer must check. Not allowed with `reviewed`.
