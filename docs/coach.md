@@ -145,7 +145,7 @@ On Plan, "Ask for a new block" opens a sheet with an optional reason (Too hard, 
 
 ### What the coach used
 
-Every block saved since migration `022` stores `inputs` in `schedules.content` (`CoachInputs`, `coach/run/schedule.ts`): the profile answers it was planned for (experience, goal, days, workout length, the number of equipment items), the adherence and average effort of the facts (rounded), whether the model or the deterministic planner chose the exercises, and the request reason when the person asked for it. No free text and no injuries: the app already holds the profile, and the summary only says what was used. Plan shows it as "What the coach used for this block" (a sheet in the lazy `BlockRequestSheet` chunk). An optional field, so `SCHEDULE_VERSION` does not change; older blocks show no button.
+Every block saved since migration `022` stores `inputs` in `schedules.content` (`CoachInputs`, `coach/run/schedule.ts`): the profile answers it was planned for (experience, goal, days, workout length, the number of equipment items), the adherence and average effort of the facts (rounded), whether the model or the deterministic planner chose the exercises, and the request reason when the person asked for it. No free text and no injuries: the app already holds the profile, and the summary only says what was used. Plan shows it as "What the coach used for this block" (a sheet in `BlockRequestSheet`). An optional field, so `SCHEDULE_VERSION` does not change; older blocks show no button.
 
 ## Block memory
 

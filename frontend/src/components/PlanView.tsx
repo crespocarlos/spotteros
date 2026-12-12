@@ -12,9 +12,10 @@ import { planStreak } from '../stats/weeks'
 import type { Schedule } from '../types'
 import { Button } from '../ui/Button'
 import { localToday } from '../utils/dates'
+import { preloadExerciseIds } from '../utils/exerciseKeys'
 import { lazyComponent } from '../utils/lazyComponent'
 import { parseRestSeconds } from '../utils/parseRestSeconds'
-import { warmSets } from './ExerciseCard'
+import { PlanOverdueBody } from './PlanOverdueBody'
 import { PlanTab } from './PlanTab'
 import { PrivacyPage } from './PrivacyPage'
 import { ProgressTab } from './ProgressTab'
@@ -44,14 +45,6 @@ interface PlanViewProps {
 const AdminPage = lazyComponent(
   () => import('./AdminPage').then((m) => m.AdminPage),
   () => <p class="text-sm text-text-muted">{app.loading}</p>,
-)
-
-// The late-block card is a chunk of its own: the entry is at its budget and most people never see
-// it. A failed load shows nothing: the card is advice, training goes on without it.
-const PlanOverdueCard = lazyComponent(
-  () => import('./PlanOverdueBody').then((m) => m.PlanOverdueBody),
-  () => null,
-  { Error: () => null },
 )
 
 type TabRoute = Exclude<Route, 'privacy' | 'admin'>
@@ -90,15 +83,16 @@ export const PlanView = ({
     () => planStreak(d.sessions, schedule, localToday()),
     [d.sessions, schedule],
   )
-  // The weight and reps controls, the how-to and the crash screen are loaded while the browser is idle (from
-  // the precache when offline), and the exercise-id map when online, so a workout can use them later.
+  // The exercise-id map (a lazy chunk, precached) is loaded while the browser is idle, so a workout on an old
+  // block has it in memory later, even if another open page switches the app to a new version meanwhile.
   useEffect(() => {
+    const warm = (): void => void preloadExerciseIds()
     const idle = window.requestIdleCallback
     if (idle) {
-      const handle = idle(warmSets, { timeout: 4000 })
+      const handle = idle(warm, { timeout: 4000 })
       return () => window.cancelIdleCallback?.(handle)
     }
-    const timer = setTimeout(warmSets, 1500)
+    const timer = setTimeout(warm, 1500)
     return () => clearTimeout(timer)
   }, [schedule])
   const start = (idx: number): void => w.handleStart(idx)
@@ -182,7 +176,7 @@ export const PlanView = ({
                 </div>
               )}
               {route === 'today' && nextBlockLate && (
-                <PlanOverdueCard toDate={schedule.to_date} today={today} />
+                <PlanOverdueBody toDate={schedule.to_date} today={today} />
               )}
               {route === 'today' && (
                 <TodayTab

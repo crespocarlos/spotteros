@@ -1,4 +1,4 @@
-// Plan, "Ask for a new block" and "What the coach used for this block": one lazy chunk, opened from the Plan tab.
+// Plan, "Ask for a new block" and "What the coach used for this block", opened from the Plan tab.
 // The app never runs the coach: a request is recorded (`request_new_block`) and the next scheduled run builds it.
 import type { JSX } from 'preact'
 import { useEffect, useState } from 'preact/hooks'
@@ -29,8 +29,8 @@ const REASON_VALUES: readonly BlockRequestReason[] = [
   'other',
 ]
 const REASON_WORDS: Record<BlockRequestReason, string> = account.reasonWords
-// The form's labels (`GOALS`, `EXPERIENCE_OPTIONS` in onboarding/model.ts), copied: importing that module would split
-// it into a shared chunk of its own. BlockRequestSheet.test.tsx keeps the two equal.
+// The form's labels (`GOALS`, `EXPERIENCE_OPTIONS` in onboarding/model.ts), copied: importing that module would pull
+// it out of the first-run form's lazy chunk into the entry. BlockRequestSheet.test.tsx keeps the two equal.
 export const GOAL_LABELS: Readonly<Record<string, string>> = account.goals
 export const EXPERIENCE_LABELS: Readonly<Record<string, string>> = account.experience
 const SEND_FAILED = account.sendFailed

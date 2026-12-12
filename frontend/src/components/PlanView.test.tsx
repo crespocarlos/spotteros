@@ -63,7 +63,7 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-// The block ends on 28 June. The card loads as a lazy chunk: wait for it before saying it is absent.
+// The block ends on 28 June. Let the view settle before saying the card is absent.
 const LATE = 'Your next block is late'
 const on = (m: number, d: number): void => {
   vi.useFakeTimers({ toFake: ['Date'] })

@@ -12,12 +12,14 @@ const Skeleton = (): JSX.Element => (
   </div>
 )
 
-// The stats code (the charts load behind its Charts and Exercises tabs) loads when Progress is first opened.
+// The stats code (the charts load behind its Charts and Exercises tabs) is a lazy chunk, precached, loaded when
+// Progress is first opened.
 const Stats = lazyComponent(() => import('./StatsBody').then((m) => m.StatsBody), Skeleton, {
-  // Offline on first use: the chunk is not precached, so say so and offer the retry in place.
+  // The chunk could not be loaded (a deploy replaced it under an open page, or no service worker controls the
+  // page and there is no network): say so and offer the retry, then Reload, in place.
   Error: ({ label, onAction }) => (
     <div class="flex flex-col items-center gap-3 py-10 text-center">
-      <p class="text-sm text-text-secondary">{app.progressOffline}</p>
+      <p class="text-sm text-text-secondary">{app.progressLoadFailed}</p>
       <Button variant="secondary" onClick={onAction}>
         {label}
       </Button>

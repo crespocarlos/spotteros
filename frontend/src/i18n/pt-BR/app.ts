@@ -26,8 +26,6 @@ export const placeWaitingScreen = 'a tela de espera'
 export const placeSignIn = 'o login'
 /** A lazy part of the screen that could not be fetched (`lazyComponent`). */
 export const partNotLoaded = 'Não foi possível carregar esta parte.'
-/** When even the crash screen could not be loaded. */
-export const crashFallback = 'Algo deu errado. Recarregue o app para continuar.'
 /** The tab names, by route. */
 export const tabNames = { today: 'Hoje', plan: 'Plano', progress: 'Progresso' }
 /** The tab bar's accessible name. */
@@ -329,9 +327,6 @@ export const swapUndoRefused = (name: string) =>
   `Não foi possível desfazer a troca: ${name} já está neste treino.`
 export const swapUndoFailed = 'Não foi possível desfazer a troca. Nada mudou.'
 
-/** The "How to" slot while its chunk loads or cannot load. */
-export const howToOffline = 'O "Como fazer" precisa de conexão na primeira vez que você abre.'
-
 // ---------- the Plan tab, the shell around the tabs (`PlanView`) and the Progress tab's frame ----------
 
 /** "Semana" is feminine: uma, duas. */
@@ -414,7 +409,8 @@ export const footer = (workouts: number, weeks: number) =>
   })}`
 
 // ---------- the Progress tab's frame ----------
-export const progressOffline = 'O progresso precisa de conexão na primeira vez.'
+export const progressLoadFailed =
+  'Não foi possível carregar o progresso. Recarregue para obter a versão mais recente.'
 export const historyFailed = 'Não foi possível carregar seu histórico.'
 
 import type * as en from '../en/app.ts'

@@ -1,6 +1,5 @@
 // The exercise choice calls: rate, never again (exclude and restore), swap and undo, and the list of
-// excluded exercises. A lazy chunk (only the options sheet and the Undo of a swapped row need it); it
-// calls the database through `data.rpc` and `data.query`, so it shares the session refresh and the one
+// excluded exercises (the options sheet and the Undo of a swapped row need them). It calls the database through `data.rpc` and `data.query`, so it shares the session refresh and the one
 // error mapper of data.ts. Every failure comes back as a value: a transport or account failure as a
 // `DataFailure` for `handleFailure`, a refusal of the function as `{ done: false, reason }`.
 import { type DataFailure, data, type Result } from './data.ts'

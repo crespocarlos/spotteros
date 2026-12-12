@@ -1,6 +1,6 @@
 // Invite first: a code typed on the sign-in screen reserves the address BEFORE the account exists, so
 // the Supabase "Before User Created" hook lets the sign-up in (db/migrations/019_invite_first.sql).
-// A lazy chunk, loaded only when a code was entered. The code is kept for this tab, so the
+// Used only when a code was entered. The code is kept for this tab, so the
 // "Have an invite code?" form after sign-in (InviteRedeem) is filled in already: redeeming it is
 // still what puts the person on the list.
 import { accountApi, type ReserveOutcome, type ReserveReason } from './accountApi.ts'

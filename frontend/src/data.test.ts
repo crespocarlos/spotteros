@@ -146,7 +146,7 @@ test('mapError: every Supabase and Postgres failure becomes an outcome the app h
   }
 })
 
-// ---------- rpc (the lazy account module) ----------
+// ---------- rpc (the account module) ----------
 
 test('rpc calls the named function with its arguments, through the same session handling and error mapper', async () => {
   const ok = make({ answers: [{ data: { ok: true }, error: null }] })

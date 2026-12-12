@@ -22,13 +22,11 @@ import type { RowRecord } from '../hooks/useRecords'
 import { resolveControl, useControl, useSetsRow } from '../hooks/useSetsRow'
 import { useWeightUnit } from '../hooks/useWeightUnit'
 import * as app from '../i18n/en/app'
-import { logger } from '../logger'
 import { openSheet } from '../sheets'
 import type { Exercise, SetRow } from '../types'
 import { Button } from '../ui/Button'
 import { Collapsible, collapsibleTrigger } from '../ui/Collapsible'
 import { Icon } from '../ui/Icon'
-import { preloadExerciseIds } from '../utils/exerciseKeys'
 import { prefersReducedMotion } from '../utils/motion'
 import {
   prescriptionLabel,
@@ -43,25 +41,6 @@ import { chipLabel, controlKey, setCount, spokenControl } from '../utils/setEntr
 import { setsStore } from '../utils/setsStore'
 import { type SetChange, SetCircles } from './SetCircles'
 import { SwipeRow } from './SwipeRow'
-
-/** A chunk loaded ahead of need: a failure is expected (offline, a new deploy) and retried when opened. */
-const warm = (load: Promise<unknown>): void => {
-  load.catch((error: unknown) => logger.warn('preload', error))
-}
-
-/**
- * Load the editor sheet, the "How to" sheet, the crash screen and the effort rating after Done ahead of need, and
- * the exercise-id map when online; failures are only logged (the chunk is retried when opened). Those chunks are precached, so this
- * works offline too, and once loaded they stay in memory even if another open page switches the app to a new
- * version and its precache replaces this version's files (docs/toolchain.md, "Updates").
- */
-export const warmSets = (): void => {
-  warm(import('./SetEditorSheet'))
-  warm(import('./GuidanceSheet'))
-  warm(import('../screens/Crash'))
-  warm(import('./EffortPrompt'))
-  if (navigator.onLine) void preloadExerciseIds()
-}
 
 /** What the card needs to log sets; absent while the workout has not started (the card is a preview). */
 export interface SetsConfig {
@@ -295,7 +274,6 @@ const ValuePill = ({ exercise, sets }: { exercise: Exercise; sets: SetsConfig })
         aria-haspopup="dialog"
         aria-label={app.exerciseWeightAndReps(exercise.name, spokenControl(kind, ctl, unit))}
         data-pill
-        onPointerDown={() => warm(import('./SetEditorSheet'))}
         onClick={() =>
           openSheet('setEditor', {
             exercise,

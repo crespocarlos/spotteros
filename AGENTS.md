@@ -62,7 +62,7 @@ The build and `npm run doctor` load the config only through `loadInstance` (`fro
 
 - Brand: `parseBrand` in `frontend/brand-config.ts`, reached in the app as `brand` from `frontend/src/brand.ts`. Never write the product name as a literal in the app or e2e. Component tests use a fixed "Spotter" brand (`vitest.config.ts`) and may write it.
 - Theme: `parseTheme` in `frontend/theme-config.ts` holds the contrast rules; the `theme-tokens` plugin in `vite.config.ts` rewrites token values in `src/index.css` with the parsed theme.
-- Operator facts (who runs the app, model company, host, database company, mail provider, backups): `parseOperator` in `frontend/operator-config.ts`, reached in the app as `operator` from `frontend/src/operator.ts` (a lazy chunk). The privacy notice and the delete sheet state them from there: never write a company name or a backup promise as a literal in the notice. A printed fact that differs from `DEFAULT_OPERATOR`, or a build without `VITE_GOOGLE_CLIENT_ID` (its notice leaves Google out), enters the digest in `TERMS_VERSION` (`noticeDigest`, the one owner, over `printedFacts`/`factsDigest`; the build computes it in `vite.config.ts`), so a changed fact asks everyone again with nothing to set.
+- Operator facts (who runs the app, model company, host, database company, mail provider, backups): `parseOperator` in `frontend/operator-config.ts`, reached in the app as `operator` from `frontend/src/operator.ts`. The privacy notice and the delete sheet state them from there: never write a company name or a backup promise as a literal in the notice. A printed fact that differs from `DEFAULT_OPERATOR`, or a build without `VITE_GOOGLE_CLIENT_ID` (its notice leaves Google out), enters the digest in `TERMS_VERSION` (`noticeDigest`, the one owner, over `printedFacts`/`factsDigest`; the build computes it in `vite.config.ts`), so a changed fact asks everyone again with nothing to set.
 - Icons: `ensureIcons` in `scripts/icons.ts`, called by `vite.config.ts`, fills the ignored `frontend/.generated/public/` (Vite's public directory): the files of `instance/icons/` as they are when that folder exists, else the set rendered from `instance/logo.svg` (else the example). No icon is tracked, and a non-empty `frontend/public/` stops the build. A new static file needs another home.
 - Node-run modules reached from `*.test.ts` import it with the `.ts` extension.
 
@@ -127,12 +127,12 @@ Locally these live in `.env.local` (development) or `.env.production` (read with
 - `frontend/src/App.tsx` stays at most 300 lines: it composes hooks and screens.
 - `frontend/src/nav.ts` is the only `popstate`/`hashchange` listener.
 - `frontend/src/sheets.ts` holds the one open sheet. Slots are the total map `SLOTS satisfies { [K in SheetId]: Slot<K> }` in `components/sheetSlots.tsx`.
-- `logger.error` also reports through the lazy `clientOps.ts` (`report_error`).
+- `logger.error` also reports through `clientOps.ts` (`report_error`).
 - Every `ui/` component has a test. Charts are hand-built SVG, no chart library, each `role="img"` with `<title>`/`<desc>`.
 - Blocked and error screens are built on `StatusScreen`: one next step and an "Email support" `mailto:` from `utils/support.ts`.
 - `constants/copy.ts`: `TERMS_VERSION` is `TEMPLATE_TERMS_VERSION` (`YYYY-MM`), plus `.<8 hex>` (`noticeDigest`) when the build's printed operator facts differ from the defaults or the build has no `VITE_GOOGLE_CLIENT_ID`. `accept_terms` stores either form and refuses only an earlier month; the gate asks through `termsOutdated`. A changed notice wording or `DEFAULT_OPERATOR` fact needs a `TEMPLATE_TERMS_VERSION` bump (`termsText.test.tsx` asks for it or a new hash); a new defaulted operator key needs nothing. `DELETION_RETENTION` (`frontend/src/operator.ts`) is the one backup sentence, in the notice and the delete sheet; it promises the owner's backup only when `operator.backups.enabled`.
 - The YouTube embed is `youtube-nocookie.com`, tap to play; `utils/youtube.ts` accepts only https YouTube hosts.
-- `exerciseApi.ts` reaches tables through `data.query`, `accountApi.ts` through `data.rpc`; both are lazy chunks. `utils/applySwaps.ts` runs in the entry.
+- `exerciseApi.ts` reaches tables through `data.query`, `accountApi.ts` through `data.rpc`. `utils/applySwaps.ts` runs in the entry.
 - `release.ts`, `purge.ts`, `admin.ts grant|revoke` and `people.ts set-email|remove` are a dry run unless `--yes`; they print the database host first.
 
 ## Conventions
@@ -141,12 +141,12 @@ Locally these live in `.env.local` (development) or `.env.production` (read with
 
 - **Preact, not React**: import from `preact` and `preact/hooks`.
 - User-facing text lives in `frontend/src/i18n/en/`. Enforced in `.tsx`: no text between JSX tags (Biome `noJsxLiterals`) and none in `aria-label`, `placeholder`, `title`, `alt` or `label` (`i18n/jsxText.test.ts`); `.ts` files keep to it by convention. Lists through `formatList`, numbers through `formatNumber` (`i18n/format.ts`). [docs/i18n.md](docs/i18n.md)
-- Five area files per language, by when their screens load (`app` in the entry, `session`, `progress`, `onboarding`, `account`); each non-English one ends with `export type Parity = ParityCheck<typeof en, typeof self>` (`i18n/types.ts`), so `tsc` reports drift from English in that file.
+- Five area files per language, by area (`app`, `session`, `progress`, `onboarding`, `account`); each non-English one ends with `export type Parity = ParityCheck<typeof en, typeof self>` (`i18n/types.ts`), so `tsc` reports drift from English in that file.
 - No `any` (`noExplicitAny: error`). Unused variables and imports are errors.
 - 2-space indent, LF. `frontend/`: width 100, no semicolons. `coach/`, `lib/`, `db/`, `scripts/`: width 200, semicolons.
 - **No bare `catch {}`.** Route a swallowed error through `logger.warn` (expected) or `logger.error` (a defect: also reported).
 - Days come from `stats/localDay` (`localToday`, `localDay`), which use the stored time zone, never `Date` getters. Every date is LOCAL (`utils/dates.ts`).
-- **The entry is at its budget.** New code goes in a lazy chunk listed in `frontend/lazy-chunks.json` (`check:budget` fails on an unlisted one). A lazy chunk a workout needs offline is also listed in `frontend/offline-chunks.json`, which precaches it (`check:budget` fails when one is missing from the precache). Run `npm run check:budget` after any change, on a build with `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` set (placeholders do): without them the build drops the Supabase client and `check:budget` refuses it ([docs/toolchain.md](docs/toolchain.md#budget)). Progress (calendar and charts) is one lazy chunk, `StatsBody`.
+- **Bundle budget.** New code goes in the entry with static imports. A lazy chunk (`lazyComponent` or a dynamic `import()`) is kept only for a large screen most people rarely open (`StatsBody`, `OnboardingForm`, `ImportHistory`, `ExerciseOptionsSheet`, `AdminPage`, the `exercise-ids` map) or the optional Google sign-in. Every built script and stylesheet is precached, so every screen works offline. Run `npm run check:budget` after any change, on a build with `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` set (placeholders do): it limits the entry and its static imports (gzip) and the precache total, fails when a built file is not precached, and refuses a build without the Supabase client ([docs/toolchain.md](docs/toolchain.md#budget)).
 
 Data and state:
 

@@ -1,6 +1,6 @@
 // The words of the screens opened now and then, away from a workout: export and delete, the privacy notice, the
-// terms gate, importing workouts, the admin page and asking for a new block. One shared lazy chunk
-// (`i18n-account`), loaded on demand. One export per message: `import * as account` (docs/i18n.md).
+// terms gate, importing workouts, the admin page and asking for a new block.
+// One export per message: `import * as account` (docs/i18n.md).
 //
 // The privacy notice and the terms gate are part of the accepted terms: a change to their words needs a
 // `TEMPLATE_TERMS_VERSION` bump in constants/copy.ts, or a deliberate new hash in termsText.test.tsx.

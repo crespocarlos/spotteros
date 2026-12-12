@@ -24,7 +24,7 @@ Run the first three checks before you open a PR.
 - Biome sets the style. Do not add ESLint or Prettier.
 - Migrations are expand-only: add a new file in `db/migrations/`, never edit an applied one, do not drop, rename or retype a column ([docs/runbooks/migrations.md](docs/runbooks/migrations.md)).
 - A new table needs row-level security, a policy and a line in `db/tests/inventory-lib.ts`.
-- The frontend entry is at its size budget. Put new code in a lazy chunk.
+- The frontend has a size budget (`npm run check:budget`). New code goes in the entry; a lazy chunk is only for a large, rarely opened screen ([docs/toolchain.md](docs/toolchain.md#budget)).
 - Do not commit secrets or an env file (`.env.local`, `.env.production`).
 
 ## Pull requests
