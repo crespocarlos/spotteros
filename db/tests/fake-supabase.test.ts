@@ -72,7 +72,9 @@ const ENROLLMENT_CASES: { persona: PersonaName; seed: (d: TestQueryable, n: numb
   },
 ];
 
-test('every function the fake answers exists, is callable by a signed-in person and takes the arguments the fake lists', async () => {
+// The fake answers 404 unless a call sends exactly the listed keys, so a listed argument must be a required parameter
+// and every required parameter must be listed. A function that gains a default the app omits needs a richer list.
+test('every function the fake answers exists, is callable by a signed-in person and requires exactly the arguments the fake lists', async () => {
   const { rows } = await db.query(
     `select p.proname, p.pronargs, p.pronargdefaults, coalesce(p.proargnames, '{}') as names, coalesce(p.proargmodes::text[], '{}') as modes,
             has_function_privilege('authenticated', p.oid, 'execute') as callable
@@ -85,7 +87,7 @@ test('every function the fake answers exists, is callable by a signed-in person 
     const fits = overloads.some((r) => {
       const inputs = (r.names as string[]).filter((_, i) => r.modes.length === 0 || INPUT_MODES.has(r.modes[i])).slice(0, r.pronargs);
       const required = inputs.slice(0, r.pronargs - r.pronargdefaults);
-      return r.callable && required.every((a) => sent.includes(a)) && sent.every((a) => inputs.includes(a));
+      return r.callable && required.length === sent.length && required.every((a) => sent.includes(a));
     });
     if (fits) return [];
     const real = overloads.map((r) => `${name}(${(r.names as string[]).join(', ')})${r.callable ? '' : ' not callable by authenticated'}`).join(' | ');
