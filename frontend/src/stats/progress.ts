@@ -2,12 +2,14 @@
 // sets in, buckets, series and a takeaway out; the charts only draw them. Days are LOCAL
 // (`localDay`), weeks run Monday to Sunday (the same weeks as the streak), and a workout length of 0
 // or above 6 hours never counts (`durationStats`).
+
+import { DAY_MS } from '../../../lib/util/days.ts'
 import * as app from '../i18n/en/app.ts'
 import * as progress from '../i18n/en/progress.ts'
 import * as session from '../i18n/en/session.ts'
 import { plural } from '../i18n/format.ts'
 import type { SessionRow, SetRow } from '../types.ts'
-import { blockWeekCount, DAY_MS, daysBetween } from '../utils/dates.ts'
+import { blockWeekCount, daysBetween } from '../utils/dates.ts'
 import { displayWeight, formatLoad, formatWeight, type WeightUnit } from '../utils/units.ts'
 import { type Band, EFFORT_HIGH, EFFORT_LOW, EFFORT_RECENT, groupOfMuscle } from './bands.ts'
 import { durationStats, isCountedDuration } from './duration.ts'

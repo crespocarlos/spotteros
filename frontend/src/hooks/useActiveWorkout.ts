@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'preact/hooks'
+import { isRecord } from '../../../lib/util/record.ts'
 import type { AuthData } from '../auth'
 import { type DataFailure, data, newClientId } from '../data'
 import * as app from '../i18n/en/app'
@@ -16,7 +17,6 @@ import {
 } from '../utils/activeWorkout'
 import { buildExerciseKey } from '../utils/buildExerciseKey'
 import { exerciseKeys, exerciseKeysNow } from '../utils/exerciseKeys'
-import { isRecord } from '../utils/isRecord'
 import { readDoneIndexes, readExerciseTimestamps } from '../utils/readExerciseTimestamps'
 import { recordsStore } from '../utils/recordsStore'
 import { keysWithSets, payloadSets } from '../utils/setEntries'

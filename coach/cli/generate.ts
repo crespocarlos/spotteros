@@ -1,4 +1,4 @@
-import { ArgError, type Fail, type FlagSpec, type FlagValues, parseFlags, usageFailure } from '../../lib/cli/args.ts';
+import { type Fail, type FlagSpec, parseFlags, usageFailure } from '../../lib/cli/args.ts';
 import { createDb } from '../../lib/db/client.ts';
 import { loadLocalEnv } from '../../lib/env/load-env.ts';
 import type { Language } from '../../lib/i18n/language.ts';
@@ -28,15 +28,8 @@ interface Args {
 const FLAGS = { 'fallback-only': { type: 'boolean' }, user: { type: 'string' }, profile: { type: 'string' }, model: { type: 'string' } } satisfies FlagSpec;
 
 function parseArgs(argv: string[]): Args {
-  let flags: FlagValues<typeof FLAGS>;
-  try {
-    // A flag value that is missing, empty or another flag is an error, as in coach:eval and coach:run.
-    flags = parseFlags(argv, FLAGS, { emptyIsMissing: true });
-  } catch (error) {
-    if (!(error instanceof ArgError)) throw error;
-    fail(error.message);
-  }
-  const { user = '', profile = '', 'fallback-only': fallbackOnly = false, model = null } = flags;
+  // A flag value that is missing, empty or another flag is an error, as in coach:eval and coach:run.
+  const { user = '', profile = '', 'fallback-only': fallbackOnly = false, model = null } = parseFlags(argv, FLAGS, { fail, emptyIsMissing: true });
   if (profile) {
     if (user) fail('--profile and --user cannot go together');
     // A model run on an eval profile would spend money; `npm run coach:eval -- --judge` is the guarded way to do that.

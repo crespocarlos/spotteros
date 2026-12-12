@@ -49,14 +49,14 @@ const FLAGS = {
   'max-usd': { type: 'string' },
 } satisfies FlagSpec;
 
-const positiveUsd = (value: string): number => {
+/** Checked as the flag is read, so a bad cap is reported before a later unknown argument, and every repeat is checked. */
+const checkUsd = (value: string): void => {
   const n = Number(value);
   if (!Number.isFinite(n) || n <= 0) throw new Error('--max-usd must be a positive number');
-  return n;
 };
 
 export function parseArgs(argv: readonly string[], defaultOut: string): Options {
-  const flags = parseFlags(argv, FLAGS, { checks: { 'max-usd': positiveUsd } });
+  const flags = parseFlags(argv, FLAGS, { checks: { 'max-usd': checkUsd } });
   const outGiven = flags.out !== undefined;
   const o: Options = {
     caseName: flags.case ?? null,
@@ -66,7 +66,7 @@ export function parseArgs(argv: readonly string[], defaultOut: string): Options 
     judge: flags.judge ?? false,
     record: flags.record ?? false,
     yesSpend: flags['yes-spend'] ?? false,
-    maxUsd: flags['max-usd'] === undefined ? 2 : positiveUsd(flags['max-usd']),
+    maxUsd: flags['max-usd'] === undefined ? 2 : Number(flags['max-usd']),
     model: flags.model ?? null,
     judgeModel: flags['judge-model'] ?? null,
     promptA: flags['prompt-a'] ?? null,

@@ -2,9 +2,10 @@
 // goes through `data.rpc`, so it shares the session refresh and the one error mapper of data.ts, and every
 // failure and every refusal of the database comes back as a value. The database does the checking (each
 // `admin_*` function refuses anyone who is not an admin); this module only reads the answers.
+
+import { isRecord } from '../../lib/util/record.ts'
 import { data, type Result } from './data.ts'
 import * as account from './i18n/en/account.ts'
-import { isRecord } from './utils/isRecord.ts'
 
 type Rpc = typeof data.rpc
 

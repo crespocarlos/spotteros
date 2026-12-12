@@ -2,7 +2,8 @@
 // Sunday and meets the plan when it has at least `weeklyTarget` workout days. The streak is the
 // number of consecutive such weeks ending with the current one, or with last week while the
 // current one is still in progress (a week that has not finished cannot break the streak).
-import { DAY_MS, toDayNumber } from '../utils/dates.ts'
+import { DAY_MS } from '../../../lib/util/days.ts'
+import { toDayNumber } from '../utils/dates.ts'
 import { localDay } from './localDay.ts'
 import { isBonusDay } from './recommendedDay.ts'
 

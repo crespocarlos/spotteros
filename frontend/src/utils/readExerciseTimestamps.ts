@@ -1,8 +1,8 @@
 // Assumes exercise names within a day are unique (schedules are AI-generated).
 
+import { isRecord } from '../../../lib/util/record.ts'
 import type { Exercise } from '../types'
 import { buildExerciseKey } from './buildExerciseKey'
-import { isRecord } from './isRecord'
 import { readJson } from './storage'
 
 export const readExerciseTimestamps = (

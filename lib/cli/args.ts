@@ -1,5 +1,4 @@
 // What the Node CLIs share about their arguments: the strict flag grammar and the exit on a bad call.
-import { parseArgs } from 'node:util';
 
 /** The flags a CLI accepts, by name without the leading `--`. */
 export type FlagSpec = Record<string, { type: 'boolean' | 'string' }>;
@@ -7,7 +6,12 @@ export type FlagSpec = Record<string, { type: 'boolean' | 'string' }>;
 /** What `parseFlags` returns: a boolean or a string per flag given, undefined for a flag not given. */
 export type FlagValues<T extends FlagSpec> = { [K in keyof T]?: T[K]['type'] extends 'boolean' ? boolean : string };
 
+/** A CLI's exit on a bad call. Give the result an explicit type (`const fail: Fail = ...`) so TypeScript narrows after a call. */
+export type Fail = (message: string) => never;
+
 interface FlagOptions<T extends FlagSpec> {
+  /** Called with the message of the first problem instead of throwing an `ArgError`: the CLI's own exit. */
+  fail?: Fail;
   /** Per valued flag, a check that throws on a bad value; run as the flag is read, so the first problem in argument order wins. */
   checks?: { [K in keyof T]?: (value: string) => void };
   /**
@@ -35,38 +39,37 @@ export class ArgError extends Error {
 }
 
 /**
- * `node:util` `parseArgs` with `strict: true`, under the grammar every CLI documents: `--flag` and `--flag <value>` only
- * (no `--flag=value`, no short flags, no positionals; a repeated flag keeps its last value). The first problem in
- * argument order throws an `ArgError`.
+ * The strict flag grammar every CLI documents: `--flag` and `--flag <value>` only (no `--flag=value`, no short flags, no
+ * positionals; a repeated flag keeps its last value). The first problem in argument order goes to `fail`, else throws an
+ * `ArgError`.
  */
-export function parseFlags<T extends FlagSpec>(argv: readonly string[], spec: T, { checks = {}, lenient = false, emptyIsMissing = false }: FlagOptions<T> = {}): FlagValues<T> {
-  const args: string[] = [];
+export function parseFlags<T extends FlagSpec>(argv: readonly string[], spec: T, { fail, checks = {}, lenient = false, emptyIsMissing = false }: FlagOptions<T> = {}): FlagValues<T> {
+  const refuse = (problem: 'unknown' | 'missing', arg: string): never => {
+    const error = new ArgError(problem, arg);
+    if (fail) fail(error.message);
+    throw error;
+  };
+  const values: Record<string, string | boolean> = {};
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i] ?? '';
     const name = arg.startsWith('--') ? arg.slice(2) : '';
     const flag = Object.hasOwn(spec, name) ? spec[name] : undefined;
-    if (!flag) throw new ArgError('unknown', arg);
-    if (flag.type === 'boolean') {
-      args.push(arg);
-      continue;
+    if (!flag) refuse('unknown', arg);
+    else if (flag.type === 'boolean') values[name] = true;
+    else {
+      i++;
+      const value = argv[i];
+      if (lenient) values[name] = value ?? '';
+      else if (value === undefined || value.startsWith('--') || (emptyIsMissing && value === '')) refuse('missing', arg);
+      else {
+        checks[name]?.(value);
+        values[name] = value;
+      }
     }
-    i++;
-    const value = argv[i];
-    if (lenient) {
-      args.push(`${arg}=${value ?? ''}`);
-      continue;
-    }
-    if (value === undefined || value.startsWith('--') || (emptyIsMissing && value === '')) throw new ArgError('missing', arg);
-    checks[name]?.(value);
-    // Inline, so parseArgs takes a value that starts with `-` as the value it is.
-    args.push(`${arg}=${value}`);
   }
-  const { values } = parseArgs({ args, options: spec, strict: true, allowPositionals: false });
+  // Every key is a flag of `spec`: true for a boolean flag, the value for a valued one.
   return values as FlagValues<T>;
 }
-
-/** A CLI's exit on a bad call. Give the result an explicit type (`const fail: Fail = ...`) so TypeScript narrows after a call. */
-export type Fail = (message: string) => never;
 
 /** The exit of a bad call: the message, then the usage, on stderr; exit code 1. */
 export const usageFailure =

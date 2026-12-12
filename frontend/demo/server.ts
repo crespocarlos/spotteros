@@ -144,7 +144,10 @@ const portArg = (argv: string[]): number => {
     // A bare `--` is an argument like any other here, not the end of the options.
     if (tokens.some((t) => t.kind === 'option-terminator')) refuse()
     raw = values.port
-  } catch {
+  } catch (error) {
+    // parseArgs refuses an unknown option, a positional or a missing value with an ERR_PARSE_ARGS_* code.
+    const code = (error as NodeJS.ErrnoException).code ?? ''
+    if (!code.startsWith('ERR_PARSE_ARGS_')) throw error
     refuse()
   }
   if (raw === undefined) return argv.length === 0 ? DEFAULT_PORT : refuse()

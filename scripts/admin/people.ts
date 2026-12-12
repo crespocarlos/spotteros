@@ -12,7 +12,7 @@
  * that has one, like `invite.ts create`. Erasing a person is purge.ts; freeing a row for another account is
  * release.ts. Requires DATABASE_URL.
  */
-import { ArgError, type Fail, type FlagSpec, parseFlags, usageFailure } from '../../lib/cli/args.ts';
+import { type Fail, type FlagSpec, parseFlags, usageFailure } from '../../lib/cli/args.ts';
 import type { Db, Queryable } from '../../lib/db/client.ts';
 import { createDb } from '../../lib/db/client.ts';
 import { loadLocalEnv } from '../../lib/env/load-env.ts';
@@ -135,13 +135,8 @@ interface Args {
 
 /** The argument after a valued flag is its value whatever it is; a valued flag at the end reads as ''. */
 function parseArgs(rest: string[]): Args {
-  try {
-    const v = parseFlags(rest, FLAGS, { lenient: true });
-    return { all: v.all ?? false, yes: v.yes ?? false, name: v.name ?? '', email: v.email ?? '', user: v.user ?? '' };
-  } catch (error) {
-    if (error instanceof ArgError) fail(error.message);
-    throw error;
-  }
+  const v = parseFlags(rest, FLAGS, { fail, lenient: true });
+  return { all: v.all ?? false, yes: v.yes ?? false, name: v.name ?? '', email: v.email ?? '', user: v.user ?? '' };
 }
 
 const inUse = (r: { email: string; owner: string | null }): string => `the email ${r.email} is already used by ${r.owner ? `person ${r.owner}` : 'another person'}`;

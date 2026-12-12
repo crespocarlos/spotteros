@@ -1,8 +1,8 @@
 import type { JSX } from 'preact'
+import { DAY_MS } from '../../../lib/util/days.ts'
 import * as app from '../i18n/en/app'
 import { SHEET_TITLE_ID } from '../sheets'
 import { Button } from '../ui/Button'
-import { DAY_MS } from '../utils/dates'
 
 interface EndWorkoutProps {
   onResume: () => void

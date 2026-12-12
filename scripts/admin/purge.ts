@@ -16,7 +16,7 @@
  * deletes exactly what the person's own delete would, in the same order, and is safe to repeat.
  * Requires DATABASE_URL (`.env.local`, or `.env.production` with --prod): run it against the database you mean.
  */
-import { ArgError, type FlagSpec, type FlagValues, parseFlags } from '../../lib/cli/args.ts';
+import { type Fail, type FlagSpec, parseFlags } from '../../lib/cli/args.ts';
 import type { Db } from '../../lib/db/client.ts';
 import { createDb } from '../../lib/db/client.ts';
 import { loadLocalEnv } from '../../lib/env/load-env.ts';
@@ -26,6 +26,11 @@ import { dbHost, describeTarget, formatRows } from './target.ts';
 /** A user id in any case. */
 const UUID = new RegExp(LOWER_CASE_UUID.source, 'i');
 const FLAGS = { yes: { type: 'boolean' }, 'user-id': { type: 'string' }, email: { type: 'string' } } satisfies FlagSpec;
+/** A bad argument: the message alone (no usage line), exit code 1. */
+const refuse: Fail = (message) => {
+  console.error(message);
+  process.exit(1);
+};
 
 export interface Purged {
   userId: string;
@@ -64,16 +69,8 @@ export async function purge(db: Db, userId: string): Promise<Purged> {
 
 async function main(): Promise<void> {
   loadLocalEnv();
-  let flags: FlagValues<typeof FLAGS>;
-  try {
-    // The argument after a valued flag is its value whatever it is; a valued flag at the end reads as ''.
-    flags = parseFlags(process.argv.slice(2), FLAGS, { lenient: true });
-  } catch (error) {
-    if (!(error instanceof ArgError)) throw error;
-    console.error(error.message);
-    process.exit(1);
-  }
-  const { yes = false, 'user-id': userId = '', email = '' } = flags;
+  // The argument after a valued flag is its value whatever it is; a valued flag at the end reads as ''.
+  const { yes = false, 'user-id': userId = '', email = '' } = parseFlags(process.argv.slice(2), FLAGS, { fail: refuse, lenient: true });
   if (Boolean(userId) === Boolean(email)) {
     console.error('usage: purge.ts (--user-id <uuid> | --email <email>) [--yes]');
     process.exit(1);

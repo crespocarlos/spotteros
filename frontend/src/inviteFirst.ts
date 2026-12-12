@@ -3,11 +3,12 @@
 // Used only when a code was entered. The code is kept for this tab, so the
 // "Have an invite code?" form after sign-in (InviteRedeem) is filled in already: redeeming it is
 // still what puts the person on the list.
+
+import { isRecord } from '../../lib/util/record.ts'
 import { accountApi, type ReserveOutcome, type ReserveReason } from './accountApi.ts'
 import type { Result } from './data.ts'
 import * as onboarding from './i18n/en/onboarding.ts'
 import { logger } from './logger.ts'
-import { isRecord } from './utils/isRecord.ts'
 import { saveInviteCode } from './utils/storage.ts'
 
 /**

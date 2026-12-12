@@ -1,7 +1,7 @@
 // A wall-clock time in a time zone as an instant: "2024-03-10 02:30 in America/New_York" to a UTC timestamp.
 // Pure: the zone's offset comes from `Intl.DateTimeFormat`, never from the device's `Date` getters, so the result is
 // the same on every device for one stored zone (`stats/localDay`).
-import { DAY_MS } from '../utils/dates.ts'
+import { DAY_MS } from '../../../lib/util/days.ts'
 
 export interface WallTime {
   y: number

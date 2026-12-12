@@ -1,8 +1,8 @@
 import { array, looseObject, safeParse, string, unknown } from 'valibot'
 import { SCHEDULE_VERSION } from '../../../lib/schedule/version.ts'
+import { isRecord } from '../../../lib/util/record.ts'
 import { logger } from '../logger.ts'
 import type { Schedule } from '../types.ts'
-import { isRecord } from './isRecord.ts'
 
 // The shape of `schedules.content`. Only what the app cannot draw without is required: a title, a
 // list of days, each day's list of exercises and each exercise's name. Everything else is optional

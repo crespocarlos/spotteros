@@ -1,6 +1,6 @@
 import { writeFileSync } from 'node:fs';
 import { catalogSyncProblems } from '../../db/catalog-sync.ts';
-import { ArgError, type Fail, type FlagSpec, type FlagValues, parseFlags, usageFailure } from '../../lib/cli/args.ts';
+import { type Fail, type FlagSpec, parseFlags, usageFailure } from '../../lib/cli/args.ts';
 import { createDb } from '../../lib/db/client.ts';
 import { inCi } from '../../lib/env/ci.ts';
 import { loadLocalEnv } from '../../lib/env/load-env.ts';
@@ -52,14 +52,8 @@ const FLAGS = {
 } satisfies FlagSpec;
 
 function parseArgs(argv: string[]): Args {
-  let flags: FlagValues<typeof FLAGS>;
-  try {
-    // A missing value, or another flag, is an error: swallowing `--dry-run` as a model name would turn a preview into a save.
-    flags = parseFlags(argv, FLAGS);
-  } catch (error) {
-    if (!(error instanceof ArgError)) throw error;
-    fail(error.message);
-  }
+  // A missing value, or another flag, is an error: swallowing `--dry-run` as a model name would turn a preview into a save.
+  const flags = parseFlags(argv, FLAGS, { fail });
   const args: Args = {
     allExpired: flags['all-expired'] ?? false,
     newOnly: flags['new-only'] ?? false,

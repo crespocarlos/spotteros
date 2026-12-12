@@ -12,7 +12,6 @@ import type { CurrentBlock, SetHistory } from './sets.ts';
 import { loadSetHistory, STALL_MIN_BUILD_SESSIONS, stalledExercises } from './sets.ts';
 
 const WINDOW_DAYS = 28;
-/** A workout of 0 seconds is a timer that never ran; one above `MAX_COUNTED_SECONDS` was left running (the app excludes both). */
 
 /** What `adapt` reads, plus plain-language lines for the prompt. */
 export interface LoadedFacts extends Facts {
@@ -180,6 +179,7 @@ export async function loadFacts(
     windowLabel = `the last ${WINDOW_DAYS} days`;
   }
   const completed = sessions.length;
+  // A workout of 0 seconds is a timer that never ran; one above `MAX_COUNTED_SECONDS` was left running (the app excludes both).
   const durations = sessions.map((r) => Number(r.duration_seconds)).filter((s) => s > 0 && s <= MAX_COUNTED_SECONDS);
 
   const skipRates: Record<string, number> = {};
