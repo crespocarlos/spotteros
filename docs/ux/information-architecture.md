@@ -73,7 +73,7 @@ Counted from a workout in progress (sheet tasks from the open sheet). `e2e/exerc
 The tab bar is hidden throughout.
 
 1. Sign-in: Google is 1 tap; email is the address, "Email me a code", then the code (the last digit submits; resend after 30 s).
-2. Terms screen with the health question (below), then onboarding in four steps: About you, Schedule, Equipment (a preset, or categories and "Equipment to avoid"), Health and notes (all optional). Back returns one step (`useStepEntries`) and keeps the answers. A reload keeps the draft until the save succeeds.
+2. Terms screen (below), then onboarding in four steps: About you, Schedule, Equipment (a preset, or categories and "Equipment to avoid"), Health and notes (all optional). Back returns one step (`useStepEntries`) and keeps the answers. A reload keeps the draft until the save succeeds.
 3. Waiting screen until the first block is built. It polls by itself (5 s growing to 60 s, paused while the app is hidden) and keeps polling offline with "Can't reach the server, trying again". Actions: "Check again", "Edit my answers", "Sign out", "Email support".
 4. Today.
 
@@ -81,7 +81,6 @@ A blocked address (not invited, removed, conflicting sign-in, unconfirmed email)
 
 ## Terms and invites
 
-- Terms screen: a person on the list who has not accepted the current `TERMS_VERSION` sees "One thing before you start": the disclaimer, the health question (Yes or No, required), the notice's checkbox, a link to the notice, Continue. It comes before onboarding and again whenever the version changes (`accept_terms`).
-- Health question: one yes/no question in the style of a pre-exercise screening (`HealthScreening`). "No" adds nothing. "Yes" never blocks: it shows "Check with a doctor before you start…" and a second checkbox, "I understand, and I will check with a doctor first.", which Continue then needs. The answer is not stored or sent; only the accepted terms version is. It is asked again only when the terms version changes.
+- Terms screen: a person on the list who has not accepted the current `TERMS_VERSION` sees "One thing before you start": the notice's checkbox ("I have read the privacy notice and understand this is not medical advice."), a link to the notice, Continue. It comes before onboarding and again whenever the version changes (`accept_terms`).
 - Invite code: on "This email address isn't on the list", "Have an invite code?" opens one field and Join. Wrong, used and expired codes say the same sentence. Five wrong tries an hour lock the person out for the hour.
-- The disclaimer line stands beside every coach note: the Plan note, the "What changed and why" card and the day's brief.
+- The medical disclaimer has one home: the notice's "Not medical advice" section (`#/privacy`), accepted with the terms tick.

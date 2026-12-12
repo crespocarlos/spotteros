@@ -91,7 +91,6 @@ export const sections = (op: Operator, google: boolean): PrivacySection[] => [
     body: [
       `${brand.name} gives general training guidance. It is not medical advice and it does not know your medical history. If you have an injury or a health condition, check with a doctor or physio before you start, and stop if something hurts.`,
       'The plans are written by a computer program (an AI model) from your answers. It can be wrong. You are responsible for how you train.',
-      'Before you start, the app asks one health question. Your answer is not stored or sent anywhere: only that you accepted this notice is kept.',
     ],
   },
   {
@@ -155,8 +154,8 @@ export const privacyAskInviter = 'Ask the person who invited you.'
 /** The subject of the email the contact link starts (after the app's name). */
 export const supportSubject = 'Privacy'
 
-// ---------- the terms gate before onboarding (`TermsGate`): the health question and the line a person ticks ----------
-// Part of the accepted terms, with the notice above and `disclaimer` in session.ts.
+// ---------- the terms gate before onboarding (`TermsGate`): the line a person ticks ----------
+// Part of the accepted terms, with the notice above.
 
 export const termsTitle = 'One thing before you start'
 /** What the gate says the first time it appears for someone who was already using the app and never accepted any version. */
@@ -171,25 +170,8 @@ export const continueLabel = 'Continue'
 export const saving = 'Saving…'
 export const otherAccount = 'Use a different account'
 export const saveFailed = 'Could not save that. Check your connection and try again.'
-// What stops Continue, first unmet first.
-export const missingAnswer = 'Answer the health question to continue.'
-export const missingAcknowledge = 'Tick "I understand" to continue.'
+/** What stops Continue. */
 export const missingTick = 'Tick the box to continue.'
-
-export const screeningTitle = 'A health question'
-/**
- * The answer is never stored or sent: a "yes" only asks for `screeningAck` before Continue, and the server keeps
- * the accepted terms version, as for every line here.
- */
-export const screeningQuestion =
-  'Has a doctor told you to avoid exercise, or do you have a heart condition, chest pain or fainting when you are active, or an injury that limits how you move?'
-export const screeningYes = 'Yes'
-export const screeningNo = 'No'
-/** Shown after a "yes". */
-export const screeningAdvice =
-  'Check with a doctor before you start, and show them the kind of training you plan to do. You can still continue.'
-/** The tick a "yes" needs before Continue. */
-export const screeningAck = 'I understand, and I will check with a doctor first.'
 
 // ---------- "Import workouts" from a Strong or Hevy export (`ImportHistory`, its parser and its calls) ----------
 // Not here: the titles an import stores on its workouts (`IMPORT_BLOCK_TITLE`, utils/importCsv.ts), which are data.

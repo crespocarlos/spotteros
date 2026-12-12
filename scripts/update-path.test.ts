@@ -153,7 +153,7 @@ test('doctor fails only on an old Node or a bad instance config, and advises on 
   assert.equal(noticeCheck({ ...DEFAULT_OPERATOR, model: { company: 'Mistral AI', product: '' } }), undefined);
   // A deployment (its own config) with no logo and no ready-made icons is told it shows the template's example logo.
   const iconsCheck = (icons: 'example' | 'logo' | 'prebuilt') => diagnose({ ...ok, instance: { ...ok.instance, source: 'own file', icons } }).find((c) => c.name === 'icons');
-  assert.equal(iconsCheck('example')?.level, 'warn');
+  assert.equal(iconsCheck('example')?.level, 'info');
   assert.match(iconsCheck('example')?.detail ?? '', /instance\/logo\.svg.*instance\/icons\//);
   assert.equal(iconsCheck('prebuilt')?.level, 'ok');
   // COACH_BLOCK_WEEKS is checked only when set, and its value is never printed.
@@ -164,7 +164,7 @@ test('doctor fails only on an old Node or a bad instance config, and advises on 
   assert.equal(badWeeks?.level, 'warn');
   assert.match(badWeeks?.detail ?? '', /2 to 8/);
   assert.doesNotMatch(badWeeks?.detail ?? '', /12/);
-  assert.equal(bad.find((c) => c.name === 'template remote')?.level, 'warn');
+  assert.equal(bad.find((c) => c.name === 'template remote')?.level, 'info');
   assert.equal(
     diagnose({ ...ok, remotes: null }).some((c) => c.name === 'template remote'),
     false,

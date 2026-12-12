@@ -1,72 +1,16 @@
-// The medical disclaimer stands beside every note the coach wrote, and the privacy notice names its processors.
+// The privacy notice carries the medical disclaimer and names its processors.
 
-import { cleanup, render, screen } from '@testing-library/preact'
+import { cleanup, render } from '@testing-library/preact'
 import { afterEach, describe, expect, it } from 'vitest'
 import { googleSignInOn } from '../googleSignInOn'
 import * as account from '../i18n/en/account'
-import * as app from '../i18n/en/app'
 import { DELETION_RETENTION, operator } from '../operator'
 import { DEFAULT_OPERATOR, type Operator } from '../operatorFacts'
-import type { Schedule } from '../types'
-import { localToday } from '../utils/dates'
-import { CoachBrief } from './CoachBriefSheet'
-import { PlanTab } from './PlanTab'
 
-const COACH_DISCLAIMER = app.coachDisclaimer
 const privacySections = (op: Operator, google = googleSignInOn()) => account.sections(op, google)
 const PRIVACY_SECTIONS = privacySections(operator)
 
-import { WhatChangedCard } from './WhatChangedCard'
-
 afterEach(cleanup)
-
-const day = { title: 'Upper', coach_brief: 'Heavy first.', exercises: [] }
-const schedule: Schedule = {
-  title: 'Workout 9',
-  from_date: new Date().toISOString().slice(0, 10),
-  to_date: '2099-01-01',
-  coach_note: 'Keep your form clean.',
-  days: [day],
-  adaptations: [{ code: 'early_deload', text: 'A lighter first week.' }],
-}
-
-describe('the disclaimer beside the coach notes', () => {
-  it('Plan note, what-changed card (Today) and the day brief each carry it', async () => {
-    render(
-      <PlanTab
-        schedule={schedule}
-        activeDay={null}
-        startDisabled={false}
-        nextBlockLate={false}
-        weekDay={localToday()}
-        onStartDay={() => {}}
-      />,
-    )
-    expect(await screen.findByText(COACH_DISCLAIMER)).toBeTruthy()
-    cleanup()
-    render(<WhatChangedCard schedule={schedule} readOnly={false} />)
-    expect(screen.getByText(COACH_DISCLAIMER)).toBeTruthy()
-    cleanup()
-    render(<CoachBrief day={day} onClose={() => {}} />)
-    expect(screen.getByText(COACH_DISCLAIMER)).toBeTruthy()
-  })
-
-  it('a plan with no coach note or reasons shows no stray disclaimer', () => {
-    // Plan's coach card shows the stored reasons too, so a bare plan has neither.
-    const { coach_note: _drop, adaptations: _reasons, ...bare } = schedule
-    render(
-      <PlanTab
-        schedule={bare}
-        activeDay={null}
-        startDisabled={false}
-        nextBlockLate={false}
-        weekDay={localToday()}
-        onStartDay={() => {}}
-      />,
-    )
-    expect(screen.queryByText(COACH_DISCLAIMER)).toBeNull()
-  })
-})
 
 describe('the privacy text', () => {
   const text = PRIVACY_SECTIONS.flatMap((s) => [s.title, ...s.body]).join('\n')

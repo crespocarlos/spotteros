@@ -341,8 +341,7 @@ export const AuthGate = ({ onAuth }: AuthGateProps): JSX.Element => {
             </form>
           )}
 
-          <p class="mt-5 text-caption text-text-muted">{session.disclaimer}</p>
-          <p class="mt-2 text-caption text-text-muted">{session.acceptNotice}</p>
+          <p class="mt-5 text-caption text-text-muted">{session.acceptNotice}</p>
           <a
             href="#/privacy"
             class="mt-2 inline-flex min-h-11 items-center text-sm font-semibold text-accent-hover underline"

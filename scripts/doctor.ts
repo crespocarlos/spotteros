@@ -3,7 +3,7 @@
  * Checks that this checkout is set up to build and run, and says what is missing. Read only: it prints names of
  * variables and secrets, never their values, and changes nothing.
  *
- *   npm run doctor                 # exits 1 only for a failure; warnings are advice
+ *   npm run doctor                 # exits 1 only for a failure; a warning is something that will break, info is advice
  *   npm run doctor -- --strict     # warnings fail too: the gate before launch (docs/runbooks/launch.md)
  *
  * It runs the build's own checks on the instance config (`loadInstance`: brand, theme contrast, operator facts).
@@ -261,11 +261,11 @@ function diagnoseGitHub(github: DoctorInput['github'], backupsEnabled: boolean, 
       const waived = (waiver?.secrets ?? []).filter((s) => !has(s));
       const required = needs.secrets.filter((s) => !waived.includes(s));
       const absent = required.filter((s) => !has(s));
-      // Names only: doctor cannot tell `true` from `false`, so it says what it cannot know.
+      // Names only: doctor cannot tell `true` from `false`, so it says what it cannot know. Advice: either way a block is made.
       const unused = waiver ? waiver.secrets.filter(has) : [];
       if (waiver && unused.length > 0) {
         checks.push({
-          level: 'warn',
+          level: 'info',
           name: `github ${waiver.variable}`,
           detail: `${unused.join(', ')} is set and ${waiver.variable} exists: if it is true the key is unused; delete the variable to use the model`,
         });
@@ -433,7 +433,7 @@ export function diagnose(input: DoctorInput): Check[] {
     // A deployment with its own config and no logo of its own gets the template's example icons: advice, the build still works.
     const exampleIcons = input.instance.source === 'own file' && input.instance.icons === 'example';
     checks.push({
-      level: exampleIcons ? 'warn' : 'ok',
+      level: exampleIcons ? 'info' : 'ok',
       name: 'icons',
       detail: exampleIcons
         ? "rendered from the template's example logo: add instance/logo.svg, or a ready-made set in instance/icons/ (instance/README.md)"
@@ -529,9 +529,10 @@ export function diagnose(input: DoctorInput): Check[] {
   }
 
   if (input.remotes !== null) {
+    // Advice: nothing breaks without it, only template updates need it.
     const linked = input.remotes.includes(UPSTREAM_REMOTE);
     checks.push({
-      level: linked ? 'ok' : 'warn',
+      level: linked ? 'ok' : 'info',
       name: 'template remote',
       detail: linked ? `"${UPSTREAM_REMOTE}" is set` : `no "${UPSTREAM_REMOTE}" remote: run npm run upstream:link to be able to take template updates`,
     });

@@ -5,13 +5,8 @@
 import { describe, expect, it } from 'vitest'
 import { TERMS_VERSION } from './constants/copy'
 import * as account from './i18n/en/account'
-import * as session from './i18n/en/session'
 import { DEFAULT_OPERATOR, type Operator } from './operatorFacts'
 
-const DISCLAIMER = session.disclaimer
-const SCREENING_QUESTION = account.screeningQuestion
-const SCREENING_ADVICE = account.screeningAdvice
-const SCREENING_ACK = account.screeningAck
 const TERMS_LABEL = account.label
 const PRIVACY_UPDATED = account.updated
 // The template's default: Google sign-in on (vitest.config.ts).
@@ -25,8 +20,9 @@ const privacySections = (op: Operator) => account.sections(op, true)
  */
 const RECORDED = {
   version: '2027-01',
-  // The health question before onboarding, and the notice's line that its answer is not kept.
-  hash: '9deddd8cb3c0d2f1f5128d6f34c4d30cb8d58ae0a3e098c592d4c75886455d5d',
+  // A new hash without a bump, on purpose: the health question, the notice's line about it and the short
+  // disclaimer line were removed, and nothing was added, so no one needs to accept again.
+  hash: '2db6b6ae67db4ba0f500b7a00c4d9df27e1b9907ac78a6883d856e7f1c36a57c',
 }
 
 // Takes every branch the defaults skip (a mail provider, no own backup, no product name), so their wording is covered too.
@@ -43,10 +39,6 @@ const termsText = (): string =>
     ...[DEFAULT_OPERATOR, OTHER_BRANCHES].flatMap((op) =>
       privacySections(op).flatMap((s) => [s.title, ...s.body]),
     ),
-    DISCLAIMER,
-    SCREENING_QUESTION,
-    SCREENING_ADVICE,
-    SCREENING_ACK,
     TERMS_LABEL,
   ].join('\n')
 

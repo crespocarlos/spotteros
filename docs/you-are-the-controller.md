@@ -13,7 +13,7 @@ When you deploy this template and invite friends, you decide why and how their d
 | The email with the sign-in code | Supabase's mailer, or your own SMTP provider |
 | Your encrypted weekly backup, if you run `backup.yml` | A GitHub Actions artifact in your repository ([runbooks/restore.md](runbooks/restore.md)) |
 
-Injuries and health notes are health data, a special category under the GDPR. The app stores what people choose to type about injuries; it does not store the answer to the health question asked before onboarding (only the accepted notice version is kept).
+Injuries and health notes are health data, a special category under the GDPR. The app stores what people choose to type about injuries.
 
 ## What the config states for you
 
@@ -34,5 +34,5 @@ The privacy notice prints your deployment's facts from the `operator` object of 
 - It does not make the notice true for your deployment: you review it ([privacy-review.md](privacy-review.md)).
 - It does not sign DPAs, pick a data region or answer requests by email.
 - It does not check people's age, delete inactive accounts or expire old workouts.
-- It gives general training guidance, not medical advice: the health question only tells someone who answers "yes" to check with a doctor first. It never blocks anyone and decides nothing.
+- It gives general training guidance, not medical advice, and screens no one's health: the notice's "Not medical advice" section is the one disclaimer.
 - It does not monitor your providers or tell you when their terms change.

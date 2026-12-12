@@ -1,4 +1,3 @@
-import type { Page } from '@playwright/test'
 import { loadBrand } from '../frontend/brand-config.ts'
 import { TERMS_VERSION } from './support/fixtures.ts'
 import {
@@ -11,10 +10,6 @@ import { expect, test } from './support/test.ts'
 
 // The build under test carries the deployment's own name (instance/README.md).
 const brand = loadBrand(new URL('../instance/', import.meta.url))
-
-// The health question's radios are hidden inside their labels: a person taps the label.
-const answerHealth = (page: Page, name: 'Yes' | 'No') =>
-  page.locator('label', { has: page.getByRole('radio', { name, exact: true }) }).click()
 
 test.describe('screens before the plan', () => {
   test('an address that is not on the list gets one next step and an invite code entry', async ({
@@ -51,7 +46,6 @@ test.describe('screens before the plan', () => {
     await expect.poll(() => fake.callsOf('redeem_invite').length).toBe(2)
     // On the list now: the privacy notice first, then onboarding.
     await expect(page.getByText('One thing before you start')).toBeVisible()
-    await answerHealth(page, 'No')
     await page.getByRole('checkbox').check()
     await page.getByRole('button', { name: 'Continue' }).click()
     await expect(page.getByRole('heading', { name: 'Set up your training' })).toBeVisible()
@@ -67,17 +61,9 @@ test.describe('screens before the plan', () => {
     await expectSmallScreenReady(page)
     await screenshot(page, 'terms-gate')
     await page.getByRole('button', { name: 'Continue' }).click()
-    await expect(page.getByText('Answer the health question to continue.')).toBeVisible()
-    // A "yes" never blocks: it asks to see a doctor and for one more tick.
-    await answerHealth(page, 'Yes')
-    await expect(page.getByText(/Check with a doctor before you start/)).toBeVisible()
-    await expectSmallScreenReady(page)
-    await screenshot(page, 'terms-gate-health-yes', { fullPage: true })
-    await page.getByRole('checkbox', { name: /I have read the privacy notice/ }).check()
-    await page.getByRole('button', { name: 'Continue' }).click()
-    await expect(page.getByText('Tick "I understand" to continue.')).toBeVisible()
+    await expect(page.getByText('Tick the box to continue.')).toBeVisible()
     expect(fake.callsOf('accept_terms')).toHaveLength(0)
-    await page.getByRole('checkbox', { name: /I understand/ }).check()
+    await page.getByRole('checkbox', { name: /I have read the privacy notice/ }).check()
     await page.getByRole('button', { name: 'Continue' }).click()
     await expect.poll(() => fake.callsOf('accept_terms').length).toBe(1)
     expect(fake.callsOf('accept_terms')[0]?.args.version).toBe(TERMS_VERSION)

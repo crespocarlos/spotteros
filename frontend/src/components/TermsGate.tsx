@@ -4,9 +4,7 @@ import { accountApi } from '../accountApi'
 import { TERMS_VERSION } from '../constants/copy'
 import type { DataFailure } from '../data'
 import * as account from '../i18n/en/account'
-import * as session from '../i18n/en/session'
 import { StatusScreen } from '../ui/StatusScreen'
-import { HealthScreening, type ScreeningAnswer } from './HealthScreening'
 
 export interface TermsGateProps {
   onAccepted: () => void
@@ -18,21 +16,9 @@ export interface TermsGateProps {
   updated?: boolean
 }
 
-/** What stops Continue, first unmet first; null when nothing does. */
-const missing = (
-  answer: ScreeningAnswer | null,
-  acknowledged: boolean,
-  checked: boolean,
-): string | null => {
-  if (!answer) return account.missingAnswer
-  if (answer === 'yes' && !acknowledged) return account.missingAcknowledge
-  if (!checked) return account.missingTick
-  return null
-}
-
 /**
- * Before onboarding (and again when the notice changes): answer the health question, read the privacy notice
- * and tick the one line. Only the accepted version is sent; the health answer is not.
+ * Before onboarding (and again when the notice changes): read the privacy notice and tick the one line. Only
+ * the accepted version is sent.
  */
 export const TermsGate = ({
   onAccepted,
@@ -41,16 +27,13 @@ export const TermsGate = ({
   returning = false,
   updated = false,
 }: TermsGateProps): JSX.Element => {
-  const [answer, setAnswer] = useState<ScreeningAnswer | null>(null)
-  const [acknowledged, setAcknowledged] = useState(false)
   const [checked, setChecked] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const accept = async (): Promise<void> => {
     if (busy) return
-    const blocked = missing(answer, acknowledged, checked)
-    if (blocked) {
-      setError(blocked)
+    if (!checked) {
+      setError(account.missingTick)
       return
     }
     setError('')
@@ -79,17 +62,6 @@ export const TermsGate = ({
           {updated ? account.returningIntro : account.addedIntro}
         </p>
       )}
-      <p class="text-sm">{session.disclaimer}</p>
-      <HealthScreening
-        answer={answer}
-        acknowledged={acknowledged}
-        onAnswerChange={(next) => {
-          setAnswer(next)
-          setAcknowledged(false)
-          setError('')
-        }}
-        onAcknowledgedChange={setAcknowledged}
-      />
       <label class="flex min-h-11 items-start gap-3 text-left text-sm text-text-primary">
         <input
           type="checkbox"

@@ -1,7 +1,6 @@
 // The words of the set editor, the "How to" sheet, an exercise's Feedback, Plan's coach note, the weight unit
-// setting, the crash screen, the late-block card, the sign-in screen, the Settings sheet and the effort prompt, plus
-// the disclaimer several screens show. Exercise names, muscles and guidance are the coach's data. One export per message: `import * as session` (docs/i18n.md).
-import { brand } from '../../brand.ts'
+// setting, the crash screen, the late-block card, the sign-in screen, the Settings sheet and the effort prompt.
+// Exercise names, muscles and guidance are the coach's data. One export per message: `import * as session` (docs/i18n.md).
 import type { Exclusion, ReasonCode, Refusal } from '../../exerciseApi.ts'
 import type { Exercise } from '../../types.ts'
 import { plural } from '../format.ts'
@@ -215,7 +214,7 @@ export const planOverdueBody = (ago: string) =>
 export const supportSubject = 'My next block is late'
 export const emailSupport = 'Email support'
 
-// ---------- the sign-in screen (`AuthGate`); the disclaimer under it is `disclaimer` below ----------
+// ---------- the sign-in screen (`AuthGate`) ----------
 export const intro =
   'A training plan built around your goals, equipment and schedule: a new four-week block every month, and your workouts tracked in one place.'
 export const inviteOnly = 'Invite-only. Sign in with the email address you were invited with.'
@@ -306,9 +305,6 @@ export const newPr = 'New personal record'
 /** The "PR" mark's name for a screen reader: "New personal record: about 100 kg for one rep". */
 export const prSpoken = (lead: string, weight: string) => `${lead}: about ${weight} for one rep`
 
-// ---------- shared by lazy screens: the disclaimer (sign-in, terms gate, first-run form) and a required field ----------
-// The disclaimer is part of the accepted terms (docs/i18n.md).
-/** The disclaimer line on the sign-in screen and the last onboarding step. */
-export const disclaimer = `${brand.name} gives general training guidance, not medical advice. If you have an injury or a health condition, check with a doctor or physio before you start.`
+// ---------- shared by lazy screens: a required field ----------
 /** After a label: the field must be filled in. */
 export const required = '(required)'

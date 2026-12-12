@@ -29,7 +29,6 @@ One word per idea, on every screen, in copy and in tests. The pt-BR column is th
 | Never again / excluded | Nunca mais / excluído | Left out of every next block. A Hurts rating does the same. Settings lists them with Restore. | banned, blocked, hidden |
 | How to | Como fazer | The labelled button on each row that opens its guidance. | ? |
 | Draft guidance | (the draft line of the how-to) | The badge shown until a person has reviewed an exercise's guidance. | beta, AI |
-| Health question | pergunta de saúde | The yes/no question on the terms screen; a "yes" asks to check with a doctor first and never blocks. | PAR-Q, screening, medical check |
 | Privacy notice | aviso de privacidade | The page at `#/privacy` and the line accepted before onboarding. | privacy policy, terms and conditions |
 | Invite code | código de convite | The one-use code typed on "Have an invite code?". | token, key, voucher |
 | Export my data / Delete my account | Exportar meus dados / Excluir minha conta | The Settings rows that download or erase everything stored about the person. | deactivate |
