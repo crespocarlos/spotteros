@@ -90,15 +90,9 @@ const ensureBooted = (): void => {
   currentRoute = location.hash
   const state: unknown = history.state
   const mark = readMark(state)
-  const legacyWorkout =
-    !mark &&
-    typeof state === 'object' &&
-    state !== null &&
-    (state as { workoutActive?: unknown }).workoutActive === true
   nextToken = Math.max(nextToken, Date.now(), (mark?.token ?? 0) + 1)
   const workoutKept =
-    (mark?.kind === 'overlay' && (state as { workoutActive?: unknown }).workoutActive === true) ||
-    legacyWorkout
+    mark?.kind === 'overlay' && (state as { workoutActive?: unknown }).workoutActive === true
   if (workoutKept) {
     const entry: Entry = {
       token: nextToken++,

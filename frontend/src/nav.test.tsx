@@ -53,18 +53,6 @@ describe('releasing entries', () => {
     expect(fake.index).toBe(0)
   })
 
-  it('adopts an entry the browser kept across a reload, and pops it once', async () => {
-    fake.pushState({ workoutActive: true }, '') // kept by a build that stamped no kind
-    resetEntries() // the page reloads on that entry
-    const token = adoptEntry()
-    expect(hasEntry(token)).toBe(true)
-    expect(fake.length).toBe(2)
-    expect(fake.state).toMatchObject({ workoutActive: true, navToken: token })
-    releaseEntry(token)
-    await flush()
-    expect(fake.index).toBe(0)
-  })
-
   it('a genuine Back removes the newest entry from the stack', async () => {
     const a = pushEntry({ workoutActive: true })
     const b = pushEntry({ modal: true })

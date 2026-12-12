@@ -46,16 +46,25 @@ test('doctor warns while a catalog sync of instance/migrations/ is still to writ
   }
 });
 
-test('doctor stops on a theme the build rejects, with the build message, the ratio, the floor and the nearest passing colour', () => {
+test('doctor warns on a theme colour below a contrast rule, with the build message, the ratio, the floor and the nearest passing colour, and fails on one that is not a colour', () => {
   const path = mkdtempSync(join(tmpdir(), 'doctor-'));
   try {
-    writeFileSync(join(path, 'spotter.config.json'), JSON.stringify({ brand: { name: 'Fit', shortName: 'Fit' }, theme: { accent: '#ffff00' } }));
+    const write = (theme: Record<string, string>) => writeFileSync(join(path, 'spotter.config.json'), JSON.stringify({ brand: { name: 'Fit', shortName: 'Fit' }, theme }));
     const dir = pathToFileURL(`${path}/`);
+    write({ accent: '#ffff00' });
     const instance = gatherInstance(dir);
-    assert.ok('error' in instance, 'the config is rejected');
-    assert.match(instance.error, /theme\.accent .*contrast 1\.\d\d, needs 4\b.*nearest passing theme\.accent is #[0-9a-f]{6}/);
-    assert.throws(() => loadInstance(dir), { message: instance.error }, 'the message the build stops with');
-    assert.equal(byName(diagnose({ ...base, instance }), 'instance config')?.level, 'fail');
+    assert.ok(!('error' in instance), 'the build accepts the config');
+    assert.deepEqual(instance.warnings, loadInstance(dir).warnings, 'the lines the build prints');
+    const check = byName(diagnose({ ...base, instance }), 'theme contrast');
+    assert.equal(check?.level, 'warn');
+    assert.match(check?.detail ?? '', /theme\.accent .*contrast 1\.\d\d, needs 4\b.*nearest passing theme\.accent is #[0-9a-f]{6}/);
+    assert.equal(byName(diagnose({ ...base, instance }), 'instance config')?.level, 'ok');
+
+    write({ accent: '#ffff0' });
+    const broken = gatherInstance(dir);
+    assert.ok('error' in broken, 'not a colour: the build stops');
+    assert.throws(() => loadInstance(dir), { message: broken.error }, 'the message the build stops with');
+    assert.equal(byName(diagnose({ ...base, instance: broken }), 'instance config')?.level, 'fail');
   } finally {
     rmSync(path, { recursive: true, force: true });
   }
