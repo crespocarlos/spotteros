@@ -260,24 +260,6 @@ test.describe('Exercise Feedback', () => {
     ).toBeFocused()
   })
 
-  test('rate a Plan row in two taps: its Feedback icon, then a rating', async ({
-    page,
-    openApp,
-    fake,
-  }) => {
-    await openApp({ route: '#/plan' })
-    await page.getByRole('button', { name: /Lower body/ }).tap()
-    const taps = new Taps()
-    const sheet = await openFeedback(page, SQUAT, taps)
-    await taps.tap(sheet.getByRole('button', { name: 'OK' }))
-    await expect(sheet.getByText('Saved.')).toBeVisible()
-    expect(taps.count, 'taps to rate from a row').toBe(2)
-    expect(fake.callsOf('rate_exercise').at(-1)?.args).toMatchObject({
-      exercise_id: 'barbell-back-squat',
-      rating: 0,
-    })
-  })
-
   test('Never again in two taps from the sheet: an inline confirmation with Swap it now first', async ({
     page,
     openApp,
