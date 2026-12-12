@@ -35,7 +35,8 @@ const fakeFetch = (answer: { status: number; body?: unknown } | Error): Fetch & 
   const fn: Fetch = async (url, init) => {
     calls.push({ url, headers: init.headers });
     if (answer instanceof Error) throw answer;
-    return { ok: answer.status >= 200 && answer.status < 300, status: answer.status, json: async () => answer.body };
+    // Through JSON, as the wire carries it: a field set to undefined is absent.
+    return { ok: answer.status >= 200 && answer.status < 300, status: answer.status, json: async () => JSON.parse(JSON.stringify(answer.body ?? null)) };
   };
   return Object.assign(fn, { calls });
 };
@@ -48,6 +49,7 @@ test('the Supabase auth settings map to one check per launch-blocking setting, a
   };
   const { checks, fetch } = await run({});
   assert.deepEqual(supabaseChecks(checks), [
+    ['supabase project', 'info'],
     ['supabase Confirm email', 'ok'],
     ['supabase Email OTP length', 'ok'],
     ['supabase Before User Created hook', 'ok'],
@@ -58,6 +60,7 @@ test('the Supabase auth settings map to one check per launch-blocking setting, a
   assert.equal(fetch.calls.length, 1);
   assert.equal(fetch.calls[0]?.url, 'https://api.supabase.com/v1/projects/abcdefghijklmnopqrst/config/auth');
   assert.equal(fetch.calls[0]?.headers.Authorization, `Bearer ${TOKEN}`);
+  assert.match(checks.find((c) => c.name === 'supabase project')?.detail ?? '', /^abcdefghijklmnopqrst /, 'names the project it checked');
 
   // [what differs, the check, its level, what the line says]
   const rows: [Record<string, unknown>, Record<string, string>, string, RegExp][] = [
@@ -70,6 +73,8 @@ test('the Supabase auth settings map to one check per launch-blocking setting, a
     [{ smtp_host: '' }, {}, 'supabase SMTP', /no custom sender.*step 4/],
     [{ disable_signup: true }, {}, 'supabase sign-ups', /"Allow new users to sign up" is off.*step 8/],
     [{ mailer_otp_length: undefined }, {}, 'supabase Email OTP length', /the answer has no mailer_otp_length/],
+    [{ smtp_host: undefined }, {}, 'supabase SMTP', /the answer has no smtp_host/],
+    [{ hook_before_user_created_uri: undefined }, {}, 'supabase Before User Created hook', /the answer has no hook_before_user_created_uri/],
   ];
   for (const [body, env, name, detail] of rows) {
     const result = await run(body, env);
@@ -97,7 +102,9 @@ test('without the token, or with an unhosted URL, the Supabase check is one info
   const cases: [Fetch, RegExp][] = [
     [fakeFetch({ status: 401 }), /HTTP 401: the token was refused/],
     [fakeFetch({ status: 500 }), /HTTP 500\)/],
-    [fakeFetch(new Error('getaddrinfo ENOTFOUND api.supabase.com')), /ENOTFOUND/],
+    // Node's fetch: a TypeError('fetch failed') with the real reason in `cause`.
+    [fakeFetch(new TypeError('fetch failed', { cause: Object.assign(new Error('getaddrinfo ENOTFOUND api.supabase.com'), { code: 'ENOTFOUND' }) })), /\(fetch failed: ENOTFOUND\)/],
+    [fakeFetch(new TypeError('fetch failed', { cause: new Error('certificate has expired') })), /\(fetch failed: certificate has expired\)/],
   ];
   for (const [fetch, detail] of cases) {
     const checks = one(diagnoseSupabase(await readSupabase(TOKEN, URL_OF_PROJECT, fetch), {}));
@@ -106,6 +113,7 @@ test('without the token, or with an unhosted URL, the Supabase check is one info
       ['warn'],
     );
     assert.match(checks[0]?.detail ?? '', detail);
+    assert.match(checks[0]?.detail ?? '', /of project abcdefghijklmnopqrst /);
     assert.ok(!checks[0]?.detail.includes(TOKEN));
   }
 });

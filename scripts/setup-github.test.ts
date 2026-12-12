@@ -78,25 +78,40 @@ test('the plan sets what the env file holds and GitHub lacks, skips what is set 
       ['COACH_FALLBACK_ONLY', false],
     ],
   );
+
+  // An environment secret already set at the repository level is never copied into the environment, even with --overwrite.
+  const atRepository = planGitHub(targets, held, { ...existing, secret: ['DATABASE_URL', 'DATABASE_URL_DIRECT'] }, true);
+  assert.ok(!atRepository.set.some((t) => t.name === 'DATABASE_URL_DIRECT'));
+  assert.deepEqual(atRepository.skipped.find((s) => s.target.name === 'DATABASE_URL_DIRECT')?.why, 'set at the repository level; leave it there, or delete it first and rerun');
 });
 
-/** A fake gh: signed in, an empty repository with both environments, and a log of every argument list and stdin. */
+/** gh's answer for a missing environment, in the form `gh secret list --env` prints it. */
+const ENV_404: GhRunResult = {
+  missing: false,
+  status: 1,
+  stdout: '',
+  stderr: 'failed to get secrets: HTTP 404: Not Found (https://api.github.com/repos/someone/their-fit/environments/backup/secrets?per_page=100)',
+};
+
+/** A fake gh: signed in, a private repository with both environments, and a log of every argument list and stdin. */
 const fakeGh = (overrides: (args: string[]) => GhRunResult | undefined = () => undefined) => {
   const calls: { args: string[]; input: string | undefined }[] = [];
   const gh: GhRun = (args, input) => {
     calls.push({ args, input });
     const answer = overrides(args);
     if (answer) return answer;
+    if (args[0] === 'repo') return { missing: false, status: 0, stdout: '{"visibility":"PRIVATE"}', stderr: '' };
     if (args[1] === 'list') return { missing: false, status: 0, stdout: args[0] === 'secret' && !args.includes('--env') ? '[{"name":"DATABASE_URL"}]' : '[]', stderr: '' };
     return { missing: false, status: 0, stdout: '✓ done', stderr: '' };
   };
   return { gh, calls };
 };
-const options: GitHubOptions = { envFile: { path: '.env.production', text: ENV_TEXT }, origin: ORIGIN, yes: false, dryRun: false, overwrite: false };
+const options: GitHubOptions = { envFile: { path: '.env.production', text: ENV_TEXT }, origin: ORIGIN, upstream: null, yes: false, dryRun: false, overwrite: false, allowPublic: false };
 
 test('setup --github hands each value to gh on stdin only: no value in an argument or a printed line, nothing set on a dry run or a no', async () => {
   const lines: string[] = [];
-  const { gh, calls } = fakeGh();
+  // The environment `backup` does not exist yet: its secret is skipped, not attempted.
+  const { gh, calls } = fakeGh((args) => (args[1] === 'list' && args.includes('backup') ? ENV_404 : undefined));
   const asked: string[] = [];
   const code = await runGitHub(options, {
     gh,
@@ -107,11 +122,11 @@ test('setup --github hands each value to gh on stdin only: no value in an argume
     log: (l) => lines.push(l),
   });
   assert.equal(code, 0);
+  assert.deepEqual(calls[0]?.args, ['auth', 'status', '--hostname', 'github.com']);
   const sets = calls.filter((c) => c.args[1] === 'set');
   assert.deepEqual(
     sets.map((c) => c.args.join(' ')),
     [
-      `secret set BACKUP_DATABASE_URL --repo ${REPO} --env backup`,
       `secret set DATABASE_URL_DIRECT --repo ${REPO} --env production`,
       `secret set VITE_SUPABASE_ANON_KEY --repo ${REPO}`,
       `secret set VITE_SUPABASE_URL --repo ${REPO}`,
@@ -119,7 +134,7 @@ test('setup --github hands each value to gh on stdin only: no value in an argume
     ],
   );
   for (const c of sets) assert.equal(c.input, VALUES[c.args[2] ?? ''], `${c.args[2]}: its value on stdin`);
-  assert.deepEqual(asked, [`Set these 5 on ${REPO}?`]);
+  assert.deepEqual(asked, [`Set these 4 on ${REPO}?`]);
   const argv = calls.flatMap((c) => c.args).join(' ');
   const printed = lines.join('\n');
   for (const value of Object.values(VALUES).filter((v) => v !== 'true')) {
@@ -128,6 +143,16 @@ test('setup --github hands each value to gh on stdin only: no value in an argume
   }
   assert.match(printed, /skip secret DATABASE_URL \(repository\): already set/);
   assert.match(printed, /skip ENABLE_SCHEDULED: never set here/);
+  assert.match(printed, /skip secret BACKUP_DATABASE_URL \(environment backup\): the environment backup does not exist/);
+
+  // DATABASE_URL_DIRECT already a repository secret: no second copy in the environment.
+  const duplicate = fakeGh((args) =>
+    args[1] === 'list' && args[0] === 'secret' && !args.includes('--env') ? { missing: false, status: 0, stdout: '[{"name":"DATABASE_URL_DIRECT"}]', stderr: '' } : undefined,
+  );
+  const dupLines: string[] = [];
+  assert.equal(await runGitHub({ ...options, yes: true }, { gh: duplicate.gh, log: (l) => dupLines.push(l) }), 0);
+  assert.ok(!duplicate.calls.some((c) => c.args[1] === 'set' && c.args[2] === 'DATABASE_URL_DIRECT'));
+  assert.match(dupLines.join('\n'), /skip secret DATABASE_URL_DIRECT \(environment production\): set at the repository level/);
 
   for (const [extra, confirmAnswer, expected] of [
     [{ dryRun: true }, true, 0],
@@ -140,11 +165,19 @@ test('setup --github hands each value to gh on stdin only: no value in an argume
   }
 });
 
-test('setup --github stops with exit 1 and a clear message without gh, signed out, without a GitHub origin or without the env file', async () => {
+test('setup --github stops with exit 1 and a clear message without gh, signed out, on the template or a public repository, without a GitHub origin or without the env file', async () => {
+  const publicRepo = (args: string[]): GhRunResult | undefined => (args[0] === 'repo' ? { missing: false, status: 0, stdout: '{"visibility":"PUBLIC"}', stderr: '' } : undefined);
   const cases: [Partial<typeof options>, (args: string[]) => GhRunResult | undefined, RegExp][] = [
     [{}, () => ({ missing: true }), /gh \(the GitHub CLI\) is not installed/],
-    [{}, (args) => (args[0] === 'auth' ? { missing: false, status: 1, stdout: '', stderr: 'You are not logged into any GitHub hosts' } : undefined), /not signed in: run `gh auth login`/],
+    [
+      {},
+      (args) => (args[0] === 'auth' ? { missing: false, status: 1, stdout: '', stderr: 'You are not logged into any GitHub hosts' } : undefined),
+      /not signed in to github\.com: run `gh auth login`/,
+    ],
     [{ origin: 'https://gitlab.com/someone/x.git' }, () => undefined, /not a GitHub repository address/],
+    [{ origin: 'git@github.com:crespocarlos/spotteros.git' }, () => undefined, /is the template's repository, not your copy/],
+    [{ upstream: 'https://github.com/Someone/Their-Fit.git' }, () => undefined, /is also the git remote "upstream"/],
+    [{}, publicRepo, /is public: .*or pass --allow-public/],
     [{ envFile: { path: '.env.production', text: null } }, () => undefined, /no \.env\.production/],
   ];
   for (const [extra, answers, message] of cases) {
@@ -154,4 +187,6 @@ test('setup --github stops with exit 1 and a clear message without gh, signed ou
     assert.match(out.join('\n'), message);
     assert.equal(calls.filter((c) => c.args[1] === 'set').length, 0);
   }
+  // --allow-public lets a public repository through.
+  assert.equal(await runGitHub({ ...options, allowPublic: true, dryRun: true }, { gh: fakeGh(publicRepo).gh, log: () => undefined }), 0);
 });

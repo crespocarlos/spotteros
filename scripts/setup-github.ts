@@ -1,15 +1,17 @@
 /**
- * `npm run setup -- --github`: sets the GitHub secrets and variables the workflows read (doctor's WORKFLOW_NEEDS) from the env
- * file, `.env.production` unless `--env local`. It prints names only, asks once (`--yes` skips the question), and hands each
+ * `npm run setup -- --github`: sets the GitHub secrets and variables the workflows read (doctor's WORKFLOW_NEEDS) from
+ * `.env.production`, never another env file. It prints names only, asks once (`--yes` skips the question), and hands each
  * value to `gh` on stdin, never as an argument, so no value reaches the process list, the shell history or the output.
- * Names already set are skipped unless `--overwrite`. `--dry-run` reads what is set and changes nothing.
+ * Names already set are skipped unless `--overwrite`; an environment secret already set at the repository level is never
+ * copied. `--dry-run` reads what is set and changes nothing. It refuses the template's repository, the `upstream` remote's,
+ * and a public repository unless `--allow-public`.
  *
  * The planning is pure (`githubTargets`, `planGitHub`); `runGitHub` drives an injected `gh` runner, so tests never reach GitHub.
  */
 import { spawnSync } from 'node:child_process';
 import { parseEnv } from 'node:util';
 import { WORKFLOW_NEEDS, withoutUserinfo } from './doctor.ts';
-import { githubRepo } from './upstream.ts';
+import { DEFAULT_TEMPLATE_URL, githubRepo } from './upstream.ts';
 
 export type Kind = 'secret' | 'variable';
 /** One name and where it goes: the repository, or one GitHub environment. */
@@ -40,9 +42,13 @@ export interface GitHubOptions {
   envFile: { path: string; text: string | null };
   /** The address of the git remote "origin", or null. */
   origin: string | null;
+  /** The address of the git remote "upstream" (the template), or null. */
+  upstream: string | null;
   yes: boolean;
   dryRun: boolean;
   overwrite: boolean;
+  /** Set secrets on a public repository too (its Actions logs and alert issues are readable by anyone). */
+  allowPublic: boolean;
 }
 
 export interface GitHubDeps {
@@ -55,7 +61,9 @@ export interface GitHubDeps {
 /** Set last, by hand, once everything else works (docs/self-hosting.md, step 11). */
 const SET_LAST = ['ENABLE_SCHEDULED'];
 const GH_TIMEOUT_MS = 30_000;
-const HTTP_404 = /\(HTTP 404\)/;
+/** Both forms gh prints: `... (HTTP 404)` and `failed to get secrets: HTTP 404: Not Found (<url>)`. */
+const HTTP_404 = /\bHTTP 404\b/;
+const AT_REPOSITORY = 'set at the repository level; leave it there, or delete it first and rerun';
 
 /** The key of a place in `Existing`: `secret`, `variable`, or `secret@<environment>`. */
 export const placeOf = (target: Pick<Target, 'kind' | 'environment'>): string => (target.environment ? `${target.kind}@${target.environment}` : target.kind);
@@ -88,6 +96,18 @@ export function planGitHub(targets: Target[], held: string[], existing: Existing
     if (!held.includes(target.name)) {
       plan.absent.push(target.name);
       continue;
+    }
+    // An environment secret also set at the repository level: a second copy would leave two values to keep in step.
+    if (target.environment) {
+      const repository = existing[placeOf({ kind: target.kind })];
+      if (repository === undefined || !Array.isArray(repository)) {
+        plan.skipped.push({ target, why: `could not read the repository secrets (${repository?.error ?? 'not read'}), so a copy there cannot be ruled out` });
+        continue;
+      }
+      if (repository.includes(target.name)) {
+        plan.skipped.push({ target, why: AT_REPOSITORY });
+        continue;
+      }
     }
     const there = existing[placeOf(target)];
     if (there === undefined || !Array.isArray(there)) {
@@ -135,20 +155,54 @@ function listNames(gh: GhRun, repo: string, place: Pick<Target, 'kind' | 'enviro
   }
 }
 
+/** The repository's visibility (`PUBLIC`, `PRIVATE`, `INTERNAL`), or why it could not be read. */
+function visibility(gh: GhRun, repo: string): { visibility: string } | { error: string } {
+  const result = gh(['repo', 'view', repo, '--json', 'visibility']);
+  if (result.missing) return { error: 'gh is not installed' };
+  if (result.status !== 0) return { error: firstLine(result.stderr) || `gh exit ${result.status}` };
+  try {
+    const value = (JSON.parse(result.stdout) as { visibility?: unknown } | null)?.visibility;
+    return typeof value === 'string' ? { visibility: value.toUpperCase() } : { error: 'unexpected answer' };
+  } catch {
+    return { error: 'unexpected answer' };
+  }
+}
+
+/** Why secrets must not go to this repository, or undefined: the template itself, the `upstream` remote, or a public one. */
+function refusal(repo: string, options: GitHubOptions, gh: GhRun): string | undefined {
+  const same = (url: string | null) => {
+    const other = url === null ? null : githubRepo(withoutUserinfo(url));
+    return other !== null && other.toLowerCase() === repo.toLowerCase();
+  };
+  if (same(DEFAULT_TEMPLATE_URL)) return `${repo} is the template's repository, not your copy: point the git remote "origin" at your own repository`;
+  if (same(options.upstream)) return `${repo} is also the git remote "upstream" (the template): point "origin" at your own repository`;
+  const seen = visibility(gh, repo);
+  if ('error' in seen) return `could not read the visibility of ${repo} (${seen.error})`;
+  if (seen.visibility === 'PUBLIC' && !options.allowPublic) {
+    return `${repo} is public: anyone can read its Actions logs and alert issues. Make it private (docs/self-hosting.md#1-copy-the-project), or pass --allow-public`;
+  }
+  return undefined;
+}
+
 /** The whole `--github` run; resolves to the exit status. */
 export async function runGitHub(options: GitHubOptions, { gh, confirm, log }: GitHubDeps): Promise<number> {
-  const auth = gh(['auth', 'status']);
+  const auth = gh(['auth', 'status', '--hostname', 'github.com']);
   if (auth.missing) {
     log('error: gh (the GitHub CLI) is not installed: https://cli.github.com, then `gh auth login`');
     return 1;
   }
   if (auth.status !== 0) {
-    log('error: gh is not signed in: run `gh auth login`');
+    log('error: gh is not signed in to github.com: run `gh auth login`');
     return 1;
   }
   const repo = options.origin === null ? null : githubRepo(withoutUserinfo(options.origin));
   if (repo === null) {
     log('error: the git remote "origin" is not a GitHub repository address: setup sets the secrets of the repository "origin" points at');
+    return 1;
+  }
+  const refused = refusal(repo, options, gh);
+  if (refused !== undefined) {
+    log(`error: ${refused}`);
     return 1;
   }
   const { path, text } = options.envFile;
@@ -161,8 +215,10 @@ export async function runGitHub(options: GitHubOptions, { gh, confirm, log }: Gi
   const targets = githubTargets();
   const existing: Existing = {};
   for (const target of targets) {
-    const place = placeOf(target);
-    if (values.has(target.name) && existing[place] === undefined) existing[place] = listNames(gh, repo, target);
+    if (!values.has(target.name)) continue;
+    // An environment target is checked against the repository's names too (planGitHub).
+    const places = target.environment ? [{ kind: target.kind }, target] : [target];
+    for (const place of places) existing[placeOf(place)] ??= listNames(gh, repo, place);
   }
   const plan = planGitHub(targets, [...values.keys()], existing, options.overwrite);
   log(`GitHub repository ${repo}, values from ${path} (names only; values are never shown):`);

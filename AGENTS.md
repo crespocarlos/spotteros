@@ -43,7 +43,7 @@ npm run coach:eval -- --record [--yes-spend --max-usd <n>] [--case <name>]   # s
 
 # Template setup and updates (docs/self-hosting.md)
 npm run setup [-- --dry-run | --yes --name <n> [--migrate]] [--env local|production]  # WRITES the config and an env file, then migrate (after the host is confirmed; --yes only with --migrate) and doctor
-npm run setup -- --github [--dry-run] [--yes] [--overwrite]   # WRITES to GitHub after one confirmation: the workflows' secrets and variables from .env.production, values on gh's stdin, names only printed
+npm run setup -- --github [--dry-run] [--yes] [--overwrite] [--allow-public]   # WRITES to GitHub after one confirmation: the workflows' secrets and variables from .env.production only, values on gh's stdin, names only printed; refuses the template's repository and a public one
 npm run doctor [-- --strict]        # the launch gate, read only; names, never values; Supabase auth settings with SUPABASE_ACCESS_TOKEN in the shell, Netlify names with its CLI linked
 npm run upstream:link [-- <github-url>]
 npm run upgrade [-- --to <tag>|main] [--apply [--ack-required] | --bridge]   # a preview unless --apply, or --bridge --yes (bridge writes; never bridge twice)

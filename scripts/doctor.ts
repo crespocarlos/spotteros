@@ -728,10 +728,10 @@ function gatherRemotes(): string[] | null {
   }
 }
 
-/** The address of the git remote "origin" of the checkout at `cwd` (default: the current directory), or null. */
-export function gatherOrigin(cwd?: string): string | null {
+/** The address of a git remote ("origin" by default) of the checkout at `cwd` (default: the current directory), or null. */
+export function gatherOrigin(cwd?: string, remote = 'origin'): string | null {
   try {
-    return execFileSync('git', ['remote', 'get-url', 'origin'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], ...(cwd ? { cwd } : {}) }).trim();
+    return execFileSync('git', ['remote', 'get-url', remote], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], ...(cwd ? { cwd } : {}) }).trim();
   } catch {
     return null;
   }

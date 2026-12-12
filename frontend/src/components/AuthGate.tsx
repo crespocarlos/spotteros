@@ -2,6 +2,7 @@ import type { JSX, RefObject } from 'preact'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { type AuthData, requestEmailCode, signInWithGoogleToken, verifyEmailCode } from '../auth'
 import { brand } from '../brand'
+import { parseCodeLength } from '../codeLength'
 import { mapError } from '../data'
 import { googleSignInOn } from '../googleSignInOn'
 import { useCooldown } from '../hooks/useCooldown'
@@ -16,20 +17,12 @@ export interface AuthGateProps {
   onAuth: (data: AuthData) => void
 }
 
-const DEFAULT_CODE_LENGTH = 6
-const MAX_CODE_LENGTH = 10
 /** Seconds before another code may be asked for. */
 export const RESEND_SECONDS = 30
 
-/**
- * Digits in the emailed code: `VITE_OTP_LENGTH`, which must equal the project's "Email OTP length"
- * (Supabase accepts 6 to 10). A number outside that range is clamped; anything that is not a whole
- * number is ignored and the default of six is used.
- */
-export const codeLength = (raw: unknown = import.meta.env.VITE_OTP_LENGTH): number => {
-  if (typeof raw !== 'string' || !/^\d+$/.test(raw.trim())) return DEFAULT_CODE_LENGTH
-  return Math.min(MAX_CODE_LENGTH, Math.max(DEFAULT_CODE_LENGTH, Number(raw.trim())))
-}
+/** Digits in the emailed code, from this build's `VITE_OTP_LENGTH` (the rule: `parseCodeLength`). */
+export const codeLength = (raw: unknown = import.meta.env.VITE_OTP_LENGTH): number =>
+  parseCodeLength(raw)
 
 const isNetwork = (message: string): boolean =>
   /network|fetch|offline|failed to load|load failed|timeout|timed out/i.test(message) ||

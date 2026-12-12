@@ -6,6 +6,7 @@
  * answer to its names.
  */
 import { spawnSync } from 'node:child_process';
+import { DEFAULT_CODE_LENGTH, parseCodeLength } from '../frontend/src/codeLength.ts';
 import type { Check } from './doctor.ts';
 
 /**
@@ -22,15 +23,15 @@ export interface AuthSettings {
   /** `hook_before_user_created_enabled`. */
   hookEnabled: boolean | null;
   /** Whether `hook_before_user_created_uri` names `public.hook_before_user_created`; the URI itself is not kept. */
-  hookIsOurs: boolean;
+  hookIsOurs: boolean | null;
   /** Whether `smtp_host` is set; the host itself is not kept. */
-  smtpSet: boolean;
+  smtpSet: boolean | null;
   /** `disable_signup`: true is "Allow new users to sign up" off. */
   signupDisabled: boolean | null;
 }
 
 /** What doctor learned from Supabase: the settings, why it did not ask (info), or why asking failed (a warning). */
-export type SupabaseFacts = { settings: AuthSettings } | { skipped: string } | { error: string };
+export type SupabaseFacts = { settings: AuthSettings; ref: string } | { skipped: string } | { error: string; ref: string };
 
 /** The part of `fetch` doctor uses. Injected, so a test feeds a recorded-shape answer and never reaches the network. */
 export type Fetch = (url: string, init: { headers: Record<string, string>; signal: AbortSignal }) => Promise<{ ok: boolean; status: number; json(): Promise<unknown> }>;
@@ -50,9 +51,6 @@ const HOSTED_PROJECT = /^([a-z0-9]+)\.supabase\.co$/;
 const OUR_HOOK = /^pg-functions:\/\/[^/]+\/public\/hook_before_user_created$/;
 const CHECKLIST = 'docs/runbooks/supabase-cutover.md#settings';
 const TIMEOUT_MS = 15_000;
-/** The app's code length when VITE_OTP_LENGTH is unset or not a whole number, and its bounds (`codeLength` in frontend/src/components/AuthGate.tsx). */
-const OTP_DEFAULT = 6;
-const OTP_MAX = 10;
 /** Lists the variables a production build gets (`--scope builds`), the context of the site's one deployed branch. */
 export const NETLIFY_ARGS = ['env:list', '--json', '--context', 'production', '--scope', 'builds'];
 
@@ -71,13 +69,12 @@ export const NETLIFY_ENV: { name: string; need: Need; why: string }[] = [
 
 const step = (n: number): string => `${CHECKLIST}, step ${n}`;
 const bool = (value: unknown): boolean | null => (typeof value === 'boolean' ? value : null);
-const filled = (value: unknown): boolean => typeof value === 'string' && value.trim() !== '';
-
-/** The code length the app asks for, as `codeLength` (frontend/src/components/AuthGate.tsx) reads VITE_OTP_LENGTH. */
-function appCodeLength(raw: string | undefined): number {
-  if (raw === undefined || !/^\d+$/.test(raw.trim())) return OTP_DEFAULT;
-  return Math.min(OTP_MAX, Math.max(OTP_DEFAULT, Number(raw.trim())));
-}
+/** Whether a string field is filled, or null when the answer lacks it (a null value counts as present and empty). */
+const filled = (answer: Record<string, unknown>, field: string): boolean | null => {
+  if (!(field in answer)) return null;
+  const value = answer[field];
+  return typeof value === 'string' && value.trim() !== '';
+};
 
 /** The settings checked, picked from the answer; everything else in it (the SMTP password among it) is dropped here. */
 export function authSettings(json: unknown): AuthSettings {
@@ -89,8 +86,8 @@ export function authSettings(json: unknown): AuthSettings {
     autoconfirm: bool(answer.mailer_autoconfirm),
     otpLength: typeof otp === 'number' && Number.isInteger(otp) ? otp : null,
     hookEnabled: bool(answer.hook_before_user_created_enabled),
-    hookIsOurs: typeof uri === 'string' && OUR_HOOK.test(uri.trim()),
-    smtpSet: filled(answer.smtp_host),
+    hookIsOurs: 'hook_before_user_created_uri' in answer ? typeof uri === 'string' && OUR_HOOK.test(uri.trim()) : null,
+    smtpSet: filled(answer, 'smtp_host'),
     signupDisabled: bool(answer.disable_signup),
   };
 }
@@ -117,13 +114,24 @@ export async function readSupabase(token: string | undefined, supabaseUrl: strin
     });
     if (!response.ok) {
       const why = response.status === 401 || response.status === 403 ? ': the token was refused' : response.status === 404 ? ': no such project for this token' : '';
-      return { error: `HTTP ${response.status}${why}` };
+      return { error: `HTTP ${response.status}${why}`, ref };
     }
-    return { settings: authSettings(await response.json()) };
+    return { settings: authSettings(await response.json()), ref };
   } catch (error) {
-    // The message of a failed fetch names the cause (a timeout, DNS), never the token, which only the header carries.
-    return { error: (error as Error).name === 'TimeoutError' ? `no answer within ${TIMEOUT_MS / 1000} s` : (error as Error).message };
+    return { error: fetchFailure(error), ref };
   }
+}
+
+/**
+ * Why a fetch failed. Node's fetch rejects with `TypeError('fetch failed')` and the real cause (DNS, refused, TLS) in
+ * `cause`, with a `code`; a timeout is a `TimeoutError`. None of them carries the token, which only the header holds.
+ */
+function fetchFailure(error: unknown): string {
+  const { name, message, cause } = error as { name?: string; message?: string; cause?: { code?: unknown; message?: unknown } };
+  if (name === 'TimeoutError') return `no answer within ${TIMEOUT_MS / 1000} s`;
+  const why = typeof cause?.code === 'string' ? cause.code : typeof cause?.message === 'string' ? cause.message : '';
+  const text = message ?? String(error);
+  return why === '' ? text : `${text}: ${why}`;
 }
 
 /** A setting the answer did not carry: a warning, so the strict gate does not pass on what was not seen. */
@@ -138,9 +146,11 @@ export function diagnoseSupabase(facts: SupabaseFacts, env: Record<string, strin
         : `not checked: ${facts.skipped}; check the settings of ${CHECKLIST} by hand`;
     return [{ level: 'info', name: 'supabase', detail }];
   }
-  if ('error' in facts) return [{ level: 'warn', name: 'supabase', detail: `could not read the auth settings (${facts.error}): check the settings of ${CHECKLIST} by hand` }];
+  if ('error' in facts) {
+    return [{ level: 'warn', name: 'supabase', detail: `could not read the auth settings of project ${facts.ref} (${facts.error}): check the settings of ${CHECKLIST} by hand` }];
+  }
   const s = facts.settings;
-  const checks: Check[] = [];
+  const checks: Check[] = [{ level: 'info', name: 'supabase project', detail: `${facts.ref} (from VITE_SUPABASE_URL): the auth settings below are this project's` }];
 
   const confirm = 'supabase Confirm email';
   if (s.emailEnabled === false)
@@ -151,14 +161,14 @@ export function diagnoseSupabase(facts: SupabaseFacts, env: Record<string, strin
   } else checks.push({ level: 'ok', name: confirm, detail: 'on' });
 
   const otp = 'supabase Email OTP length';
-  const expected = appCodeLength(env.VITE_OTP_LENGTH);
+  const expected = parseCodeLength(env.VITE_OTP_LENGTH);
   if (s.otpLength === null) checks.push(unread(otp, 'mailer_otp_length', 5));
   else if (s.otpLength === expected) checks.push({ level: 'ok', name: otp, detail: `${s.otpLength} digits, as VITE_OTP_LENGTH` });
   else {
     checks.push({
       level: 'warn',
       name: otp,
-      detail: `Supabase sends ${s.otpLength} digits and VITE_OTP_LENGTH differs (unset counts as ${OTP_DEFAULT}): nobody can sign in with a code. Make the two equal (${step(5)})`,
+      detail: `Supabase sends ${s.otpLength} digits and VITE_OTP_LENGTH differs (unset counts as ${DEFAULT_CODE_LENGTH}): nobody can sign in with a code. Make the two equal (${step(5)})`,
     });
   }
 
@@ -170,16 +180,17 @@ export function diagnoseSupabase(facts: SupabaseFacts, env: Record<string, strin
       name: hook,
       detail: `LAUNCH-BLOCKING, off: anyone with the anon key can create accounts. Authentication, Hooks, Before User Created, type Postgres, function public.hook_before_user_created (${step(8)})`,
     });
-  } else if (!s.hookIsOurs) {
+  } else if (s.hookIsOurs === null) checks.push(unread(hook, 'hook_before_user_created_uri', 8));
+  else if (!s.hookIsOurs) {
     checks.push({ level: 'warn', name: hook, detail: `LAUNCH-BLOCKING: on, but not the Postgres function public.hook_before_user_created: point it there (${step(8)})` });
   } else checks.push({ level: 'ok', name: hook, detail: 'on: public.hook_before_user_created' });
 
   const smtp = 'supabase SMTP';
-  checks.push(
-    s.smtpSet
-      ? { level: 'ok', name: smtp, detail: 'a custom sender is set' }
-      : { level: 'warn', name: smtp, detail: `no custom sender: the built-in one sends only a few emails an hour. Set one, Authentication, Providers, Email (${step(4)})` },
-  );
+  if (s.smtpSet === null) checks.push(unread(smtp, 'smtp_host', 4));
+  else if (s.smtpSet) checks.push({ level: 'ok', name: smtp, detail: 'a custom sender is set' });
+  else {
+    checks.push({ level: 'warn', name: smtp, detail: `no custom sender: the built-in one sends only a few emails an hour. Set one, Authentication, Providers, Email (${step(4)})` });
+  }
 
   const signups = 'supabase sign-ups';
   if (s.signupDisabled === null) checks.push(unread(signups, 'disable_signup', 8));
@@ -218,7 +229,11 @@ export function diagnoseNetlify(names: string[]): Check[] {
   }));
 }
 
-/** The real `netlify` run: output captured, never shown; a failure keeps only whether the CLI is there. */
+/**
+ * The real `netlify` run: output captured, never shown; a failure keeps only whether the CLI is there. Not handled: on
+ * Windows npm installs the CLI as `netlify.cmd`, which spawnSync without a shell does not find, so doctor reports it as not
+ * installed there.
+ */
 export const netlifyCli: NetlifyRun = (args) => {
   const result = spawnSync('netlify', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: TIMEOUT_MS });
   if (result.error) return { ok: false, missing: (result.error as NodeJS.ErrnoException).code === 'ENOENT' };

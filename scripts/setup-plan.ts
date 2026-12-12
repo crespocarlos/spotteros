@@ -9,6 +9,7 @@
  */
 import { parseEnv } from 'node:util';
 import { buildInstanceConfig, deriveShortName, savedSections } from '../frontend/brand-config.ts';
+import { DEFAULT_CODE_LENGTH, MAX_CODE_LENGTH } from '../frontend/src/codeLength.ts';
 import { parseTheme, themeWarning } from '../frontend/theme-config.ts';
 import { dbHost } from '../lib/db/client.ts';
 
@@ -94,12 +95,13 @@ export const envPath = (target: EnvTarget): string => (target === 'production' ?
 
 const ENV_MODE = 0o600;
 const CONFIG_MODE = 0o644;
-const DEFAULT_OTP_LENGTH = '6';
+const DEFAULT_OTP_LENGTH = String(DEFAULT_CODE_LENGTH);
 const FALLBACK_ONLY = 'COACH_FALLBACK_ONLY';
 const ENV_LINE = /^#?\s*([A-Z][A-Z0-9_]*)=/;
 const PLAIN_VALUE = /^[^\s#'"`\\]*$/;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const OTP_LENGTH = /^(?:[6-9]|10)$/;
+/** A code length setup writes: a whole number in the app's range, written plainly (the app would clamp anything else). */
+const isOtpLength = (value: string): boolean => /^[1-9]\d*$/.test(value) && Number(value) >= DEFAULT_CODE_LENGTH && Number(value) <= MAX_CODE_LENGTH;
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
 const SELF_HOSTING = 'docs/self-hosting.md';
 /** The heading anchors of the numbered steps in docs/self-hosting.md (setup.test.ts checks each one is there). */
@@ -159,7 +161,7 @@ export function checkValue(name: EnvName, value: string): string | undefined {
     case 'VITE_SUPPORT_EMAIL':
       return EMAIL.test(value) ? undefined : `${name} must be an email address`;
     case 'VITE_OTP_LENGTH':
-      return OTP_LENGTH.test(value) ? undefined : `${name} must be a whole number from 6 to 10`;
+      return isOtpLength(value) ? undefined : `${name} must be a whole number from ${DEFAULT_CODE_LENGTH} to ${MAX_CODE_LENGTH}`;
     case 'COACH_API_KEY':
       return /\s/.test(value) ? `${name} must not contain spaces` : undefined;
     default: {
@@ -296,7 +298,7 @@ export function checklist(answers: Answers, { wroteConfig, hasConfig, otpLength,
       STEP_ANCHORS[6],
     ),
     line(
-      '7. GitHub: Issues on, the environments `production` and `backup`, the Actions settings of docs/runbooks/github-settings.md, and every secret and variable whose row names GitHub: `npm run setup -- --github` sets those `.env.production` holds (names shown, values never), or `gh secret set <NAME>` by hand. For the backup, an `age` key pair with the private key offline in two places (docs/runbooks/restore.md); with no backup of yours, `operator.backups.enabled` false and no `BACKUP_*` secrets.',
+      '7. GitHub: Issues on, the environments `production` and `backup`, the Actions settings of docs/runbooks/github-settings.md, and every secret and variable whose row names GitHub: `npm run setup -- --github` sets those `.env.production` holds (names shown, values never), or `gh secret set <NAME>` by hand (with `--env production` for `DATABASE_URL_DIRECT`, `--env backup` for the `BACKUP_*` secrets). For the backup, an `age` key pair with the private key offline in two places (docs/runbooks/restore.md); with no backup of yours, `operator.backups.enabled` false and no `BACKUP_*` secrets.',
       STEP_ANCHORS[7],
     ),
   );

@@ -18,7 +18,7 @@
  * `npm run doctor` (read only). `--root <dir>` points it at another checkout's files, for tests; commands are then skipped unless
  * the test injects its own runner. Ctrl-C or Ctrl-D at a prompt cancels with status 130.
  *
- *   npm run setup -- --github [--dry-run] [--yes] [--overwrite] [--env local]
+ *   npm run setup -- --github [--dry-run] [--yes] [--overwrite] [--allow-public]
  *
  * does only the GitHub part instead: the secrets and variables the workflows read, from `.env.production` (scripts/setup-github.ts).
  * It reads that file, writes nothing on this machine, and sets on GitHub only after you confirm (or with --yes).
@@ -48,6 +48,7 @@ import {
   planSetup,
   SECRET,
 } from './setup-plan.ts';
+import { UPSTREAM_REMOTE } from './upstream.ts';
 
 const REPO_ROOT = resolve(import.meta.dirname, '..');
 const SCRIPTS: Record<Command['kind'], string> = { migrate: join(REPO_ROOT, 'db', 'migrate.ts'), doctor: join(REPO_ROOT, 'scripts', 'doctor.ts') };
@@ -82,10 +83,12 @@ interface Options {
   noKey: boolean;
   migrate: boolean;
   doctor: boolean;
-  /** Only the GitHub secrets and variables, from the env file. */
+  /** Only the GitHub secrets and variables, from `.env.production`. */
   github: boolean;
   /** With --github: replace names already set. */
   overwrite: boolean;
+  /** With --github: set secrets on a public repository too. */
+  allowPublic: boolean;
 }
 
 /** Stops the run at a prompt (Ctrl-C or Ctrl-D), with the status of an interrupted command. */
@@ -194,6 +197,7 @@ function parseOptions(argv: string[]): Options {
       'no-doctor': { type: 'boolean', default: false },
       github: { type: 'boolean', default: false },
       overwrite: { type: 'boolean', default: false },
+      'allow-public': { type: 'boolean', default: false },
     },
     strict: true,
   });
@@ -214,14 +218,28 @@ function parseOptions(argv: string[]): Options {
     doctor: !values['no-doctor'],
     github: values.github,
     overwrite: values.overwrite,
+    allowPublic: values['allow-public'],
   };
 }
 
-/** `--github`: the GitHub secrets and variables from the env file (production unless `--env local`). */
-function setupGitHub(options: Options, gh: GhRun): Promise<number> {
-  const path = envPath(options.envTarget ?? 'production');
+/** `--github`: the GitHub secrets and variables from `.env.production`, the only file it reads. */
+async function setupGitHub(options: Options, gh: GhRun): Promise<number> {
+  // Development values must never reach the secrets the scheduled jobs and the production migration use.
+  if (options.envTarget !== undefined) {
+    console.error('error: --github always reads .env.production: leave out --env');
+    return 1;
+  }
+  const path = envPath('production');
   return runGitHub(
-    { envFile: { path, text: readIfThere(join(options.root, path)) }, origin: gatherOrigin(options.root), yes: options.yes, dryRun: options.dryRun, overwrite: options.overwrite },
+    {
+      envFile: { path, text: readIfThere(join(options.root, path)) },
+      origin: gatherOrigin(options.root),
+      upstream: gatherOrigin(options.root, UPSTREAM_REMOTE),
+      yes: options.yes,
+      dryRun: options.dryRun,
+      overwrite: options.overwrite,
+      allowPublic: options.allowPublic,
+    },
     { gh, ...(process.stdin.isTTY ? { confirm } : {}), log: (line) => console.log(line) },
   );
 }
