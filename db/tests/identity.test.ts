@@ -1,10 +1,9 @@
 // allowed_users.id (uuid) is the primary key and no table has a slug column any more.
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { UUID } from '../../lib/util/uuid.ts';
 import type { ScratchDb } from '../testing/scratch.ts';
 import { makeScratchDb } from '../testing/scratch.ts';
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 let db: ScratchDb;
 test.before(async () => {

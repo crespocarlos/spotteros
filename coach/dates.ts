@@ -1,13 +1,5 @@
+import { DAY_MS } from '../lib/util/days.ts';
 import { DEFAULT_BLOCK_WEEKS, MIN_BLOCK_WEEKS } from './config.ts';
-
-const DAY_MS = 86_400_000;
-
-/** `YYYY-MM-DD` plus a number of days, in UTC. */
-export function addDays(date: string, days: number): string {
-  const t = Date.parse(`${date}T00:00:00Z`);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(t)) throw new Error(`not a date: ${date}`);
-  return new Date(t + days * DAY_MS).toISOString().slice(0, 10);
-}
 
 /**
  * The weeks a stored block spans (both dates inclusive: 28 days is 4). A stored block keeps the length it

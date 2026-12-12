@@ -10,16 +10,16 @@ import { SettingsSheet } from './components/SettingsSheet'
 import { TodayTab } from './components/TodayTab'
 import { WorkoutHeader } from './components/WorkoutHeader'
 import { resetEntries } from './nav'
-import { AccountConflict } from './screens/AccountConflict'
-import { AuthUnavailable } from './screens/AuthUnavailable'
 import { Blank } from './screens/Blank'
-import { ConnectionError } from './screens/ConnectionError'
-import { EmailNotVerified } from './screens/EmailNotVerified'
+import { AccountConflict, EmailNotVerified, Removed } from './screens/Blocked'
 import { NotEnrolled } from './screens/NotEnrolled'
-import { PreferencesError } from './screens/PreferencesError'
 import { PreferencesHolding } from './screens/PreferencesHolding'
-import { Removed } from './screens/Removed'
-import { ScheduleError } from './screens/ScheduleError'
+import {
+  AuthUnavailable,
+  ConnectionError,
+  PreferencesError,
+  ScheduleError,
+} from './screens/RetryScreen'
 import { installFakeHistory } from './testing/fakeHistory'
 import type { Schedule } from './types'
 import { localToday } from './utils/dates'

@@ -2,23 +2,17 @@
 // Sunday and meets the plan when it has at least `weeklyTarget` workout days. The streak is the
 // number of consecutive such weeks ending with the current one, or with last week while the
 // current one is still in progress (a week that has not finished cannot break the streak).
+import { DAY_MS, toDayNumber } from '../utils/dates.ts'
 import { localDay } from './localDay.ts'
 import { isBonusDay } from './recommendedDay.ts'
 
-const DAY_MS = 86_400_000
-
-const dayNumber = (day: string): number => {
-  const [y = 0, m = 1, d = 1] = day.split('-').map(Number)
-  return Math.round(Date.UTC(y, m - 1, d) / DAY_MS)
-}
-
 /** The Monday of the week of a `YYYY-MM-DD` date, as a day number (1970-01-01 was a Thursday). */
-const weekIndex = (day: string): number => Math.floor((dayNumber(day) + 3) / 7)
+const weekIndex = (day: string): number => Math.floor((toDayNumber(day) + 3) / 7)
 
 const dayString = (n: number): string => new Date(n * DAY_MS).toISOString().slice(0, 10)
 
 /** `day` moved by `n` days (negative: earlier), all as plain `YYYY-MM-DD` dates. */
-export const shiftDay = (day: string, n: number): string => dayString(dayNumber(day) + n)
+export const shiftDay = (day: string, n: number): string => dayString(toDayNumber(day) + n)
 
 /** The Monday of the week `day` is in: the key of every weekly bucket. */
 export const weekStart = (day: string): string => dayString(weekIndex(day) * 7 - 3)

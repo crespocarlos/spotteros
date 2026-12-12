@@ -16,12 +16,16 @@
  * deletes exactly what the person's own delete would, in the same order, and is safe to repeat.
  * Requires DATABASE_URL (`.env.local`, or `.env.production` with --prod): run it against the database you mean.
  */
+import { ArgError, type FlagSpec, type FlagValues, parseFlags } from '../../lib/cli/args.ts';
 import type { Db } from '../../lib/db/client.ts';
 import { createDb } from '../../lib/db/client.ts';
 import { loadLocalEnv } from '../../lib/env/load-env.ts';
+import { UUID as LOWER_CASE_UUID } from '../../lib/util/uuid.ts';
 import { dbHost, describeTarget, formatRows } from './target.ts';
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** A user id in any case. */
+const UUID = new RegExp(LOWER_CASE_UUID.source, 'i');
+const FLAGS = { yes: { type: 'boolean' }, 'user-id': { type: 'string' }, email: { type: 'string' } } satisfies FlagSpec;
 
 export interface Purged {
   userId: string;
@@ -60,19 +64,16 @@ export async function purge(db: Db, userId: string): Promise<Purged> {
 
 async function main(): Promise<void> {
   loadLocalEnv();
-  const argv = process.argv.slice(2);
-  let userId = '';
-  let email = '';
-  let yes = false;
-  for (let i = 0; i < argv.length; i++) {
-    if (argv[i] === '--yes') yes = true;
-    else if (argv[i] === '--user-id') userId = argv[++i] ?? '';
-    else if (argv[i] === '--email') email = argv[++i] ?? '';
-    else {
-      console.error(`unknown argument: ${argv[i]}`);
-      process.exit(1);
-    }
+  let flags: FlagValues<typeof FLAGS>;
+  try {
+    // The argument after a valued flag is its value whatever it is; a valued flag at the end reads as ''.
+    flags = parseFlags(process.argv.slice(2), FLAGS, { lenient: true });
+  } catch (error) {
+    if (!(error instanceof ArgError)) throw error;
+    console.error(error.message);
+    process.exit(1);
   }
+  const { yes = false, 'user-id': userId = '', email = '' } = flags;
   if (Boolean(userId) === Boolean(email)) {
     console.error('usage: purge.ts (--user-id <uuid> | --email <email>) [--yes]');
     process.exit(1);

@@ -12,6 +12,7 @@
  * that has one, like `invite.ts create`. Erasing a person is purge.ts; freeing a row for another account is
  * release.ts. Requires DATABASE_URL.
  */
+import { ArgError, type Fail, type FlagSpec, parseFlags, usageFailure } from '../../lib/cli/args.ts';
 import type { Db, Queryable } from '../../lib/db/client.ts';
 import { createDb } from '../../lib/db/client.ts';
 import { loadLocalEnv } from '../../lib/env/load-env.ts';
@@ -19,6 +20,8 @@ import { resolveUser, shortId } from '../../lib/identity/resolve.ts';
 import { dbHost } from './target.ts';
 
 const USAGE = 'usage: people.ts list [--all] | enroll --name <name> --email <address> | set-email --user <id|id-prefix|email> --email <new> [--yes] | remove --user <id|id-prefix|email> [--yes]';
+const fail: Fail = usageFailure(USAGE);
+const FLAGS = { all: { type: 'boolean' }, yes: { type: 'boolean' }, name: { type: 'string' }, email: { type: 'string' }, user: { type: 'string' } } satisfies FlagSpec;
 
 /** Trimmed and lower case: the form `enrollment()` compares. The unique index is on the exact text, so a case or space variant would slip past it. */
 const normaliseEmail = (value: string): string => value.trim().toLowerCase();
@@ -122,11 +125,6 @@ export async function listPeople(db: Db, { all = false }: { all?: boolean } = {}
   }));
 }
 
-function fail(message: string): never {
-  console.error(`${message}\n${USAGE}`);
-  process.exit(1);
-}
-
 interface Args {
   all: boolean;
   yes: boolean;
@@ -135,18 +133,15 @@ interface Args {
   user: string;
 }
 
+/** The argument after a valued flag is its value whatever it is; a valued flag at the end reads as ''. */
 function parseArgs(rest: string[]): Args {
-  const args: Args = { all: false, yes: false, name: '', email: '', user: '' };
-  for (let i = 0; i < rest.length; i++) {
-    const flag = rest[i];
-    if (flag === '--all') args.all = true;
-    else if (flag === '--yes') args.yes = true;
-    else if (flag === '--name') args.name = rest[++i] ?? '';
-    else if (flag === '--email') args.email = rest[++i] ?? '';
-    else if (flag === '--user') args.user = rest[++i] ?? '';
-    else fail(`unknown argument: ${flag}`);
+  try {
+    const v = parseFlags(rest, FLAGS, { lenient: true });
+    return { all: v.all ?? false, yes: v.yes ?? false, name: v.name ?? '', email: v.email ?? '', user: v.user ?? '' };
+  } catch (error) {
+    if (error instanceof ArgError) fail(error.message);
+    throw error;
   }
-  return args;
 }
 
 const inUse = (r: { email: string; owner: string | null }): string => `the email ${r.email} is already used by ${r.owner ? `person ${r.owner}` : 'another person'}`;

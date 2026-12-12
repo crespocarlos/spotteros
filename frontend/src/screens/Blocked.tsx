@@ -1,4 +1,5 @@
 import type { ComponentChildren, JSX } from 'preact'
+import { googleSignInOn } from '../googleSignInOn'
 import * as app from '../i18n/en/app'
 import { StatusScreen } from '../ui/StatusScreen'
 
@@ -46,3 +47,42 @@ export const Blocked = ({
     </StatusScreen>
   )
 }
+
+type BlockedKind = 'conflict' | 'notVerified' | 'removed'
+
+/** The screens that only say why and offer another account. `next` is read when drawn: it depends on the build. */
+const BLOCKED: Record<BlockedKind, { message: string; next: () => string; subject: string }> = {
+  conflict: {
+    message: app.conflictMessage,
+    next: () => (googleSignInOn() ? app.conflictNextWithGoogle : app.conflictNext),
+    subject: app.conflictSubject,
+  },
+  notVerified: {
+    message: app.notVerifiedMessage,
+    next: () => app.notVerifiedNext,
+    subject: app.notVerifiedSubject,
+  },
+  removed: {
+    message: app.removedMessage,
+    next: () => app.removedNext,
+    subject: app.removedSubject,
+  },
+}
+
+interface BlockedScreenProps {
+  email?: string | undefined
+  onLogout: () => void
+}
+
+const drawBlocked = (kind: BlockedKind, { email, onLogout }: BlockedScreenProps): JSX.Element => {
+  const { message, next, subject } = BLOCKED[kind]
+  return (
+    <Blocked message={message} next={next()} subject={subject} email={email} onLogout={onLogout} />
+  )
+}
+
+export const AccountConflict = (props: BlockedScreenProps): JSX.Element =>
+  drawBlocked('conflict', props)
+export const EmailNotVerified = (props: BlockedScreenProps): JSX.Element =>
+  drawBlocked('notVerified', props)
+export const Removed = (props: BlockedScreenProps): JSX.Element => drawBlocked('removed', props)

@@ -2,7 +2,8 @@
 
 import type { Exercise } from '../types'
 import { buildExerciseKey } from './buildExerciseKey'
-import { isRecord, readJson } from './storage'
+import { isRecord } from './isRecord'
+import { readJson } from './storage'
 
 export const readExerciseTimestamps = (
   storageKey: string,

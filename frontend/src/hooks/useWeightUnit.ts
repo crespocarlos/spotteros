@@ -2,8 +2,8 @@ import { createContext } from 'preact'
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { saveWeightUnit, syncWeightUnit } from '../clientOps'
 import { logger } from '../logger'
+import { rememberedUnit } from '../utils/storage'
 import type { WeightUnit } from '../utils/units'
-import { rememberedUnit } from '../utils/userData'
 
 /** The person's weight unit, and the one way to change it: saved on the server first, then shown. */
 export interface WeightUnitState {

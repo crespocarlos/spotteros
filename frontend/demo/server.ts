@@ -11,11 +11,12 @@ import {
 } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { fileURLToPath } from 'node:url'
+import { parseArgs } from 'node:util'
 import { createServer as createViteServer, type Plugin, type ViteDevServer } from 'vite'
 import { FakeSupabase, sessionJson } from '../../e2e/support/fakeSupabase.ts'
 import { E2E_USER } from '../../e2e/support/fixtures.ts'
 import { storageKeyFor } from '../src/supabase.ts'
-import { USER_ID_KEY } from '../src/utils/userData.ts'
+import { USER_ID_KEY } from '../src/utils/storage.ts'
 import { demoWorld } from './world.ts'
 
 export interface Demo {
@@ -131,19 +132,20 @@ export const startDemo = async ({ port = DEFAULT_PORT } = {}): Promise<Demo> => 
 const USAGE = 'usage: npm run demo [-- --port <n>]'
 
 /** The port of `--port <n>` or `--port=<n>`; any other argument stops with the usage line. */
-const portArg = (argv: readonly string[]): number => {
+const portArg = (argv: string[]): number => {
   const refuse = (): never => {
     console.error(USAGE)
     process.exit(1)
   }
   let raw: string | undefined
-  for (let i = 0; i < argv.length; i += 1) {
-    const arg = argv[i] as string
-    if (arg === '--port') {
-      raw = argv[i + 1]
-      i += 1
-    } else if (arg.startsWith('--port=')) raw = arg.slice('--port='.length)
-    else refuse()
+  try {
+    const options = { port: { type: 'string' } } as const
+    const { values, tokens } = parseArgs({ args: argv, options, strict: true, tokens: true })
+    // A bare `--` is an argument like any other here, not the end of the options.
+    if (tokens.some((t) => t.kind === 'option-terminator')) refuse()
+    raw = values.port
+  } catch {
+    refuse()
   }
   if (raw === undefined) return argv.length === 0 ? DEFAULT_PORT : refuse()
   const port = Number(raw)

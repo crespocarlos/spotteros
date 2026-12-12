@@ -1,3 +1,4 @@
+import { ArgError, type Fail, type FlagSpec, type FlagValues, parseFlags, usageFailure } from '../../lib/cli/args.ts';
 import { createDb } from '../../lib/db/client.ts';
 import { loadLocalEnv } from '../../lib/env/load-env.ts';
 import type { Language } from '../../lib/i18n/language.ts';
@@ -13,10 +14,7 @@ const USAGE = `usage: generate --user <id|id-prefix|email> [--fallback-only] [--
        generate --fallback-only --profile <eval profile>   (no database, no key)
        generate --profile list`;
 
-function fail(message: string): never {
-  console.error(`${message}\n${USAGE}`);
-  process.exit(1);
-}
+const fail: Fail = usageFailure(USAGE);
 const say = (message: string) => console.error(message);
 
 interface Args {
@@ -27,25 +25,18 @@ interface Args {
   model: string | null;
 }
 
+const FLAGS = { 'fallback-only': { type: 'boolean' }, user: { type: 'string' }, profile: { type: 'string' }, model: { type: 'string' } } satisfies FlagSpec;
+
 function parseArgs(argv: string[]): Args {
-  let user = '';
-  let profile = '';
-  let fallbackOnly = false;
-  let model: string | null = null;
-  // A flag value that is missing or is another flag is an error, as in coach:eval and coach:run.
-  const need = (i: number, flag: string): string => {
-    const v = argv[i + 1];
-    if (v === undefined || v === '' || v.startsWith('--')) fail(`${flag} needs a value`);
-    return v;
-  };
-  for (let i = 0; i < argv.length; i++) {
-    const arg = argv[i] as string;
-    if (arg === '--fallback-only') fallbackOnly = true;
-    else if (arg === '--user') user = need(i++, arg);
-    else if (arg === '--profile') profile = need(i++, arg);
-    else if (arg === '--model') model = need(i++, arg);
-    else fail(`unknown argument: ${arg}`);
+  let flags: FlagValues<typeof FLAGS>;
+  try {
+    // A flag value that is missing, empty or another flag is an error, as in coach:eval and coach:run.
+    flags = parseFlags(argv, FLAGS, { emptyIsMissing: true });
+  } catch (error) {
+    if (!(error instanceof ArgError)) throw error;
+    fail(error.message);
   }
+  const { user = '', profile = '', 'fallback-only': fallbackOnly = false, model = null } = flags;
   if (profile) {
     if (user) fail('--profile and --user cannot go together');
     // A model run on an eval profile would spend money; `npm run coach:eval -- --judge` is the guarded way to do that.

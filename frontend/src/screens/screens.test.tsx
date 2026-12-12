@@ -3,15 +3,10 @@ import type { JSX } from 'preact'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import * as onboarding from '../i18n/en/onboarding'
 import { supportHref } from '../utils/support'
-import { AccountConflict } from './AccountConflict'
-import { AuthUnavailable } from './AuthUnavailable'
-import { ConnectionError } from './ConnectionError'
-import { EmailNotVerified } from './EmailNotVerified'
+import { AccountConflict, EmailNotVerified, Removed } from './Blocked'
 import { NotEnrolled } from './NotEnrolled'
-import { PreferencesError } from './PreferencesError'
 import { PreferencesHolding } from './PreferencesHolding'
-import { Removed } from './Removed'
-import { ScheduleError } from './ScheduleError'
+import { AuthUnavailable, ConnectionError, PreferencesError, ScheduleError } from './RetryScreen'
 
 afterEach(cleanup)
 

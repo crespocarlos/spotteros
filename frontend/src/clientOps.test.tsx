@@ -166,7 +166,7 @@ describe('syncTimezone', () => {
 describe('saveWeightUnit', () => {
   it('saves through set_weight_unit and remembers it for the next first render; a refusal or a failure remembers nothing', async () => {
     const { saveWeightUnit } = await importFresh()
-    const { rememberedUnit, USER_ID_KEY } = await import('./utils/userData')
+    const { rememberedUnit, USER_ID_KEY } = await import('./utils/storage')
     localStorage.setItem(USER_ID_KEY, 'u')
     rpc.mockResolvedValue({ ok: true, data: { ok: true, weight_unit: 'lb' } })
     expect(await saveWeightUnit('u', 'lb')).toBe(true)

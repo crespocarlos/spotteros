@@ -1,12 +1,11 @@
 // The shape of the guidance the database returns, checked before the app draws it or caches it. A
 // row that does not have the shape is skipped, so one bad row never hides the others.
 import type { Guidance, GuidanceAlternative, GuidanceMap, GuidanceVideo } from '../types.ts'
+import { isRecord } from './isRecord.ts'
 
 /** The shape of the cached copy: a cache written with another number is ignored and downloaded again. */
 export const GUIDANCE_SCHEMA = 2
 
-const isRecord = (v: unknown): v is Record<string, unknown> =>
-  typeof v === 'object' && v !== null && !Array.isArray(v)
 const text = (v: unknown): string => (typeof v === 'string' ? v.trim() : '')
 const list = (v: unknown): string[] =>
   Array.isArray(v) ? v.map(text).filter((s) => s.length > 0) : []

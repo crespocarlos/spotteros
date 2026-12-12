@@ -4,6 +4,7 @@
 // `admin_*` function refuses anyone who is not an admin); this module only reads the answers.
 import { data, type Result } from './data.ts'
 import * as account from './i18n/en/account.ts'
+import { isRecord } from './utils/isRecord.ts'
 
 type Rpc = typeof data.rpc
 
@@ -65,9 +66,7 @@ const REASONS = account.adminReasons
 const UNEXPECTED = account.unexpectedAnswer
 
 type Row = Record<string, unknown>
-const isRow = (value: unknown): value is Row =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
-const rows = (value: unknown): Row[] => (Array.isArray(value) ? value.filter(isRow) : [])
+const rows = (value: unknown): Row[] => (Array.isArray(value) ? value.filter(isRecord) : [])
 const text = (value: unknown): string => (typeof value === 'string' ? value : '')
 
 const toPerson = (r: Row): AdminPerson => ({
@@ -104,7 +103,7 @@ export const createAdminApi = (rpc: Rpc) => {
   const answer = async (name: string, args: Record<string, unknown>): Promise<Result<Row>> => {
     const res = await rpc<unknown>(name, args)
     if (!res.ok) return res
-    if (!isRow(res.data)) return fail(UNEXPECTED)
+    if (!isRecord(res.data)) return fail(UNEXPECTED)
     if (res.data.ok !== true) return fail(REASONS[text(res.data.error)] ?? account.adminRefused)
     return ok(res.data)
   }

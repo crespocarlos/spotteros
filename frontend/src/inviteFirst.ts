@@ -7,7 +7,8 @@ import { accountApi, type ReserveOutcome, type ReserveReason } from './accountAp
 import type { Result } from './data.ts'
 import * as onboarding from './i18n/en/onboarding.ts'
 import { logger } from './logger.ts'
-import { isRecord, saveInviteCode } from './utils/storage.ts'
+import { isRecord } from './utils/isRecord.ts'
+import { saveInviteCode } from './utils/storage.ts'
 
 /**
  * The `email` claim of the ID token Google Identity Services returned. Not verified here: Supabase

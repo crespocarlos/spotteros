@@ -28,9 +28,10 @@ import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
 import { ALERT_TITLE } from '../../coach/run/alerts.ts';
+import { DAY_MS } from '../../lib/util/days.ts';
 
 const LABEL = 'coach-run';
-const CLOSE_AFTER_MS = 3 * 86_400_000;
+const CLOSE_AFTER_MS = 3 * DAY_MS;
 const GH_TIMEOUT_MS = 60_000;
 const LAST_ALERT = /<!-- last-alert:(\S+) -->/;
 

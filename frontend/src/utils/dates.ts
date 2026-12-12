@@ -11,9 +11,11 @@ export const localToday = (now: Date = new Date()): string => localDay(now.toISO
 /** The local calendar date of a stored timestamp (`sessions.logged_at`, an ISO string); '' when it is not a date. */
 export const localDate = (iso: string): string => localDay(iso)
 
-const DAY_MS = 86_400_000
+/** Milliseconds in a day. */
+export const DAY_MS = 86_400_000
 
-const toDayNumber = (date: string): number => {
+/** A plain `YYYY-MM-DD` date as a whole number of days since 1970-01-01. */
+export const toDayNumber = (date: string): number => {
   const [y = 0, m = 1, d = 1] = date.split('-').map(Number)
   // UTC arithmetic on a plain date has no daylight-saving hour in it.
   return Math.round(Date.UTC(y, m - 1, d) / DAY_MS)

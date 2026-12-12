@@ -1,5 +1,6 @@
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { type FlagSpec, parseFlags } from '../../lib/cli/args.ts';
 import { modelAnswer } from '../fixtures.ts';
 import type { EvalCase } from './cases.ts';
 import { loadCases } from './cases.ts';
@@ -33,48 +34,44 @@ export interface Options {
   promptB: string | null;
 }
 
+const FLAGS = {
+  judge: { type: 'boolean' },
+  record: { type: 'boolean' },
+  'yes-spend': { type: 'boolean' },
+  print: { type: 'boolean' },
+  'record-simulated': { type: 'boolean' },
+  case: { type: 'string' },
+  out: { type: 'string' },
+  model: { type: 'string' },
+  'judge-model': { type: 'string' },
+  'prompt-a': { type: 'string' },
+  'prompt-b': { type: 'string' },
+  'max-usd': { type: 'string' },
+} satisfies FlagSpec;
+
+const positiveUsd = (value: string): number => {
+  const n = Number(value);
+  if (!Number.isFinite(n) || n <= 0) throw new Error('--max-usd must be a positive number');
+  return n;
+};
+
 export function parseArgs(argv: readonly string[], defaultOut: string): Options {
+  const flags = parseFlags(argv, FLAGS, { checks: { 'max-usd': positiveUsd } });
+  const outGiven = flags.out !== undefined;
   const o: Options = {
-    caseName: null,
-    out: defaultOut,
-    print: false,
-    recordSimulated: false,
-    judge: false,
-    record: false,
-    yesSpend: false,
-    maxUsd: 2,
-    model: null,
-    judgeModel: null,
-    promptA: null,
-    promptB: null,
+    caseName: flags.case ?? null,
+    out: flags.out ?? defaultOut,
+    print: flags.print ?? false,
+    recordSimulated: flags['record-simulated'] ?? false,
+    judge: flags.judge ?? false,
+    record: flags.record ?? false,
+    yesSpend: flags['yes-spend'] ?? false,
+    maxUsd: flags['max-usd'] === undefined ? 2 : positiveUsd(flags['max-usd']),
+    model: flags.model ?? null,
+    judgeModel: flags['judge-model'] ?? null,
+    promptA: flags['prompt-a'] ?? null,
+    promptB: flags['prompt-b'] ?? null,
   };
-  const need = (i: number, flag: string): string => {
-    const v = argv[i + 1];
-    if (v === undefined || v.startsWith('--')) throw new Error(`${flag} needs a value`);
-    return v;
-  };
-  let outGiven = false;
-  for (let i = 0; i < argv.length; i++) {
-    const arg = argv[i] as string;
-    if (arg === '--judge') o.judge = true;
-    else if (arg === '--record') o.record = true;
-    else if (arg === '--yes-spend') o.yesSpend = true;
-    else if (arg === '--print') o.print = true;
-    else if (arg === '--record-simulated') o.recordSimulated = true;
-    else if (arg === '--case') o.caseName = need(i++, arg);
-    else if (arg === '--out') {
-      o.out = need(i++, arg);
-      outGiven = true;
-    } else if (arg === '--model') o.model = need(i++, arg);
-    else if (arg === '--judge-model') o.judgeModel = need(i++, arg);
-    else if (arg === '--prompt-a') o.promptA = need(i++, arg);
-    else if (arg === '--prompt-b') o.promptB = need(i++, arg);
-    else if (arg === '--max-usd') {
-      const n = Number(need(i++, arg));
-      if (!Number.isFinite(n) || n <= 0) throw new Error('--max-usd must be a positive number');
-      o.maxUsd = n;
-    } else throw new Error(`unknown argument: ${arg}`);
-  }
   if ((o.promptA === null) !== (o.promptB === null)) throw new Error('--prompt-a and --prompt-b go together');
   if (o.judge && o.record) throw new Error('--judge and --record are separate runs');
   if (o.record && (outGiven || o.print || o.recordSimulated)) throw new Error('--out, --print and --record-simulated do not go with --record: it writes recordings, not the report');

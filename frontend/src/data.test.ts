@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import { createData, mapError, newClientId, rowToProfile, wholeSeconds } from './data.ts'
 import type { DataClient } from './supabase.ts'
 import { buildLog } from './utils/statsUtils.ts'
-import { scheduleCacheKey } from './utils/userData.ts'
+import { scheduleCacheKey } from './utils/storage.ts'
 
 const at = <T>(items: readonly T[], index: number): T => {
   const item = items[index]

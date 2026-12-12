@@ -10,6 +10,7 @@
 
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { isRecord } from '../../lib/util/record.ts';
 import { createdFunctions, createdTables, DEFAULT_DIR } from '../migration-files.ts';
 import type { Row, ScratchDb } from '../testing/scratch.ts';
 
@@ -115,8 +116,6 @@ interface InstanceContract {
   rpcArgs: Record<string, Record<string, unknown>>;
 }
 
-const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
-
 /**
  * EXPECTED plus the entries of the JSON file at `path` (the keys of EXPECTED, each optional, and `rpcArgs`: the
  * argument names and values scripts/smoke.ts sends each function of yours), when it exists. It can only add: a
@@ -129,7 +128,7 @@ function instanceContract(path: string = INSTANCE_EXPECTED): InstanceContract {
   const refuse = (why: string): never => {
     throw new Error(`${path}: ${why}`);
   };
-  if (!isObject(extra)) return refuse('not a JSON object');
+  if (!isRecord(extra)) return refuse('not a JSON object');
   const unknown = Object.keys(extra).filter((k) => !Object.hasOwn(EXPECTED, k) && k !== 'rpcArgs');
   if (unknown.length > 0) refuse(`unknown key ${unknown.join(', ')}; allowed: ${[...Object.keys(EXPECTED), 'rpcArgs'].join(', ')}`);
   const lists = Object.fromEntries(
@@ -140,9 +139,9 @@ function instanceContract(path: string = INSTANCE_EXPECTED): InstanceContract {
     }),
   ) as Record<ListKey, string[]>;
   const columns = extra.columns ?? {};
-  if (!isObject(columns) || !Object.values(columns).every(isObject)) refuse('columns must be an object of objects');
+  if (!isRecord(columns) || !Object.values(columns).every(isRecord)) refuse('columns must be an object of objects');
   const rpcArgs = extra.rpcArgs ?? {};
-  if (!isObject(rpcArgs) || !Object.values(rpcArgs).every(isObject)) refuse('rpcArgs must be an object of objects');
+  if (!isRecord(rpcArgs) || !Object.values(rpcArgs).every(isRecord)) refuse('rpcArgs must be an object of objects');
 
   const templateTables = new Set([...createdTables([DEFAULT_DIR]), ...Object.keys(EXPECTED.columns), ...[...EXPECTED.policies, ...EXPECTED.tableGrants].map((e) => e.split(':')[0])]);
   // By name, so an overload of a template function (enrollment(text)) is refused too.

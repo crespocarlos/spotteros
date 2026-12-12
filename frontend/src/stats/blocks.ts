@@ -30,6 +30,7 @@ import * as app from '../i18n/en/app.ts'
 import * as progress from '../i18n/en/progress.ts'
 import type { Schedule, SessionRow } from '../types.ts'
 import { blockLabel } from '../utils/blockLabel.ts'
+import { daysBetween } from '../utils/dates.ts'
 import { durationStats } from './duration.ts'
 import { localDay } from './localDay.ts'
 import { shortDay } from './progress.ts'
@@ -39,13 +40,6 @@ import { weeklyTarget, weekStart } from './weeks.ts'
 const BLOCK_GAP_DAYS = 10
 /** A block lasts about this many days: the window for sessions that carry no title. Kept at 28 (a past block's length is unknown here) so legacy history groups as before. */
 const BLOCK_WINDOW_DAYS = 28
-const DAY_MS = 86_400_000
-
-const dayNumber = (day: string): number => {
-  const [y = 0, m = 1, d = 1] = day.split('-').map(Number)
-  return Math.round(Date.UTC(y, m - 1, d) / DAY_MS)
-}
-const daysBetween = (from: string, to: string): number => dayNumber(to) - dayNumber(from)
 
 export interface BlockGroup {
   /** Stable id of the group (`id:7`, `title:Workout 7` or `from:2026-09-01`). */

@@ -1,7 +1,8 @@
 import { PublicError } from '../../lib/errors.ts';
 import { shortId } from '../../lib/identity/resolve.ts';
+import { addDays } from '../../lib/util/days.ts';
 import { DEFAULT_MAX_USERS_PER_RUN, PERSON_RESERVE_MS, REQUEST_URGENT_AFTER_DAYS } from '../config.ts';
-import { addDays, todayIn } from '../dates.ts';
+import { todayIn } from '../dates.ts';
 import type { DuePerson } from '../history/due.ts';
 import { dueUsers, NEW_PROFILE_WINDOW_HOURS, newUsers } from '../history/due.ts';
 import { deploymentLanguage } from '../i18n/index.ts';

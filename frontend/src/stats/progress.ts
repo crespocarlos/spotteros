@@ -7,7 +7,7 @@ import * as progress from '../i18n/en/progress.ts'
 import * as session from '../i18n/en/session.ts'
 import { plural } from '../i18n/format.ts'
 import type { SessionRow, SetRow } from '../types.ts'
-import { blockWeekCount, daysBetween } from '../utils/dates.ts'
+import { blockWeekCount, DAY_MS, daysBetween } from '../utils/dates.ts'
 import { displayWeight, formatLoad, formatWeight, type WeightUnit } from '../utils/units.ts'
 import { type Band, EFFORT_HIGH, EFFORT_LOW, EFFORT_RECENT, groupOfMuscle } from './bands.ts'
 import { durationStats, isCountedDuration } from './duration.ts'
@@ -25,7 +25,6 @@ const WEEKS_SHOWN = 12
 const WORKOUTS_SHOWN = 30
 /** Workouts (or rated workouts) a chart needs before it draws a trend: below it the tab says how many are missing. */
 export const MIN_FOR_TREND = 3
-const DAY_MS = 86_400_000
 
 /** What the charts need of a workout. */
 type SessionLike = Pick<SessionRow, 'id' | 'logged_at' | 'duration_seconds' | 'effort' | 'day'>
