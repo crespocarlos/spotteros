@@ -3,7 +3,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import vocab from '../scripts/exercises/vocab.ts';
+import vocab from '../lib/catalog/vocab.ts';
 import { loadBank, patternMuscles, patternsFor } from './bank.ts';
 import { PROFILES } from './fixtures.ts';
 import { slotPool } from './select/candidates.ts';

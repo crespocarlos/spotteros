@@ -20,8 +20,8 @@
  *     and names the body area of each tag (`safety-area`), in the bank's language (`SAFETY_RULES`).
  */
 
-import type { Language } from '../../lib/i18n/language.ts';
-import { isRecord } from '../../lib/util/record.ts';
+import type { Language } from '../i18n/language.ts';
+import { isRecord } from '../util/record.ts';
 
 const GUIDANCE_STATUSES: string[] = ['draft', 'reviewed'];
 

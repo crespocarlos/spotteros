@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs';
 import type { Language } from '../../lib/i18n/language.ts';
+import { DEFAULT_BLOCK_WEEKS } from '../../lib/schedule/weeks.ts';
 import {
   CHARS_PER_TOKEN,
-  DEFAULT_BLOCK_WEEKS,
   FATAL_STATUSES,
   MAX_ATTEMPTS,
   MAX_BRIEF_CHARS,

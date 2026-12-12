@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import vocab from '../../lib/catalog/vocab.ts';
 import { INJURY_TAGS } from '../../lib/profile/row.ts';
-import vocab from '../../scripts/exercises/vocab.ts';
 import { loadBank } from '../bank.ts';
 import { INJURY_BLOCKS, MAX_CANDIDATES } from '../config.ts';
 import { makeHistory, oneDaySkeleton, PROFILES } from '../fixtures.ts';

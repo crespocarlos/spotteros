@@ -3,6 +3,7 @@ import type { Language } from '../../lib/i18n/language.ts';
 import type { LoggingKind } from '../../lib/logging/kind.ts';
 import { loggingKind } from '../../lib/logging/kind.ts';
 import { MACHINE_SEPARATOR } from '../../lib/schedule/machine.ts';
+import type { Day, Exercise, Schedule as StoredSchedule } from '../../lib/schedule/types.ts';
 import { SCHEDULE_VERSION } from '../../lib/schedule/version.ts';
 import { addDays } from '../../lib/util/days.ts';
 import { HOLD_SECONDS } from '../config.ts';
@@ -16,8 +17,8 @@ import { swapOptionsFor } from '../select/swapOptions.ts';
 import type { AdaptResult, BankEntry, Phase, Plan, Profile, Skeleton, Slot } from '../types.ts';
 import { RunError } from '../types.ts';
 
-/** The schedule JSON the app reads (`frontend/src/types.ts`), with the optional block note. */
-interface ScheduleExercise {
+/** The schedule JSON the app reads (lib/schedule/types.ts), as the coach writes it: each field the app may find absent is set. */
+interface ScheduleExercise extends Exercise {
   name: string;
   prescription: string;
   rest: string;
@@ -49,14 +50,14 @@ interface ScheduleOption extends ScheduleExercise {
 interface ScheduleSlotExercise extends ScheduleExercise {
   swapOptions: ScheduleOption[];
 }
-interface ScheduleDay {
+interface ScheduleDay extends Day {
   title: string;
   coach_brief?: string;
   /** The coach's estimate for the day, from the same model that trims a day to the session length. */
   estimated_minutes: number;
   exercises: ScheduleSlotExercise[];
 }
-export interface Schedule {
+export interface Schedule extends StoredSchedule {
   /** `SCHEDULE_VERSION`: an app that knows only an older version refuses the block instead of misdrawing it. */
   schema_version: number;
   title: string;

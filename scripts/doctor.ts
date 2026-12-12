@@ -12,12 +12,13 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { blockWeeks, fallbackOnlyMode, MAX_BLOCK_WEEKS, MIN_BLOCK_WEEKS } from '../coach/config.ts';
+import { blockWeeks, fallbackOnlyMode, MAX_BLOCK_WEEKS } from '../coach/config.ts';
 import { catalogSyncProblems } from '../db/catalog-sync.ts';
 import { type Language, loadInstance } from '../frontend/brand-config.ts';
 import { DEFAULT_OPERATOR, type Operator } from '../frontend/src/operatorFacts.ts';
+import { loadValidBank } from '../lib/catalog/validate.ts';
 import { loadLocalEnv } from '../lib/env/load-env.ts';
-import { loadValidBank } from './exercises/validate.ts';
+import { MIN_BLOCK_WEEKS } from '../lib/schedule/weeks.ts';
 import { type IconSource, iconSource } from './icons.ts';
 import { loadUpgradeNotes, NOTES_FILE, type UpgradeNote, type Where } from './upgrade-notes.ts';
 import { githubRepo, UPSTREAM_REMOTE } from './upstream.ts';

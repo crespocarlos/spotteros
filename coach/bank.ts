@@ -1,6 +1,6 @@
 import { INSTANCE_ROOT } from '../lib/catalog/load.ts';
-import { loadValidBank } from '../scripts/exercises/validate.ts';
-import vocab from '../scripts/exercises/vocab.ts';
+import { loadValidBank } from '../lib/catalog/validate.ts';
+import vocab from '../lib/catalog/vocab.ts';
 import type { BankEntry, PatternMuscles } from './types.ts';
 
 const { PATTERNS } = vocab;

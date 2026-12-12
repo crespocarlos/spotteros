@@ -1,10 +1,10 @@
 import type { SessionsRow } from '../../lib/db/types.ts';
 import { isBonusTitle } from '../../lib/schedule/bonus.ts';
+import { storedBlockWeeks } from '../../lib/schedule/weeks.ts';
 import { addDays, DAY_MS, daysBetween } from '../../lib/util/days.ts';
 import { isRecord } from '../../lib/util/record.ts';
 import { loadBank } from '../bank.ts';
 import { MAX_COUNTED_SECONDS, RECENT_EFFORTS, RETURNING_GAP_DAYS, SKIP_MIN_WORKOUTS } from '../config.ts';
-import { storedBlockWeeks } from '../dates.ts';
 import type { Db, Facts } from '../types.ts';
 import type { SwapRecord } from './choices.ts';
 import { loadSwaps, plannedAt } from './choices.ts';

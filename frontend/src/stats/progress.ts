@@ -3,13 +3,14 @@
 // (`localDay`), weeks run Monday to Sunday (the same weeks as the streak), and a workout length of 0
 // or above 6 hours never counts (`durationStats`).
 
+import { blockWeekCount } from '../../../lib/schedule/weeks.ts'
 import { DAY_MS } from '../../../lib/util/days.ts'
 import * as app from '../i18n/en/app.ts'
 import * as progress from '../i18n/en/progress.ts'
 import * as session from '../i18n/en/session.ts'
 import { plural } from '../i18n/format.ts'
 import type { SessionRow, SetRow } from '../types.ts'
-import { blockWeekCount, daysBetween } from '../utils/dates.ts'
+import { daysBetween } from '../utils/dates.ts'
 import { displayWeight, formatLoad, formatWeight, type WeightUnit } from '../utils/units.ts'
 import { type Band, EFFORT_HIGH, EFFORT_LOW, EFFORT_RECENT, groupOfMuscle } from './bands.ts'
 import { durationStats, isCountedDuration } from './duration.ts'
