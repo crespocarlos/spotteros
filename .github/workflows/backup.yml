@@ -88,6 +88,19 @@ jobs:
             age1*) ;;
             *) echo "BACKUP_AGE_PUBLIC_KEY must be an age PUBLIC key (it starts with age1)" >&2; exit 1 ;;
           esac
+          # public: the app's data; auth: the sign-in accounts (without them every friend would sign up anew).
+          schema_args=() schemas=()
+          read -ra schemas -d '' <<< "$BACKUP_SCHEMAS" || true # the whole value, split on spaces and newlines, no glob expansion
+          for schema in "${schemas[@]}"; do
+            case "$schema" in
+              *[!A-Za-z0-9_]* | [0-9]*) echo "BACKUP_SCHEMAS: \"$schema\" is not a schema name (letters, digits and _, separated by spaces)" >&2; exit 1 ;;
+            esac
+            schema_args+=("--schema=$schema")
+          done
+          case " ${schemas[*]} " in
+            *" public "*) ;;
+            *) echo "BACKUP_SCHEMAS must include public: it holds the app's data" >&2; exit 1 ;;
+          esac
           # The certificate is always verified: against DATABASE_CA when it is set, else the bundled Supabase root.
           export PGSSLMODE=verify-full PGSSLROOTCERT="$GITHUB_WORKSPACE/lib/db/supabase-root-2021-ca.pem"
           if [ -n "$DATABASE_CA" ]; then
@@ -102,20 +115,8 @@ jobs:
           mkfifo "$fifo"
           { pg_restore --list > "$toc"; cat > /dev/null; } < "$fifo" &
           lister=$!
-          # public: the app's data; auth: the sign-in accounts (without them every friend would sign up anew).
-          schema_args=()
-          read -ra schemas <<< "$BACKUP_SCHEMAS" # split on spaces, no glob expansion
-          for schema in "${schemas[@]}"; do
-            case "$schema" in
-              *[!A-Za-z0-9_]* | [0-9]*) echo "BACKUP_SCHEMAS: \"$schema\" is not a schema name (letters, digits and _, separated by spaces)" >&2; exit 1 ;;
-            esac
-            schema_args+=("--schema=$schema")
-          done
-          case " ${schemas[*]} " in
-            *" public "*) ;;
-            *) echo "BACKUP_SCHEMAS must include public: it holds the app's data" >&2; exit 1 ;;
-          esac
-          pg_dump --format=custom --no-owner --no-privileges "${schema_args[@]}" "$BACKUP_DATABASE_URL" \
+          # --strict-names: a listed schema that matches nothing fails the dump instead of being skipped.
+          pg_dump --format=custom --no-owner --no-privileges --strict-names "${schema_args[@]}" "$BACKUP_DATABASE_URL" \
             | tee "$fifo" \
             | age --recipient "$BACKUP_AGE_PUBLIC_KEY" --output "$out"
           wait "$lister"
