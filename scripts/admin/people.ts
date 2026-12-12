@@ -7,10 +7,7 @@
  *   node scripts/admin/people.ts set-email --user <id|id-prefix|email> --email <new> [--yes]
  *   node scripts/admin/people.ts remove --user <id|id-prefix|email> [--yes]       sets removed_at; the data stays
  *
- * Every command prints the database host first. set-email and remove change a person who exists, so they
- * are a dry run without --yes, like admin.ts and release.ts; enroll only adds a row and refuses an address
- * that has one, like `invite.ts create`. Erasing a person is purge.ts; freeing a row for another account is
- * release.ts. Requires DATABASE_URL.
+ * Prints the database host first; set-email and remove are a dry run without --yes. Requires DATABASE_URL.
  */
 import { type Fail, type FlagSpec, parseFlags, usageFailure } from '../../lib/cli/args.ts';
 import type { Db, Queryable } from '../../lib/db/client.ts';
@@ -197,7 +194,7 @@ async function main(): Promise<void> {
         console.log(r.changed ? `Set the email of person ${label} to ${r.email}.` : `no change: the email of person ${label} is already ${r.email}`);
         if (r.movedOnce) {
           console.log(
-            `WARNING: this person was already moved once and is bound to an account. Signing in with the same account works. A different account gets account_conflict; to let it in, release the row first:\n  node scripts/admin/release.ts ${label} --yes\nTheir next sign-in then moves their data to the new account, and the next coach:run writes a fresh schedule.`,
+            `WARNING: this person was already moved once, so a different account gets account_conflict. To let one in, release the row first (docs/runbooks/people.md#stuck-account):\n  node scripts/admin/release.ts ${label} --yes`,
           );
         } else {
           console.log('The person signs in with the new address. If it is a different account, their next sign-in binds or moves their data to it.');

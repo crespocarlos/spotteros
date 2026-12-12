@@ -179,7 +179,7 @@ test('a file both sides changed outside the customization surface is warned abou
 test('a template catalog sync reminds a deployment that overlays that catalog: firmly with a sync of its own, conditionally without', () => {
   const both: Record<CatalogSync, CatalogMode> = { equipment: 'own-sync', guidance: 'own-sync' };
   const cases: [string[], Record<CatalogSync, CatalogMode>, RegExp | null][] = [
-    [['021_equipment_catalog.sql'], both, /equipment sync that runs after yours .*run node db\/gen-equipment-migration\.ts --next and commit what it writes.*refuses until then/],
+    [['021_equipment_catalog.sql'], both, /equipment sync that runs after yours.*run node db\/gen-equipment-migration\.ts --next and commit what it writes.*refuses until then/],
     [['021_guidance_sync.sql', '022_equipment_catalog.sql'], both, /equipment and guidance sync .*gen-equipment-migration\.ts --next and node db\/gen-guidance-migration\.ts --next/],
     [
       ['021_guidance_sync.sql'],

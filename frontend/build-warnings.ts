@@ -49,5 +49,5 @@ export function exampleConfigRefusal(
   exampleConfig: boolean,
 ): string | null {
   if (!exampleConfig || env.NETLIFY !== 'true' || env.CONTEXT !== 'production') return null
-  return 'instance config: a Netlify production build needs its own instance/spotter.config.json, committed with git add -f (it is git-ignored); without it the site would ship the template example name and operator facts. Run npm run setup (instance/README.md).'
+  return 'instance config: a Netlify production build needs its own instance/spotter.config.json: run npm run setup, then git add -f it (it is git-ignored) and commit (instance/README.md#edit-by-hand).'
 }

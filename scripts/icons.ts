@@ -2,21 +2,9 @@
 /**
  * Renders the app's five icons (two home-screen icons, one maskable icon, the iOS touch icon and favicon.ico) from one logo.
  *
- *   npm run icons                 # instance/icons/ as it is, else instance/logo.svg, else instance/logo.example.svg
+ * A build product: `frontend/vite.config.ts` calls `ensureIcons` into a git-ignored folder (instance/README.md, "Logo").
  *
- * The icons are a build product: `frontend/vite.config.ts` calls `ensureIcons` when the dev server starts and
- * when the app is built, and serves the folder as its public directory. The folder is ignored by git, so a
- * deployment's logo never changes a tracked file. Nothing is rendered when the logo, the accent and this file
- * are the ones the folder was rendered from; `npm run icons` renders regardless. A deployment with no SVG logo
- * puts a ready-made set in `instance/icons/` (every file of `ICON_NAMES`), which is copied and never rendered; any
- * other file in that folder is ignored.
- *
- * The logo is a square SVG (a `viewBox` with equal width and height) that fills its whole square, background
- * included. The "any" icons are the logo as it is. The maskable icon and the iOS touch icon need an opaque
- * square, so they draw the logo on your `theme.accent` (the maskable one at 80% inside the safe zone the OS
- * crops to): a logo with a transparent background, or one in the accent colour, looks best there.
- *
- * Needs `@resvg/resvg-js` (a development dependency, like Vite itself): it runs in the build, never in the app.
+ *   npm run icons                 # instance/icons/ as it is (only the files of `ICON_NAMES`), else instance/logo.svg, else instance/logo.example.svg
  */
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -128,9 +116,7 @@ export function iconSource(instance: URL = INSTANCE): IconSource {
 function prebuiltIcons(dir: URL): Map<string, Buffer> {
   const missing = ICON_NAMES.filter((name) => !existsSync(new URL(name, dir)));
   if (missing.length > 0) {
-    throw new Error(
-      `instance/${PREBUILT} is missing ${missing.join(', ')}: a ready-made icon set needs every file of the set (instance/README.md); add them, or remove the folder to render the icons from instance/logo.svg`,
-    );
+    throw new Error(`instance/${PREBUILT} is missing ${missing.join(', ')}: add them, or remove the folder to render the icons from instance/logo.svg (instance/README.md#logo)`);
   }
   return new Map(ICON_NAMES.map((name) => [name, readFileSync(new URL(name, dir))]));
 }

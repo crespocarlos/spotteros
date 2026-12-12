@@ -5,12 +5,8 @@ import type { Db } from '../types.ts';
 import type { Summary } from './batch.ts';
 
 /**
- * What the block run tells the owner: a markdown summary for the job page and a JSON alert payload
- * for the workflow step that opens or updates ONE GitHub issue. Everything printed here may end up in a
- * public issue, so nothing person-derived goes in except the short id: no emails, no names, and text that
- * comes from a database error or from the model (a failure reason, a fallback reason) is cleaned first
- * (`clean`): no backticks, no `@` (a mention would notify a stranger), no links or tags, no newlines,
- * and a length cap.
+ * What the block run tells the owner: a job summary and the alert payload for the one GitHub issue. It may be public,
+ * so people appear by short id only and any third-party text goes through `clean` first.
  */
 
 type AlertKind = 'failed' | 'skipped' | 'deferred' | 'fallback' | 'no_schedule' | 'bad_zone' | 'run_failed';
@@ -176,7 +172,7 @@ export function buildAlert(summary: Summary | null, ctx: AlertContext = {}): Ale
     `Saved: ${counts.saved}. Skipped: ${counts.skipped}. Failed: ${counts.failed}.${counts.deferred > 0 ? ` Deferred: ${counts.deferred}.` : ''}`,
     ...(ctx.runUrl && RUN_URL.test(ctx.runUrl) ? ['', `Run: ${ctx.runUrl}`] : []),
     '',
-    `What to do: ${ctx.runbookUrl && RUN_URL.test(ctx.runbookUrl) ? ctx.runbookUrl : 'docs/runbooks/model-down.md'} has the steps for a failed or skipped person and for the model being down. This issue is updated by every full run that still has a problem; a clean full run closes it once it is 3 days old.`,
+    `What to do: ${ctx.runbookUrl && RUN_URL.test(ctx.runbookUrl) ? ctx.runbookUrl : 'docs/runbooks/model-down.md'} has the steps. Every full run with a problem updates this issue; a clean one closes it once it is 3 days old.`,
   ].join('\n');
   return { alert: reasons.some((r) => !r.info), title: ALERT_TITLE, reasons, body, counts, dryRun: summary?.dryRun ?? false };
 }
@@ -189,7 +185,7 @@ export function renderSummary(summary: Summary | null, ctx: AlertContext = {}): 
   if (ctx.fallbackOnly) {
     out.push(
       '> [!WARNING]',
-      '> No model: fallback-only (`COACH_FALLBACK_ONLY` or `--fallback-only`). Every block comes from the deterministic planner, with no day briefs, no block note and no reading of notes. To use a model, set the `COACH_API_KEY` secret and remove `COACH_FALLBACK_ONLY`.',
+      '> No model: fallback-only (`COACH_FALLBACK_ONLY` or `--fallback-only`), so no day briefs or block note. To use a model, set the `COACH_API_KEY` secret and remove `COACH_FALLBACK_ONLY` (docs/self-hosting.md#no-model-key).',
       '',
     );
   }

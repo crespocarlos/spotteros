@@ -6,18 +6,8 @@
  *   npm run doctor                 # exits 1 only for a failure; a warning is something that will break, info is advice
  *   npm run doctor -- --strict     # warnings fail too: the gate before launch (docs/runbooks/launch.md)
  *
- * It runs the build's own checks on the instance config (`loadInstance`: brand, theme, operator facts); a theme colour
- * below a contrast rule is a warning, as in the build.
- * With the GitHub CLI signed in and a GitHub `origin`, it also reads the repository's settings and the NAMES of its
- * Actions secrets and variables (`gh api`, GET only) and compares them with what each workflow needs; the one variable
- * whose value it reads is BACKUP_RETENTION_DAYS (the `backup` environment's, else the repository's), a day count it
- * compares with the privacy notice's. The template's
- * upgrade notes (scripts/upgrade-notes.json, checked by upgrade-notes.test.ts) name each renamed and newly required
- * variable: one still set under its old name and missing under its new one, here or on GitHub, is a warning that names
- * both and the release that renamed it, and so is a newly required one that is missing.
- *
- * Like the other command-line tools it reads the repository's `.env.local`, or `.env.production` with `--prod`
- * (`SPOTTER_NO_DOTENV=1` skips both), and stops when a plain `.env` is still there.
+ * It runs the build's instance checks (a theme colour below a contrast rule warns, as in the build). Through `gh api`
+ * (GET only) it reads names of secrets and variables; the one value it reads is BACKUP_RETENTION_DAYS, a day count.
  */
 import { execFileSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
@@ -186,7 +176,7 @@ function diagnoseRetention(github: GitHubFacts, days: number): Check {
     return {
       level: 'warn',
       name,
-      detail: `the privacy notice promises ${days} days (operator.backups.retentionDays), but GitHub keeps a backup artifact at most ${limit} days in ${where}: lower it in instance/spotter.config.json`,
+      detail: `the privacy notice promises ${days} days, but GitHub keeps an artifact at most ${limit} days in ${where}: lower operator.backups.retentionDays`,
     };
   }
   const raw = read.value?.trim() ?? null;
@@ -203,13 +193,10 @@ function diagnoseRetention(github: GitHubFacts, days: number): Check {
     return {
       level: 'warn',
       name,
-      detail: `the backup is kept ${kept} days, but smoke.yml's weekly check counts a backup up to ${BACKUP_FRESHNESS_DAYS} days old as fresh: a backup that expires first opens a stale-backup issue the check would not otherwise open (a late weekly run, a check run by hand at the end of the week). Keep at least ${BACKUP_FRESHNESS_DAYS} days (operator.backups.retentionDays and ${BACKUP_RETENTION_VARIABLE})`,
+      detail: `the backup is kept ${kept} days, but smoke.yml's weekly check counts a backup up to ${BACKUP_FRESHNESS_DAYS} days old as fresh: keep at least ${BACKUP_FRESHNESS_DAYS} (operator.backups.retentionDays and ${BACKUP_RETENTION_VARIABLE}; docs/self-hosting.md#variables)`,
     };
   }
-  const setting =
-    days > MAX_ARTIFACT_DAYS.public
-      ? `; GitHub keeps it that long only if Settings, Actions, General, "Artifact and log retention" allows ${days} days (the default is ${MAX_ARTIFACT_DAYS.public})`
-      : '';
+  const setting = days > MAX_ARTIFACT_DAYS.public ? `; check that Settings, Actions, General, "Artifact and log retention" allows ${days} days (default ${MAX_ARTIFACT_DAYS.public})` : '';
   return { level: 'ok', name, detail: `backup.yml keeps the backup ${kept} days, as the privacy notice says${setting}` };
 }
 
@@ -231,7 +218,7 @@ function diagnoseGitHub(github: DoctorInput['github'], backupsEnabled: boolean, 
       : {
           level: 'warn',
           name: 'github repository',
-          detail: `${github.repo} is public: anyone can read its Actions logs and job summaries and the alert issues, and download the backup artifacts (encrypted, but a copy of your database all the same). Make it private: Settings, General, Danger Zone (docs/self-hosting.md)`,
+          detail: `${github.repo} is public: anyone can read its Actions logs and alert issues and download the encrypted backup artifacts. Make it private: Settings, General, Danger Zone (docs/self-hosting.md#1-copy-the-project)`,
         },
   );
   checks.push(
@@ -402,96 +389,128 @@ function netlifyAdvice(notes: DoctorInput['notes']): Check {
   return { level: 'info', name: 'netlify', detail: `not checked (no Netlify CLI): in Site configuration, Environment variables, check ${NETLIFY_ENV.join(', ')}${also}` };
 }
 
-/** The checks for one checkout. Pure, so a test can run it. */
-export function diagnose(input: DoctorInput): Check[] {
-  const checks: Check[] = [];
-  const [major = 0, minor = 0] = input.nodeVersion.split('.').map(Number);
+type Env = DoctorInput['env'];
+type LoadedInstance = Exclude<DoctorInput['instance'], { error: string }>;
+
+const isSet = (env: Env, name: string): boolean => (env[name] ?? '').trim() !== '';
+
+function diagnoseNode(version: string): Check {
+  const [major = 0, minor = 0] = version.split('.').map(Number);
   const nodeOk = major > MIN_NODE_MAJOR || (major === MIN_NODE_MAJOR && minor >= MIN_NODE_MINOR);
-  checks.push({
+  return {
     level: nodeOk ? 'ok' : 'fail',
     name: 'node',
-    detail: nodeOk ? `Node ${input.nodeVersion}` : `Node ${input.nodeVersion} is too old: this project needs ${MIN_NODE_MAJOR}.${MIN_NODE_MINOR} or newer (.nvmrc)`,
-  });
+    detail: nodeOk ? `Node ${version}` : `Node ${version} is too old: this project needs ${MIN_NODE_MAJOR}.${MIN_NODE_MINOR} or newer (.nvmrc)`,
+  };
+}
 
-  if ('error' in input.instance) {
-    checks.push({ level: 'fail', name: 'instance config', detail: `${input.instance.error} (the build stops on the same error)` });
-  } else {
-    checks.push({ level: 'ok', name: 'instance config', detail: `brand "${input.instance.brand}" from the ${input.instance.source}; the build accepts the theme and the operator facts` });
-    // A colour below a contrast rule builds as given; the build prints the same line.
-    for (const warning of input.instance.warnings ?? []) checks.push({ level: 'warn', name: 'theme contrast', detail: `${warning} (the build warns and uses the colour as given)` });
-    // The own config is git-ignored: missing, or on disk but not committed, the deploy ships the template's example.
-    if (input.instance.source === 'template example') {
-      checks.push({
+/** A colour below a contrast rule builds as given; the build prints the same line. */
+function diagnoseTheme(instance: LoadedInstance): Check[] {
+  return (instance.warnings ?? []).map((warning) => ({ level: 'warn', name: 'theme contrast', detail: `${warning} (the build warns and uses the colour as given)` }));
+}
+
+/** The own config is git-ignored: missing, or on disk but not committed, the deploy ships the template's example. */
+function diagnoseOwnConfig(instance: LoadedInstance): Check[] {
+  if (instance.source === 'template example') {
+    return [
+      {
         level: 'warn',
         name: 'own config',
         detail: "no instance/spotter.config.json: the build uses the template's example name and operator facts (a Netlify production build stops). Run npm run setup (instance/README.md)",
-      });
-    } else if (input.instance.tracked === false) {
-      checks.push({
-        level: 'warn',
-        name: 'own config',
-        detail: 'instance/spotter.config.json is not tracked by git (it is git-ignored), so a deploy from the repository does not have it: git add -f instance/spotter.config.json and commit',
-      });
-    }
-    // A deployment with its own config and no logo of its own gets the template's example icons: advice, the build still works.
-    const exampleIcons = input.instance.source === 'own file' && input.instance.icons === 'example';
-    checks.push({
-      level: exampleIcons ? 'info' : 'ok',
-      name: 'icons',
-      detail: exampleIcons
-        ? "rendered from the template's example logo: add instance/logo.svg, or a ready-made set in instance/icons/ (instance/README.md)"
-        : { prebuilt: 'the ready-made set in instance/icons/', logo: 'rendered from instance/logo.svg', example: "rendered from the template's example logo" }[input.instance.icons],
-    });
-    const { model, hosting, database, mailProvider, backups } = input.instance.operator;
-    checks.push({
+      },
+    ];
+  }
+  if (instance.tracked !== false) return [];
+  return [
+    {
+      level: 'warn',
+      name: 'own config',
+      detail: 'instance/spotter.config.json is not tracked by git (it is git-ignored), so a deploy from the repository does not have it: git add -f instance/spotter.config.json and commit',
+    },
+  ];
+}
+
+/** A deployment with its own config and no logo of its own gets the template's example icons: advice, the build still works. */
+function diagnoseIcons(instance: LoadedInstance): Check {
+  const exampleIcons = instance.source === 'own file' && instance.icons === 'example';
+  return {
+    level: exampleIcons ? 'info' : 'ok',
+    name: 'icons',
+    detail: exampleIcons
+      ? "rendered from the template's example logo: add instance/logo.svg, or a ready-made set in instance/icons/ (instance/README.md)"
+      : { prebuilt: 'the ready-made set in instance/icons/', logo: 'rendered from instance/logo.svg', example: "rendered from the template's example logo" }[instance.icons],
+  };
+}
+
+/** The operator facts the privacy notice states, its language, and whether it names the company that runs the model. */
+function diagnoseNotice(instance: LoadedInstance, env: Env): Check[] {
+  const { model, hosting, database, mailProvider, backups } = instance.operator;
+  const checks: Check[] = [
+    {
       level: 'ok',
       name: 'operator',
       detail: `the privacy notice names: model ${model.company}${model.product ? ` (${model.product})` : ''}, hosting ${hosting}, database ${database}, sign-in email by ${mailProvider || database}, ${backups.enabled ? `own backup kept ${backups.retentionDays} days` : 'no own backup'}`,
+    },
+  ];
+  // Only the English notice is the template's reviewed text: a translation is a draft (docs/privacy-review.md).
+  const language = instance.language ?? 'en';
+  if (language !== 'en') {
+    checks.push({ level: 'info', name: 'language', detail: `${language}: the privacy notice translation is a draft: have it reviewed before launch (docs/privacy-review.md)` });
+  }
+  // Only a COACH_PROVIDER set here is seen: one set as a GitHub repository variable alone is not.
+  const provider = (env.COACH_PROVIDER ?? '').trim();
+  if (provider !== '' && provider !== 'anthropic' && model.company === DEFAULT_OPERATOR.model.company) {
+    checks.push({
+      level: 'fail',
+      name: 'operator.model.company',
+      detail: `COACH_PROVIDER is not anthropic, but the privacy notice still names ${model.company}: set operator.model.company and .product (instance/README.md#operator-facts-in-the-privacy-notice)`,
     });
-    // Only the English notice is the template's reviewed text: a translation is a draft (docs/privacy-review.md).
-    const language = input.instance.language ?? 'en';
-    if (language !== 'en') {
-      checks.push({ level: 'info', name: 'language', detail: `${language}: the privacy notice translation is a draft: have it reviewed before launch (docs/privacy-review.md)` });
-    }
-    // The notice must name the company that receives people's answers. Only a variable set here is seen: one set
-    // as a GitHub repository variable alone is not.
-    const provider = (input.env.COACH_PROVIDER ?? '').trim();
-    if (provider !== '' && provider !== 'anthropic' && model.company === DEFAULT_OPERATOR.model.company) {
-      checks.push({
-        level: 'fail',
-        name: 'operator.model.company',
-        detail: `COACH_PROVIDER is not anthropic, but the privacy notice still says ${model.company} runs the model: set operator.model.company (and operator.model.product) in instance/spotter.config.json (instance/README.md)`,
-      });
-    }
   }
+  return checks;
+}
 
-  for (const [name, consequence] of BUILD_ENV) {
-    const set = (input.env[name] ?? '').trim() !== '';
-    checks.push({ level: set ? 'ok' : 'warn', name, detail: set ? 'set' : `not set: ${consequence}` });
-  }
+function diagnoseInstance(instance: DoctorInput['instance'], env: Env): Check[] {
+  if ('error' in instance) return [{ level: 'fail', name: 'instance config', detail: `${instance.error} (the build stops on the same error)` }];
+  return [
+    { level: 'ok', name: 'instance config', detail: `brand "${instance.brand}" from the ${instance.source}; the build accepts the theme and the operator facts` },
+    ...diagnoseTheme(instance),
+    ...diagnoseOwnConfig(instance),
+    diagnoseIcons(instance),
+    ...diagnoseNotice(instance, env),
+  ];
+}
+
+/** The build's variables, the optional Google client, and the variables of the coach and the operator tools. */
+function diagnoseBuildEnv(env: Env): Check[] {
+  const required = (list: [string, string][]): Check[] =>
+    list.map(([name, consequence]) => (isSet(env, name) ? { level: 'ok', name, detail: 'set' } : { level: 'warn', name, detail: `not set: ${consequence}` }));
   // Optional: without it the sign-in screen offers the emailed code alone and the notice leaves Google out.
-  const google = (input.env.VITE_GOOGLE_CLIENT_ID ?? '').trim() !== '';
-  checks.push({
-    level: google ? 'ok' : 'info',
-    name: 'VITE_GOOGLE_CLIENT_ID',
-    detail: google
-      ? 'set: Google sign-in on (Supabase needs the Google provider with the same client)'
-      : 'Google sign-in off: not set, so the sign-in screen offers the emailed code alone (docs/auth.md)',
-  });
-  for (const [name, consequence] of OPERATOR_ENV) {
-    const set = (input.env[name] ?? '').trim() !== '';
-    checks.push({ level: set ? 'ok' : 'warn', name, detail: set ? 'set' : `not set: ${consequence}` });
-  }
-  // The model key is one name for every provider.
-  const provider = (input.env.COACH_PROVIDER ?? '').trim();
+  const google = isSet(env, 'VITE_GOOGLE_CLIENT_ID');
+  return [
+    ...required(BUILD_ENV),
+    {
+      level: google ? 'ok' : 'info',
+      name: 'VITE_GOOGLE_CLIENT_ID',
+      detail: google
+        ? 'set: Google sign-in on (Supabase needs the Google provider with the same client)'
+        : 'Google sign-in off: not set, so the sign-in screen offers the emailed code alone (docs/auth.md)',
+    },
+    ...required(OPERATOR_ENV),
+  ];
+}
+
+/** The model settings: the provider, the key (one name for every provider) or the no-key mode, and the block length. */
+function diagnoseCoach(env: Env): Check[] {
+  const checks: Check[] = [];
+  const provider = (env.COACH_PROVIDER ?? '').trim();
   const other = provider === 'openai-compatible';
   if (provider !== '' && provider !== 'anthropic' && !other) {
     checks.push({ level: 'warn', name: 'COACH_PROVIDER', detail: 'must be anthropic or openai-compatible; every coach command stops on any other value (docs/coach.md)' });
   }
-  const hasKey = (input.env.COACH_API_KEY ?? '').trim() !== '';
+  const hasKey = isSet(env, 'COACH_API_KEY');
   let noKeyMode = false;
   try {
-    noKeyMode = fallbackOnlyMode(input.env.COACH_FALLBACK_ONLY);
+    noKeyMode = fallbackOnlyMode(env.COACH_FALLBACK_ONLY);
   } catch {
     checks.push({ level: 'warn', name: 'COACH_FALLBACK_ONLY', detail: 'must be true or false; every coach:run stops on any other value (docs/self-hosting.md)' });
   }
@@ -512,15 +531,14 @@ export function diagnose(input: DoctorInput): Check[] {
   }
   if (other && !noKeyMode) {
     for (const name of ['COACH_BASE_URL', 'COACH_MODEL']) {
-      const set = (input.env[name] ?? '').trim() !== '';
+      const set = isSet(env, name);
       checks.push({ level: set ? 'ok' : 'warn', name, detail: set ? 'set' : 'not set: COACH_PROVIDER=openai-compatible needs it (docs/coach.md)' });
     }
   }
-
   // Optional: only a value that is set can be wrong. The check never prints it, like every other one.
-  if ((input.env.COACH_BLOCK_WEEKS ?? '').trim() !== '') {
+  if (isSet(env, 'COACH_BLOCK_WEEKS')) {
     try {
-      blockWeeks(input.env.COACH_BLOCK_WEEKS);
+      blockWeeks(env.COACH_BLOCK_WEEKS);
       checks.push({ level: 'ok', name: 'COACH_BLOCK_WEEKS', detail: 'set' });
     } catch {
       checks.push({
@@ -530,31 +548,46 @@ export function diagnose(input: DoctorInput): Check[] {
       });
     }
   }
+  return checks;
+}
 
-  if (input.remotes !== null) {
-    // Advice: nothing breaks without it, only template updates need it.
-    const linked = input.remotes.includes(UPSTREAM_REMOTE);
-    checks.push({
+/** Advice: nothing breaks without the template remote, only template updates need it. */
+function diagnoseRemotes(remotes: string[] | null): Check[] {
+  if (remotes === null) return [];
+  const linked = remotes.includes(UPSTREAM_REMOTE);
+  return [
+    {
       level: linked ? 'ok' : 'info',
       name: 'template remote',
       detail: linked ? `"${UPSTREAM_REMOTE}" is set` : `no "${UPSTREAM_REMOTE}" remote: run npm run upstream:link to be able to take template updates`,
-    });
-  }
+    },
+  ];
+}
 
-  // The deployment's equipment and guidance syncs (db/catalog-sync.ts): `npm run migrate` refuses while one is still to
-  // write, so the next deploy would fail. A warning here, so the strict gate fails; a broken overlay fails outright.
-  if (input.catalog !== undefined) {
-    if ('error' in input.catalog) checks.push({ level: 'fail', name: 'catalog', detail: `${input.catalog.error} (the build and the coach stop on the same error)` });
-    else if (input.catalog.problems.length > 0) checks.push({ level: 'warn', name: 'catalog', detail: `${input.catalog.problems.join('; ')}: until then npm run migrate, and so the deploy, refuses` });
-    else checks.push({ level: 'ok', name: 'catalog', detail: 'the equipment and guidance syncs match data/ with the overlays of instance/' });
-  }
+/** The catalog syncs still to write warn (so the strict gate fails: the next deploy would); a broken overlay fails outright. */
+function diagnoseCatalog(catalog: DoctorInput['catalog']): Check[] {
+  if (catalog === undefined) return [];
+  if ('error' in catalog) return [{ level: 'fail', name: 'catalog', detail: `${catalog.error} (the build and the coach stop on the same error)` }];
+  if (catalog.problems.length > 0) return [{ level: 'warn', name: 'catalog', detail: `${catalog.problems.join('; ')}: until then npm run migrate, and so the deploy, refuses` }];
+  return [{ level: 'ok', name: 'catalog', detail: 'the equipment and guidance syncs match data/ with the overlays of instance/' }];
+}
 
+/** The checks for one checkout. Pure, so a test can run it. */
+export function diagnose(input: DoctorInput): Check[] {
   // Without a loaded config the backup is checked: the template's default promises one.
   const backupsEnabled = 'error' in input.instance || input.instance.operator.backups.enabled;
-  checks.push(...diagnoseGitHub(input.github, backupsEnabled, 'error' in input.instance ? undefined : input.instance.operator.backups.retentionDays));
-  checks.push(...diagnoseNotes(input));
-  checks.push(netlifyAdvice(input.notes));
-  return checks;
+  const retentionDays = 'error' in input.instance ? undefined : input.instance.operator.backups.retentionDays;
+  return [
+    diagnoseNode(input.nodeVersion),
+    ...diagnoseInstance(input.instance, input.env),
+    ...diagnoseBuildEnv(input.env),
+    ...diagnoseCoach(input.env),
+    ...diagnoseRemotes(input.remotes),
+    ...diagnoseCatalog(input.catalog),
+    ...diagnoseGitHub(input.github, backupsEnabled, retentionDays),
+    ...diagnoseNotes(input),
+    netlifyAdvice(input.notes),
+  ];
 }
 
 /** The names under `key` of a GitHub list answer (`{ secrets: [{ name }] }`), or why there are none. */

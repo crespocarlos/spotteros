@@ -27,7 +27,7 @@ Edit it and rebuild (`npm run build -w frontend`). A wrong value stops the build
 
 `npm run setup` writes both. Without `--short-name` (or an answer at its prompt), a name of 12 characters or fewer is its own short name, and a longer one gets the leading words that fit in 12 characters ("The Long Lifting Club" becomes "The Long"), or its first 12 characters when the first word alone is longer. Setup prints the result before writing. A short name you give, by flag, prompt or hand, must still be 12 characters or fewer: phones cut the label there.
 
-The template's `.gitignore` lists `spotter.config.json`, so it is never part of the template and an upgrade never touches it. Keep it in your own repository with `git add -f instance/spotter.config.json`.
+The template's `.gitignore` lists `spotter.config.json`, so it is never part of the template and an upgrade never touches it. Keep it in your own repository with `git add -f instance/spotter.config.json`. Without it a build uses the template's example name and operator facts, so a Netlify production build stops.
 
 `template-version` works the same way: `npm run upgrade -- --apply` writes the template release you merged there and commits it with the merge ([docs/self-hosting.md](../docs/self-hosting.md), "Updating from the template"). Do not edit it.
 
@@ -50,7 +50,7 @@ Put your logo in `instance/logo.svg`. The build and `npm run dev` render five fi
 
 Any other file in the folder (a set made for an earlier template, with more sizes) is ignored.
 
-A deployment with its own `spotter.config.json` and neither a logo nor that folder shows the example logo; the production build log and `npm run doctor` say so. `frontend/public/` is not served: a file put there never reaches the site.
+A deployment with its own `spotter.config.json` and neither a logo nor that folder shows the example logo; the production build log and `npm run doctor` say so. `frontend/public/` is not served: a file put there never reaches the site. Other static files (such as `.well-known/`) have no home in the template yet.
 
 The renderer is the dev dependency `@resvg/resvg-js`, installed by the same `npm ci` that installs Vite. It runs in the build; nothing from it reaches the app.
 

@@ -86,7 +86,7 @@ test('a fallback that was asked for (--fallback-only) is not a problem; a dry ru
   assert.doesNotMatch(renderSummary(asked), /No model: fallback-only/, 'the banner only when the run says it planned without a model');
   const noKeyMode = renderSummary(asked, { fallbackOnly: true });
   assert.match(noKeyMode, /^## Training block run\n\n> \[!WARNING\]\n> No model: fallback-only \(`COACH_FALLBACK_ONLY` or `--fallback-only`\)/);
-  assert.match(noKeyMode, /no day briefs, no block note.*set the `COACH_API_KEY` secret and remove `COACH_FALLBACK_ONLY`/);
+  assert.match(noKeyMode, /no day briefs or block note.*set the `COACH_API_KEY` secret and remove `COACH_FALLBACK_ONLY`/);
   assert.equal(buildAlert(asked, { fallbackOnly: true }).alert, false, 'the mode alone never opens the issue');
   const dry = buildAlert(summary({ dryRun: true, failed: [{ person: ANA, reason: 'x' }] }));
   assert.equal(dry.dryRun, true);
