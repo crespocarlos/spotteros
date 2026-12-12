@@ -4,7 +4,7 @@
 //
 // `warn` is the browser console, once per scope and message start (a failure in a loop must not flood it,
 // while a different failure under a shared scope such as `error` or `reject` still shows). `error` is
-// `warn` plus an error report: the browser entry registers a reporter that loads `clientOps` (a lazy chunk), which
+// `warn` plus an error report: the browser entry registers a reporter that calls `clientOps`, which
 // sends nothing while signed out, never throws and never waits for anything. This module is in the
 // entry and must stay tiny and free of browser-only code, because `data.ts` uses it under Node.
 

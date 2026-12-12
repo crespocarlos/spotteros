@@ -23,8 +23,6 @@ export const placeWaitingScreen = 'the waiting screen'
 export const placeSignIn = 'sign in'
 /** A lazy part of the screen that could not be fetched (`lazyComponent`). */
 export const partNotLoaded = 'This part could not be loaded.'
-/** When even the crash screen could not be loaded. */
-export const crashFallback = 'Something went wrong. Reload the app to carry on.'
 /** The tab names, by route. */
 export const tabNames = { today: 'Today', plan: 'Plan', progress: 'Progress' }
 /** The tab bar's accessible name. */
@@ -314,9 +312,6 @@ export const saveSetsLeftOut = 'Workout saved. Some sets could not be saved with
 export const swapUndoRefused = (name: string) =>
   `Couldn't undo the swap: ${name} is already in this workout.`
 export const swapUndoFailed = "Couldn't undo the swap. Nothing changed."
-
-/** The "How to" slot while its chunk loads or cannot load. */
-export const howToOffline = 'The how-to needs a connection the first time you open it.'
 
 // ---------- the Plan tab, the shell around the tabs (`PlanView`) and the Progress tab's frame ----------
 

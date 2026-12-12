@@ -15,6 +15,8 @@ vi.mock('../data', () => ({
     loadRecentSets: (...a: unknown[]) => loadRecentSets(...a),
   },
 }))
+// The weight unit's server calls are not under test here.
+vi.mock('../clientOps', () => ({ saveWeightUnit: vi.fn(), syncWeightUnit: vi.fn() }))
 
 const schedule: Schedule = {
   title: 'Workout 8',

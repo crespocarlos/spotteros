@@ -1,6 +1,7 @@
 import { registerSW } from 'virtual:pwa-register'
 import { render } from 'preact'
 import { App } from './App'
+import { reportClientError } from './clientOps'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import './index.css'
 import { logger, setErrorReporter } from './logger'
@@ -11,8 +12,8 @@ import { migrateStorageKeys, rememberedZone } from './utils/userData'
 
 // A new deploy's service worker waits. Taking over, and then the reload once it controls this page (also when
 // another open page made it take over), both go through the gate: only with no workout, no open sheet and the
-// page off screen, unless the person pressed Reload (updateGate.ts). `workbox-window` is its own lazy chunk,
-// loaded after the page has loaded.
+// page off screen, unless the person pressed Reload (updateGate.ts). `workbox-window` is its own chunk (the
+// plugin loads it with a dynamic import after the page has loaded), precached with the rest.
 let registration: ServiceWorkerRegistration | undefined
 const sw = navigator.serviceWorker as ServiceWorkerContainer | undefined
 const hadController = Boolean(sw?.controller)
@@ -45,12 +46,10 @@ const reportHidden = (): void => updateGate.setHidden(document.visibilityState =
 reportHidden()
 document.addEventListener('visibilitychange', reportHidden)
 
-// Errors leave the page through one lazy chunk: it sends nothing while signed out and never throws.
+// Errors leave the page through `clientOps`: it sends nothing while signed out and never throws. Never
+// `logger.error` on a failure here, which would report again.
 setErrorReporter((scope, error) => {
-  // A chunk that cannot load (offline) is expected; never `logger.error` here, which would report again.
-  import('./clientOps')
-    .then((m) => m.reportClientError(scope, error))
-    .catch((failure: unknown) => logger.warn('report', failure))
+  reportClientError(scope, error).catch((failure: unknown) => logger.warn('report', failure))
 })
 // What no code caught: an exception in an event handler, a promise nobody awaited.
 window.addEventListener('error', (e) => logger.error('error', e.error ?? e.message))

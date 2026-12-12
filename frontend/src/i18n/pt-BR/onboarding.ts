@@ -1,6 +1,6 @@
 // The words of getting in: the invite code on the sign-in screen (`inviteFirst`) and after it (`InviteRedeem`), the
 // not-enrolled screen, the profile form (`OnboardingForm`) and the wait for the first block (`PreferencesHolding`).
-// One shared lazy chunk (`i18n-onboarding`), loaded on demand. One export per message: `import * as onboarding`,
+// One export per message: `import * as onboarding`,
 // so the names minify (docs/i18n.md).
 import { brand } from '../../brand.ts'
 import { plural } from '../format.ts'

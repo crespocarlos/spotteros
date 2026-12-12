@@ -1,13 +1,13 @@
 import type { ComponentType } from 'preact'
 import { useEffect, useMemo, useState } from 'preact/hooks'
-import type { PrMarkProps } from '../components/NewRecord'
+import { loadBests, PrMark, type PrMarkProps } from '../components/NewRecord'
 import { logger } from '../logger'
 import { type RecordItem, recordNames } from '../stats/records'
 import type { Exercise } from '../types'
 import { exerciseKeys } from '../utils/exerciseKeys'
 import { recordsStore } from '../utils/recordsStore'
 
-/** What a row needs to mark a personal record: its key in the store and the marker (from the lazy chunk). */
+/** What a row needs to mark a personal record: its key in the store and the marker. */
 export interface RowRecord {
   exerciseKey: string
   Mark: ComponentType<PrMarkProps>
@@ -26,7 +26,7 @@ const sameExercise = (a: Exercise | undefined, b: Exercise | undefined): boolean
 
 /**
  * Reads the earlier best of each exercise of the workout when it starts, and again after a swap (`components/
- * NewRecord`, a lazy chunk), into `recordsStore`. Lines up with `exercises`: undefined where there is nothing
+ * NewRecord`), into `recordsStore`. Lines up with `exercises`: undefined where there is nothing
  * to mark against: not read yet, no connection, a slot swapped since the read, or no earlier set that counts
  * (this workout is the baseline). A failure only means no marker.
  */
@@ -47,14 +47,11 @@ export const useRecords = (
     let cancelled = false
     const run = async (): Promise<void> => {
       try {
-        const [keys, chunk] = await Promise.all([
-          exerciseKeys(exercises),
-          import('../components/NewRecord'),
-        ])
-        const res = await chunk.loadBests(keys)
+        const keys = await exerciseKeys(exercises)
+        const res = await loadBests(keys)
         if (!res.ok || cancelled) return
         recordsStore.put(storageKey, res.data)
-        setLoaded({ exercises, keys, Mark: chunk.PrMark })
+        setLoaded({ exercises, keys, Mark: PrMark })
       } catch (error) {
         logger.warn('records', error)
         // No earlier bests: no marker.

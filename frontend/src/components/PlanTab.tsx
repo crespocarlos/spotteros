@@ -6,10 +6,10 @@ import { Button } from '../ui/Button'
 import { Card } from '../ui/Card'
 import { coachLines } from '../utils/coachLines'
 import { blockProgress, blockWeekCount, formatDate, localToday } from '../utils/dates'
-import { lazyComponent } from '../utils/lazyComponent'
 import type { WeekAdjustment } from '../utils/weekAdjust'
 import { blockWeek, deloadWeeks } from '../utils/weekPlan'
 import { BlockWeekLine } from './BlockWeekLine'
+import { CoachNoteBody } from './CoachNoteBody'
 import { DaySummary } from './DaySummary'
 
 interface PlanTabProps {
@@ -29,19 +29,6 @@ interface PlanTabProps {
   /** "What the coach used for this block": opens the summary; shown only when given and the block stores one. */
   onCoachInputs?: () => void
 }
-
-/** A stand-in for the coach's card while its chunk loads. */
-const CoachNoteSkeleton = (): JSX.Element => (
-  <div
-    class="h-24 animate-pulse rounded-card border border-border bg-surface-2"
-    aria-hidden="true"
-  />
-)
-
-const CoachNote = lazyComponent(
-  () => import('./CoachNoteBody').then((m) => m.CoachNoteBody),
-  CoachNoteSkeleton,
-)
 
 // The strip shows weeks that build and the lighter ones (`deloadWeeks`: the week plan's, else the
 // last week). The block's length is its own dates.
@@ -118,7 +105,7 @@ export const PlanTab = ({
         )}
       </Card>
 
-      {hasNote && <CoachNote schedule={schedule} />}
+      {hasNote && <CoachNoteBody schedule={schedule} />}
 
       <Card class="p-4">
         <h2 class="mb-2 text-base font-semibold text-text-primary">{app.weeksTitle(weeks)}</h2>

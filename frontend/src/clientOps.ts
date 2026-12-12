@@ -1,5 +1,4 @@
-// Small jobs the app does after it is up, in one lazy chunk so none of this costs the entry: sending
-// an error report, telling the server the device's time zone, and reading or saving the person's weight
+// Small jobs the app does after it is up: sending an error report, telling the server the device's time zone, and reading or saving the person's weight
 // unit. They never throw, never block anything and send nothing while signed out.
 import { loadSession } from './auth'
 import { data } from './data'

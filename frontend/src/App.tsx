@@ -1,7 +1,10 @@
 import type { JSX } from 'preact'
 import { useEffect, useState } from 'preact/hooks'
+import { syncTimezone } from './clientOps'
+import { AuthGate } from './components/AuthGate'
 import { PlanView } from './components/PlanView'
 import { SheetHost } from './components/SheetHost'
+import { TermsGate } from './components/TermsGate'
 import { TERMS_VERSION, termsOutdated } from './constants/copy'
 import { useActiveWorkout } from './hooks/useActiveWorkout'
 import { useAppData } from './hooks/useAppData'
@@ -17,14 +20,10 @@ import { AuthUnavailable } from './screens/AuthUnavailable'
 import { Blank } from './screens/Blank'
 import { ConnectionError } from './screens/ConnectionError'
 import { EmailNotVerified } from './screens/EmailNotVerified'
-import {
-  AuthGate,
-  NotEnrolled,
-  OnboardingForm,
-  PreferencesHolding,
-  TermsGate,
-} from './screens/lazy'
+import { OnboardingForm } from './screens/lazy'
+import { NotEnrolled } from './screens/NotEnrolled'
 import { PreferencesError } from './screens/PreferencesError'
+import { PreferencesHolding } from './screens/PreferencesHolding'
 import { PublicPrivacy } from './screens/PublicPrivacy'
 import { Removed } from './screens/Removed'
 import { ScheduleError } from './screens/ScheduleError'
@@ -48,12 +47,12 @@ export const App = (): JSX.Element => {
   const d = useAppData(auth, authState, showPreferencesForm || editingAnswers, setAuthUnavailable)
   const { enrollmentState, profile, schedule, handleFailure } = d
   // Once the person has a profile (holding for their first block, or active), keep the stored time zone equal to
-  // the device's, so even the first block is dated in their zone (a lazy chunk; never blocks).
+  // the device's, so even the first block is dated in their zone (never blocks).
   const enrolled =
     enrollmentState?.state === 'active' || enrollmentState?.state === 'preferences_holding'
   useEffect(() => {
     if (!enrolled) return
-    import('./clientOps').then((m) => m.syncTimezone()).catch((e) => logger.warn('timezone', e))
+    syncTimezone().catch((e) => logger.warn('timezone', e))
   }, [enrolled])
   const weightUnit = useWeightUnitState(auth?.user.id ?? null, enrolled)
   // Which screen is on show. The ladder runs before the workout hooks because they need to know

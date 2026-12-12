@@ -1,5 +1,5 @@
 // The account functions the app calls rarely: accept the terms, reserve and redeem an invite, export and delete.
-// A lazy chunk (nothing here is needed to open the app); it calls the database through `data.rpc`, so it
+// It calls the database through `data.rpc`, so it
 // shares the session refresh and the one error mapper of data.ts. Every failure comes back as a value.
 import { type DataFailure, data, type Result } from './data.ts'
 

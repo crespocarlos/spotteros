@@ -9,6 +9,8 @@ const answer = vi.hoisted(() => ({ admin: false }))
 vi.mock('../data', () => ({
   data: { rpc: () => Promise.resolve({ ok: true, data: answer.admin }) },
 }))
+// The weight unit's server calls are not under test here.
+vi.mock('../clientOps', () => ({ saveWeightUnit: vi.fn(), syncWeightUnit: vi.fn() }))
 
 const open = (onExcluded = vi.fn(), email = 'ana@example.com') =>
   render(
