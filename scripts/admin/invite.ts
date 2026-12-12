@@ -13,11 +13,14 @@
  * Docs: docs/runbooks/people.md and docs/runbooks/security.md.
  */
 import { createHash, randomBytes } from 'node:crypto';
+import { type Fail, usageFailure } from '../../lib/cli/args.ts';
 import type { Db } from '../../lib/db/client.ts';
 import { createDb } from '../../lib/db/client.ts';
 import { loadLocalEnv } from '../../lib/env/load-env.ts';
+import { DAY_MS } from '../../lib/util/days.ts';
 
 const USAGE = 'usage: invite.ts create --name <name> [--days <1-30>] | list | revoke <id> | reset-attempts --email <address>';
+const fail: Fail = usageFailure(USAGE);
 const DEFAULT_DAYS = 7;
 const MAX_DAYS = 30;
 
@@ -40,7 +43,7 @@ export async function createInvite(db: Db, { name, days = DEFAULT_DAYS, now = ne
   if (!clean || clean.length > 100) throw new Error('the name must be 1 to 100 characters');
   if (!Number.isInteger(days) || days < 1 || days > MAX_DAYS) throw new Error(`--days must be a whole number from 1 to ${MAX_DAYS}`);
   const code = newCode();
-  const expiresAt = new Date(now.getTime() + days * 86_400_000).toISOString();
+  const expiresAt = new Date(now.getTime() + days * DAY_MS).toISOString();
   await db.query('INSERT INTO invites (code_hash, name, expires_at) VALUES ($1, $2, $3)', [hashCode(code), clean, expiresAt]);
   return { code, shown: groupCode(code), expiresAt };
 }
@@ -85,11 +88,6 @@ export async function resetAttempts(db: Db, email: string): Promise<number> {
     [clean],
   );
   return res.rowCount ?? 0;
-}
-
-function fail(message: string): never {
-  console.error(`${message}\n${USAGE}`);
-  process.exit(1);
 }
 
 async function main(): Promise<void> {

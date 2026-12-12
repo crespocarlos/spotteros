@@ -1,8 +1,10 @@
 import type { SessionsRow } from '../../lib/db/types.ts';
 import { isBonusTitle } from '../../lib/schedule/bonus.ts';
+import { addDays, DAY_MS, daysBetween } from '../../lib/util/days.ts';
+import { isRecord } from '../../lib/util/record.ts';
 import { loadBank } from '../bank.ts';
 import { MAX_COUNTED_SECONDS, RECENT_EFFORTS, RETURNING_GAP_DAYS, SKIP_MIN_WORKOUTS } from '../config.ts';
-import { addDays, storedBlockWeeks } from '../dates.ts';
+import { storedBlockWeeks } from '../dates.ts';
 import type { Db, Facts } from '../types.ts';
 import type { SwapRecord } from './choices.ts';
 import { loadSwaps, plannedAt } from './choices.ts';
@@ -10,8 +12,6 @@ import type { CurrentBlock, SetHistory } from './sets.ts';
 import { loadSetHistory, STALL_MIN_BUILD_SESSIONS, stalledExercises } from './sets.ts';
 
 const WINDOW_DAYS = 28;
-/** A workout of 0 seconds is a timer that never ran; one above `MAX_COUNTED_SECONDS` was left running (the app excludes both). */
-const DAY_MS = 86400000;
 
 /** What `adapt` reads, plus plain-language lines for the prompt. */
 export interface LoadedFacts extends Facts {
@@ -44,8 +44,6 @@ interface StoredSlot {
   dayIndex: number | null;
   slotIndex: number | null;
 }
-
-const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 
 export function readBlock(content: unknown): StoredBlock | null {
   let parsed: unknown;
@@ -171,7 +169,7 @@ export async function loadFacts(
   let windowLabel: string;
   if (inBlock) {
     const perWeek = Math.min(Math.max(block.coreDays, daysMin), Math.max(daysMax, daysMin));
-    const elapsedDays = Math.max(1, Math.floor((Date.parse(`${nowDay}T00:00:00Z`) - Date.parse(`${block.fromDate}T00:00:00Z`)) / DAY_MS) + 1);
+    const elapsedDays = Math.max(1, daysBetween(block.fromDate, nowDay) + 1);
     // Only whole weeks count while the block runs; a block on its last day or past it counts all of them.
     const weeks = elapsedDays >= block.weeks * 7 - 1 ? block.weeks : Math.min(block.weeks, Math.max(1, Math.floor(elapsedDays / 7)));
     planned = perWeek * weeks;
@@ -181,6 +179,7 @@ export async function loadFacts(
     windowLabel = `the last ${WINDOW_DAYS} days`;
   }
   const completed = sessions.length;
+  // A workout of 0 seconds is a timer that never ran; one above `MAX_COUNTED_SECONDS` was left running (the app excludes both).
   const durations = sessions.map((r) => Number(r.duration_seconds)).filter((s) => s > 0 && s <= MAX_COUNTED_SECONDS);
 
   const skipRates: Record<string, number> = {};

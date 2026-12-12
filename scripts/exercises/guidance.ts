@@ -21,6 +21,7 @@
  */
 
 import type { Language } from '../../lib/i18n/language.ts';
+import { isRecord } from '../../lib/util/record.ts';
 
 const GUIDANCE_STATUSES: string[] = ['draft', 'reviewed'];
 
@@ -133,7 +134,6 @@ const isRealDate = (v: unknown): v is string => isString(v) && DATE.test(v) && !
 type Err = (field: string, message: string) => void;
 
 const isString = (v: unknown): v is string => typeof v === 'string';
-const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 
 const norm = (s: string): string => s.toLowerCase().replace(/[^a-z0-9]/g, '');
 
@@ -207,7 +207,7 @@ function checkVideos(videos: unknown, err: Err): void {
   const seen = new Set<string>();
   videos.forEach((video, i) => {
     const f = `videos[${i}]`;
-    if (!isObject(video)) {
+    if (!isRecord(video)) {
       err(f, 'must be an object');
       return;
     }
@@ -245,7 +245,7 @@ function checkAlternativeKinds(alt: readonly string[], ctx: Context, err: Err): 
 /** Errors for one entry's `guidance` (a missing one is reported by the caller when the roles need it). */
 export function validateGuidance(guidance: unknown, ctx: Context, err: Err): void {
   const e: Err = (field, message) => err(`guidance.${field}`, message);
-  if (!isObject(guidance)) {
+  if (!isRecord(guidance)) {
     err('guidance', 'must be an object');
     return;
   }

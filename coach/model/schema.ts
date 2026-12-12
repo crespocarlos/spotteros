@@ -1,3 +1,4 @@
+import { isRecord } from '../../lib/util/record.ts';
 import { FLAG_CODES, MAX_BRIEF_CHARS, MAX_FLAG_CHARS, MAX_FLAGS, MAX_NOTE_CHARS } from '../config.ts';
 import type { CandidateMap, Violation } from '../types.ts';
 
@@ -75,8 +76,6 @@ export function buildToolSchema(candidates: CandidateMap): ToolDefinition {
   };
 }
 
-const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
-
 /** The parsed, checked model answer. */
 export interface ToolInput {
   days: { index: number; coach_brief: string }[];
@@ -93,7 +92,7 @@ export function checkToolInput(input: unknown, candidates: CandidateMap): Violat
   const out: Violation[] = [];
   const bad = (detail: string, day: number | null = null, slot: number | null = null) => out.push({ rule: 'schema', severity: 'hard', day, slot, detail });
 
-  if (!isObject(input)) {
+  if (!isRecord(input)) {
     bad('the answer is not an object');
     return out;
   }
@@ -107,7 +106,7 @@ export function checkToolInput(input: unknown, candidates: CandidateMap): Violat
   } else {
     const seen = new Set<number>();
     for (const item of input.days) {
-      if (!isObject(item)) {
+      if (!isRecord(item)) {
         bad('a days entry is not an object');
         continue;
       }
@@ -127,7 +126,7 @@ export function checkToolInput(input: unknown, candidates: CandidateMap): Violat
   }
 
   const keys = choiceKeys(candidates);
-  if (!isObject(input.choices)) {
+  if (!isRecord(input.choices)) {
     bad('choices must be an object');
   } else {
     for (const key of Object.keys(input.choices)) if (!keys.includes(key)) bad(`choices has "${key}", which is not a slot to choose for`);
@@ -149,7 +148,7 @@ export function checkToolInput(input: unknown, candidates: CandidateMap): Violat
   } else {
     if (input.flags.length > MAX_FLAGS) bad(`at most ${MAX_FLAGS} flags`);
     for (const flag of input.flags) {
-      if (!isObject(flag)) {
+      if (!isRecord(flag)) {
         bad('a flag is not an object');
         continue;
       }

@@ -18,6 +18,7 @@
 
 import { readFileSync } from 'node:fs';
 import { type BankRow, catalogLanguage, INSTANCE_ROOT, loadBank, loadEquipment } from '../../lib/catalog/load.ts';
+import { ArgError, type FlagSpec, type FlagValues, parseFlags } from '../../lib/cli/args.ts';
 import type { Language } from '../../lib/i18n/language.ts';
 import { type BankInfo, needsGuidance, validateGuidance } from './guidance.ts';
 import type { BankEntry } from './vocab.ts';
@@ -240,17 +241,17 @@ interface Options {
   min: string | null;
 }
 
+const FLAGS = { bank: { type: 'string' }, 'require-patterns': { type: 'string' }, min: { type: 'string' } } satisfies FlagSpec;
+
 function parseArgs(args: string[]): Options {
-  const options: Options = { bank: null, required: null, min: null };
-  const valued: Record<string, keyof Options> = { '--bank': 'bank', '--require-patterns': 'required', '--min': 'min' };
-  for (let i = 0; i < args.length; i += 2) {
-    const name = args[i] ?? '';
-    const key = valued[name];
-    if (!key) throw new Error(`unknown argument "${name}"`);
-    const value = args[i + 1];
-    if (value === undefined || value.startsWith('--')) throw new Error(`${name} needs a value`);
-    options[key] = value;
+  let flags: FlagValues<typeof FLAGS>;
+  try {
+    flags = parseFlags(args, FLAGS);
+  } catch (error) {
+    if (error instanceof ArgError && error.problem === 'unknown') throw new Error(`unknown argument "${error.arg}"`);
+    throw error;
   }
+  const options: Options = { bank: flags.bank ?? null, required: flags['require-patterns'] ?? null, min: flags.min ?? null };
   if (options.min !== null) {
     if (options.required === null) throw new Error('--min needs --require-patterns');
     if (!/^[1-9][0-9]*$/.test(options.min)) throw new Error('--min must be a positive integer');

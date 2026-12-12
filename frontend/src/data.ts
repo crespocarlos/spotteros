@@ -36,7 +36,7 @@ import {
 } from './utils/guidanceGuard.ts'
 import { parseSchedule } from './utils/scheduleGuard.ts'
 import { buildLog } from './utils/statsUtils.ts'
-import { GUIDANCE_CACHE_KEY, scheduleCacheKey } from './utils/userData.ts'
+import { GUIDANCE_CACHE_KEY, scheduleCacheKey } from './utils/storage.ts'
 
 /**
  * What went wrong, in the terms the app has a screen or a message for:

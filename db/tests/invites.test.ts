@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import test from 'node:test';
 import { INVITE_REQUIRED_MESSAGE, INVITE_REQUIRED_PATTERN } from '../../lib/auth/inviteOnly.ts';
+import { UUID } from '../../lib/util/uuid.ts';
 import { addAuthUser, asAnon, asNobody, asUser } from '../testing/auth-stub.ts';
 import type { ScratchDb } from '../testing/scratch.ts';
 import { makeRlsDb, person, uid } from './fixtures.ts';
@@ -47,7 +48,7 @@ test('a valid code lets a confirmed person in: the row is made from their addres
   assert.deepEqual(await redeem(who, code), { ok: true, name: 'Mia Costa' });
   const row = (await db.query('select * from allowed_users where user_id = $1', [who])).rows[0];
   assert.equal(row?.name, 'Mia Costa');
-  assert.match(String(row?.id), /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
+  assert.match(String(row?.id), UUID);
   assert.equal(row?.email, 'mixed.case@example.com');
   assert.equal(row?.removed_at, null);
   assert.equal(Number((await db.query('select count(*) as n from preferences where user_id = $1', [who])).rows[0]?.n), 1);

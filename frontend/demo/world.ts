@@ -2,12 +2,12 @@
 // planned by the coach's deterministic fallback planner (the plan `npm run coach:generate -- --fallback-only --profile
 // <name>` prints) and a few workouts of that block already logged. Everything is computed from the date and the
 // profile, so every start of the demo is the same. Nothing here reaches the production build.
-import { addDays } from '../../coach/dates.ts'
 import { loadCases } from '../../coach/evals/cases.ts'
 import { planCase } from '../../coach/evals/generate.ts'
 import { contentVersion, guidanceRows } from '../../db/gen-guidance-migration.ts'
 import { E2E_USER, type SessionDb, type SetDb, type World } from '../../e2e/support/fixtures.ts'
 import { loadBank } from '../../lib/catalog/load.ts'
+import { addDays, DAY_MS } from '../../lib/util/days.ts'
 import type { Exercise, Schedule } from '../src/types.ts'
 
 /** The eval profile (`coach/evals/profiles/`) the demo block is planned for: four gym days. */
@@ -140,7 +140,7 @@ export const demoWorld = (today: Date = new Date()): World => {
     throw new Error(`the demo's eval profile ${DEMO_PROFILE} is missing from coach/evals/profiles/`)
   const planned = planCase(c).generated.schedule
   const fromDate = localDay(today, blockStartedDaysAgo(today))
-  const lengthDays = (Date.parse(planned.to_date) - Date.parse(planned.from_date)) / 86_400_000
+  const lengthDays = (Date.parse(planned.to_date) - Date.parse(planned.from_date)) / DAY_MS
   const block: Schedule = {
     ...planned,
     from_date: fromDate,

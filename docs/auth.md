@@ -24,7 +24,7 @@ People sign in with an emailed code or, when the deployment offers it, with Goog
 - `frontend/src/auth.ts` wraps the client from `frontend/src/supabase.ts` and registers it with `frontend/src/data.ts`, the one module every read and write goes through.
 - The client is `@supabase/auth-js` and `@supabase/postgrest-js` behind the `DataClient` type. Sessions live under `sb-<project-ref>-auth-token`.
 - `googleSignIn.ts` (a lazy chunk, loaded when the sign-in screen draws and left out of a build without Google: `googleSignInOn.ts`) sends the SHA-256 of a random nonce to Google and the raw nonce to Supabase.
-- `utils/userData.ts` clears stored progress and the schedule cache on sign-out and when a different person signs in. The service worker caches no data.
+- `utils/storage.ts` (`clearUserData`, `syncUserData`) clears stored progress and the schedule cache on sign-out and when a different person signs in. The service worker caches no data.
 
 ## Privacy notice, invites, leaving
 

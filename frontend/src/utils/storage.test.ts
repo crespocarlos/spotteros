@@ -14,7 +14,7 @@ import {
   USER_ID_KEY,
   zoneKey,
   zoneRefusedKey,
-} from './userData.ts'
+} from './storage.ts'
 
 function fakeStorage(
   initial: Record<string, string> = {},

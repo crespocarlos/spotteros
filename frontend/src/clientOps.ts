@@ -5,9 +5,8 @@ import { data } from './data'
 import { buildReport } from './errorReport'
 import { logger } from './logger'
 import { setDayZone } from './stats/localDay'
-import { readJson, writeJson } from './utils/storage'
+import { readJson, unitKey, writeJson, zoneKey, zoneRefusedKey } from './utils/storage'
 import { isWeightUnit, type WeightUnit } from './utils/units'
-import { unitKey, zoneKey, zoneRefusedKey } from './utils/userData'
 
 /** At most this many reports per page load, and the same one only once. */
 const MAX_PER_LOAD = 5

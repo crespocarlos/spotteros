@@ -8,7 +8,7 @@ import { logger, setErrorReporter } from './logger'
 import { setDayZone } from './stats/localDay'
 import { createUpdater, updateGate } from './updateGate'
 import { reloadApp } from './utils/reloadApp'
-import { migrateStorageKeys, rememberedZone } from './utils/userData'
+import { migrateStorageKeys, rememberedZone } from './utils/storage'
 
 // A new deploy's service worker waits. Taking over, and then the reload once it controls this page (also when
 // another open page made it take over), both go through the gate: only with no workout, no open sheet and the

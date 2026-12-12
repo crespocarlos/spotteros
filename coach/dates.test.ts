@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { addDays, isTimeZone, storedBlockWeeks, todayIn } from './dates.ts';
+import { isTimeZone, storedBlockWeeks, todayIn } from './dates.ts';
 
 test('storedBlockWeeks reads a block length from its own dates and falls back to 4 for dates that are not a block', () => {
   assert.equal(storedBlockWeeks('2026-10-19', '2026-11-15'), 4);
@@ -8,12 +8,6 @@ test('storedBlockWeeks reads a block length from its own dates and falls back to
   assert.equal(storedBlockWeeks('2026-10-19', '2026-12-13'), 8);
   assert.equal(storedBlockWeeks('2026-10-19', '2026-10-19'), 4, 'a one-day placeholder row');
   assert.equal(storedBlockWeeks('2026-10-19', 'soon'), 4);
-});
-
-test('addDays crosses month ends and a leap day, and rejects a non-date', () => {
-  assert.equal(addDays('2028-02-15', 27), '2028-03-13');
-  assert.equal(addDays('2026-12-15', 27), '2027-01-11');
-  assert.throws(() => addDays('2026-13-01', 1), /not a date/);
 });
 
 const at = (iso: string) => new Date(iso);
