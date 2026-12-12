@@ -42,7 +42,7 @@ interface ScheduleExercise {
   slot_index: number;
 }
 /** An alternative of a slot: a schedule exercise and why it is offered ("Same movement", "Same muscles" in the app). */
-export interface ScheduleOption extends ScheduleExercise {
+interface ScheduleOption extends ScheduleExercise {
   match: SwapMatch;
 }
 /** A schedule exercise of a slot, with the alternatives the app may swap it to (each one carries the slot's indexes). */
@@ -144,7 +144,7 @@ function scheduleExercise(entry: BankEntry, slot: Slot, dayIndex: number, phase:
  * (`SwapOption.role`) with the coach's rep range and rest for the phase and the person's goal and session length, and
  * why it is offered (`match`).
  */
-export function optionExercise({
+function optionExercise({
   option,
   slot,
   dayIndex,

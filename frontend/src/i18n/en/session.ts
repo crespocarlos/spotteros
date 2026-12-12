@@ -115,7 +115,7 @@ export const refusals = {
   excluded: 'That exercise is left out of your plan.',
   already_on_day: 'That exercise is already in this workout.',
   note_too_long: 'The note is too long: 500 characters at most.',
-  unknown_exercise: 'You can rate this or leave it out once your plan gets its daily update.',
+  unknown_exercise: 'You can rate this or leave it out once your next block starts.',
 } satisfies Partial<Record<Refusal, string>>
 export const refusedOther = 'That is not available any more. Nothing changed.'
 /** Why an alternative is offered (`match`, written by the coach). */

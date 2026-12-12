@@ -2,7 +2,6 @@ process.env.SPOTTER_NO_DOTENV = '1';
 
 import assert from 'node:assert/strict';
 import { after, test } from 'node:test';
-import type { ScratchDb } from '../../db/testing/scratch.ts';
 import { stripTlsParams } from '../../lib/db/client.ts';
 import { shortId } from '../../lib/identity/resolve.ts';
 import { SCHEDULE_VERSION } from '../../lib/schedule/version.ts';
@@ -12,7 +11,7 @@ import { modelApiError } from '../model/api-error.ts';
 import type { MessagesApi, ModelClient } from '../model/llm.ts';
 import { anthropicClient } from '../model/llm.ts';
 import { makeDb } from '../test-db.ts';
-import { firstChoice, LEGACY_PROFILE, legacySchedule, personIdOf, personOf, seedPerson } from '../test-seed.ts';
+import { firstChoice, personIdOf, personOf, seedPerson } from '../test-seed.ts';
 import type { Db } from '../types.ts';
 import { NoValidPlanError, RunError } from '../types.ts';
 import { buildAlert, renderSummary } from './alerts.ts';
@@ -417,113 +416,8 @@ test('nobody due is an empty result', async () => {
     skipped: [],
     failed: [],
     usage: { inputTokens: 0, outputTokens: 0, estimatedUsd: 0 },
-    enriched: [],
-    enrichSkipped: [],
     deferred: [],
   });
-});
-
-/** A person whose live schedule is the legacy Workout 27 (no ids, slots or options), running until after TODAY. */
-async function withLegacy(db: ScratchDb, name: string, n: number, profile: Record<string, unknown> | null = LEGACY_PROFILE) {
-  await seedPerson(db, { name, userId: id(n), profile });
-  const legacy = { ...legacySchedule(), from_date: '2026-11-20', to_date: '2026-12-17' };
-  await db.query('INSERT INTO schedules (user_id, content, from_date, to_date) VALUES ($1, $2, $3, $4)', [id(n), JSON.stringify(legacy), legacy.from_date, legacy.to_date]);
-}
-const contentOf = async (db: Db, n: number) => JSON.parse(String((await db.query('SELECT content FROM schedules WHERE user_id = $1', [id(n)])).rows[0]?.content)) as Record<string, unknown>;
-
-test('a due person with no blocks and a live Workout 22: legacy block 22 is recorded, then block 23 is saved', async () => {
-  const { db, close } = await makeDb();
-  closers.push(close);
-  await seedPerson(db, { name: 'carried', userId: id(1), profile: LEGACY_PROFILE, legacy: false });
-  const legacy = { ...legacySchedule(), title: 'Workout 22', from_date: '2026-11-01', to_date: '2026-11-30' };
-  await db.query('INSERT INTO schedules (user_id, content, from_date, to_date) VALUES ($1, $2, $3, $4)', [id(1), JSON.stringify(legacy), legacy.from_date, legacy.to_date]);
-  // Due too, with a schedule enrichment refuses (no dates): the block saved for them replaces it, so no alert.
-  await seedPerson(db, { name: 'undated', userId: id(2), profile: LEGACY_PROFILE, legacy: false });
-  const { from_date: _from, to_date: _to, ...undated } = legacy;
-  await db.query('INSERT INTO schedules (user_id, content, from_date, to_date) VALUES ($1, $2, $3, $4)', [id(2), JSON.stringify(undated), legacy.from_date, legacy.to_date]);
-  assert.deepEqual((await runBatch(db, { ...base, dryRun: true })).enrichSkipped, [], 'a dry run lists the would-be-saved block the same way');
-  const summary = await runBatch(db, base);
-  assert.deepEqual(summary.enrichSkipped, []);
-  assert.deepEqual(
-    summary.saved.filter((s) => s.person === personOf('carried')).map((s) => [s.person, s.blockNumber, s.title]),
-    [[personOf('carried'), 23, 'Workout 23']],
-  );
-  assert.deepEqual((await db.query('SELECT number, status, source FROM blocks WHERE user_id = $1 ORDER BY number', [id(1)])).rows, [
-    { number: 22, status: 'archived', source: 'legacy' },
-    { number: 23, status: 'active', source: 'coach' },
-  ]);
-});
-
-test('the daily run enriches a live legacy schedule before the block step, in its own write, and the next run neither writes nor reports it', async () => {
-  const db = await world();
-  await withLegacy(db, 'legacy', 6);
-  const summary = await runBatch(db, base);
-  assert.deepEqual(people(summary.saved), visited('ends_tomorrow', 'expired', 'fresh'), 'the block step is unchanged');
-  assert.deepEqual(
-    summary.enriched.map((e) => [e.person, e.title, e.insertedBlock]),
-    [[personOf('legacy'), 'Workout 27', true]],
-    'only the schedule that lacks the fields',
-  );
-  assert.deepEqual(summary.enrichSkipped, []);
-  const content = await contentOf(db, 6);
-  assert.equal(typeof content.block_id, 'number');
-  assert.equal((await db.query('SELECT number FROM blocks WHERE id = $1', [content.block_id])).rows[0]?.number, 27);
-
-  const again = await state(db);
-  const second = await runBatch(db, base);
-  assert.deepEqual([second.enriched, second.enrichSkipped], [[], []]);
-  assert.equal(await state(db), again);
-});
-
-test('--enrich-only builds no block for anyone due, enriches every live schedule that lacks the fields, and a dry run writes nothing', async () => {
-  const db = await world();
-  await withLegacy(db, 'legacy', 6);
-  const before = await state(db);
-  const dry = await runBatch(db, { ...base, allExpired: false, enrichOnly: true, dryRun: true });
-  assert.deepEqual([dry.saved, dry.skipped, dry.failed], [[], [], []]);
-  assert.deepEqual(
-    dry.enriched.map((e) => [e.person, e.blockId, e.insertedBlock]),
-    [[personOf('legacy'), null, true]],
-  );
-  assert.equal(await state(db), before, 'a dry run writes nothing');
-
-  const real = await runBatch(db, { ...base, allExpired: false, enrichOnly: true });
-  assert.deepEqual([real.saved, real.skipped, real.failed], [[], [], []], 'no block, even for the people who are due');
-  assert.deepEqual(
-    real.enriched.map((e) => e.person),
-    [personOf('legacy')],
-  );
-  assert.equal((await db.query('SELECT COUNT(*)::int AS n FROM blocks WHERE number = 23')).rows[0]?.n, 0);
-});
-
-test("one person's enrichment failure is listed and does not stop the others", async () => {
-  const db = await world();
-  await withLegacy(db, 'a_broken', 6, null);
-  await withLegacy(db, 'b_legacy', 7);
-  const summary = await runBatch(db, { ...base, allExpired: false, enrichOnly: true });
-  assert.deepEqual(
-    summary.enrichSkipped.map((e) => [e.person, e.status]),
-    [[personOf('a_broken'), 'failed']],
-  );
-  assert.match(summary.enrichSkipped[0]?.reason ?? '', /no saved training profile/);
-  assert.deepEqual(
-    summary.enriched.map((e) => e.person),
-    [personOf('b_legacy')],
-  );
-  assert.equal(typeof (await contentOf(db, 6)).block_id, 'undefined', 'the failed one is not written');
-  assert.deepEqual(summary.failed, [], 'not a block failure');
-});
-
-test('a failure in the setup of enrichment (the people query) is reported and the block step still runs', async () => {
-  const db = await world();
-  const broken: Db = {
-    query: (sql, params) => (/JOIN schedules s ON s\.user_id = au\.user_id/.test(sql) ? Promise.reject(new Error('connection lost')) : db.query(sql, params)),
-    tx: (fn) => db.tx(fn),
-  };
-  const summary = await runBatch(broken, base);
-  assert.deepEqual(people(summary.saved), visited('ends_tomorrow', 'expired', 'fresh'), 'the saved blocks are reported');
-  assert.deepEqual(summary.enrichSkipped, [{ person: '', status: 'failed', reason: 'unexpected error (Error)' }]);
-  assert.deepEqual(summary.enriched, []);
 });
 
 test('a fallback is reported at warn level with its cause and reason, and the model run logs attempts, stop reason and tokens', async () => {

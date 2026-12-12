@@ -13,7 +13,7 @@ import type { Summary } from './batch.ts';
  * and a length cap.
  */
 
-type AlertKind = 'failed' | 'skipped' | 'deferred' | 'fallback' | 'no_schedule' | 'bad_zone' | 'not_enriched' | 'run_failed';
+type AlertKind = 'failed' | 'skipped' | 'deferred' | 'fallback' | 'no_schedule' | 'bad_zone' | 'run_failed';
 
 interface AlertReason {
   kind: AlertKind;
@@ -46,7 +46,6 @@ const KIND_WORDS: Record<AlertKind, string> = {
   fallback: 'got a fallback plan (the model did not deliver)',
   no_schedule: 'is onboarded but has no schedule',
   bad_zone: 'has a stored time zone this server does not know (their days are counted in UTC)',
-  not_enriched: 'has a live schedule that was not enriched (no swaps for it until it is)',
   run_failed: 'the run itself failed',
 };
 
@@ -148,14 +147,11 @@ function alertReasons(summary: Summary | null, ctx: AlertContext = {}): AlertRea
   }
   for (const person of ctx.noSchedule ?? []) reasons.push({ kind: 'no_schedule', person: cleanPerson(person), detail: 'finished onboarding and still has no block' });
   for (const person of ctx.badZones ?? []) reasons.push({ kind: 'bad_zone', person: cleanPerson(person), detail: 'ask them to open the app again, or clear preferences.timezone' });
-  // A schedule enrichment refused or failed on stays without swaps; person '' is the step itself failing before anyone.
-  for (const e of summary?.enrichSkipped ?? []) reasons.push({ kind: 'not_enriched', person: cleanPerson(e.person), detail: e.person ? `${e.status}: ${clean(e.reason)}` : clean(e.reason) });
   return reasons;
 }
 
 function line(r: AlertReason): string {
   if (r.kind === 'run_failed') return `- ${KIND_WORDS.run_failed}: ${r.detail}`;
-  if (r.kind === 'not_enriched' && !r.person) return `- the enrichment of live schedules did not run: ${r.detail}`;
   return `- ${r.person || 'someone'} ${KIND_WORDS[r.kind]}: ${r.detail}`;
 }
 
@@ -216,19 +212,6 @@ export function renderSummary(summary: Summary | null, ctx: AlertContext = {}): 
     }
     const u = summary.usage;
     out.push(`Model use: ${u.inputTokens} input and ${u.outputTokens} output tokens, about ${usd(u.estimatedUsd)} (an estimate; your model provider has the bill).`, '');
-    // Enrichment is listed here; a refused or failed one is also a reason under "Needs attention".
-    const { enriched, enrichSkipped } = summary;
-    if (enriched.length > 0 || enrichSkipped.length > 0) {
-      out.push(`### Live schedules enriched${summary.dryRun ? ' (dry run: nothing written)' : ''}`, '');
-      for (const e of enriched) {
-        const missing = e.unresolved;
-        out.push(
-          `- ${cleanPerson(e.person)}: ${clean(e.title, 40)}${e.insertedBlock ? ', a legacy block row added' : ''}${missing > 0 ? `; ${missing} name${missing === 1 ? '' : 's'} without an id` : ''}`,
-        );
-      }
-      for (const e of enrichSkipped) out.push(`- ${cleanPerson(e.person) || 'everyone'}: not enriched (${e.status}): ${clean(e.reason, 200)}`);
-      out.push('');
-    }
   }
   const reasons = alertReasons(summary, ctx);
   if (reasons.length > 0) out.push('### Needs attention', '', ...reasons.map(line), '');

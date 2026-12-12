@@ -2,7 +2,7 @@ import { normalizeName } from '../../scripts/exercises/validate.ts';
 import type { BankEntry } from '../types.ts';
 
 // What a schedule saved before the coach wrote ids and numbers holds: prescription and rest as text, exercises by
-// name. Enrichment (`coach/run/enrich.ts`) reads them through these.
+// name. The test seeds (`coach/test-seed.ts`) read them through these.
 
 export interface Prescription {
   sets: number;
