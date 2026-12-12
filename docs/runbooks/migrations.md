@@ -6,33 +6,9 @@ Files in `db/migrations/NNN_description.sql` are applied in filename order by `d
 
 ## The schema baseline
 
-`000_schema_v1.sql` is the whole schema in one file: tables, functions, grants, policies and the seeded equipment and guidance rows that the migrations `001_baseline.sql` to `018_terms_version_digest.sql` used to build one by one. Those 18 names are listed in `REPLACED_BY_BASELINE` in `db/migrate.ts`. What `npm run migrate` does with it depends on what the database recorded in `_migrations`:
+`001` to `018` were folded into `000_schema_v1.sql`, so new files start at `019`.
 
-- **None of the 18** (a fresh database): it runs the baseline, then every later migration.
-- **All 18:** it does not run the baseline. It records it as applied and prints one line, `record 000_schema_v1.sql without running it: ...`, then applies the later migrations.
-- **Some but not all** (a deployment that skipped a release): it stops before applying anything, with an error that names the missing files, so the build fails and the previous deploy stays live. Check what a database has with `select name from _migrations order by name`.
-
-Before you merge this update, avoid the refusal: merge the template tag `v0.3.0` (the last release with the 18 files), deploy it so its build applies them, then take the update. `npm run upgrade` blocks until your branch has all 18.
-
-If you already merged and the build stopped, apply the missing files from a checkout of `v0.3.0`, without touching your branch's history. Run this in your repository, against the database the build migrates (`DATABASE_URL_DIRECT` from your `.env.production` with `--prod`, or the shell):
-
-```bash
-git fetch upstream --tags
-git worktree add ../spotter-v0.3.0 v0.3.0
-MIGRATIONS_DIR=../spotter-v0.3.0/db/migrations node db/migrate.ts --prod --yes   # applies only the missing files
-git worktree remove ../spotter-v0.3.0
-```
-
-Then deploy again: the build records `000_schema_v1.sql` without running it. The runner applies a directory that has no baseline file like any other directory, so it does not refuse the old files.
-
-A migration of your own numbered `001` to `018` is not in `REPLACED_BY_BASELINE`: on a fresh database it runs after the baseline.
-
-- **A generated equipment or guidance sync** (`--next` on an older release, say `017_equipment_catalog.sql`): delete it, then run `node db/gen-equipment-migration.ts --next` or `node db/gen-guidance-migration.ts --next` to write a fresh one above the highest number. Do not renumber it: its list is from when it was written, so running it again later would delete newer equipment keys or overwrite newer guidance.
-- **A hand-written one:** renumber it above the highest migration. A database that applied it under the old name runs it once more, so make sure it is safe to repeat; delete it instead if the baseline already does what it does.
-
-`npm run upgrade` warns that the template "changed migrations you already have" for the 18 deleted files: that is this change, and it is safe once your database has all 18.
-
-New migrations start at `019`: `node db/gen-equipment-migration.ts --next` and `node db/gen-guidance-migration.ts --next` never reuse `001` to `018`.
+A database from a release before v1.0.0 records the old files but not `000_schema_v1.sql`, so this runner would run the baseline over its schema and the deploy fails with `relation ... already exists` (nothing is applied). Merge and deploy v2.0.0 first, which records the baseline without running it, then upgrade. The header of `000_schema_v1.sql` still describes that recording: it predates the removal, and an applied migration is never edited.
 
 ## Your own migrations
 
@@ -59,7 +35,7 @@ Rules for your files:
 - **Removing an overlay**: delete it and run `--next`: a sync of yours exists, so it writes one more with the template's lists.
 - **Without an overlay** they write into `db/migrations/`: they are the template's. A deployment that edits `data/equipment.json` or the guidance and runs one gets a template-numbered file. When `npm run upgrade` reports the clash (a number or a name the template also uses), delete your generated file, merge, then run `--next` again: the new file is computed against the template's latest. When the template's file has **the same name** as yours, every database that applied yours records that name, so it would skip the template's: there, before the deploy, run `delete from _migrations where name = '<file>';` so the template's file runs.
 
-`MIGRATIONS_DIR=<dir>` applies that directory alone, without `instance/migrations/` (the v0.3.0 catch-up above).
+`MIGRATIONS_DIR=<dir>` applies that directory alone, without `instance/migrations/`.
 
 ## Expand, deploy, contract
 

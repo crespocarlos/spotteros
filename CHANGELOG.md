@@ -4,6 +4,8 @@ Owner-facing, newest first. Friends never see it and the app does not link it. R
 
 ## Unreleased
 
+- Removed "sets adjusted from last week": Today and Plan no longer say so under "Week N of M", and a workout shows the sets the block plans for its week. Nothing to do for deployments.
+- **Required action, before you merge this update, if you are on a release before v1.0.0:** merge v2.0.0 first (`npm run upgrade -- --to v2.0.0 --apply`) and deploy it; upgrading in one step from before v1.0.0 is no longer supported, and its deploy fails with "relation ... already exists". [docs/runbooks/migrations.md](docs/runbooks/migrations.md#the-schema-baseline)
 - **Required action, before you merge:** a Netlify production build now stops when `instance/spotter.config.json` is missing, instead of shipping the template's example name and operator facts. Other builds print a `!!! WARNING` instead. Check that your config is committed (`git add -f instance/spotter.config.json`); `npm run doctor` tells you.
 - Added the optional GitHub variable `BACKUP_RETENTION_DAYS` (default 30; the environment `backup`'s wins over the repository's): the days `backup.yml` keeps each backup. Set it to your `operator.backups.retentionDays` if that is not 30. [docs/self-hosting.md](docs/self-hosting.md#variables)
 - Added `npm run doctor` checks: a missing or untracked `instance/spotter.config.json`, and a `BACKUP_RETENTION_DAYS` that differs from the notice's days, exceeds what GitHub keeps (90 days public, 400 private) or is under the 10-day backup freshness check.

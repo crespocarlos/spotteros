@@ -4,22 +4,13 @@
  * Applies any unapplied db/migrations/*.sql files in filename order, each in one transaction, and
  * records them in a _migrations table in the database itself, so it is idempotent.
  *
- * BASELINE is the schema of the 18 migrations it replaced (REPLACED_BY_BASELINE), in one file:
- *   - a database with none of those names recorded (a fresh one) runs it like any other file;
- *   - a database with all of them recorded gets the baseline's `_migrations` row only: its SQL is not run,
- *     the schema is already there;
- *   - a database with some but not all of them is refused before anything is applied: the missing files are
- *     applied first from a checkout of template release v0.3.0 (the last that ships them) with MIGRATIONS_DIR,
- *     which this runner applies like any directory without the baseline.
- * Later migrations apply as usual on top of either.
- *
  * A deployment's own migrations (instance/migrations/, db/migration-files.ts) apply after every template one, in
  * filename order, recorded as `instance/NNN_name.sql`. Two files with the same number in one directory, or a `.sql`
  * file not named `NNN_description.sql`, stop the run before anything is written.
  *
  * Usage:
  *   node db/migrate.ts [--prod] [--yes]
- *   MIGRATIONS_DIR=<dir> node db/migrate.ts   # apply only that directory, no instance migrations (tests, the v0.3.0 catch-up)
+ *   MIGRATIONS_DIR=<dir> node db/migrate.ts   # apply only that directory, no instance migrations (tests)
  *
  * Reads DATABASE_URL_DIRECT (the direct connection, port 5432), else DATABASE_URL: from the shell, else from
  * .env.local, or .env.production with --prod (lib/env/load-env.ts). It prints the host and the pending files
@@ -31,7 +22,6 @@ import { resolve } from 'node:path';
 import type { Db } from '../lib/db/client.ts';
 import { createDb, dbHost, isLocalUrl } from '../lib/db/client.ts';
 import { loadLocalEnv } from '../lib/env/load-env.ts';
-import { BASELINE, REPLACED_BY_BASELINE } from './baseline.ts';
 import { catalogSyncProblems } from './catalog-sync.ts';
 import type { MigrationFile, NameProblem } from './migration-files.ts';
 import { DEFAULT_DIR, INSTANCE_DIR, migrationPlan, nameRefusal } from './migration-files.ts';
@@ -44,43 +34,6 @@ interface Sources {
 
 // Held for the length of each migration transaction, so two builds that overlap apply a file once.
 const LOCK_KEY = 727274;
-
-/** How much of the history the baseline replaced this database recorded: none, all, or only some (refused). */
-function replacedHistory(done: ReadonlySet<string>): 'none' | 'all' | 'some' {
-  const recorded = REPLACED_BY_BASELINE.filter((name) => done.has(name)).length;
-  return recorded === 0 ? 'none' : recorded === REPLACED_BY_BASELINE.length ? 'all' : 'some';
-}
-
-/** Why a database with only part of the replaced history is refused, and the catch-up command. */
-function partialHistoryRefusal(done: ReadonlySet<string>): string {
-  const recorded = REPLACED_BY_BASELINE.filter((name) => done.has(name));
-  const missing = REPLACED_BY_BASELINE.filter((name) => !done.has(name));
-  return (
-    `this database applied ${recorded.length} of the ${REPLACED_BY_BASELINE.length} migrations that ${BASELINE} replaces; missing: ${missing.join(', ')}. ` +
-    'Nothing was applied. Apply them from the template release v0.3.0 (the last with those files), against this same database: ' +
-    '`git fetch upstream --tags && git worktree add ../spotter-v0.3.0 v0.3.0`, then `MIGRATIONS_DIR=../spotter-v0.3.0/db/migrations node db/migrate.ts --prod --yes`, then deploy again. ' +
-    'docs/runbooks/migrations.md, "The schema baseline".'
-  );
-}
-
-/**
- * Before the baseline runs on a database that already has some history: record it without running it when every
- * replaced migration is recorded, refuse when only some are. Returns whether the baseline row was written.
- */
-async function recordBaselineIfReplaced(db: Db, done: ReadonlySet<string>, log: (message: string) => void): Promise<boolean> {
-  const history = replacedHistory(done);
-  if (history === 'none') return false;
-  if (history === 'some') throw new Error(partialHistoryRefusal(done));
-  return db.tx(async (c) => {
-    await c.query('SELECT pg_advisory_xact_lock($1)', [LOCK_KEY]);
-    // Another build may have recorded it while this one waited for the lock.
-    const again = await c.query('SELECT 1 FROM _migrations WHERE name = $1', [BASELINE]);
-    if ((again.rowCount ?? 0) > 0) return false;
-    await c.query('INSERT INTO _migrations (name, applied_at) VALUES ($1, $2)', [BASELINE, new Date().toISOString()]);
-    log(`  record ${BASELINE} without running it: this database already has the ${REPLACED_BY_BASELINE.length} migrations it replaces`);
-    return true;
-  });
-}
 
 /**
  * Apply the pending migrations through a db from lib/db/client.ts (or the PGlite look-alike).
@@ -109,7 +62,6 @@ async function migrate(db: Db, { dir = DEFAULT_DIR, instanceDir, log = () => {} 
 
   const { rows } = await db.query('SELECT name FROM _migrations');
   const done = new Set(rows.map((r) => String(r.name)));
-  if (files.some((f) => f.name === BASELINE && !f.instance) && !done.has(BASELINE) && (await recordBaselineIfReplaced(db, done, log))) done.add(BASELINE);
 
   const applied: string[] = [];
   for (const { name: file, path } of files) {
@@ -144,12 +96,12 @@ async function migrate(db: Db, { dir = DEFAULT_DIR, instanceDir, log = () => {} 
   return applied;
 }
 
-/** The migrations that `_migrations` does not record, in order, and what it does record. Only reads: a database never migrated has no table yet. */
-async function pendingMigrations(db: Db, sources: Sources, log: (message: string) => void): Promise<{ pending: MigrationFile[]; done: Set<string> }> {
+/** The migrations that `_migrations` does not record, in order. Only reads: a database never migrated has no table yet. */
+async function pendingMigrations(db: Db, sources: Sources, log: (message: string) => void): Promise<MigrationFile[]> {
   const { files, problems } = migrationPlan(sources.dir ?? DEFAULT_DIR, sources.instanceDir ?? null);
   const done = await recorded(db);
   checkNames(problems, done, log);
-  return { pending: files.filter((f) => !done.has(f.name)), done };
+  return files.filter((f) => !done.has(f.name));
 }
 
 /** What `_migrations` records. Only reads: a database never migrated has no table yet. */
@@ -172,8 +124,7 @@ function checkNames(problems: readonly NameProblem[], done: ReadonlySet<string>,
 
 /**
  * The command: print the host and the plan, then apply it, unless the host is not this machine and `yes` is false.
- * Nothing is written before that check. A database with only part of the history the baseline replaced is refused
- * even with `yes`. So is any run while `catalogProblems` (catalog-sync.ts) lists a sync of the deployment's still to
+ * Nothing is written before that check. Any run is refused, even with `yes`, while `catalogProblems` (catalog-sync.ts) lists a sync of the deployment's still to
  * write: applying would leave its equipment or guidance at the template's. Returns the exit code.
  */
 async function runMigrations(
@@ -185,23 +136,13 @@ async function runMigrations(
     log(`Refused, nothing applied: ${catalogProblems.join('; ')}. docs/runbooks/migrations.md, "Your own migrations".`);
     return 1;
   }
-  const { pending, done } = await pendingMigrations(db, { dir, instanceDir }, log);
+  const pending = await pendingMigrations(db, { dir, instanceDir }, log);
   if (pending.length === 0) {
     log('Nothing to migrate.');
     return 0;
   }
-  const isBaseline = (f: MigrationFile): boolean => f.name === BASELINE && !f.instance;
-  const history = pending.some(isBaseline) ? replacedHistory(done) : 'none';
-  const span = `${REPLACED_BY_BASELINE[0]?.slice(0, 3)}-${REPLACED_BY_BASELINE.at(-1)?.slice(0, 3)}`;
   log(`pending: ${pending.length}`);
-  for (const f of pending) {
-    if (isBaseline(f) && history === 'all') log(`  record ${BASELINE} (already applied as ${span}; its SQL is not run)`);
-    else log(f.instance ? `  ${f.name} (this deployment's own)` : `  ${f.name}`);
-  }
-  if (history === 'some') {
-    log(`Refused: ${partialHistoryRefusal(done)}`);
-    return 1;
-  }
+  for (const f of pending) log(f.instance ? `  ${f.name} (this deployment's own)` : `  ${f.name}`);
   if (!isLocalUrl(url) && !yes) {
     log('Nothing was applied: this database is not on this machine. Read the host above, then run again with --yes.');
     return 1;
