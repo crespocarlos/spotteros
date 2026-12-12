@@ -1,6 +1,6 @@
 # People
 
-Add, fix and remove people. Scripts act on the database in `.env.local`, or in `.env.production` with `--prod` (add it to every command below to act on production): read the host each prints. `--user` takes an id, its first 8 or more hex characters, or an email. Without a terminal, use the admin page ([admin.md](../admin.md)).
+Add, fix and remove people. Scripts act on the database in `.env.local`, or in `.env.production` with `--prod` ([how they read variables](../self-hosting.md#how-the-command-line-tools-read-variables); add it to every command below to act on production): read the host each prints. `--user` takes an id, its first 8 or more hex characters, or an email. Without a terminal, use the admin page ([admin.md](../admin.md)).
 
 ## Let someone in
 
@@ -13,7 +13,9 @@ node scripts/admin/invite.ts reset-attempts --email <their address>  # locked ou
 node scripts/admin/invite.ts revoke <id>                             # expired or lost
 ```
 
-By hand. They sign in later with this address. `enroll` writes at once (it only adds a row; there is no dry run) and exits 1 for an address that already has a row.
+On the sign-in screen the person presses **I have an invite code**, enters the code, then signs in with an email code (or Google, when offered) and finishes onboarding. The sign-up hook refuses an address that is neither on the list nor reserved with a code, so signing in first does not work.
+
+By hand. They sign in later with this address, with an email code (or Google, when offered), then complete onboarding; the id is bound at that first sign-in. `enroll` writes at once (it only adds a row; there is no dry run) and exits 1 for an address that already has a row.
 
 ```bash
 node scripts/admin/people.ts enroll --email <email> --name <name>
@@ -33,7 +35,7 @@ npm run coach:run -- --user <person>
 
 ## Change an address
 
-Updates `allowed_users.email` only. Exits 1 for an unknown person or an address another row uses. Data stays attached only if the person keeps the same Supabase account; a different one gets `account_conflict` and the command names the fix below. Dry run first; `--yes` applies.
+Updates `allowed_users.email` only, trimmed and lower-cased. Exits 1 for an unknown person or an address another row uses. Data stays attached only if the person keeps the same Supabase account; a different one gets `account_conflict` and the command names the fix below. Dry run first; `--yes` applies.
 
 ```bash
 node scripts/admin/people.ts set-email --user <person> --email <new>

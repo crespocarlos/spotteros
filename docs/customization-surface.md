@@ -36,7 +36,7 @@ Settings you make by variable, not by editing: the variables in [self-hosting.md
 
 ## Everything else is the template's
 
-Editing any other file makes your repository diverge, and each template change to it can conflict. `npm run upgrade` lists, before merging, the files you and the template both changed outside the surface. It turns on `git rerere`, so a conflict you resolve once stays resolved. If you keep needing a change outside the surface, open an issue on the template: a recurring need is a candidate for a new config key.
+Editing any other file makes your repository diverge, and each template change to it can conflict; `npm run upgrade` warns about those files before it merges ([self-hosting.md](self-hosting.md#updating-from-the-template)). If you keep needing a change outside the surface, open an issue on the template: a recurring need is a candidate for a new config key.
 
 ## Rules for the template
 

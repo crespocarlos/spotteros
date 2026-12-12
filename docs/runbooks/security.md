@@ -1,6 +1,6 @@
 # Security runbook
 
-Owner tasks for invites, deletion and spend. Headers: [csp.md](csp.md). Design: [../auth.md](../auth.md), [../rls.md](../rls.md). The scripts read `.env.local` by default and production (`.env.production`) only with `--prod`: add it when you mean production, and read the host each prints.
+Owner tasks for invites, deletion and spend. Headers: [csp.md](csp.md). Design: [../auth.md](../auth.md), [../rls.md](../rls.md). The scripts reach production only with `--prod` ([how they read variables](../self-hosting.md#how-the-command-line-tools-read-variables)): add it when you mean production, and read the host each prints.
 
 ## Invites
 
@@ -20,14 +20,7 @@ The walk-through is [people.md](people.md). `redeem_invite` consumes the code an
 
 ### Bound account creation
 
-**The invite is checked before the account exists**, by the Before User Created hook (`hook_before_user_created`, migration 019). Turn it on: Authentication, Hooks, Before User Created, Postgres function `public.hook_before_user_created` ([../self-hosting.md](../self-hosting.md#5-sign-in-the-email-code-google-optional), step 5). With it on, a new sign-in account is created only for an address on the list or one reserved on the sign-in screen with a valid code (`reserve_invite`: one hour, at most five addresses per code in total). `reserve_invite` has no attempt limit and logs nothing to `invite_attempts`: a 128-bit code cannot be guessed, and a failed reservation never counts against the redemption limit above, so a stranger typing someone's address cannot lock them out. Without it, sign-up is open to anyone holding the anon key. `shouldCreateUser` stays true on purpose: the hook is the gate, and a friend still redeems the code after signing in. Do not turn off "Allow new users to sign up": invitees could not sign up at all. Also:
-
-- Authentication, Providers, Email: custom **SMTP**, **Confirm email** on, a short **Email OTP expiry** (for example 10 minutes), OTP length equal to `VITE_OTP_LENGTH`.
-- Authentication, Rate Limits: lower "emails sent" and "sign-ins and sign-ups" per hour to the size of your circle.
-- Authentication, Attack Protection: **CAPTCHA** if strangers find the page.
-- Authentication, URL Configuration: only your own origin(s). Providers, Google (with Google sign-in): **Production** publishing status and only your own authorized origins.
-- **Link accounts**: keep it on, with "Confirm email" on; why, and why it attaches no unconfirmed address: [supabase-cutover.md](supabase-cutover.md), step 3.
-- Realtime off (nothing uses it; the CSP has no `wss:`).
+**The invite is checked before the account exists**, by the Before User Created hook (`hook_before_user_created`, migration 019; turn it on with step 8 of [supabase-cutover.md](supabase-cutover.md#settings)). With it on, a new sign-in account is created only for an address on the list or one reserved on the sign-in screen with a valid code (`reserve_invite`: one hour, at most five addresses per code in total). `reserve_invite` has no attempt limit and logs nothing to `invite_attempts`: a 128-bit code cannot be guessed, and a failed reservation never counts against the redemption limit above, so a stranger typing someone's address cannot lock them out. Without it, sign-up is open to anyone holding the anon key. `shouldCreateUser` stays true on purpose: the hook is the gate, and a friend still redeems the code after signing in, so "Allow new users to sign up" stays on. The other Supabase settings that bound abuse (SMTP, "Confirm email", OTP expiry and length, rate limits, CAPTCHA, redirect URLs, linked accounts, Realtime off) are in the one checklist: [supabase-cutover.md](supabase-cutover.md#harden-sign-up).
 
 ## Export and delete
 
@@ -49,7 +42,7 @@ The code assumes a `SECURITY DEFINER` function owned by `postgres` on Supabase m
 
 ### Backups
 
-The notice and the delete sheet say one sentence about backups (`deletionRetention` in `frontend/src/operatorFacts.ts`). It always says Supabase keeps its own backups, for a time set by Supabase's plan. With `operator.backups.enabled` true (the default) it also says the owner keeps an encrypted weekly backup for `operator.backups.retentionDays` days; set it to `false` in `instance/spotter.config.json` when you do not run `backup.yml`. The restore drill is still pending ([restore.md](restore.md), [../privacy-review.md](../privacy-review.md)).
+The notice and the delete sheet say one sentence about backups, built from `operator.backups`: what it says and when to set `operator.backups.enabled` to `false` is the retention item of [../privacy-review.md](../privacy-review.md#what-to-confirm); the restore drill is still pending ([restore.md](restore.md#restore-drill)).
 
 ## Block run cost guard
 
