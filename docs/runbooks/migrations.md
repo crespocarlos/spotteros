@@ -8,6 +8,8 @@ Files in `db/migrations/NNN_description.sql` are applied in filename order by `d
 
 `001` to `018` were folded into `000_schema_v1.sql`, so new files start at `019`.
 
+A database from a release before v1.0.0 records the old files but not `000_schema_v1.sql`, so this runner would run the baseline over its schema and the deploy fails with `relation ... already exists` (nothing is applied). Merge and deploy v2.0.0 first, which records the baseline without running it, then upgrade. The header of `000_schema_v1.sql` still describes that recording: it predates the removal, and an applied migration is never edited.
+
 ## Your own migrations
 
 A deployment's own schema change goes in `instance/migrations/NNN_description.sql`, numbered in its own sequence from `001`, never in `db/migrations/`: the template's next file would take the same number. `npm run migrate` (and so the Netlify build) applies every pending template migration first, then every pending one of yours, each in filename order. `_migrations` records yours as `instance/NNN_description.sql`, so `instance/001_x.sql` and the template's `001_...` never meet. The plan prints them last, marked `(this deployment's own)`.
