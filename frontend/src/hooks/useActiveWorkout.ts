@@ -28,13 +28,6 @@ import { restStorageKey } from './useRest'
 import { useToast } from './useToast'
 import { useWakeLock } from './useWakeLock'
 
-/**
- * The global timer key of earlier builds (it arrives under this name through `migrateStorageKeys`): read once to
- * carry a workout in progress over. Remove this carry-over (and the tick-based day detection below) in the next
- * major, with `migrateStorageKeys`.
- */
-const LEGACY_TIMER_KEY = 'spotter_timer_started_at'
-
 interface Options {
   auth: AuthData | null
   authState: AuthState
@@ -73,9 +66,6 @@ const keysFor = async (
     return exercises.map((e) => e.id || null)
   }
 }
-
-const isPositiveNumber = (value: unknown): value is number =>
-  typeof value === 'number' && Number.isFinite(value) && value > 0
 
 export const useActiveWorkout = ({
   auth,
@@ -193,34 +183,19 @@ export const useActiveWorkout = ({
     }
     const stored = readActiveWorkout(storageKey)
     clientIdRef.current = stored?.clientId ?? null
-    let day: number | null = null
-    let start: number | null = null
-    if (stored && stored.day < schedule.days.length) {
-      day = stored.day
-      start = stored.startedAt
-    } else {
-      // A workout begun by an earlier build: the day comes from the ticks, the timer from its key.
-      const saved = readJson(storageKey, isRecord) ?? {}
-      const found = schedule.days.findIndex((d, i) =>
-        d.exercises.some((_, j) => saved[buildExerciseKey(i, j)]),
-      )
-      if (found >= 0) day = found
-      const legacy = readJson(LEGACY_TIMER_KEY, isPositiveNumber)
-      if (legacy !== null) start = legacy
-    }
-    removeKey(LEGACY_TIMER_KEY)
-    if (day === null) {
+    if (!stored || stored.day >= schedule.days.length) {
       updateGate.setWorkout('idle')
       return
     }
     updateGate.setWorkout('active')
-    const restoredDay = day
+    const restoredDay = stored.day
+    const start = stored.startedAt
     // A workout stored before ids existed gets its one id now.
     clientIdRef.current ??= newClientId()
     setActiveDay(restoredDay)
     // The browser kept the entry across the reload: count it instead of pushing another.
     track(adoptEntry())
-    if (start !== null && Date.now() - start >= MAX_TIMER_RESUME_AGE_MS) {
+    if (Date.now() - start >= MAX_TIMER_RESUME_AGE_MS) {
       // Too old to trust: ask, never clear silently. Dismissing keeps the workout (Resume).
       const resume = (): void => {
         const now = Date.now()
@@ -239,7 +214,7 @@ export const useActiveWorkout = ({
       )
       return
     }
-    const now = start !== null && start <= Date.now() ? start : Date.now()
+    const now = Math.min(start, Date.now())
     setStartedAt(now)
     writeActiveWorkout(storageKey, activeRecord(restoredDay, now))
   }, [authState, schedule, storageKey, planVisible])

@@ -6,6 +6,7 @@ import test from 'node:test'
 import { pathToFileURL } from 'node:url'
 import {
   buildInstanceConfig,
+  deriveShortName,
   LANGUAGES,
   loadBrand,
   loadInstance,
@@ -22,6 +23,7 @@ import {
   MUTED_TEXT,
   mix,
   parseTheme,
+  themeWarning,
 } from '../theme-config.ts'
 import { DEFAULT_OPERATOR } from './operatorFacts.ts'
 
@@ -60,6 +62,21 @@ test('a bad file stops the build with a message that names the field', () => {
   ]
   for (const [raw, message] of bad) assert.throws(() => parseBrand(raw), message)
   assert.throws(() => loadBrand(dir({ 'spotter.config.example.json': '{' })), /cannot read/)
+})
+
+test('a short name derived from a long name fits the 12-character label and passes parseBrand', () => {
+  const cases: [string, string][] = [
+    ['Lift Club', 'Lift Club'],
+    ['Twelve Chars', 'Twelve Chars'],
+    ['The Long Lifting Club', 'The Long'],
+    ['Strengthhouse Collective', 'Strengthhous'],
+    ['😀😀😀😀😀😀😀 Club', '😀😀😀😀😀😀'],
+  ]
+  for (const [name, expected] of cases) {
+    const shortName = deriveShortName(name)
+    assert.equal(shortName, expected, name)
+    assert.equal(parseBrand({ brand: { name, shortName } }).shortName, expected)
+  }
 })
 
 test("the operator facts: a key left out keeps the template's fact, and a bad one names the field", () => {
@@ -117,51 +134,56 @@ test('a theme replaces only the tokens it names, derives the hover and pressed s
   assert.match(themed, /--color-surface:\s*#0f172a;/, 'other tokens stay')
 })
 
-test('a theme that would make the app unreadable stops the build with the field and the numbers', () => {
+test('a theme that is not a theme stops the build with the field', () => {
   const bad: [unknown, RegExp][] = [
     [{ accent: 'red' }, /theme\.accent must be a colour like #6366f1/],
     [{ accent: '#fff' }, /theme\.accent must be a colour/],
-    [{ accent: '#ffff00' }, /too light for white button text \(contrast 1\.\d+/],
-    [{ accent: '#1a1a80' }, /too dark to read as text on the background \(contrast \d\.\d+/],
     [{ colour: '#000000' }, /unknown key "theme\.colour"/],
     ['dark', /"theme" must be an object/],
+    [{ mode: 'sepia' }, /theme\.mode must be "dark" or "light"/],
+  ]
+  for (const [raw, message] of bad) assert.throws(() => parseTheme(raw), message)
+})
+
+test('a colour that would make the app hard to read is kept as given, with a warning naming the field, the numbers and the nearest passing colour', () => {
+  const unreadable: [Record<string, string>, RegExp][] = [
+    [{ accent: '#ffff00' }, /too light for white button text \(contrast 1\.\d+/],
+    [{ accent: '#1a1a80' }, /too dark to read as text on the background \(contrast \d\.\d+/],
     [
       { appBg: '#ffffff' },
       /theme\.appBg does not suit the dark theme \(.*contrast 3\.\d+.*"light"/,
     ],
-    [{ appBg: '#3a3f4a' }, /theme\.appBg does not suit the dark theme/],
+    [{ appBg: '#3a3f4a', accent: '#0f766e' }, /theme\.appBg does not suit the dark theme/],
     [{ mode: 'light', appBg: '#111318' }, /theme\.appBg does not suit the light theme/],
-    [{ mode: 'sepia' }, /theme\.mode must be "dark" or "light"/],
     [{ mode: 'light', accent: '#e0e7ff' }, /too light for white button text/],
   ]
-  for (const [raw, message] of bad) assert.throws(() => parseTheme(raw), message)
-  // A contrast failure names the nearest colour of the same field that passes every rule, the other colour kept.
-  const nearest = (raw: Record<string, string>): string => {
-    try {
-      parseTheme(raw)
-    } catch (error) {
-      return (
-        /nearest passing theme\.\w+ is (#[0-9a-f]{6})/.exec((error as Error).message)?.[1] ?? ''
-      )
-    }
-    return ''
-  }
-  for (const raw of [
-    { accent: '#ffff00' },
-    { accent: '#1a1a80' },
-    { mode: 'light', accent: '#e0e7ff' },
-    { appBg: '#3a3f4a', accent: '#0f766e' },
-  ]) {
+  for (const [raw, message] of unreadable) {
+    const theme = parseTheme(raw)
+    assert.deepEqual(theme, raw, 'the build uses the colours as given')
+    const warning = themeWarning(theme) ?? ''
+    assert.match(warning, message)
+    // The nearest colour of the same field that passes every rule, the other colour kept.
     const field = 'appBg' in raw ? 'appBg' : 'accent'
-    const fix = nearest(raw)
-    assert.match(fix, /^#[0-9a-f]{6}$/, JSON.stringify(raw))
-    assert.doesNotThrow(() => parseTheme({ ...raw, [field]: fix }), JSON.stringify(raw))
+    const fix = /nearest passing theme\.(\w+) is (#[0-9a-f]{6})/.exec(warning)
+    assert.equal(fix?.[1], field, JSON.stringify(raw))
+    assert.equal(themeWarning(parseTheme({ ...raw, [field]: fix?.[2] })), undefined)
   }
+  // The build carries the warning and still loads the config.
+  const brand = { name: 'x', shortName: 'x' }
+  const loaded = loadInstance(
+    dir({ 'spotter.config.json': JSON.stringify({ brand, theme: { accent: '#ffff00' } }) }),
+  )
+  assert.equal(loaded.theme.accent, '#ffff00')
+  assert.match(loaded.warnings.join(), /nearest passing theme\.accent/)
   assert.ok(
     contrast('#ffffff', '#6366f1') >= MIN_ON_ACCENT,
     'the template accent passes its own rule',
   )
-  assert.deepEqual(parseTheme({ accent: '#6366f1' }), { accent: '#6366f1' })
+  assert.equal(themeWarning(parseTheme({ accent: '#6366f1' })), undefined)
+  assert.deepEqual(
+    loadInstance(dir({ 'spotter.config.json': JSON.stringify({ brand }) })).warnings,
+    [],
+  )
 })
 
 test('the literals theme-config checks against are the tokens index.css holds', () => {

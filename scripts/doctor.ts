@@ -6,7 +6,8 @@
  *   npm run doctor                 # exits 1 only for a failure; a warning is something that will break, info is advice
  *   npm run doctor -- --strict     # warnings fail too: the gate before launch (docs/runbooks/launch.md)
  *
- * Through `gh api` (GET only) it reads names of secrets and variables; the one value it reads is BACKUP_RETENTION_DAYS, a day count.
+ * It runs the build's instance checks (a theme colour below a contrast rule warns, as in the build). Through `gh api`
+ * (GET only) it reads names of secrets and variables; the one value it reads is BACKUP_RETENTION_DAYS, a day count.
  */
 import { execFileSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
@@ -53,7 +54,7 @@ export interface DoctorInput {
   /** The brand, the operator facts the privacy notice states and where they came from, or the message of the error that stopped loading them. */
   /** `language` is the build's (`language` of the config); absent is English. */
   /** `tracked`: whether git tracks the own file (it is git-ignored, so a deploy from the repository may lack it); absent when unknown. */
-  instance: { brand: string; operator: Operator; source: 'own file' | 'template example'; icons: IconSource; language?: Language; tracked?: boolean } | { error: string };
+  instance: { brand: string; operator: Operator; source: 'own file' | 'template example'; icons: IconSource; language?: Language; tracked?: boolean; warnings?: string[] } | { error: string };
   /** The git remotes, or null when this is not a git checkout. */
   remotes: string[] | null;
   /** The repository on GitHub, or why it was not read. */
@@ -104,7 +105,7 @@ export const WORKFLOW_NEEDS: Record<string, WorkflowNeeds> = {
     environment: 'backup',
     secrets: ['BACKUP_AGE_PUBLIC_KEY', 'BACKUP_DATABASE_URL'],
     optionalSecrets: ['DATABASE_CA'],
-    optionalVariables: ['BACKUP_RETENTION_DAYS', 'ENABLE_SCHEDULED'],
+    optionalVariables: ['BACKUP_PG_MAJOR', 'BACKUP_RETENTION_DAYS', 'BACKUP_SCHEMAS', 'ENABLE_SCHEDULED'],
     backupsOnly: true,
   },
   'ci.yml': { title: 'CI', secrets: [], optionalSecrets: [], optionalVariables: [] },
@@ -403,6 +404,11 @@ function diagnoseNode(version: string): Check {
   };
 }
 
+/** A colour below a contrast rule builds as given; the build prints the same line. */
+function diagnoseTheme(instance: LoadedInstance): Check[] {
+  return (instance.warnings ?? []).map((warning) => ({ level: 'warn', name: 'theme contrast', detail: `${warning} (the build warns and uses the colour as given)` }));
+}
+
 /** The own config is git-ignored: missing, or on disk but not committed, the deploy ships the template's example. */
 function diagnoseOwnConfig(instance: LoadedInstance): Check[] {
   if (instance.source === 'template example') {
@@ -466,7 +472,8 @@ function diagnoseNotice(instance: LoadedInstance, env: Env): Check[] {
 function diagnoseInstance(instance: DoctorInput['instance'], env: Env): Check[] {
   if ('error' in instance) return [{ level: 'fail', name: 'instance config', detail: `${instance.error} (the build stops on the same error)` }];
   return [
-    { level: 'ok', name: 'instance config', detail: `brand "${instance.brand}" from the ${instance.source}; the theme and the operator facts pass the build's checks` },
+    { level: 'ok', name: 'instance config', detail: `brand "${instance.brand}" from the ${instance.source}; the build accepts the theme and the operator facts` },
+    ...diagnoseTheme(instance),
     ...diagnoseOwnConfig(instance),
     diagnoseIcons(instance),
     ...diagnoseNotice(instance, env),
@@ -646,10 +653,18 @@ export function readGitHub(originUrl: string | null, gh: GhApi): DoctorInput['gi
 /** The instance config as the build loads it (`loadInstance`), or the message the build would stop with. */
 export function gatherInstance(dir: URL): DoctorInput['instance'] {
   try {
-    const { brand, operator, language } = loadInstance(dir);
+    const { brand, operator, language, warnings } = loadInstance(dir);
     const own = existsSync(new URL('spotter.config.json', dir));
     const tracked = own ? gatherTracked(dir) : undefined;
-    return { brand: brand.name, operator: operator.facts, source: own ? 'own file' : 'template example', icons: iconSource(dir), language, ...(tracked === undefined ? {} : { tracked }) };
+    return {
+      brand: brand.name,
+      operator: operator.facts,
+      source: own ? 'own file' : 'template example',
+      icons: iconSource(dir),
+      language,
+      ...(warnings.length > 0 ? { warnings } : {}),
+      ...(tracked === undefined ? {} : { tracked }),
+    };
   } catch (error) {
     return { error: (error as Error).message };
   }

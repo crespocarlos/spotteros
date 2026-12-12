@@ -90,7 +90,7 @@ interface ContrastProblem {
 
 /**
  * The first contrast rule the colours break, with the ratio and the floor, or undefined. The one rule set: the
- * build (`loadInstance`), `npm run doctor` and the customize page all reach it through `parseTheme`.
+ * build (`loadInstance`), `npm run doctor`, `npm run setup` and the customize page all reach it through `themeWarning`.
  */
 function contrastProblem(mode: Mode, bg: string, accent?: string): ContrastProblem | undefined {
   const muted = mode === 'light' ? LIGHT_MUTED_TEXT : MUTED_TEXT
@@ -133,7 +133,11 @@ function nearestPassing(hex: string, passes: (candidate: string) => boolean): st
   return undefined
 }
 
-/** Checks the `theme` object of a parsed config; throws a message that names the field. */
+/**
+ * Checks the `theme` object of a parsed config; throws a message that names the field. Only the shape is refused (an
+ * unknown key, a mode or a colour that is not one): a colour that breaks a contrast rule is kept as given and reported
+ * by `themeWarning`.
+ */
 export function parseTheme(raw: unknown): Theme {
   if (raw === undefined) return {}
   if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
@@ -161,23 +165,27 @@ export function parseTheme(raw: unknown): Theme {
     }
     theme[key] = value.toLowerCase()
   }
+  return theme
+}
+
+/**
+ * The first contrast rule a parsed theme breaks, with the ratio, the floor and the nearest passing colour of the same
+ * field (the other colour kept), or undefined when it passes. The build prints it and builds with the colour as given;
+ * `npm run doctor` reports it as a warning.
+ */
+export function themeWarning(theme: Theme): string | undefined {
   const mode: Mode = theme.mode ?? 'dark'
   const bg = theme.appBg ?? (mode === 'light' ? LIGHT_APP_BG : DEFAULT_APP_BG)
   const problem = contrastProblem(mode, bg, theme.accent)
-  if (problem) {
-    // The nearest colour of the same field that passes every rule, the other colour kept.
-    const nearest = nearestPassing(problem.value, (c) =>
-      problem.field === 'appBg'
-        ? contrastProblem(mode, c, theme.accent) === undefined
-        : contrastProblem(mode, bg, c) === undefined,
-    )
-    throw new Error(
-      nearest
-        ? `${problem.message}; the nearest passing theme.${problem.field} is ${nearest}`
-        : problem.message,
-    )
-  }
-  return theme
+  if (!problem) return undefined
+  const nearest = nearestPassing(problem.value, (c) =>
+    problem.field === 'appBg'
+      ? contrastProblem(mode, c, theme.accent) === undefined
+      : contrastProblem(mode, bg, c) === undefined,
+  )
+  return nearest
+    ? `${problem.message}; the nearest passing theme.${problem.field} is ${nearest}`
+    : problem.message
 }
 
 /** The token values a theme replaces, by CSS custom property. */

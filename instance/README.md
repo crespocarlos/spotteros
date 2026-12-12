@@ -25,20 +25,32 @@ Edit it and rebuild (`npm run build -w frontend`). A wrong value stops the build
 | `brand.name` | App, browser tab, installed app name, privacy notice, support emails | 1 to 30 characters, no `<`, `>`, `&` or `"` |
 | `brand.shortName` | Label under the home-screen icon | 1 to 12 characters, same characters |
 
+`npm run setup` writes both. Without `--short-name` (or an answer at its prompt), a name of 12 characters or fewer is its own short name, and a longer one gets the leading words that fit in 12 characters ("The Long Lifting Club" becomes "The Long"), or its first 12 characters when the first word alone is longer. Setup prints the result before writing. A short name you give, by flag, prompt or hand, must still be 12 characters or fewer: phones cut the label there.
+
 The template's `.gitignore` lists `spotter.config.json`, so it is never part of the template and an upgrade never touches it. Keep it in your own repository with `git add -f instance/spotter.config.json`. Without it a build uses the template's example name and operator facts, so a Netlify production build stops.
 
 `template-version` works the same way: `npm run upgrade -- --apply` writes the template release you merged there and commits it with the merge ([docs/self-hosting.md](../docs/self-hosting.md), "Updating from the template"). Do not edit it.
 
 ## Logo
 
-Put your logo in `instance/logo.svg`. The build and `npm run dev` render the home-screen icons, the iOS touch icons and `favicon.ico` from it into `frontend/.generated/`, which git ignores: there is nothing to run and nothing to commit but the logo. Without your file they use `logo.example.svg`. They render again only when the logo or `theme.accent` changed; `npm run icons` renders at once. Keep the logo in your repository with `git add -f instance/logo.svg`.
+Put your logo in `instance/logo.svg`. The build and `npm run dev` render five files from it: the home-screen icons (192 and 512 px), a maskable 512 px icon, the 180 px iOS touch icon and `favicon.ico` (16, 32 and 48 px), into `frontend/.generated/`, which git ignores: there is nothing to run and nothing to commit but the logo. Without your file they use `logo.example.svg`. They render again only when the logo or `theme.accent` changed; `npm run icons` renders at once. Keep the logo in your repository with `git add -f instance/logo.svg`.
 
 - Use a square SVG (`viewBox` with equal width and height) drawn with shapes and paths. Scripts, embedded images and links to other files are refused.
-- The plain icons are the logo as it is. The maskable icons (Android crops them) and the iOS icons need an opaque square, so the logo is drawn on your `theme.accent` (maskable at 80% size). A transparent logo, or one not in the accent colour, looks best.
+- The plain icons are the logo as it is. The maskable icon (Android crops it) and the iOS icon need an opaque square, so the logo is drawn on your `theme.accent` (maskable at 80% size). A transparent logo, or one not in the accent colour, looks best.
 
-**No SVG, only finished icons?** Put the whole set in `instance/icons/` and keep it with `git add -f instance/icons`. When that folder exists the build copies its files as they are and renders nothing, `logo.svg` included. It must hold every file of the set, or the build stops and names the missing ones: `favicon.ico`; `icon-<n>x<n>.png` for 72, 96, 128, 144, 152, 192, 384 and 512; `maskable-icon-<n>x<n>.png` for 192, 384 and 512; `apple-touch-icon-<n>x<n>.png` for 120, 152, 167 and 180.
+**No SVG, only finished icons?** Put the set in `instance/icons/` and keep it with `git add -f instance/icons`. When that folder exists the build copies its files as they are and renders nothing, `logo.svg` included. It must hold these five files, or the build stops and names the missing ones:
 
-A deployment with its own `spotter.config.json` and neither a logo nor that folder shows the example logo; the production build log and `npm run doctor` say so. Files left in the old `frontend/public/` stop the build, because nothing there is served any more. Other static files (such as `.well-known/`) have no home in the template yet.
+| File | Size | Used for |
+|---|---|---|
+| `favicon.ico` | 16, 32 and 48 px in one file | The browser tab |
+| `apple-touch-icon-180x180.png` | 180 px, opaque | The iOS home screen |
+| `icon-192x192.png` | 192 px | The Android home screen and install prompt |
+| `icon-512x512.png` | 512 px | The splash screen and install dialog |
+| `maskable-icon-512x512.png` | 512 px, logo inside the middle 80% | Android's shaped icons |
+
+Any other file in the folder (a set made for an earlier template, with more sizes) is ignored.
+
+A deployment with its own `spotter.config.json` and neither a logo nor that folder shows the example logo; the production build log and `npm run doctor` say so. `frontend/public/` is not served: a file put there never reaches the site. Other static files (such as `.well-known/`) have no home in the template yet.
 
 The renderer is the dev dependency `@resvg/resvg-js`, installed by the same `npm ci` that installs Vite. It runs in the build; nothing from it reaches the app.
 
@@ -121,9 +133,9 @@ The optional `theme` object sets the mode and the two colours a deployment usual
 | Field | Meaning | Rule |
 |---|---|---|
 | `theme.mode` | `"dark"` (default) or `"light"`: the set of surface, text and status colours | One of the two words |
-| `theme.accent` | Primary buttons, selected states, links; hover and pressed shades derive from it | Six hex digits. White text on it needs a contrast of at least 4, its hover shade at least 4.5 against the background |
-| `theme.appBg` | Page background, browser theme colour, splash. Default `#111318` dark, `#f6f7f9` light | Six hex digits. The faintest text of the theme needs a contrast of at least 4.5 on it |
+| `theme.accent` | Primary buttons, selected states, links; hover and pressed shades derive from it | Six hex digits. White text on it should have a contrast of at least 4, its hover shade at least 4.5 against the background (a warning otherwise) |
+| `theme.appBg` | Page background, browser theme colour, splash. Default `#111318` dark, `#f6f7f9` light | Six hex digits. The faintest text of the theme should have a contrast of at least 4.5 on it (a warning otherwise) |
 
-The build rewrites the colour tokens in `frontend/src/index.css`, so nothing runs in the browser and the bundle does not grow. A colour that fails a contrast rule stops the build with the field and the numbers. Restart `npm run dev` after editing the config.
+The build rewrites the colour tokens in `frontend/src/index.css`, so nothing runs in the browser and the bundle does not grow. A colour that fails a contrast rule is used as given: the build prints a `!!! WARNING` with the field, the numbers and the nearest colour that passes, and `npm run doctor` reports the same line as a warning (so `--strict` fails on it). A value that is not six hex digits still stops the build. Restart `npm run dev` after editing the config.
 
 The light theme's other colours are fixed (`LIGHT_TOKENS` in `frontend/theme-config.ts`, checked by `frontend/src/lightTheme.test.ts`). One build is one theme: there is no switch to the visitor's system theme.
