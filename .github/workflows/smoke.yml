@@ -49,7 +49,7 @@ jobs:
         with:
           node-version-file: .nvmrc
 
-      # Node only: the script reads db/migrations and db/tests/inventory-lib.ts as plain files, so no `npm ci`.
+      # Node only: the script reads db/migrations and db/rls-contract.ts as plain files, so no `npm ci`.
       - name: Run the smoke checks
         id: smoke
         continue-on-error: true

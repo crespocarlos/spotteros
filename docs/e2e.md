@@ -57,6 +57,8 @@ No env file, no secret, no network. `playwright.config.ts` builds the app (`npm 
 
 The session sits in `localStorage` under `sb-e2e-auth-token`, so the app starts signed in. `fake.rpcCalls` and `fake.callsOf(name)` record what the app sent. `fake.offline = true` fails every Supabase request like a lost connection. Service workers are blocked (they would answer before the route handler), except in `offline.spec.ts`.
 
+The functions and tables the fake answers are listed in `FAKE_RPCS` (with the argument names the app sends) and `FAKE_TABLES`; tsc keeps its handlers equal to them. `db/tests/fake-supabase.test.ts` (`npm run test:db`) checks the fake against the migrated database: every function exists, `authenticated` may call it and the listed arguments fit its parameters (none unknown, every one without a default sent); every table exists with each column the fake returns for the `active` persona; and `enrollment()` answers what the fake does for the `active`, `holding`, `needs-preferences` and `unenrolled` personas. It does not check the other functions' answers, the refusals the fake imitates, or the rows the fake writes. A new function or table in the fake joins its list.
+
 ## Personas and helpers
 
 `e2e/support/fixtures.ts` defines the personas (`active`, `long-history`, `no-history`, `unenrolled`, `holding`, `needs-preferences`, `old-block`). Dates are relative to today. `openApp({ persona, route, signedIn, storage, mutate })` starts a test; `mutate(world)` changes the data before the app asks for it.

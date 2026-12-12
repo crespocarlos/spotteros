@@ -108,7 +108,7 @@ Locally these live in `.env.local` (development) or `.env.production` (read with
 - **Admin.** `#/admin`; `allowed_users.is_admin` is set only by `scripts/admin/admin.ts grant|revoke <person> [--yes]`. [docs/admin.md](docs/admin.md)
 - **Enrollment.** A person must be in `allowed_users`: invite code (`scripts/admin/invite.ts`) or by hand (`scripts/admin/people.ts list|enroll|set-email|remove`). [docs/runbooks/people.md](docs/runbooks/people.md)
 - **Authentication.** [docs/auth.md](docs/auth.md), [docs/runbooks/supabase-cutover.md](docs/runbooks/supabase-cutover.md)
-- **Row-level security.** `db/tests/inventory-lib.ts` (`EXPECTED`) is the contract, enforced by `npm run test:db`. [docs/rls.md](docs/rls.md)
+- **Row-level security.** `db/rls-contract.ts` (`EXPECTED`) is the contract, enforced by `npm run test:db`. [docs/rls.md](docs/rls.md)
 - **Coach and exercise bank.** [docs/coach.md](docs/coach.md), [docs/coach-quality.md](docs/coach-quality.md)
 - **Exercise options.** A swap is a `schedule_swaps` row applied on read; the saved schedule is never edited. [docs/ux/exercise-options.md](docs/ux/exercise-options.md)
 - **Exercise guidance.** [docs/guidance.md](docs/guidance.md), [docs/guidance-review.md](docs/guidance-review.md)
@@ -184,7 +184,7 @@ Tests:
   - Use `$1` placeholders. Inside `tx(fn)` use the `client` it gives you, not `db.query`.
   - `bigint` and `numeric` arrive as strings: cast with `::int` or `Number(...)`.
   - A `uuid` column rejects a non-UUID with `22P02`.
-- **Row-level security:** a new table needs `enable row level security` in its migration. If the app touches it, it also needs a grant, a policy and a line in `EXPECTED` of `db/tests/inventory-lib.ts`. Scripts connect as the owner.
+- **Row-level security:** a new table needs `enable row level security` in its migration. If the app touches it, it also needs a grant, a policy and a line in `EXPECTED` of `db/rls-contract.ts`. Scripts connect as the owner.
 - **Tests:** `makeScratchDb()` (`db/testing/scratch.ts`) builds an in-process Postgres with the real migration runner. `asUser(db, id, fn)` runs under the `authenticated` role with JWT claims. To test a CLI, expose the scratch database with `serveScratchDb(db)` and start the child with an asynchronous `spawn` (`spawnSync` deadlocks). Tests sit beside the code.
 - **Logging kinds:** `weight_reps`, `reps` (bodyweight) or `time` (a hold), derived by `lib/logging/kind.ts`, written as `logging` by `coach/run/schedule.ts`, derived for older blocks by `effectiveKind` in `frontend/src/utils/setEntries.ts`. A set row has `weight_kg` (0 for bodyweight and holds), nullable `reps` and `seconds`. Strength charts count only weight and reps sets above 0 kg.
 - **Data format:** dates and timestamps are `TEXT` (`YYYY-MM-DD`, UTC). JSON stays `TEXT` with a `::jsonb` check. Ids are `bigint generated always as identity`. Every `user_id` is `uuid`. Schedules are JSON in `schedules.content` (shape in `frontend/src/types.ts`), stamped with `schema_version` (`lib/schedule/version.ts`; when to bump it: [docs/compatibility.md](docs/compatibility.md)).

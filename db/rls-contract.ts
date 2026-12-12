@@ -6,13 +6,16 @@
  * `EXPECTED` is the contract the migrations in db/migrations/ implement. Changing it is a
  * deliberate act: the diff of this file is the diff of what the Data API can do. A deployment's own
  * migrations add theirs in instance/rls-expected.json (`instanceContract`), never here.
+ *
+ * Not under db/tests/: scripts/smoke.ts (the live check) reads the contract too. `inventoryProblems` runs only in
+ * tests (db/tests/inventory.test.ts) over a scratch database.
  */
 
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { isRecord } from '../../lib/util/record.ts';
-import { createdFunctions, createdTables, DEFAULT_DIR } from '../migration-files.ts';
-import type { Row, ScratchDb } from '../testing/scratch.ts';
+import { isRecord } from '../lib/util/record.ts';
+import { createdFunctions, createdTables, DEFAULT_DIR } from './migration-files.ts';
+import type { Row, ScratchDb } from './testing/scratch.ts';
 
 export interface Expected {
   policies: string[];
@@ -24,7 +27,7 @@ export interface Expected {
 }
 
 /** A deployment's additions for the tables and functions of its own migrations (docs/runbooks/migrations.md). Optional; the template never ships it. */
-const INSTANCE_EXPECTED = join(import.meta.dirname, '..', '..', 'instance', 'rls-expected.json');
+const INSTANCE_EXPECTED = join(import.meta.dirname, '..', 'instance', 'rls-expected.json');
 
 const EXPECTED: Expected = {
   // every policy that may exist: "table:command", all for the role `authenticated` and no other

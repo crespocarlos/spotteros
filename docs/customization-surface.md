@@ -11,7 +11,7 @@ What a deployment may change without conflicting with a template update. What a 
 | `instance/icons/` | Optional: a ready-made set of the same five files, for a deployment with no SVG logo. Used as it is instead of rendering; other files there are ignored. Names: [instance/README.md](../instance/README.md#logo) |
 | `instance/template-version` | The template version you last merged. `npm run upgrade -- --apply` writes and commits it; do not edit it |
 | `instance/migrations/` | Optional: your own schema changes, `NNN_description.sql`, applied after the template's. Not ignored: commit them as usual. [runbooks/migrations.md](runbooks/migrations.md#your-own-migrations) |
-| `instance/rls-expected.json` | Optional: the policies, grants and functions your own migrations add, in the shape of `EXPECTED` (`db/tests/inventory-lib.ts`), so the access inventory accepts them. Not ignored |
+| `instance/rls-expected.json` | Optional: the policies, grants and functions your own migrations add, in the shape of `EXPECTED` (`db/rls-contract.ts`), so the access inventory accepts them. Not ignored |
 | `instance/exercises.json`, `instance/equipment.json` | Optional overlays on `data/exercises.json` and `data/equipment.json`: entries of your own, and other names, cues, guidance or labels for the template's. Everything reads the merged lists; their database syncs go in `instance/migrations/`. Not ignored. [instance/README.md](../instance/README.md#your-own-exercises-and-equipment) |
 | `.env.local`, `.env.production` | Keys, database and Supabase project for the command-line tools: `.env.local` by default, `.env.production` with `--prod`. In production the same names are repository and Netlify variables |
 | `docs/drafts/` | Ignored notes |

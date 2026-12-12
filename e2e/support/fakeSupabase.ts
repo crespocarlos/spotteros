@@ -32,6 +32,47 @@ const GOOGLE_STUB = `window.google = { accounts: { id: {
   },
 } } };`
 
+/**
+ * The Data API functions the fake answers, each with the argument names the app sends it. The `rpc` switch handles
+ * exactly these (tsc checks both ways); `db/tests/fake-supabase.test.ts` checks them against the migrated database.
+ */
+export const FAKE_RPCS = {
+  enrollment: [],
+  save_profile: ['mode', 'profile'],
+  set_timezone: ['tz'],
+  report_error: ['payload'],
+  redeem_invite: ['code'],
+  log_session: ['payload'],
+  last_sets: ['keys'],
+  export_my_data: [],
+  delete_my_account: [],
+  rate_exercise: ['exercise_id', 'rating', 'reasons', 'note'],
+  exclude_exercise: ['exercise_id'],
+  include_exercise: ['exercise_id'],
+  block_request_status: [],
+  request_new_block: ['reason'],
+  swap_exercise: ['block_id', 'day_index', 'slot_index', 'exercise_id'],
+  unswap_exercise: ['block_id', 'day_index', 'slot_index'],
+} as const satisfies Record<string, readonly string[]>
+
+/** The tables the fake serves (`/rest/v1/<table>`); the `table` switch handles exactly these. */
+export const FAKE_TABLES = [
+  'preferences',
+  'schedules',
+  'sessions',
+  'session_sets',
+  'exercise_guidance',
+  'schedule_swaps',
+  'exercise_exclusions',
+] as const
+
+type FakeRpc = keyof typeof FAKE_RPCS
+type FakeTable = (typeof FAKE_TABLES)[number]
+
+const isFakeRpc = (name: string): name is FakeRpc => Object.hasOwn(FAKE_RPCS, name)
+const isFakeTable = (name: string): name is FakeTable =>
+  (FAKE_TABLES as readonly string[]).includes(name)
+
 const b64url = (value: unknown): string => Buffer.from(JSON.stringify(value)).toString('base64url')
 
 /** A well-formed (unsigned) JWT: the app decodes nothing from it, but the shape is the real one. */
@@ -192,6 +233,7 @@ export class FakeSupabase {
 
   /** The functions of `db/migrations`, in the small part the screens use. */
   private rpc(name: string, args: Record<string, unknown>): unknown {
+    if (!isFakeRpc(name)) return { ok: false, error: `unknown function ${name}` }
     const w = this.world
     switch (name) {
       case 'enrollment':
@@ -287,8 +329,10 @@ export class FakeSupabase {
         if (open.row) open.row.ended_at = new Date().toISOString()
         return { ok: true }
       }
-      default:
-        return { ok: false, error: `unknown function ${name}` }
+      default: {
+        const unhandled: never = name
+        return { ok: false, error: `unknown function ${unhandled}` }
+      }
     }
   }
 
@@ -432,6 +476,7 @@ export class FakeSupabase {
 
   /** PostgREST tables: the reads and the one update the app makes. Arrays, like a real response. */
   private table(method: string, url: URL, body: string | null, table: string): FakeReply {
+    if (!isFakeTable(table)) return json([])
     const w = this.world
     const offset = Number(url.searchParams.get('offset') ?? 0)
     const limit = url.searchParams.has('limit') ? Number(url.searchParams.get('limit')) : 1000
@@ -480,8 +525,10 @@ export class FakeSupabase {
       }
       case 'exercise_exclusions':
         return json([...w.exclusions].sort((a, b) => b.created_at.localeCompare(a.created_at)))
-      default:
-        return json([])
+      default: {
+        const unhandled: never = table
+        return json({ message: `not served: ${unhandled}` }, 404)
+      }
     }
   }
 }

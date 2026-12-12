@@ -9,7 +9,7 @@
  * Docs: docs/runbooks/smoke.md.
  */
 import { createdTables, DEFAULT_DIR, INSTANCE_DIR } from '../db/migration-files.ts';
-import { type Expected, instanceContract } from '../db/tests/inventory-lib.ts';
+import { type Expected, instanceContract } from '../db/rls-contract.ts';
 
 /** Answers that mean "refused": not allowed. PostgREST also words it as code 42501 in the body. */
 const REFUSED = new Set([401, 403]);
