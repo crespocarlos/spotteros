@@ -19,8 +19,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { loadEquipment } from '../lib/catalog/load.ts';
-import { BASELINE, nextMigrationNumber } from './baseline.ts';
-import { CATALOG_SYNCS, INSTANCE_DIR, instanceMode, lastMatching, readSyncText } from './migration-files.ts';
+import { BASELINE, CATALOG_SYNCS, INSTANCE_DIR, instanceMode, lastMatching, nextMigrationNumber, readSyncText } from './migration-files.ts';
 
 const MIGRATIONS = join(import.meta.dirname, 'migrations');
 const SYNC = CATALOG_SYNCS.equipment.file;

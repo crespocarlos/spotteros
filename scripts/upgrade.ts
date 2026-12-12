@@ -26,7 +26,6 @@
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { BASELINE, REPLACED_BY_BASELINE } from '../db/baseline.ts';
 import { guidanceInInstance } from '../db/gen-guidance-migration.ts';
 import { CATALOG_SYNCS, type CatalogSync, INSTANCE_DIR, instanceMode, lastMatching, nameProblems, SQL_FILE } from '../db/migration-files.ts';
 import { INSTANCE_ROOT, mergeOverlay, overlayExists } from '../lib/catalog/load.ts';
@@ -73,10 +72,6 @@ export interface UpgradeState {
   changedMigrations: string[];
   /** What the runner would refuse in `db/migrations/` after the merge, each with its fix (`postMergeMigrationProblems`). */
   migrationProblems: string[];
-  /** When the template ships the schema baseline and this branch does not: the files it replaced that this branch lacks (taking the template would leave no way to apply them). */
-  missingReplacedMigrations: string[];
-  /** Of those, the ones the common ancestor had: deleted on this branch, so merging v0.3.0 does not bring them back. */
-  missingDeletedHere: string[];
   /** Every file the merge would change. */
   changedFiles: string[];
   /** Files outside the customization surface that both this branch and the template changed since they diverged: the likely conflicts. */
@@ -423,19 +418,6 @@ export function planUpgrade(state: UpgradeState): UpgradePlan {
   const lines: string[] = [];
   const required: string[] = [];
   if (blockers.length > 0) return { blockers, lines, required };
-  const missing = state.missingReplacedMigrations;
-  if (missing.length > 0) {
-    const restore = `git checkout ${TAGS}v0.3.0 -- ${missing.map((name) => `db/migrations/${name}`).join(' ')}`;
-    const how = !state.related
-      ? `this repository shares no history with the template, so take them from the tag v0.3.0 by hand (${restore}), commit, deploy`
-      : state.missingDeletedHere.length > 0
-        ? `merging v0.3.0 will not restore ${state.missingDeletedHere.join(', ')} (deleted on this branch): restore by hand (${restore}), commit, deploy`
-        : 'merge the template tag v0.3.0 first (npm run upgrade -- --to v0.3.0 --apply) and deploy it, so its build applies them';
-    blockers.push(
-      `the template replaced migrations 001 to 018 with one baseline file, and this branch lacks ${missing.join(', ')}: ${how}, then run this again (docs/runbooks/migrations.md, "The schema baseline")`,
-    );
-    return { blockers, lines, required };
-  }
   if (state.migrationProblems.length > 0) {
     blockers.push(...state.migrationProblems.map((p) => `after the merge every build would refuse db/migrations/: ${p} (docs/runbooks/migrations.md, "Your own migrations")`));
     return { blockers, lines, required };
@@ -593,8 +575,6 @@ function gather(to: string | null, bridge: boolean): { state: UpgradeState; rele
     overlayProblems: [],
     changedMigrations: [],
     migrationProblems: [],
-    missingReplacedMigrations: [],
-    missingDeletedHere: [],
     changedFiles: [],
     divergedFiles: [],
   };
@@ -647,11 +627,7 @@ function gather(to: string | null, bridge: boolean): { state: UpgradeState; rele
     }
     state.overlayProblems.push(...overlayProblems(name, gitOrNull(['show', `${target}:data/${name}`]), overlay));
   }
-  // Taking a template that ships the baseline (by merge or by bridge) deletes the files it replaced: this branch must have them all first.
   const mine = migrationsAt('HEAD');
-  if (migrationsAt(target).has(BASELINE) && !mine.has(BASELINE)) {
-    state.missingReplacedMigrations = REPLACED_BY_BASELINE.filter((name) => !mine.has(name));
-  }
   state.related = isRelated(target);
   if (!state.related) return { state, releaseTags };
   state.behind = Number(git(['rev-list', '--count', `HEAD..${target}`]));
@@ -661,8 +637,6 @@ function gather(to: string | null, bridge: boolean): { state: UpgradeState; rele
     const base = git(['merge-base', 'HEAD', target]);
     const changed = (rev: string): string[] => lines(git(['-c', 'core.quotePath=false', 'diff', '--name-only', '--no-renames', base, rev]));
     state.divergedFiles = divergedOutsideSurface(changed('HEAD'), changed(target));
-    const inBase = migrationsAt(base);
-    state.missingDeletedHere = state.missingReplacedMigrations.filter((name) => inBase.has(name));
     // Only the base's "Unreleased" actions were merged without their release: the same text under an older release is not.
     const baseUnreleased = changelogSections(gitOrNull(['show', `${base}:CHANGELOG.md`]) ?? '').filter((section) => section.version === null);
     state.seenRequired = baseUnreleased.flatMap((section) => requiredLines(section.body));

@@ -21,7 +21,6 @@ import { recordsStore } from '../utils/recordsStore'
 import { keysWithSets, payloadSets } from '../utils/setEntries'
 import { setsStore } from '../utils/setsStore'
 import { isRecord, readJson, removeKey, writeJson } from '../utils/storage'
-import type { WeekAdjustment } from '../utils/weekAdjust'
 import type { AuthState } from './useAuthSession'
 import { recordNamesNow } from './useRecords'
 import { restStorageKey } from './useRest'
@@ -40,8 +39,6 @@ interface Options {
   authState: AuthState
   schedule: Schedule | null
   storageKey: string
-  /** This week's set adjustment (`useAppData`), pinned in the `::active` record at Start. Default: none. */
-  weekAdjustment?: WeekAdjustment
   /** Reload the whole history; the caller runs it in the background and never waits for it. */
   fetchLog: () => Promise<void>
   handleFailure: (failure: DataFailure) => boolean
@@ -84,7 +81,6 @@ export const useActiveWorkout = ({
   authState,
   schedule,
   storageKey,
-  weekAdjustment = 'none',
   fetchLog,
   handleFailure,
   addSession,
@@ -103,8 +99,6 @@ export const useActiveWorkout = ({
   const savingRef = useRef(false)
   // The one id this workout is saved under (made at Start, kept with the `::active` record).
   const clientIdRef = useRef<string | null>(null)
-  // The week's set adjustment pinned at Start and kept with the `::active` record (absent: none).
-  const adjustmentRef = useRef<WeekAdjustment | undefined>(undefined)
   // The one history entry the workout owns (set on Start, or adopted after a reload).
   const entryRef = useRef<number | null>(null)
   const restoredKeyRef = useRef<string | null>(null)
@@ -198,7 +192,6 @@ export const useActiveWorkout = ({
     }
     const stored = readActiveWorkout(storageKey)
     clientIdRef.current = stored?.clientId ?? null
-    adjustmentRef.current = stored?.adjustment
     let day: number | null = null
     let start: number | null = null
     if (stored && stored.day < schedule.days.length) {
@@ -254,7 +247,6 @@ export const useActiveWorkout = ({
     day,
     startedAt: startedAtMs,
     ...(clientIdRef.current ? { clientId: clientIdRef.current } : {}),
-    ...(adjustmentRef.current ? { adjustment: adjustmentRef.current } : {}),
   })
 
   const clearDayStorage = (dayIdx: number): void => {
@@ -272,7 +264,6 @@ export const useActiveWorkout = ({
     setActiveDay(idx)
     setStartedAt(now)
     clientIdRef.current = newClientId()
-    adjustmentRef.current = weekAdjustment
     writeActiveWorkout(storageKey, activeRecord(idx, now))
     // Load the id map now, so Done never waits for it.
     void keysFor(schedule?.days[idx]?.exercises ?? [])

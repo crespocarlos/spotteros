@@ -69,7 +69,7 @@ export const currentDeload = (schedule: Schedule, today: string): Deload | null 
  * The exercise (and each of its swap options) with its sets passed through `change`: `sets` and the
  * leading number of the prescription. An exercise whose sets are unknown keeps them.
  */
-export const mapSets = (exercise: Exercise, change: (sets: number) => number): Exercise => {
+const mapSets = (exercise: Exercise, change: (sets: number) => number): Exercise => {
   const parsed = parsePrescription(exercise.prescription)
   const base = exercise.sets ?? parsed?.sets
   const out: Exercise = { ...exercise }

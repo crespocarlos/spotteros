@@ -18,9 +18,6 @@ export const INJURY_BLOCKS: Record<string, readonly string[]> = {
   other: [],
 };
 
-/** `contra` tags no injury blocks, each with the reason. Empty: every bank tag is blocked. */
-export const UNBLOCKED_BY_DESIGN: Record<string, string> = {};
-
 /** Patterns that train one joint: in a day they come after every multi-joint pattern. */
 export const ISOLATION_PATTERNS: readonly string[] = [
   'chest-fly',
