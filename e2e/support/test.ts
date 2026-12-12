@@ -25,6 +25,11 @@ export const test = base.extend<Fixtures>({
     await use(fake)
     // A request to any other host was aborted; the test fails so it cannot go unnoticed.
     expect(fake.foreign, 'requests that left the fake backend and the dev server').toEqual([])
+    // A function, argument or table the fake does not list was answered 404, as the real Data API would.
+    expect(
+      fake.unmatched,
+      'requests the fake Supabase does not serve (FAKE_RPCS, FAKE_TABLES)',
+    ).toEqual([])
   },
   openApp: async ({ page, fake }, use) => {
     await use(
