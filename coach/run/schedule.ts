@@ -3,7 +3,7 @@ import type { Language } from '../../lib/i18n/language.ts';
 import type { LoggingKind } from '../../lib/logging/kind.ts';
 import { loggingKind } from '../../lib/logging/kind.ts';
 import { MACHINE_SEPARATOR } from '../../lib/schedule/machine.ts';
-import type { Day, Exercise, Schedule as StoredSchedule } from '../../lib/schedule/types.ts';
+import type { Adaptation, Day, Exercise, Schedule as StoredSchedule, WeekPlanEntry } from '../../lib/schedule/types.ts';
 import { SCHEDULE_VERSION } from '../../lib/schedule/version.ts';
 import { addDays } from '../../lib/util/days.ts';
 import { HOLD_SECONDS } from '../config.ts';
@@ -17,7 +17,7 @@ import { swapOptionsFor } from '../select/swapOptions.ts';
 import type { AdaptResult, BankEntry, Phase, Plan, Profile, Skeleton, Slot } from '../types.ts';
 import { RunError } from '../types.ts';
 
-/** The schedule JSON the app reads (lib/schedule/types.ts), as the coach writes it: each field the app may find absent is set. */
+/** The schedule JSON the app reads (lib/schedule/types.ts), as the coach writes it: the fields the coach always writes are required. */
 interface ScheduleExercise extends Exercise {
   name: string;
   prescription: string;
@@ -68,11 +68,11 @@ export interface Schedule extends StoredSchedule {
   /** `blocks.id` of the saved block; written by `saveBlock`, which knows it only after the insert. */
   block_id?: number;
   /** Why the coach changed the block after the last one, in plain words. Absent when nothing changed. */
-  adaptations?: AdaptationReason[];
+  adaptations?: Adaptation[];
   /** The 1-based weeks of the block that are lighter (the last week, and the one before it after an early deload). */
   deload_weeks?: number[];
   /** What each week asks, so a lighter week is a prescription and not only a label: sets and load against week 1. */
-  week_plan?: WeekEntry[];
+  week_plan?: WeekPlanEntry[];
   /** What the coach used for this block, shown as "What the coach used for this block". No free text. */
   inputs?: CoachInputs;
   /** The language the block is written in (the deployment's then), absent for English; the app notes a block whose language differs from its own. */
@@ -90,16 +90,6 @@ export interface CoachInputs {
   planner: 'model' | 'fallback';
   /** Present when the person asked for this block (`request_new_block`), with the reason they gave. */
   request?: { reason: RequestReason | null };
-}
-interface WeekEntry {
-  week: number;
-  kind: 'build' | 'deload';
-  sets_multiplier: number;
-  load_multiplier: number;
-}
-interface AdaptationReason {
-  code: string;
-  text: string;
 }
 
 /** Equipment key to display label, from the equipment list (`data/equipment.json` with `instance/equipment.json` applied). */

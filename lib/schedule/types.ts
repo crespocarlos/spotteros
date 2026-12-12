@@ -14,10 +14,10 @@ export interface Exercise {
   muscle_groups?: string[];
   /** The bank's secondary muscles (half a set each in the muscle chart, like the coach). */
   secondary_muscles?: string[];
-  /** How its sets are logged (written by the coach; derived by `utils/loggingOf` for older blocks). */
+  /** How its sets are logged (written by the coach; derived by `effectiveKind` in `frontend/src/utils/setEntries.ts` for older blocks). */
   logging?: LoggingKind;
   // Written by the coach since set logging; a block saved before it has none of these, and the
-  // exercise is then keyed by name through `generated/exercise-ids.json`.
+  // exercise is then keyed by name through `frontend/src/generated/exercise-ids.json`.
   /** The exercise bank id: what a logged set is keyed by. */
   id?: string;
   sets?: number;
@@ -32,7 +32,7 @@ export interface Exercise {
   swapOptions?: Exercise[];
   /** On a swap option: why it is offered, the slot's own movement or the same primary muscle. */
   match?: 'movement' | 'muscle';
-  /** Set by `utils/applySwaps.ts` on a swapped slot: the exercise the coach planned there. */
+  /** Set by `frontend/src/utils/applySwaps.ts` on a swapped slot: the exercise the coach planned there. */
   swappedFrom?: { id: string; name: string };
 }
 
@@ -52,7 +52,7 @@ export interface WeekPlanEntry {
 }
 
 /** Why the coach changed this block after the last one, in plain words. */
-interface Adaptation {
+export interface Adaptation {
   code: string;
   text: string;
 }
@@ -68,11 +68,11 @@ export interface Schedule {
   adaptations?: Adaptation[];
   /** The 1-based weeks of the block that are lighter (the last week; the one before it too after an early deload). */
   deload_weeks?: number[];
-  /** What each week asks against week 1 (written by the coach since the week plan; applied on read by `utils/weekPlan.ts`). */
+  /** What each week asks against week 1 (written by the coach since the week plan; applied on read by `frontend/src/utils/weekPlan.ts`). */
   week_plan?: WeekPlanEntry[];
   /**
    * The shape version (`lib/schedule/version.ts`). Absent: version 0, a block saved before versioning, whose
-   * optional fields are detected one by one. `parseSchedule` refuses a version newer than the app knows.
+   * optional fields are detected one by one. `parseSchedule` (`frontend/src/utils/scheduleGuard.ts`) refuses a version newer than the app knows.
    */
   schema_version?: number;
   /** What the coach used for this block (`CoachInputs` in coach/run/schedule.ts). Absent on older blocks. */
