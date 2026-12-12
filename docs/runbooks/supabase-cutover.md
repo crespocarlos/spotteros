@@ -17,7 +17,7 @@ Deploy previews are off. With Google, add their origins to the Google client bef
 
 ## Harden sign-up
 
-Settings that bound abuse once the steps above are done (why: [security.md](security.md#bound-account-creation)).
+First check steps 2 to 5 of [Settings](#settings) (SMTP, "Confirm email", OTP length, linked accounts). Then these settings that bound abuse (why: [security.md](security.md#bound-account-creation)).
 
 - Authentication, Providers, Email: a short **Email OTP expiry** (for example 10 minutes).
 - Authentication, Rate Limits: lower "emails sent" and "sign-ins and sign-ups" per hour to the size of your circle.

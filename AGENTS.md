@@ -42,10 +42,10 @@ npm run coach:eval -- --judge [--yes-spend --max-usd 2]   # spends money: prints
 npm run coach:eval -- --record [--yes-spend --max-usd <n>] [--case <name>]   # spends money, same guard (docs/coach-quality.md)
 
 # Template setup and updates (docs/self-hosting.md)
-npm run setup [-- --dry-run | --yes --name <n> [--migrate]] [--env local|production]  # WRITES the config and an env file, then migrate and doctor
+npm run setup [-- --dry-run | --yes --name <n> [--migrate]] [--env local|production]  # WRITES the config and an env file, then migrate (after the host is confirmed; --yes only with --migrate) and doctor
 npm run doctor [-- --strict]        # the launch gate, read only; names, never values
 npm run upstream:link [-- <github-url>]
-npm run upgrade [-- --to <tag>|main] [--apply [--ack-required] | --bridge]   # a preview unless --apply
+npm run upgrade [-- --to <tag>|main] [--apply [--ack-required] | --bridge]   # a preview unless --apply, or --bridge --yes (bridge writes; never bridge twice)
 
 # Operations
 node scripts/admin/errors.ts list|summary [--days 7]  # read only, prints the host first
@@ -68,7 +68,7 @@ The build and `npm run doctor` load the config only through `loadInstance` (`fro
 
 ## Environment variables
 
-The one table, with where each is set and whether it is required: [docs/self-hosting.md](docs/self-hosting.md#variables). A new variable joins that table, this block and `.env.example` (and `WORKFLOW_NEEDS` in `scripts/doctor.ts` when a workflow reads it).
+The one table, with where each is set and whether it is required: [docs/self-hosting.md](docs/self-hosting.md#variables). A new variable joins that table, this block, and `.env.example` when an env file sets it (and `WORKFLOW_NEEDS` in `scripts/doctor.ts` when a workflow reads it).
 
 ```
 COACH_API_KEY             # the model key, any provider (GitHub secret); also the judge eval
@@ -81,7 +81,7 @@ COACH_PRICE_INPUT_PER_MTOK / COACH_PRICE_OUTPUT_PER_MTOK   # optional, both, she
 COACH_MAX_USERS_PER_RUN   # optional: --all-expired and --new-only refuse above this many people (default 25)
 COACH_FIRST_BLOCK_RUN     # optional repository variable: 'true' adds the half-hourly --new-only run
 COACH_BLOCK_WEEKS         # optional: weeks per block, 2 to 8 (default 4)
-COACH_TIME_BUDGET_MINUTES # optional: wall clock of one coach:run, 10 to 28 (default 25)
+COACH_TIME_BUDGET_MINUTES # optional: wall clock of one coach:run, 10 to 28 (default 25; below the step's 30-minute timeout: docs/coach.md#block-automation)
 COACH_EFFORT              # optional, env file only: low, medium (default), high, off
 DATABASE_URL              # Postgres, transaction pooler (port 6543): coach, admin scripts, the Action
 DATABASE_URL_DIRECT       # Postgres, session pooler (port 5432, IPv4): db/migrate.ts, the Netlify build
@@ -179,7 +179,7 @@ Tests:
 
 - **Node code is ESM TypeScript**: `.ts` import specifiers, `import type`, no `enum` or parameter properties, JSON imports with `with { type: 'json' }`, no `any`, a `!` needs a comment. Nothing in `lib/` depends on `db/` or PGlite except tests.
 - **One door to the database:** `createDb(url)` from `lib/db/client.ts` (one per process) returns `{ query, tx }`.
-  - One `pg.Pool`, `max: 1`. TLS unless the host is local, verified as [docs/runbooks/security.md](docs/runbooks/security.md#where-the-secrets-live) says; a URL's own TLS parameters go through `stripTlsParams`.
+  - One `pg.Pool`, `max: 1`. TLS unless the host is local, always verified unless `DATABASE_TLS=no-verify` (the CA order: [docs/runbooks/security.md](docs/runbooks/security.md#where-the-secrets-live)); `stripTlsParams` removes a URL's TLS-requesting parameters and refuses weakening ones.
   - A read on a connection the pooler closed is retried once; a write never is.
   - Use `$1` placeholders. Inside `tx(fn)` use the `client` it gives you, not `db.query`.
   - `bigint` and `numeric` arrive as strings: cast with `::int` or `Number(...)`.
@@ -191,8 +191,8 @@ Tests:
 - **Migrations** ([docs/runbooks/migrations.md](docs/runbooks/migrations.md)): `db/migrations/NNN_description.sql`, applied in filename order, each in one transaction, tracked in `_migrations`.
   - A schema change is a new file; never edit an applied one.
   - **Baseline:** `001` to `018` were folded into `000_schema_v1.sql`, so new files start at `019`.
-  - **Expand-only:** no `DROP`, `RENAME`, column type change or `NOT NULL` without a default unless the file carries `-- approved-destructive: <reason>` (`db/tests/expand-only.test.ts`), because the build migrates before the frontend deploys.
+  - **Expand-only:** no `DROP`, `RENAME`, column type change, `NOT NULL` without a default or `SET NOT NULL` unless the file carries `-- approved-destructive: <reason>` (`db/tests/expand-only.test.ts`), because the build migrates before the frontend deploys.
   - `npm run gen:types` regenerates `lib/db/types.ts` after a schema change.
-  - **A deployment's own migration** goes in `instance/migrations/NNN_description.sql`, never `db/migrations/` (`db/migration-files.ts`); its grants, policies and functions go in `instance/rls-expected.json` (add-only), not `EXPECTED` ([the rules](docs/runbooks/migrations.md#your-own-migrations)). `migrate()` and `makeScratchDb` apply instance migrations only with `instanceDir`: `main()` passes it, the inventory, expand-only, smoke, guidance and profile tests opt in (the last two compare the tables with the merged catalog), so the template's other tests and `gen:types` stay template-only.
+  - **A deployment's own migration** goes in `instance/migrations/NNN_description.sql`, never `db/migrations/` (`db/migration-files.ts`); its grants, policies and functions go in `instance/rls-expected.json` (add-only: never a template table or function), not `EXPECTED` ([the rules](docs/runbooks/migrations.md#your-own-migrations)). `migrate()` and `makeScratchDb` apply instance migrations only with `instanceDir`: `main()` passes it, the inventory, expand-only, smoke, guidance and profile tests opt in (the last two compare the tables with the merged catalog), so the template's other tests and `gen:types` stay template-only.
   - `MIGRATIONS_DIR=<dir> node db/migrate.ts` applies another directory alone (no instance migrations).
   - `preferences_json` is kept for rollback and no longer written or read.

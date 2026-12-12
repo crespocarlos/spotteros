@@ -51,9 +51,9 @@ On [supabase.com](https://supabase.com), create a project. `npm run setup -- --e
 
 ### 5. Sign-in: the email code, Google optional
 
-In the Supabase dashboard, work through [the Supabase checklist](runbooks/supabase-cutover.md#settings) (Google sign-in, its step 1, is optional), copying its Email OTP length into `VITE_OTP_LENGTH`; its step 8, the sign-up hook, is **LAUNCH-BLOCKING**: until it is on, anyone with the public anon key can create sign-in accounts.
+In the Supabase dashboard, work through [the Supabase checklist](runbooks/supabase-cutover.md#settings) (Google sign-in, its step 1, is optional), copying its Email OTP length into `VITE_OTP_LENGTH`. Two settings guard accounts: step 2, "Confirm email" on, stops an unconfirmed sign-up from taking over an enrolled address; step 8, the sign-up hook, is **LAUNCH-BLOCKING**: until it is on, anyone with the public anon key can create sign-in accounts.
 
-**Check:** Authentication, Hooks lists **Before User Created** with `public.hook_before_user_created`. `npm run doctor` cannot see it; step 10 proves it from the sign-in screen.
+**Check:** Authentication, Providers, Email shows "Confirm email" on, and Authentication, Hooks lists **Before User Created** with `public.hook_before_user_created`. `npm run doctor` cannot see it; step 10 proves it from the sign-in screen.
 
 ### 6. Netlify
 
@@ -207,7 +207,9 @@ npm ci && npm run doctor && npm test    # then push and open the pull request; y
 
 - the merge reports 0 conflicts;
 - `npx biome ci .`, `npm run typecheck`, `npm test` and `npm run build -w frontend && npm run check:budget` pass;
-- the app looks like production: brand name, colours, icons, home screen entry. Deploy previews are off (`netlify.toml`) and no test sees a deploy, so compare by eye: `npm run dev` before the merge, the site after the deploy.
+- `npm run dev` looks like production: brand name, colours, icons, home screen entry. Deploy previews are off (`netlify.toml`) and no test sees a deploy, so compare by eye.
+
+After the deploy, check the live site the same way.
 
 ## You are the operator
 
