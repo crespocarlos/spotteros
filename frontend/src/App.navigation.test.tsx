@@ -2,7 +2,6 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { App } from './App'
 import type { AuthData } from './auth'
-import { TERMS_VERSION } from './constants/copy'
 import { resetEntries } from './nav'
 import { resetSheets } from './sheets'
 import { type FakeHistory, installFakeHistory, settle } from './testing/fakeHistory'
@@ -87,7 +86,7 @@ const activeSetup = (sessions: SessionRow[] = []): void => {
   loadSession.mockResolvedValue(user)
   loadEnrollment.mockResolvedValue({
     ok: true,
-    data: { state: 'active', name: 'Ana', termsVersion: TERMS_VERSION },
+    data: { state: 'active', name: 'Ana' },
   })
   loadSchedule.mockResolvedValue({ ok: true, data: { schedule, fromCache: false } })
   loadSessions.mockResolvedValue({ ok: true, data: { sessions, log: {} } })
@@ -243,7 +242,7 @@ describe('the tab bar', () => {
     activeSetup()
     loadEnrollment.mockResolvedValue({
       ok: true,
-      data: { state: 'needs_preferences', termsVersion: TERMS_VERSION },
+      data: { state: 'needs_preferences' },
     })
     loadSchedule.mockResolvedValue({ ok: false, error: { kind: 'not_found' } })
     render(<App />)

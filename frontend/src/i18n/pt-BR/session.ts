@@ -244,7 +244,6 @@ export const resend = 'Enviar um código novo'
 export const canResend = 'Você já pode pedir um código novo.'
 export const newCodeSent = 'Um código novo está a caminho.'
 export const otherEmail = 'Usar outro e-mail'
-export const acceptNotice = 'Ao continuar, você aceita o aviso de privacidade.'
 export const enterCode = (length: number) => `Digite o código de ${length} dígitos do e-mail.`
 // Errors. Only these sentences are shown: the provider's own message is read to pick one, never displayed.
 export const tooManyCodes = 'Muitas tentativas. Espere um minuto e peça um código novo.'

@@ -39,7 +39,7 @@ type ElevenMonths = readonly [
 // type cannot be the error a `@ts-expect-error` meets.
 type CopyPasses = ParityCheck<App, App>
 // @ts-expect-error a missing message
-type MissingFails = ParityCheck<Account, Omit<Account, 'termsTitle'>>
+type MissingFails = ParityCheck<Account, Omit<Account, 'supportSubject'>>
 // @ts-expect-error an extra message
 type ExtraFails = ParityCheck<Account, Account & { extra: string }>
 // @ts-expect-error a message with other parameter types

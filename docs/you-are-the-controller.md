@@ -6,7 +6,7 @@ When you deploy this template and invite friends, you decide why and how their d
 
 | What | Where |
 |---|---|
-| Name, email, sign-in, the date each person accepted the notice | Supabase (database and auth), in the region you picked when you created the project (Project Settings, General) |
+| Name, email, sign-in, and the date a person accepted the notice if an earlier release asked them to | Supabase (database and auth), in the region you picked when you created the project (Project Settings, General) |
 | Training profile (experience, goal, days, equipment, injuries, free-text notes), blocks, workouts, sets, effort ratings, error reports | Supabase |
 | Training answers, notes and a summary of recent workouts, sent to write each block (never the name or email) | Your model provider, through your `COACH_API_KEY` (Anthropic by default, [coach.md](coach.md)) |
 | Request details such as IP addresses | Netlify, which serves the app |
@@ -17,7 +17,7 @@ Injuries and health notes are health data, a special category under the GDPR. Th
 
 ## What the config states for you
 
-The privacy notice prints your deployment's facts from the `operator` object of `instance/spotter.config.json`: who runs the app, the model company, the host, the database company, the mail provider and your backups ([instance/README.md](../instance/README.md)). A changed fact asks everyone to accept the notice again. The rest of the notice is the template's draft wording; [privacy-review.md](privacy-review.md) is the checklist of every sentence to confirm.
+The privacy notice prints your deployment's facts from the `operator` object of `instance/spotter.config.json`: who runs the app, the model company, the host, the database company, the mail provider and your backups ([instance/README.md](../instance/README.md)). A changed fact changes the page at the next deploy; nobody is asked to accept it. The rest of the notice is the template's draft wording; [privacy-review.md](privacy-review.md) is the checklist of every sentence to confirm.
 
 ## What you must decide and do
 

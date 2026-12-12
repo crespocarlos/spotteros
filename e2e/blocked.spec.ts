@@ -1,5 +1,4 @@
 import { loadBrand } from '../frontend/brand-config.ts'
-import { TERMS_VERSION } from './support/fixtures.ts'
 import {
   expectNoClipping,
   expectNoHorizontalOverflow,
@@ -40,33 +39,10 @@ test.describe('screens before the plan', () => {
     await expectNoHorizontalOverflow(page)
     await screenshot(page, 'invite-code-wrong')
 
-    // A good code puts the person on the list; onboarding (after the notice) follows.
+    // A good code puts the person on the list; onboarding follows.
     await code.fill('GOOD-CODE')
     await page.getByRole('button', { name: 'Join' }).click()
     await expect.poll(() => fake.callsOf('redeem_invite').length).toBe(2)
-    // On the list now: the privacy notice first, then onboarding.
-    await expect(page.getByText('One thing before you start')).toBeVisible()
-    await page.getByRole('checkbox').check()
-    await page.getByRole('button', { name: 'Continue' }).click()
-    await expect(page.getByRole('heading', { name: 'Set up your training' })).toBeVisible()
-  })
-
-  test('the privacy notice gate asks once, needs the tick and records the version', async ({
-    page,
-    openApp,
-    fake,
-  }) => {
-    await openApp({ persona: 'needs-terms' })
-    await expect(page.getByText('One thing before you start')).toBeVisible()
-    await expectSmallScreenReady(page)
-    await screenshot(page, 'terms-gate')
-    await page.getByRole('button', { name: 'Continue' }).click()
-    await expect(page.getByText('Tick the box to continue.')).toBeVisible()
-    expect(fake.callsOf('accept_terms')).toHaveLength(0)
-    await page.getByRole('checkbox', { name: /I have read the privacy notice/ }).check()
-    await page.getByRole('button', { name: 'Continue' }).click()
-    await expect.poll(() => fake.callsOf('accept_terms').length).toBe(1)
-    expect(fake.callsOf('accept_terms')[0]?.args.version).toBe(TERMS_VERSION)
     await expect(page.getByRole('heading', { name: 'Set up your training' })).toBeVisible()
   })
 

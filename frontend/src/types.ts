@@ -214,8 +214,6 @@ export interface EnrollmentState {
   name?: string
   /** Why the person cannot continue, when the server said (a 403 or 409 from any function). */
   reason?: 'not_enrolled' | 'email_not_verified' | 'account_conflict'
-  /** The privacy-notice version the person accepted (absent: none yet). */
-  termsVersion?: string
   incompletePreferences?: boolean
   profileIncomplete?: boolean
   equipmentOutdated?: boolean

@@ -219,7 +219,7 @@ npm ci && npm run doctor && npm test    # then push; your build applies any new 
 ## You are the operator
 
 - Running this for friends makes you the data controller: what the app holds and where, and what you must decide (contact, retention, backups, export, deletion, your processors' DPAs), is on one page: [you-are-the-controller.md](you-are-the-controller.md).
-- The privacy notice and terms in `frontend/src/i18n/en/account.ts` are a **draft template**, not legal advice. Review every sentence against how you run the app ([privacy-review.md](privacy-review.md)) before you invite anyone. The facts about your deployment (who runs it, the model company, the host, your backups) are the `operator` object of `instance/spotter.config.json`, so stating them needs no edit to that file ([instance/README.md](../instance/README.md)). When you change one and deploy, people are asked to accept the notice again.
+- The privacy notice in `frontend/src/i18n/en/account.ts` is a **draft template**, not legal advice. Review every sentence against how you run the app ([privacy-review.md](privacy-review.md)) before you invite anyone. The facts about your deployment (who runs it, the model company, the host, your backups) are the `operator` object of `instance/spotter.config.json`, so stating them needs no edit to that file ([instance/README.md](../instance/README.md)). When you change one and deploy, the page shows the new fact; nobody is asked to accept it.
 - Your database URL, service keys and model key never go in the repository or in a `VITE_*` variable: those reach the browser.
 - Security reports about the template go to [SECURITY.md](../SECURITY.md). Problems in your own deployment are yours to fix ([runbooks/security.md](runbooks/security.md)).
 

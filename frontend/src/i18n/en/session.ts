@@ -238,7 +238,6 @@ export const resend = 'Send a new code'
 export const canResend = 'You can ask for a new code.'
 export const newCodeSent = 'A new code is on its way.'
 export const otherEmail = 'Use another email'
-export const acceptNotice = 'By continuing you accept the privacy notice.'
 export const enterCode = (length: number) => `Enter the ${length}-digit code from the email.`
 // Errors. Only these sentences are shown: the provider's own message is read to pick one, never displayed.
 export const tooManyCodes = 'Too many tries. Wait a minute, then ask for a new code.'

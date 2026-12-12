@@ -1,9 +1,6 @@
-// The words of the screens opened now and then, away from a workout: export and delete, the privacy notice, the
-// terms gate, importing workouts, the admin page and asking for a new block.
+// The words of the screens opened now and then, away from a workout: export and delete, the privacy notice,
+// importing workouts, the admin page and asking for a new block.
 // One export per message: `import * as account` (docs/i18n.md).
-//
-// The privacy notice and the terms gate are part of the accepted terms: a change to their words needs a
-// `TEMPLATE_TERMS_VERSION` bump in constants/copy.ts, or a deliberate new hash in termsText.test.tsx.
 import { brand } from '../../brand.ts'
 import type { Operator } from '../../operatorFacts.ts'
 import { formatList, formatNumber, plural } from '../format.ts'
@@ -55,8 +52,8 @@ export const accountAskInviter = 'Fale com quem convidou você'
 // In plain English. DRAFT: the operator reviews every sentence before it is final (docs/privacy-review.md lists
 // what to confirm). The deployment facts it states (who runs the app, which companies handle the data, the
 // backups) come from the `operator` object of the instance config, never from an edit here.
-// DRAFT TRANSLATION: this Portuguese notice and the terms gate below are not reviewed by a lawyer. The operator has
-// them reviewed legally before launch (docs/privacy-review.md, "Translations").
+// DRAFT TRANSLATION: this Portuguese notice is not reviewed by a lawyer. The operator has it reviewed legally before
+// launch (docs/privacy-review.md, "Translations").
 
 interface PrivacySection {
   title: string
@@ -80,8 +77,7 @@ export const deletionRetention = (op: Operator): string => {
 }
 
 /**
- * The notice for one set of operator facts. `google`: the build offers Google sign-in, so Google is named; without
- * it the build's terms version carries a digest (`noticeDigest`, frontend/operator-config.ts).
+ * The notice for one set of operator facts. `google`: the build offers Google sign-in, so Google is named.
  */
 export const sections = (op: Operator, google: boolean): PrivacySection[] => [
   {
@@ -100,7 +96,7 @@ export const sections = (op: Operator, google: boolean): PrivacySection[] => [
   {
     title: 'O que fica guardado sobre você',
     body: [
-      'Seu nome e endereço de e-mail, e a data em que você aceitou este aviso.',
+      'Seu nome e endereço de e-mail, e a data em que você aceitou este aviso, se uma versão anterior do app pediu isso.',
       'Seu perfil de treino: experiência, objetivo, dias por semana, duração do treino, equipamentos, lesões e as observações que você escreve.',
       'Seus planos (um novo bloco de treino a cada poucas semanas), as notas do coach escritas para eles e seus treinos: quando você treinou, por quanto tempo, quais exercícios, e o peso, as repetições e o esforço que você registrou.',
       'Seu celular também guarda uma cópia do seu plano atual, do treino em andamento e do próprio login, para o app abrir rápido e funcionar com conexão fraca. Sair ou excluir sua conta apaga essas cópias.',
@@ -145,9 +141,7 @@ export const sections = (op: Operator, google: boolean): PrivacySection[] => [
   },
   {
     title: 'Mudanças',
-    body: [
-      'Se este aviso mudar de um jeito que importe, o app pede que você o leia e aceite de novo.',
-    ],
+    body: ['Se este aviso mudar, esta página mostra a nova versão.'],
   },
 ]
 
@@ -157,25 +151,6 @@ export const lastUpdated = (date: string) => `Última atualização: ${date}`
 export const privacyAskInviter = 'Fale com quem convidou você.'
 /** The subject of the email the contact link starts (after the app's name). */
 export const supportSubject = 'Privacidade'
-
-// ---------- the terms gate before onboarding (`TermsGate`): the line a person ticks ----------
-// Part of the accepted terms, with the notice above.
-
-export const termsTitle = 'Uma coisa antes de começar'
-/** What the gate says the first time it appears for someone who was already using the app and never accepted any version. */
-export const addedIntro =
-  'Adicionamos um aviso de privacidade e um aviso de saúde. Leia e continue.'
-/** What the gate says to someone who accepted an older version: the notice changed. */
-export const returningIntro = 'Atualizamos o aviso de privacidade. Leia e continue.'
-/** The one line the person ticks before onboarding. */
-export const label = 'Li o aviso de privacidade e entendo que isto não é conselho médico.'
-export const readNotice = 'Ler o aviso de privacidade'
-export const continueLabel = 'Continuar'
-export const saving = 'Salvando…'
-export const otherAccount = 'Usar outra conta'
-export const saveFailed = 'Não foi possível salvar. Verifique sua conexão e tente de novo.'
-/** What stops Continue. */
-export const missingTick = 'Marque a caixa para continuar.'
 
 // ---------- "Import workouts" from a Strong or Hevy export (`ImportHistory`, its parser and its calls) ----------
 // Not here: the titles an import stores on its workouts (`IMPORT_BLOCK_TITLE`, utils/importCsv.ts), which are data.

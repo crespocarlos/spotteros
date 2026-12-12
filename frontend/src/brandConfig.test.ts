@@ -13,7 +13,6 @@ import {
   parseBrand,
   savedSections,
 } from '../brand-config.ts'
-import { factsDigest, noticeDigest, printedFacts } from '../operator-config.ts'
 import {
   applyTheme,
   contrast,
@@ -24,7 +23,6 @@ import {
   mix,
   parseTheme,
 } from '../theme-config.ts'
-import { termsOutdated, termsVersionFor } from './constants/copy.ts'
 import { DEFAULT_OPERATOR } from './operatorFacts.ts'
 
 const dir = (files: Record<string, string>): URL => {
@@ -64,53 +62,24 @@ test('a bad file stops the build with a message that names the field', () => {
   assert.throws(() => loadBrand(dir({ 'spotter.config.example.json': '{' })), /cannot read/)
 })
 
-test('the terms version carries a digest of the operator facts that differ from the template, and only of those', () => {
+test("the operator facts: a key left out keeps the template's fact, and a bad one names the field", () => {
   const brand = { name: 'x', shortName: 'x' }
   const load = (operator?: unknown) =>
     loadOperator(dir({ 'spotter.config.example.json': JSON.stringify({ brand, operator }) }))
-  // The digest of a build with Google sign-in on, the template's default.
-  const digest = (operator?: unknown) => noticeDigest(load(operator).facts, true, 'en')
-  assert.equal(digest(), '', "no operator object: the template's facts and its plain version")
-  assert.equal(digest({ mailProvider: '', hosting: ' Netlify ' }), '', 'keys equal to the defaults')
+  assert.deepEqual(load().facts, DEFAULT_OPERATOR, "no operator object: the template's facts")
+  assert.deepEqual(
+    load({ mailProvider: '', hosting: ' Netlify ' }).facts,
+    DEFAULT_OPERATOR,
+    'keys equal to the defaults',
+  )
 
   const own = load({ model: { company: 'Mistral AI' }, backups: { enabled: false } })
-  const ownDigest = noticeDigest(own.facts, true, 'en')
-  assert.match(ownDigest, /^[0-9a-f]{8}$/)
   assert.deepEqual(
     own.facts.model,
     { company: 'Mistral AI', product: '' },
     "the template's product name does not follow another company",
   )
-  assert.equal(
-    digest({ backups: { enabled: false }, model: { product: '', company: 'Mistral AI' } }),
-    ownDigest,
-    'key order and a spelled-out default do not matter',
-  )
-  assert.equal(
-    digest({ model: { company: 'Mistral AI' }, backups: { enabled: false, retentionDays: 7 } }),
-    ownDigest,
-    'retention days are not printed without a backup',
-  )
-  assert.notEqual(digest({ model: { company: 'Mistral AI' } }), ownDigest, 'a printed fact')
-  assert.notEqual(digest({ backups: { retentionDays: 7 } }), '', 'printed with the backup on')
-
-  // A key the template adds later arrives with the same default in every deployment.
-  const printed = printedFacts(own.facts)
-  const defaults = printedFacts(DEFAULT_OPERATOR)
-  assert.equal(factsDigest(printed, defaults), ownDigest)
-  assert.equal(
-    factsDigest({ ...printed, region: 'EU' }, { ...defaults, region: 'EU' }),
-    ownDigest,
-    'a new defaulted key changes no digest',
-  )
-  assert.notEqual(
-    factsDigest({ ...printed, region: 'US' }, { ...defaults, region: 'EU' }),
-    ownDigest,
-  )
-
-  // A build without Google sign-in prints a notice without Google: its own digest.
-  assert.match(noticeDigest(DEFAULT_OPERATOR, false, 'en'), /^[0-9a-f]{8}$/)
-  assert.notEqual(noticeDigest(own.facts, false, 'en'), ownDigest)
+  assert.equal(own.facts.backups.enabled, false)
 
   const bad: [unknown, RegExp][] = [
     [{ model: { company: '' } }, /operator\.model\.company must be a non-empty string/],
@@ -123,7 +92,7 @@ test('the terms version carries a digest of the operator facts that differ from 
   for (const [raw, message] of bad) assert.throws(() => load(raw), message)
 })
 
-test('the language is checked against LANGUAGES and enters the digest only when it is not English', () => {
+test('the language is checked against LANGUAGES', () => {
   const brand = { name: 'x', shortName: 'x' }
   const instance = (language?: unknown) =>
     loadInstance(dir({ 'spotter.config.example.json': JSON.stringify({ brand, language }) }))
@@ -136,23 +105,6 @@ test('the language is checked against LANGUAGES and enters the digest only when 
   // `npm run setup` rewrites the file around a new brand: the saved language stays.
   const saved = savedSections(JSON.stringify({ brand, language: 'en' }), 'x.json')
   assert.equal(buildInstanceConfig(brand, saved).language, 'en')
-
-  assert.equal(noticeDigest(DEFAULT_OPERATOR, true, 'en'), '', 'an English build keeps its version')
-  assert.match(noticeDigest(DEFAULT_OPERATOR, true, 'pt-BR'), /^[0-9a-f]{8}$/)
-})
-
-test('the gate asks again when the facts of the build differ from the ones a person accepted, and never goes back a month', () => {
-  const template = termsVersionFor('')
-  const own = termsVersionFor('0a1b2c3d')
-  assert.equal(own, `${template}.0a1b2c3d`)
-  assert.equal(termsOutdated(undefined, template), true, 'nothing accepted yet')
-  assert.equal(termsOutdated(template, template), false)
-  assert.equal(termsOutdated(template, own), true, 'the template version, then a changed fact')
-  assert.equal(termsOutdated(own, own), false)
-  assert.equal(termsOutdated(own, termsVersionFor('ffffffff')), true, 'whatever the digest order')
-  assert.equal(termsOutdated(own, template), true, 'back to the template facts')
-  assert.equal(termsOutdated('2020-01.0a1b2c3d', template), true, 'an earlier month')
-  assert.equal(termsOutdated('2999-01', own), false, 'a later month: a stale build does not ask')
 })
 
 test('a theme replaces only the tokens it names, derives the hover and pressed shades, and is built into the CSS', () => {
