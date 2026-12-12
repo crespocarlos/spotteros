@@ -20,7 +20,7 @@ const PRESS = 'Standing Barbell Overhead Press'
 const SQUAT = 'Barbell Back Squat'
 const UNKNOWN = 'Incline Dumbbell Bench Press with Neutral Grip'
 const STARTED = 'You have started this exercise. Undo its sets to swap it.'
-const NOT_UPDATED = 'You can rate this or leave it out once your plan gets its daily update.'
+const NOT_UPDATED = 'You can rate this or leave it out once your next block starts.'
 const LONGEST =
   'Single-Arm Half-Kneeling Landmine Press with a Pause at the Bottom and Neutral Grip'
 
@@ -462,7 +462,7 @@ test.describe('The Feedback icon and How to, side by side', () => {
 })
 
 test.describe('Feedback on a block saved before ids (legacy)', () => {
-  test('before enrichment: Rate and Never again send the id the name maps to; alternatives are not ready', async ({
+  test('a schedule saved before block ids: Rate and Never again send the id the name maps to; alternatives are not ready', async ({
     page,
     openApp,
     fake,
@@ -529,7 +529,7 @@ test.describe('Feedback on a block saved before ids (legacy)', () => {
     await shoot(page, 'legacy-refused')
   })
 
-  test('after enrichment: the swap list shows Same movement and Same muscles, and a swap works', async ({
+  test('a schedule saved before block ids that has slots and alternatives: the swap list shows Same movement and Same muscles, and a swap works', async ({
     page,
     openApp,
     fake,

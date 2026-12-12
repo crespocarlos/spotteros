@@ -119,8 +119,7 @@ export const refusals = {
   excluded: 'Esse exercício está fora do seu plano.',
   already_on_day: 'Esse exercício já está neste treino.',
   note_too_long: 'A observação é longa demais: no máximo 500 caracteres.',
-  unknown_exercise:
-    'Você pode avaliar ou tirar este exercício quando seu plano receber a atualização diária.',
+  unknown_exercise: 'Você pode avaliar ou tirar este exercício quando seu próximo bloco começar.',
 } satisfies Partial<Record<Refusal, string>>
 export const refusedOther = 'Isso não está mais disponível. Nada mudou.'
 /** Why an alternative is offered (`match`, written by the coach). */
