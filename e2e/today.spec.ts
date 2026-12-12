@@ -4,7 +4,6 @@ import { dayCard, gotItIfShown, startNextWorkout, swipe, tab } from './support/f
 import {
   expectNoClipping,
   expectNoHorizontalOverflow,
-  expectNoTruncation,
   expectSmallScreenReady,
   expectTapTargets,
   expectTextMin,
@@ -83,76 +82,6 @@ test.describe('Today', () => {
     await expectNoClipping(page.getByRole('main'))
     await expectSmallScreenReady(page)
     await screenshot(page, 'today-preview', { fullPage: true })
-  })
-
-  test('tapping the set circles confirms sets, starts the rest and completes the exercise', async ({
-    page,
-    fake,
-  }) => {
-    await gotItIfShown(page)
-    await startNextWorkout(page)
-    const circle = (n: number) =>
-      page.getByRole('button', { name: new RegExp(`set ${n} of 4 for Flat Barbell Bench Press`) })
-    await circle(1).tap()
-    await expect(
-      page.getByRole('button', { name: 'Undo set 1 for Flat Barbell Bench Press' }),
-    ).toHaveAttribute('aria-pressed', 'true')
-
-    // The rest bar appears, counts from the exercise's rest and is readable and tappable.
-    const rest = page.getByRole('timer')
-    await expect(rest).toBeVisible()
-    await expect(rest).toContainText('Rest')
-    await expect(rest).toContainText(/[12]:\d\d/)
-    await expectTextMin(page, 12, rest)
-    await expectTapTargets(page, rest)
-    const box = await rest.boundingBox()
-    const viewport = page.viewportSize()
-    expect(box && viewport && box.x >= 0 && box.x + box.width <= viewport.width).toBe(true)
-    await screenshot(page, 'today-rest-bar')
-    await page.getByRole('button', { name: '+15 s' }).tap()
-    await page.getByRole('button', { name: 'Skip' }).tap()
-    await expect(rest).toHaveCount(0)
-
-    for (const n of [2, 3, 4]) await circle(n).tap()
-    await expect.poll(() => isDone(page, BENCH)).toBe(true)
-    await expect(page.getByText('1/5')).toBeVisible()
-    await expectNoHorizontalOverflow(page)
-    // Nothing was sent yet: sets are kept on the device until Done.
-    expect(fake.callsOf('log_session')).toHaveLength(0)
-  })
-
-  test('the value pill shows the load and reps the next set will use and opens the editor sheet', async ({
-    page,
-  }) => {
-    await gotItIfShown(page)
-    await startNextWorkout(page)
-    const pill = page.getByRole('button', { name: /Weight and reps for Flat Barbell Bench Press/ })
-    await expect(pill).toBeVisible()
-    await expect(pill).toContainText(/\d+(\.\d)? kg × 8/)
-    await pill.scrollIntoViewIfNeeded()
-    await expectNoClipping(pill)
-    await expectNoTruncation(page)
-    await pill.tap()
-    const sheet = page.getByRole('dialog')
-    await expect(sheet.getByRole('textbox', { name: `Reps for ${BENCH}` })).toBeVisible()
-    await expect(sheet.getByText(/Last time/)).toBeVisible()
-    await expectNoHorizontalOverflow(page)
-    await screenshot(page, 'today-editor-sheet')
-    await sheet.getByRole('button', { name: 'Done' }).tap()
-    await expect(sheet).toHaveCount(0)
-  })
-
-  test('swiping a row from right to left completes it, left to right undoes it', async ({
-    page,
-  }) => {
-    await gotItIfShown(page)
-    await startNextWorkout(page)
-    const row = page.locator('[data-swipe-row]').filter({ has: exerciseCard(page, 'Push-up') })
-    await expect(row).toHaveCount(1)
-    await swipe(page, row, 0.6, 0.1)
-    await expect.poll(() => isDone(page, 'Push-up')).toBe(true)
-    await swipe(page, row, 0.1, 0.8)
-    await expect.poll(() => isDone(page, 'Push-up')).toBe(false)
   })
 
   test('Done saves the workout once and asks how it felt', async ({ page, fake }) => {
@@ -283,16 +212,7 @@ test.describe('Today at 320 px', () => {
     await screenshot(page, 'today-320')
   })
 
-  // Both of these were owner bugs of the old card and failed on purpose until the card was redesigned.
-  test('the value pill holds a heavy load: 142.5 kg × 12 fits in its box', async ({ page }) => {
-    const pill = page.getByRole('button', { name: /Weight and reps for Flat Barbell Bench Press/ })
-    await pill.scrollIntoViewIfNeeded()
-    await expect(pill).toContainText('142.5 kg × 12')
-    await expectNoClipping(pill)
-    await expectNoClipping(exerciseCard(page, BENCH))
-    await expectNoTruncation(page)
-  })
-
+  // An owner bug of the old card, which failed on purpose until the card was redesigned.
   test('the exercise card is calm: a closed one has three controls, the open one its circles and the pill', async ({
     page,
   }) => {

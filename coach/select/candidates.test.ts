@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { INJURY_TAGS } from '../../lib/profile/row.ts';
 import vocab from '../../scripts/exercises/vocab.ts';
 import { loadBank } from '../bank.ts';
-import { INJURY_BLOCKS, MAX_CANDIDATES, MAX_FORCED_ROTATIONS } from '../config.ts';
+import { INJURY_BLOCKS, MAX_CANDIDATES } from '../config.ts';
 import { makeHistory, oneDaySkeleton, PROFILES } from '../fixtures.ts';
 import type { Rating } from '../history/choices.ts';
 import { buildSkeleton } from '../plan/skeleton.ts';
@@ -242,7 +242,6 @@ test('a released anchor that is also stalled does not count as a rotated stall o
     stalled: new Set([squat, ...others]),
     unanchor: new Set([squat]),
   });
-  assert.equal(MAX_FORCED_ROTATIONS, 3);
   assert.deepEqual(r.rotatedStalled, [...others].sort(), 'the three others still rotate: the released lift took no place in the cap');
   assert.ok(!r.rotatedStalled.includes(squat), 'the stalled-lift reason never names it');
   assert.ok(r.keptStalled.includes(squat));

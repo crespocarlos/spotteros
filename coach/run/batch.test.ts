@@ -5,7 +5,7 @@ import { after, test } from 'node:test';
 import { stripTlsParams } from '../../lib/db/client.ts';
 import { shortId } from '../../lib/identity/resolve.ts';
 import { SCHEDULE_VERSION } from '../../lib/schedule/version.ts';
-import { DEFAULT_MAX_USERS_PER_RUN, maxUsersPerRun, PERSON_RESERVE_MS, promptVersionFor } from '../config.ts';
+import { maxUsersPerRun, PERSON_RESERVE_MS, promptVersionFor } from '../config.ts';
 import { deploymentLanguage } from '../i18n/index.ts';
 import { modelApiError } from '../model/api-error.ts';
 import type { MessagesApi, ModelClient } from '../model/llm.ts';
@@ -528,7 +528,6 @@ test('--all-expired refuses to start above the limit and builds nothing; at the 
 });
 
 test('the limit comes from COACH_MAX_USERS_PER_RUN, 25 when unset, and a bad value is an error', () => {
-  assert.equal(DEFAULT_MAX_USERS_PER_RUN, 25);
   assert.equal(maxUsersPerRun(undefined), 25);
   assert.equal(maxUsersPerRun(''), 25);
   assert.equal(maxUsersPerRun(' 40 '), 40);
