@@ -396,7 +396,7 @@ test('doctor checks the newly required names of the upgrade notes itself, here a
   const required = checks.filter((c) => c.name === 'required NEW_LOCAL');
   assert.equal(fails(required, false), false);
   assert.equal(fails(required, true), true);
-  // Netlify is never read: its required and renamed names join the line of what to check there by hand.
+  // Netlify unread (no CLI): its required and renamed names join the line of what to check there by hand.
   assert.match(
     byName(checks, 'netlify')?.detail ?? '',
     /check .*VITE_OTP_LENGTH; that these newly required ones are set: NEW_SITE \(v2\.0\.0\); and that no old name is left: OLD_SITE is now VITE_SUPPORT_EMAIL \(v2\.0\.0\)$/,

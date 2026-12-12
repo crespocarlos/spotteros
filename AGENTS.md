@@ -43,7 +43,8 @@ npm run coach:eval -- --record [--yes-spend --max-usd <n>] [--case <name>]   # s
 
 # Template setup and updates (docs/self-hosting.md)
 npm run setup [-- --dry-run | --yes --name <n> [--migrate]] [--env local|production]  # WRITES the config and an env file, then migrate (after the host is confirmed; --yes only with --migrate) and doctor
-npm run doctor [-- --strict]        # the launch gate, read only; names, never values
+npm run setup -- --github [--dry-run] [--yes] [--overwrite] [--allow-public]   # WRITES to GitHub after one confirmation: the workflows' secrets and variables from .env.production only, values on gh's stdin, names only printed; refuses the template's repository and a public one
+npm run doctor [-- --strict]        # the launch gate, read only; names, never values; Supabase auth settings with SUPABASE_ACCESS_TOKEN in the shell, Netlify names with its CLI linked
 npm run upstream:link [-- <github-url>]
 npm run upgrade [-- --to <tag>|main] [--apply [--ack-required] | --bridge]   # a preview unless --apply, or --bridge --yes (bridge writes; never bridge twice)
 
@@ -92,6 +93,7 @@ BACKUP_AGE_PUBLIC_KEY     # backup.yml secret: your age public key
 BACKUP_RETENTION_DAYS     # optional GitHub variable: days backup.yml keeps a backup (default 30); equals operator.backups.retentionDays
 BACKUP_PG_MAJOR           # optional GitHub variable: the pg_dump major backup.yml installs (default 17)
 BACKUP_SCHEMAS            # optional GitHub variable: the schemas backup.yml dumps (default `public auth`)
+SUPABASE_ACCESS_TOKEN     # optional, shell only (doctor never reads it from an env file): a Supabase personal access token; doctor then checks the auth settings, read only
 SPOTTER_NO_DOTENV         # shell: '1' reads no env file (CI sets it)
 MIGRATIONS_DIR            # shell: node db/migrate.ts applies this folder alone
 VITE_SUPABASE_URL         # frontend build, smoke check
