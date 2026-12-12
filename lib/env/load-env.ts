@@ -1,6 +1,7 @@
 /**
  * Loads `.env.local`, or `.env.production` with `--prod` (removed from the arguments), into process.env for a CLI.
  * A variable already set wins, SPOTTER_NO_DOTENV=1 skips every file, and a plain `.env` stops the command.
+ * It prints the name of the file it loaded on stderr, never a value.
  */
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
