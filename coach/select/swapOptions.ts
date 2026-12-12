@@ -46,7 +46,7 @@ export function roleFor(entry: Pick<BankEntry, 'roles'>, slotRole: Role): Role {
 }
 
 /** The slot an option list is computed for: its exercise, pattern and role, and what is already on its day. */
-export interface SwapSlot {
+interface SwapSlot {
   /** `"day:slot"`: the key the ranking reads the newest block's exercise of this slot by. */
   key: string;
   current: BankEntry;
@@ -72,7 +72,7 @@ function byRank(entries: readonly BankEntry[], key: string, ctx: HistoryContext,
  * lift never becomes a hold or a bodyweight exercise). Each group is ranked by `rankKey`, then by id. The rotation and
  * recent-block rules of the candidates do not apply: a swap is the person's own choice for this block.
  */
-export function optionsForSlot({
+function optionsForSlot({
   slot,
   bank,
   context,

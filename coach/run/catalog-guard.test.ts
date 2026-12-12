@@ -21,20 +21,19 @@ test('a run stops before writing a block while the deploy would refuse the catal
   for (const file of readdirSync(DEFAULT_DIR)) copyFileSync(join(DEFAULT_DIR, file), join(dir, file));
   const where = { instanceRoot, instanceDir: join(instanceRoot, 'migrations'), dir };
 
-  const real = { dryRun: false, enrichOnly: false };
+  const real = { dryRun: false };
   const problems = catalogSyncProblems(where);
   assert.throws(
     () => requireCatalogSynced(problems, real),
     (error: unknown) => error instanceof PublicError && /no block is written.*gen-guidance-migration\.ts --next/.test(error.message),
   );
-  // A dry run saves nothing: it goes on, with a warning that names the missing sync. Enriching builds no block.
-  assert.match(requireCatalogSynced(problems, { dryRun: true, enrichOnly: false }) ?? '', /a real run would refuse.*gen-guidance-migration\.ts --next/);
-  assert.equal(requireCatalogSynced(problems, { dryRun: false, enrichOnly: true }), null);
+  // A dry run saves nothing: it goes on, with a warning that names the missing sync.
+  assert.match(requireCatalogSynced(problems, { dryRun: true }) ?? '', /a real run would refuse.*gen-guidance-migration\.ts --next/);
 
   const sync = nextInstanceMigration(guidanceRows(loadBank(instanceRoot)), dir, where.instanceDir);
   assert.ok(sync);
   mkdirSync(where.instanceDir);
   writeFileSync(join(where.instanceDir, sync.name), sync.sql);
   assert.equal(requireCatalogSynced(catalogSyncProblems(where), real), null);
-  assert.equal(requireCatalogSynced(catalogSyncProblems(where), { dryRun: true, enrichOnly: false }), null, 'nothing missing: no warning');
+  assert.equal(requireCatalogSynced(catalogSyncProblems(where), { dryRun: true }), null, 'nothing missing: no warning');
 });

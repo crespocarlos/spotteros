@@ -543,7 +543,7 @@ const legacyBlock = (): Schedule => {
 }
 
 /**
- * The same block after the coach enriched it (`coach/run/enrich.ts`): `block_id`, slots, the ids the names
+ * The same block as the coach's old enrichment (removed) left it: `block_id`, slots, the ids the names
  * map to and the alternatives; the exercise whose name maps to nothing keeps no id and gets no alternative.
  */
 const enrichedBlock = (): Schedule => {

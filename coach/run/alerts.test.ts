@@ -9,8 +9,6 @@ type Saved = Summary['saved'][number];
 
 const ANA = personOf('ana');
 const BIA = personOf('bia');
-const BO = personOf('bo');
-const CY = personOf('cy');
 const CRIS = personOf('cris');
 const DANI = personOf('dani');
 
@@ -40,47 +38,8 @@ const summary = (over: Partial<Summary> = {}): Summary => ({
   skipped: [],
   failed: [],
   usage: { inputTokens: 1000, outputTokens: 500, estimatedUsd: 0.0123 },
-  enriched: [],
-  enrichSkipped: [],
   deferred: [],
   ...over,
-});
-
-test('enrichment is listed in the summary; an enriched schedule never alerts', () => {
-  const s = summary({ enriched: [{ person: ANA, title: 'Workout 27', blockId: 9, insertedBlock: true, unresolved: 1 }] });
-  const alert = buildAlert(s, { noSchedule: [] });
-  assert.equal(alert.alert, false);
-  assert.deepEqual(alert.reasons, []);
-  const md = renderSummary(s);
-  assert.match(md, /### Live schedules enriched/);
-  assert.match(md, new RegExp(`${ANA}: Workout 27, a legacy block row added; 1 name without an id`));
-  assert.match(md, /Nothing needs attention\./);
-});
-
-test('a refused or failed enrichment alerts with the short id and a cleaned reason; a failed step alerts without one', () => {
-  const s = summary({
-    enrichSkipped: [
-      { person: BO, status: 'refused', reason: 'the saved schedule has no dates' },
-      { person: CY, status: 'failed', reason: 'boom `x` @someone https://evil.example/x' },
-      { person: '', status: 'failed', reason: 'connection refused' },
-    ],
-  });
-  const alert = buildAlert(s, { noSchedule: [] });
-  assert.equal(alert.alert, true);
-  assert.deepEqual(
-    alert.reasons.map((r) => [r.kind, r.person, r.detail]),
-    [
-      ['not_enriched', BO, 'refused: the saved schedule has no dates'],
-      ['not_enriched', CY, 'failed: boom x someone link removed'],
-      ['not_enriched', '', 'connection refused'],
-    ],
-  );
-  assert.match(alert.body, new RegExp(`- ${BO} has a live schedule that was not enriched .*: refused: the saved schedule has no dates`));
-  assert.match(alert.body, /- the enrichment of live schedules did not run: connection refused/);
-  const md = renderSummary(s);
-  assert.match(md, new RegExp(`${BO}: not enriched \\(refused\\): the saved schedule has no dates`));
-  assert.match(md, /everyone: not enriched \(failed\): connection refused/);
-  assert.match(md, /### Needs attention/);
 });
 
 test('a clean run does not alert, and the summary says so', () => {
@@ -300,7 +259,6 @@ test('the alert and the summary name people only by their 8-hex short id: never 
       failed: [{ person: zelda, reason: 'boom' }],
       skipped: [{ person: ogden, reason: 'the model is unavailable', urgent: true }],
       saved: [saved({ person: priya, fallbackUsed: true, fallbackReason: 'the answer was not valid JSON', fallbackCause: 'rejected' })],
-      enrichSkipped: [{ person: rosalind, status: 'failed', reason: 'boom' }],
     });
     const alert = buildAlert(s, { noSchedule, badZones });
     const out = `${JSON.stringify(alert)}\n${renderSummary(s, { noSchedule, badZones })}`;

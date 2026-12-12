@@ -145,7 +145,7 @@ Every environment variable, secret and repository variable the template reads. W
 | `SPOTTER_NO_DOTENV` | shell | Optional | `1`: the command-line tools read no env file (CI sets it). |
 | `MIGRATIONS_DIR` | shell | Optional | `node db/migrate.ts` applies this folder alone, with no instance migrations ([runbooks/migrations.md](runbooks/migrations.md)). |
 
-Not listed: names the platforms set (`CI`, `GITHUB_*`, Netlify's `COMMIT_REF`, `CONTEXT` and `BRANCH`), the block run's own step inputs (`PERSON`, `DRY_RUN`, `ENRICH_ONLY`, `RUN_OUTCOME`) and test-only names (`E2E_*`, `UPDATE_SNAPSHOTS`; [e2e.md](e2e.md)). `CEBOLA_NO_DOTENV` is retired: a tool that finds it set stops and names `SPOTTER_NO_DOTENV`. Workflows, triggers and the secrets each reads: [runbooks/README.md](runbooks/README.md).
+Not listed: names the platforms set (`CI`, `GITHUB_*`, Netlify's `COMMIT_REF`, `CONTEXT` and `BRANCH`), the block run's own step inputs (`PERSON`, `DRY_RUN`, `RUN_OUTCOME`) and test-only names (`E2E_*`, `UPDATE_SNAPSHOTS`; [e2e.md](e2e.md)). `CEBOLA_NO_DOTENV` is retired: a tool that finds it set stops and names `SPOTTER_NO_DOTENV`. Workflows, triggers and the secrets each reads: [runbooks/README.md](runbooks/README.md).
 
 ### How the command-line tools read variables
 
