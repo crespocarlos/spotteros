@@ -16,7 +16,7 @@
     "@tailwindcss/vite": "^4.2.1",
     "preact": "^10.27.2",
     "tailwindcss": "^4.2.1",
-    "valibot": "1.5.0"
+    "valibot": "1.6.0"
   },
   "devDependencies": {
     "@preact/preset-vite": "^2.10.2",
