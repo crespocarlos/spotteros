@@ -165,7 +165,7 @@ export const ExerciseOptionsSheet = ({
     blockId !== undefined && exercise.day_index !== undefined && exercise.slot_index !== undefined
       ? { block_id: blockId, day_index: exercise.day_index, slot_index: exercise.slot_index }
       : null
-  // Stored by the coach (or by enriching a block saved before): a list, possibly empty.
+  // Stored by the coach: a list, possibly empty. A schedule saved before block ids has none.
   const stored = slot ? exercise.swapOptions : undefined
   const options = (stored ?? []).filter(
     (o) => o.id !== undefined && !excluded.has(o.id) && !dayIds.includes(o.id),
@@ -267,8 +267,8 @@ export const ExerciseOptionsSheet = ({
       if (call === rateCall.current) setSaved(text ? session.noteSaved : session.saved)
       return
     }
-    // A block not yet enriched: the server does not know this exercise as the person's until the
-    // daily update. Not an error: the choice stays on screen and a neutral line says when it opens.
+    // A schedule saved before block ids: the server does not know this exercise as the person's until
+    // their next block. Not an error: the choice stays on screen and a neutral line says when it opens.
     if (res.ok && !res.data.done && res.data.reason === 'unknown_exercise') {
       if (call === rateCall.current) setSaved(REFUSAL_TEXT.unknown_exercise ?? '')
       return

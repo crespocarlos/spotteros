@@ -5,5 +5,11 @@
     "moduleResolution": "NodeNext",
     "types": ["node"]
   },
-  "include": ["lib/**/*.ts", "db/**/*.ts", "scripts/**/*.ts"]
+  "include": [
+    "lib/**/*.ts",
+    "db/**/*.ts",
+    "scripts/**/*.ts",
+    "playwright.config.ts",
+    "playwright.local-supabase.config.ts"
+  ]
 }

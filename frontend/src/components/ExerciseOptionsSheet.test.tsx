@@ -341,7 +341,7 @@ describe('ExerciseOptionsSheet: rate', () => {
 })
 
 describe('ExerciseOptionsSheet: an exercise saved without an id (a block from before ids)', () => {
-  const NOT_UPDATED = 'You can rate this or leave it out once your plan gets its daily update.'
+  const NOT_UPDATED = 'You can rate this or leave it out once your next block starts.'
   const legacy = (name: string): Exercise => ({ name, prescription: '4 / 8', rest: '90s' })
 
   it('Rate and Never again use the id the name maps to', async () => {
@@ -358,7 +358,7 @@ describe('ExerciseOptionsSheet: an exercise saved without an id (a block from be
     await waitFor(() => expect(exclude).toHaveBeenCalledWith('flat-barbell-bench-press'))
   })
 
-  it('a server that does not know it yet (before enrichment) says when it opens, neutrally, and keeps the choice', async () => {
+  it('a server that does not know it yet (a schedule saved before block ids) says when it opens, neutrally, and keeps the choice', async () => {
     vi.spyOn(exerciseApi, 'rateExercise').mockResolvedValue({
       ok: true,
       data: { done: false, reason: 'unknown_exercise' },
@@ -397,7 +397,7 @@ describe('ExerciseOptionsSheet: an exercise saved without an id (a block from be
     expect(rate).not.toHaveBeenCalled()
   })
 
-  it('a name the map does not know in an enriched block: the swap section gives the same reason', async () => {
+  it('a name the map does not know in a block with slots: the swap section gives the same reason', async () => {
     open({
       exercise: { ...legacy('Mystery Move'), day_index: 0, slot_index: 0, swapOptions: [] },
       dayIds: [],

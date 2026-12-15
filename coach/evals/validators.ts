@@ -1,5 +1,6 @@
 import { parseSchedule } from '../../frontend/src/utils/scheduleGuard.ts';
 import { loadEquipment } from '../../lib/catalog/load.ts';
+import type { Language } from '../../lib/i18n/language.ts';
 import { NO_LOAD_EQUIPMENT, TIMED_EXERCISE_IDS } from '../../lib/logging/kind.ts';
 import { BAND_GROUPS, bandsFor, GROUP_MUSCLES, NOVELTY_MIN, RETURNING_SETS_SCALE } from '../config.ts';
 import type { Preferences } from '../history/choices.ts';
@@ -40,6 +41,8 @@ export interface EvalInput {
   excluded?: readonly string[];
   /** The athlete's newest rating per exercise (`EvalCase.ratings`); none when left out. */
   preferences?: Preferences;
+  /** The language the schedule was written in (`EvalCase.language`), with the same block written in English to compare; absent for English. */
+  translated?: { language: Language; english: Schedule };
 }
 
 export interface Verdict {
@@ -341,7 +344,8 @@ export const VALIDATORS: readonly Validator[] = [
         const week = plan.find((w) => w.week === last);
         if (week?.kind !== 'deload' || week.sets_multiplier >= 1 || week.load_multiplier >= 1) failures.push(`week ${last} of the week plan does not cut sets and load`);
       }
-      const said = schedule.adaptations?.some((a) => a.code === 'deload_week' && new RegExp(`\\bWeeks? .*${last}\\b`).test(a.text));
+      // "Week 4 lists ...", or in a pt-BR block "A semana 4 tem ...".
+      const said = schedule.adaptations?.some((a) => a.code === 'deload_week' && new RegExp(`\\b(?:Weeks?|semanas?) .*${last}\\b`, 'i').test(a.text));
       if (!said) failures.push(`the block has no line that says what week ${last} asks (an adaptations entry "deload_week")`);
       return verdict(failures);
     },
@@ -432,6 +436,28 @@ export const VALIDATORS: readonly Validator[] = [
     check({ plan, candidates, preferences }) {
       if (!preferences || preferences.size === 0) return notApplicable();
       return verdict(dislikedPicks({ plan, candidates, preferences }).map((p) => `${p.exerciseId} (day ${p.day}, slot ${p.slot}) is disliked while another candidate fits`));
+    },
+  },
+  {
+    id: 'language',
+    title: "A block in another language: stamped with it, every day title and reason the coach writes translated, the block title kept (the model's briefs and note are not measured offline)",
+    independence: 'independent',
+    check({ schedule, translated }) {
+      if (!translated) return notApplicable();
+      const { language, english } = translated;
+      const failures: string[] = [];
+      if (schedule.language !== language) failures.push(`stamped ${String(schedule.language)}, not ${language}`);
+      schedule.days.forEach((day, i) => {
+        if (day.title === english.days[i]?.title) failures.push(`day ${i + 1} title "${day.title}" is the English one`);
+      });
+      const reasons = schedule.adaptations ?? [];
+      const englishReasons = english.adaptations ?? [];
+      if (reasons.map((r) => r.code).join() !== englishReasons.map((r) => r.code).join()) failures.push('the reasons differ from those of the same block in English');
+      if (reasons.length === 0) failures.push('no reason to check: the profile must make the coach adapt the block');
+      for (const reason of reasons) if (englishReasons.some((r) => r.text === reason.text)) failures.push(`reason ${reason.code} is the English text`);
+      // The block title keys the stored workout on the device (`storageKey`): it stays the same in every language.
+      if (schedule.title !== english.title) failures.push(`the block title "${schedule.title}" differs from the English one`);
+      return verdict(failures);
     },
   },
 ];

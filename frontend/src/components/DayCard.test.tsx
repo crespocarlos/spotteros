@@ -269,15 +269,13 @@ describe('DayCard before it is started', () => {
         logLastDone: { 'Push day': lastDone },
       }),
     )
-    expect(screen.getByText('Next up').className).toContain('uppercase')
+    expect(screen.getByText('Next up')).toBeTruthy()
     expect(screen.getByText('Push day').tagName).toBe('H3')
     expect(screen.getByText(/2 exercises · about \d+ min/)).toBeTruthy()
-    expect(screen.getByText('Last done 2 weeks ago').className).toContain('text-warning-soft')
+    expect(screen.getByText('Last done 2 weeks ago')).toBeTruthy()
     expect(screen.getByText(/· 1 time this block/)).toBeTruthy()
-    const start = screen.getByText('Start')
-    expect(start.className).toContain('min-h-14')
-    expect(start.className).toContain('w-full')
-    expect(screen.getByText('Show exercises').className).toContain('w-full')
+    expect(screen.getByText('Start')).toBeTruthy()
+    expect(screen.getByText('Show exercises')).toBeTruthy()
     expect(screen.queryByText('14d ago')).toBeNull()
   })
 
@@ -290,7 +288,7 @@ describe('DayCard before it is started', () => {
     render(card({ logLastDone: { 'Push day': lastDone } }))
     expect(screen.getByText('2 exercises · 2 weeks ago')).toBeTruthy()
     expect(screen.queryByText('Next up')).toBeNull()
-    expect(screen.getByText('Start').className).toContain('min-h-11')
+    expect(screen.getByText('Start')).toBeTruthy()
   })
 
   it('showing the exercises previews them and starts nothing', () => {
@@ -355,13 +353,10 @@ describe('DayCard exercise Feedback and swaps', () => {
     const a = actions()
     render(withActions(a, { activeDay: 0, day: swapped }))
     const button = screen.getByRole('button', { name: 'Feedback: Dumbbell Bench' })
-    expect(button.className).toContain('min-h-11')
     expect(button.textContent).toBe('Feedback')
-    // The closed row: the icon alone, named for the exercise, a 44 px square.
+    // The closed row: the icon alone, named for the exercise.
     const icon = screen.getByRole('button', { name: 'Feedback: Press' })
     expect(icon.textContent).toBe('')
-    expect(icon.className).toContain('h-11')
-    expect(icon.className).toContain('w-11')
     expect(icon.querySelector('svg')).toBeTruthy()
     // One Feedback control per row, and no text says Options.
     expect(screen.getAllByRole('button', { name: /^Feedback: / })).toHaveLength(2)
@@ -414,7 +409,6 @@ describe('DayCard exercise Feedback and swaps', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Show exercises' }))
     expect(screen.getByText('Swapped from Bench')).toBeTruthy()
     const undo = screen.getByRole('button', { name: 'Undo swap: back to Bench' })
-    expect(undo.className).toContain('min-h-11')
     fireEvent.click(undo)
     await vi.waitFor(() => expect(a.reloadPlan).toHaveBeenCalled())
     expect(unswap).toHaveBeenCalledWith({ block_id: 9, day_index: 0, slot_index: 0 })

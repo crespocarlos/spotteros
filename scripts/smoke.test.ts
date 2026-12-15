@@ -6,8 +6,8 @@ import { spawn } from 'node:child_process';
 import { join } from 'node:path';
 import test from 'node:test';
 import { INSTANCE_DIR } from '../db/migration-files.ts';
+import { EXPECTED, instanceContract } from '../db/rls-contract.ts';
 import { makeScratchDb, ROOT } from '../db/testing/scratch.ts';
-import { EXPECTED, instanceContract } from '../db/tests/inventory-lib.ts';
 import { callableFunctions, type Fetch, projectUrl, RPC_ARGS, runSmoke, tablesFromMigrations } from './smoke.ts';
 
 const URL_ = 'https://abcdefgh.supabase.co';

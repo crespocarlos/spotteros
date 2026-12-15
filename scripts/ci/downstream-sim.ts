@@ -8,19 +8,8 @@
  *   node scripts/ci/downstream-sim.ts --tag v0.3.0    # another starting release
  *   node scripts/ci/downstream-sim.ts --keep          # leave the temporary worktree for a look after a failure
  *
- * Steps, in a temporary git worktree of this repository:
- *  1. check out the release tag (none before HEAD: a skip, exit 0);
- *  2. commit what a deployment typically owns: its own `instance/spotter.config.json` (another name, a light theme,
- *     other operator facts), `instance/logo.svg`, and the overlays `instance/exercises.json` (one exercise's cues) and
- *     `instance/equipment.json` (one item of its own);
- *  3. merge HEAD with `git merge --no-edit` (no rerere, no hooks, no signing) and require zero conflicts, a clean
- *     tree and the `instance/` files exactly as written;
- *  4. `npm ci`; the catalog syncs as `npm run upgrade` tells a deployment (both gen scripts with `--next`, into
- *     `instance/migrations/`) and the deploy guard `npm run migrate` applies (`node db/catalog-sync.ts`); the frontend
- *     build, which must ship the deployment's item; the bundle budget; the exercise bank check; and `npm run doctor`
- *     with no environment file and a `gh` that is signed out (warnings only, no network): the build and doctor must
- *     show the deployment's name and logo.
- * The worktree is removed at the end, whatever happened. Exit 1 on any failure, with `error:` lines naming it.
+ * In a temporary worktree it commits a deployment's own `instance/` files on the release, merges HEAD with zero
+ * conflicts, then runs the catalog syncs, the build, the budget, the bank check and doctor. Exit 1 on any failure.
  */
 import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';

@@ -11,12 +11,8 @@
 //                                                         the bottom of the range
 //   any working set fell below the bottom of the range    the same weight; the bottom of the range
 //   otherwise                                             the same weight; the top of the range
-// A miss never lowers the weight: `last_sets` returns one workout per exercise, so two misses in a row
-// cannot be seen here, and the coach already rotates a stalled exercise (`stalledExercises`).
-// The app cannot read an earlier block's week plan, so "after the lighter weeks" is a rule of thumb: last
-// time fell in the two weeks before this block began (where a block's deload weeks end) and was lighter
-// than the workouts before it. An unknown day of last time ('') never skips a cut and never restores.
-// No history, no rep target, or another logging kind: no suggestion, and the controls start as before.
+// A miss never lowers the weight (the coach rotates a stalled exercise). "After the lighter weeks": last time fell in
+// the two weeks before this block began and was lighter. No history, rep target or weight logging: no suggestion.
 import * as app from '../i18n/en/app.ts'
 import { shiftDay } from '../stats/weeks.ts'
 import type { Exercise, SetRow } from '../types.ts'

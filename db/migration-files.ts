@@ -16,6 +16,24 @@ export const DEFAULT_DIR = join(import.meta.dirname, 'migrations');
 /** A deployment's own migrations. The template never creates this folder and does not git-ignore it: a deployment commits its files as usual. */
 export const INSTANCE_DIR = join(import.meta.dirname, '..', 'instance', 'migrations');
 
+/** The template's whole schema up to 018 in one file: 001 to 018 were folded into it, so new files start at 019. */
+export const BASELINE = '000_schema_v1.sql';
+
+/** The highest number folded into BASELINE: a template migration never takes 001 to 018 again. */
+const FOLDED_INTO_BASELINE = 18;
+
+/**
+ * The number of the next migration file in `dir`, zero-padded: one above the highest on disk, and at least 019. A
+ * deployment's own folder (`instance/migrations/`, its own sequence from 001) passes `floor` 0; a missing folder holds nothing.
+ */
+export function nextMigrationNumber(dir: string, floor: number = FOLDED_INTO_BASELINE): string {
+  const highest = (existsSync(dir) ? readdirSync(dir) : [])
+    .filter((f) => /^\d+_.*\.sql$/.test(f))
+    .map((f) => Number(f.split('_')[0]))
+    .reduce((a, b) => Math.max(a, b), floor);
+  return String(highest + 1).padStart(3, '0');
+}
+
 /**
  * The generated syncs of the two catalog tables (db/gen-equipment-migration.ts, db/gen-guidance-migration.ts): the
  * deployment overlay that feeds each, the file names of its syncs and the command that writes the next one.

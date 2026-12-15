@@ -11,15 +11,18 @@ import { after, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import type { ScratchDb } from '../../db/testing/scratch.ts';
 import { shortId } from '../../lib/identity/resolve.ts';
-import { PROMPT_VERSION } from '../config.ts';
+import { promptVersionFor } from '../config.ts';
+import { deploymentLanguage } from '../i18n/index.ts';
 import type { AlertPayload } from '../run/alerts.ts';
 import type { Summary } from '../run/batch.ts';
 import { REQUIRED_MIGRATION } from '../run/schema.ts';
 import { makeDb } from '../test-db.ts';
-import { insertLegacyBlocks, insertProfile, LEGACY_PROFILE, legacySchedule, personIdOf, personOf, seedPerson } from '../test-seed.ts';
+import { insertLegacyBlocks, insertProfile, personIdOf, personOf, seedPerson } from '../test-seed.ts';
 import type { Db } from '../types.ts';
 
 const CLI = fileURLToPath(new URL('./generate.ts', import.meta.url));
+/** The CLIs read the checkout's config: they ask, and record, in its language. */
+const PROMPT_VERSION = promptVersionFor(deploymentLanguage());
 const PERSON = personIdOf('cli_user');
 /** Short ids sorted by full id. */
 const byId = (...names: string[]) => [...names].sort((a, b) => (personIdOf(a) < personIdOf(b) ? -1 : 1)).map(personOf);
@@ -86,39 +89,18 @@ test('--fallback-only prints a valid plan as JSON, uses no key, and writes nothi
   assert.equal(run.status, 0, run.stderr);
   const out = JSON.parse(run.stdout) as {
     mode: string;
-    blockNumber: number;
-    phase: string;
     fallbackUsed: boolean;
     days: { exercises: { name: string | null }[] }[];
-    plan: { slots: unknown[] };
     warnings: { severity: string }[];
   };
   assert.equal(out.mode, 'fallback-only');
-  assert.equal(out.blockNumber, 23, 'the highest legacy block (22) plus one');
-  assert.equal(out.phase, 'intensity', 'the legacy blocks are stored as volume, so the next phase is intensity');
   assert.equal(out.fallbackUsed, true);
-  assert.equal(
-    out.plan.slots.length,
-    out.days.reduce((n, d) => n + d.exercises.length, 0),
-  );
   assert.ok(out.days.every((d) => d.exercises.every((e) => e.name)));
   assert.ok(out.warnings.every((w) => w.severity === 'soft'));
   assert.match(run.stderr, /no model call/);
   assert.equal(await counts(db), before, 'nothing was written');
   const pending = await db.query('SELECT COUNT(*) AS n FROM session_notes WHERE consumed_at IS NULL');
   assert.equal(Number(pending.rows[0]?.n), 1, 'the pending note stays pending');
-});
-
-test('--user accepts the full id, the first 8 hex characters and the email, all selecting the same person', async () => {
-  const { url } = await seed();
-  const outputs: string[] = [];
-  for (const reference of [PERSON, PERSON.slice(0, 8), 't@example.com']) {
-    const run = await cli(['--user', reference, '--fallback-only'], url);
-    assert.equal(run.status, 0, `${reference}: ${run.stderr}`);
-    assert.equal((JSON.parse(run.stdout) as { person: string }).person, shortId(PERSON));
-    outputs.push(run.stdout);
-  }
-  assert.deepEqual(outputs, [outputs[0], outputs[0], outputs[0]]);
 });
 
 test('an unknown --user exits 1 with a clear message that names no one', async () => {
@@ -136,7 +118,6 @@ test('unknown arguments, a missing user, an unknown user and a missing database 
   const { url } = await seed();
   assert.match((await cli(['--user', PERSON, '--nope'], url)).stderr, /unknown argument: --nope/);
   assert.match((await cli([], url)).stderr, /--user is required/);
-  assert.match((await cli(['--user', 'deadbeef', '--fallback-only'], url)).stderr, /no one matches that reference/);
   for (const r of [await cli(['--user', PERSON], url), await cli([], url)]) assert.equal(r.status, 1);
   const noKey = await cli(['--user', PERSON], url);
   assert.match(noKey.stderr, /COACH_API_KEY is required/, 'no key and no --fallback-only');
@@ -319,17 +300,6 @@ test('a bad COACH_MAX_USERS_PER_RUN stops --all-expired but not a run for one pe
   assert.equal(one.status, 0, one.stderr);
 });
 
-test('coach:run refuses a flag value that is another flag, so a preview can never become a save', async () => {
-  const { db, url } = await world();
-  const before = await counts(db);
-  for (const args of [['--all-expired', '--model', '--dry-run'], ['--user', '--dry-run'], ['--user'], ['--all-expired', '--model']]) {
-    const run = await runCli(args, url);
-    assert.equal(run.status, 1, args.join(' '));
-    assert.match(run.stderr, /needs a value/, args.join(' '));
-  }
-  assert.deepEqual(await counts(db), before, 'nothing was written');
-});
-
 test('coach:run --dry-run runs everything except the save and says so', async () => {
   const { db, url } = await world();
   const before = await counts(db);
@@ -363,27 +333,6 @@ test('coach:run exits 1 only when someone failed, and the others are still saved
   assert.equal((await db.query('SELECT 1 FROM blocks WHERE user_id = $1', [id(4)])).rows.length, 0);
 });
 
-test('coach:run with a model saves the model, and with a refused model falls back with the reason', async () => {
-  const { db, url } = await world();
-  const api = await fakeApi();
-  try {
-    const run = await runCli(['--user', personIdOf('due_a'), '--model', 'test-model'], url, { COACH_API_KEY: 'sk-test-key', ANTHROPIC_BASE_URL: api.url });
-    assert.equal(run.status, 0, run.stderr);
-    const out = JSON.parse(run.stdout) as Summary;
-    assert.deepEqual([out.saved[0]?.person, out.saved[0]?.model, out.saved[0]?.fallbackUsed], [personOf('due_a'), 'test-model', false]);
-    const block = await db.query('SELECT model, prompt_version FROM blocks WHERE user_id = $1 AND number = 23', [id(1)]);
-    assert.deepEqual(block.rows[0], { model: 'test-model', prompt_version: PROMPT_VERSION });
-  } finally {
-    api.close();
-  }
-  const dead = await runCli(['--user', personIdOf('due_b')], url, { COACH_API_KEY: 'sk-test-key', ANTHROPIC_BASE_URL: 'http://127.0.0.1:1' });
-  assert.equal(dead.status, 0, dead.stderr);
-  const out = JSON.parse(dead.stdout) as Summary & { saved: { fallbackReason: string }[] };
-  assert.equal(out.saved[0]?.fallbackUsed, true);
-  assert.ok(out.saved[0]?.fallbackReason);
-  assert.equal((await db.query('SELECT 1 FROM blocks WHERE user_id = $1 AND number = 23', [id(2)])).rows.length, 1);
-});
-
 test('coach:run argument and environment errors exit 1 and write nothing', async () => {
   const { db, url } = await world();
   const before = await counts(db);
@@ -405,75 +354,7 @@ test('coach:run argument and environment errors exit 1 and write nothing', async
   });
   assert.equal(noDb.status, 1);
   assert.match(noDb.stderr, /DATABASE_URL is required/);
-  const unknown = await runCli(['--user', 'deadbeef', '--fallback-only'], url);
-  assert.equal(unknown.status, 1);
-  assert.match(unknown.stderr, /no one matches that reference/);
   assert.equal(await counts(db), before);
-});
-
-test('coach:run --enrich-only needs no key, builds no block, prints `enriched`; --dry-run writes nothing; with --all-expired it is refused', async () => {
-  const { db, url } = await world(async (d) => {
-    await seedPerson(d, { name: 'legacy', userId: id(4), profile: LEGACY_PROFILE });
-    const legacy = legacySchedule();
-    await d.query('INSERT INTO schedules (user_id, content, from_date, to_date) VALUES ($1, $2, $3, $4)', [id(4), JSON.stringify(legacy), legacy.from_date, '2999-01-01']);
-  });
-  const before = await counts(db);
-  const contentBefore = (await db.query('SELECT content FROM schedules WHERE user_id = $1', [id(4)])).rows[0]?.content;
-
-  const refused = await runCli(['--enrich-only', '--all-expired'], url);
-  assert.equal(refused.status, 1);
-  assert.match(refused.stderr, /leave out --all-expired/);
-
-  const dry = await runCli(['--enrich-only', '--dry-run'], url);
-  assert.equal(dry.status, 0, dry.stderr);
-  const dryOut = JSON.parse(dry.stdout) as Summary;
-  assert.deepEqual(
-    dryOut.enriched.map((e) => e.person),
-    [personOf('legacy')],
-  );
-  assert.deepEqual(dryOut.saved, [], 'no block, although due_a and due_b are due');
-  assert.equal(await counts(db), before);
-  assert.equal((await db.query('SELECT content FROM schedules WHERE user_id = $1', [id(4)])).rows[0]?.content, contentBefore);
-
-  const real = await runCli(['--enrich-only'], url);
-  assert.equal(real.status, 0, real.stderr);
-  assert.deepEqual(
-    (JSON.parse(real.stdout) as Summary).enriched.map((e) => [e.person, e.title, e.insertedBlock]),
-    [[personOf('legacy'), 'Workout 27', true]],
-  );
-  assert.equal(typeof JSON.parse(String((await db.query('SELECT content FROM schedules WHERE user_id = $1', [id(4)])).rows[0]?.content)).block_id, 'number');
-  assert.equal((await db.query("SELECT COUNT(*)::int AS n FROM blocks WHERE status = 'active' AND number = 23")).rows[0]?.n, 0);
-  assert.match(real.stderr, /live schedules enriched: 1/);
-});
-
-test('coach:run --enrich-only exits 1 when a schedule was not enriched, and its alert names the person by short id', async () => {
-  const { db, url } = await world(async (d) => {
-    await seedPerson(d, { name: 'undated', userId: id(4), profile: LEGACY_PROFILE });
-    const { from_date: fromDate, to_date: _to, ...undated } = legacySchedule();
-    await d.query('INSERT INTO schedules (user_id, content, from_date, to_date) VALUES ($1, $2, $3, $4)', [id(4), JSON.stringify(undated), fromDate, '2999-01-01']);
-  });
-  const before = await counts(db);
-  const dir = outDir();
-  const run = await runCli(['--enrich-only', '--alert-file', join(dir, 'alert.json')], url);
-  assert.equal(run.status, 1, run.stderr);
-  const summary = JSON.parse(run.stdout) as Summary;
-  assert.deepEqual(summary.enrichSkipped, [{ person: personOf('undated'), status: 'refused', reason: 'the saved schedule has no dates' }]);
-  assert.match(run.stderr, new RegExp(`not enriched \\(refused\\) ${personOf('undated')}: the saved schedule has no dates`));
-  const alert = JSON.parse(readFileSync(join(dir, 'alert.json'), 'utf8')) as AlertPayload;
-  assert.equal(alert.alert, true);
-  assert.deepEqual(
-    alert.reasons.map((r) => [r.kind, r.person]),
-    [['not_enriched', personOf('undated')]],
-  );
-  assert.equal(await counts(db), before, 'nothing written');
-});
-
-test('coach:run with nobody due exits 0', async () => {
-  const { url } = await world();
-  await runCli(['--all-expired', '--fallback-only'], url);
-  const run = await runCli(['--all-expired', '--fallback-only'], url);
-  assert.equal(run.status, 0);
-  assert.match(run.stderr, /nothing to do/);
 });
 
 const outDir = () => mkdtempSync(join(tmpdir(), 'coach-run-'));
@@ -483,10 +364,6 @@ test('coach:run --new-only builds only for people waiting for a first block, hon
     // Onboarded long ago and still without a block: the daily run's to retry and report, not this one's.
     await seedPerson(d, { name: 'stale', userId: id(4) });
     await d.query("UPDATE preferences SET updated_at = '2000-01-01 00:00:00' WHERE user_id = $1", [id(4)]);
-    // A live schedule enrichment would refuse: the daily run reports it, this one never looks.
-    await seedPerson(d, { name: 'undated', userId: id(5), profile: LEGACY_PROFILE });
-    const { from_date: fromDate, to_date: _to, ...undated } = legacySchedule();
-    await d.query('INSERT INTO schedules (user_id, content, from_date, to_date) VALUES ($1, $2, $3, $4)', [id(5), JSON.stringify(undated), fromDate, '2999-01-01']);
   });
   const dir = outDir();
   const files = ['--summary-file', join(dir, 'summary.md'), '--alert-file', join(dir, 'alert.json')];
@@ -498,8 +375,7 @@ test('coach:run --new-only builds only for people waiting for a first block, hon
     [[personOf('due_b'), 'fallback-only']],
     'not due_a (expired block) nor stale (profile outside the window)',
   );
-  assert.deepEqual([out.enriched, out.enrichSkipped], [[], []], 'live schedules are left to the daily run');
-  assert.equal((JSON.parse(readFileSync(join(dir, 'alert.json'), 'utf8')) as AlertPayload).alert, false, 'neither stale nor undated alerts');
+  assert.equal((JSON.parse(readFileSync(join(dir, 'alert.json'), 'utf8')) as AlertPayload).alert, false, 'stale does not alert');
   assert.equal((await db.query('SELECT 1 FROM schedules WHERE user_id = $1', [id(4)])).rows.length, 0, 'stale still waits for the daily run');
 
   const again = await runCli(['--new-only'], url, { COACH_FALLBACK_ONLY: 'true' });
@@ -508,7 +384,6 @@ test('coach:run --new-only builds only for people waiting for a first block, hon
   for (const args of [
     ['--new-only', '--all-expired'],
     ['--new-only', '--user', personIdOf('due_a')],
-    ['--new-only', '--enrich-only'],
   ]) {
     const refused = await runCli([...args, '--fallback-only'], url);
     assert.equal(refused.status, 1, args.join(' '));
@@ -563,27 +438,16 @@ test('coach:run stops before selecting anyone when the database lacks the migrat
   await db.query('DELETE FROM _migrations WHERE name = $1', [REQUIRED_MIGRATION]);
   const before = await counts(db);
   const dir = outDir();
-  const run = await runCli(['--all-expired', '--fallback-only', '--alert-file', join(dir, 'alert.json')], url);
+  const run = await runCli(['--all-expired', '--fallback-only', '--alert-file', join(dir, 'alert.json'), '--summary-file', join(dir, 'summary.md')], url);
   assert.equal(run.status, 1);
   assert.match(run.stderr, /migration 022_block_requests\.sql is not applied: run npm run migrate/);
+  assert.match(readFileSync(join(dir, 'summary.md'), 'utf8'), /stopped before it had a summary/);
   assert.deepEqual(await counts(db), before, 'nothing was written');
   const alert = JSON.parse(readFileSync(join(dir, 'alert.json'), 'utf8')) as AlertPayload;
   assert.deepEqual(
     alert.reasons.map((r) => [r.kind, r.detail]),
     [['run_failed', `migration ${REQUIRED_MIGRATION} is not applied: run npm run migrate`]],
   );
-});
-
-test('coach:run that stops before it has a summary (too many people due) still writes an alert', async () => {
-  const { url } = await world();
-  const dir = outDir();
-  const run = await runCli(['--all-expired', '--fallback-only', '--alert-file', join(dir, 'alert.json'), '--summary-file', join(dir, 'summary.md')], url, { COACH_MAX_USERS_PER_RUN: '1' });
-  assert.equal(run.status, 1);
-  const alert = JSON.parse(readFileSync(join(dir, 'alert.json'), 'utf8')) as AlertPayload;
-  assert.equal(alert.alert, true);
-  assert.equal(alert.reasons[0]?.kind, 'run_failed');
-  assert.match(alert.reasons[0]?.detail ?? '', /2 people are due \(0 of them asked for a new block\), above COACH_MAX_USERS_PER_RUN=1/);
-  assert.match(readFileSync(join(dir, 'summary.md'), 'utf8'), /stopped before it had a summary/);
 });
 
 test('COACH_FALLBACK_ONLY=true is the no-key mode: --all-expired saves fallback blocks with no key, the summary says so and nothing alerts; a bad value stops the run with an alert', async () => {

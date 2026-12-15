@@ -6,19 +6,8 @@
  *   const { rows, rowCount } = await db.query("SELECT ... WHERE user_id = $1", [id]);
  *   await db.tx(async (c) => { await c.query(...); await c.query(...); });   // commit, or roll back on a throw
  *
- * `pg` with one connection per process (the Supabase transaction pooler, port 6543, is shared
- * between processes). Tests use an in-process Postgres (PGlite, `db/testing/scratch.ts`) that
- * returns the same `{ query, tx }`, so they run the same SQL dialect as production.
- *
- * `query` and the `c.query` inside `tx` take the same arguments and return `{ rows, rowCount }`.
- * Do not call `db.query` from inside `tx(fn)`: the connection is busy, so it would wait forever.
- * bigint and numeric columns (identity ids, COUNT, SUM, AVG) arrive as strings, as `pg` returns them.
- *
- * TLS: a local host gets none. Any other host gets TLS with the server certificate verified: against the PEM in
- * DATABASE_CA when it is set; else, for a Supabase host, against the bundled Supabase root (`supabase-root-2021-ca.pem`,
- * which Node does not ship); else against the system CAs. DATABASE_TLS=no-verify is the explicit opt-out: TLS stays on,
- * the certificate is not checked, and a warning says so once. A URL's own TLS parameters would override this in `pg`,
- * so `stripTlsParams` removes the ones that ask for TLS and refuses the ones that would weaken it.
+ * One `pg` connection per process. Do not call `db.query` inside `tx(fn)`: the connection is busy, so it would wait
+ * forever. TLS is verified for every non-local host unless DATABASE_TLS=no-verify (AGENTS.md, "One door to the database").
  */
 
 import { readFileSync } from 'node:fs';

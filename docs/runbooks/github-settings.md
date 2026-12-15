@@ -5,7 +5,7 @@ Settings that live in the GitHub UI, not in the repository. Set them once and re
 ## Branch protection (Settings, Branches, rule for `main`)
 
 - [ ] Require a pull request before merging. Zero approvals is fine for one person; CI runs first.
-- [ ] Require the four jobs of `ci.yml` to pass, and branches to be up to date.
+- [ ] Require the jobs of `ci.yml` ([the list](../toolchain.md#ci-and-dependencies)) to pass, and branches to be up to date.
 - [ ] Block force pushes and deletion of `main`. Do not allow bypassing.
 - The Netlify production branch is `main`. Branch deploys and previews are off (`netlify.toml`).
 

@@ -11,6 +11,7 @@
  * Only a person who has signed in (bound to an account) and is not removed can be made an admin.
  * Requires DATABASE_URL.
  */
+import { type Fail, usageFailure } from '../../lib/cli/args.ts';
 import type { Db } from '../../lib/db/client.ts';
 import { createDb } from '../../lib/db/client.ts';
 import { loadLocalEnv } from '../../lib/env/load-env.ts';
@@ -18,6 +19,7 @@ import { resolveUser, shortId } from '../../lib/identity/resolve.ts';
 import { dbHost } from './target.ts';
 
 const USAGE = 'usage: admin.ts list | grant <id|id-prefix|email> [--yes] | revoke <id|id-prefix|email> [--yes]';
+const fail: Fail = usageFailure(USAGE);
 
 export type SetAdmin = { ok: true; changed: boolean } | { ok: false; reason: 'unknown_person' | 'not_bound' | 'removed' };
 
@@ -44,11 +46,6 @@ export interface AdminRow {
 export async function listAdmins(db: Db): Promise<AdminRow[]> {
   const { rows } = await db.query('SELECT id, name, removed_at FROM allowed_users WHERE is_admin ORDER BY enrolled_at, id');
   return rows.map((r) => ({ short: shortId(r.id), name: String(r.name), removed: Boolean(r.removed_at) }));
-}
-
-function fail(message: string): never {
-  console.error(`${message}\n${USAGE}`);
-  process.exit(1);
 }
 
 async function main(): Promise<void> {

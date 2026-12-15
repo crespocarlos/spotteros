@@ -1,12 +1,14 @@
-import type { JSX } from 'preact'
+import type { JSX, RefObject } from 'preact'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { type AuthData, requestEmailCode, signInWithGoogleToken, verifyEmailCode } from '../auth'
 import { brand } from '../brand'
+import { parseCodeLength } from '../codeLength'
 import { mapError } from '../data'
 import { googleSignInOn } from '../googleSignInOn'
 import { useCooldown } from '../hooks/useCooldown'
 import * as app from '../i18n/en/app'
 import * as session from '../i18n/en/session'
+import { emailFromCredential, reserveThenSignIn } from '../inviteFirst'
 import { logger } from '../logger'
 import { Button } from '../ui/Button'
 import { Field } from '../ui/Field'
@@ -15,20 +17,12 @@ export interface AuthGateProps {
   onAuth: (data: AuthData) => void
 }
 
-const DEFAULT_CODE_LENGTH = 6
-const MAX_CODE_LENGTH = 10
 /** Seconds before another code may be asked for. */
 export const RESEND_SECONDS = 30
 
-/**
- * Digits in the emailed code: `VITE_OTP_LENGTH`, which must equal the project's "Email OTP length"
- * (Supabase accepts 6 to 10). A number outside that range is clamped; anything that is not a whole
- * number is ignored and the default of six is used.
- */
-export const codeLength = (raw: unknown = import.meta.env.VITE_OTP_LENGTH): number => {
-  if (typeof raw !== 'string' || !/^\d+$/.test(raw.trim())) return DEFAULT_CODE_LENGTH
-  return Math.min(MAX_CODE_LENGTH, Math.max(DEFAULT_CODE_LENGTH, Number(raw.trim())))
-}
+/** Digits in the emailed code, from this build's `VITE_OTP_LENGTH` (the rule: `parseCodeLength`). */
+export const codeLength = (raw: unknown = import.meta.env.VITE_OTP_LENGTH): number =>
+  parseCodeLength(raw)
 
 const isNetwork = (message: string): boolean =>
   /network|fetch|offline|failed to load|load failed|timeout|timed out/i.test(message) ||
@@ -59,23 +53,207 @@ const emailProblem = (err: unknown): string => {
 
 const inviteRequired = (err: unknown): boolean => mapError(err).kind === 'invite_required'
 
-type InviteModule = typeof import('../inviteFirst')
-
 const typed = (code: string): boolean => code.replace(/[\s-]/g, '') !== ''
 
 /**
- * Reserve the address with the typed invite code, then run `signIn` (the lazy `inviteFirst` chunk
- * is loaded only when a code was typed). An error from `signIn` is thrown as it is.
+ * Reserve the address with the typed invite code, then run `signIn` (only when a code was typed).
+ * An error from `signIn` is thrown as it is.
  */
 async function withInvite<T>(
   code: string,
-  emailOf: (m: InviteModule) => string | null,
+  email: string | null,
   signIn: () => Promise<T>,
 ): Promise<{ value: T } | { inviteError: string }> {
-  const m = await import('../inviteFirst')
-  const res = await m.reserveThenSignIn({ code, email: emailOf(m), signIn })
+  const res = await reserveThenSignIn({ code, email, signIn })
   return res.ok ? { value: res.value } : { inviteError: res.message }
 }
+
+/** Signs in with a Google credential, reserving the address with the invite code first when one was typed. */
+async function googleSignIn(
+  credential: string,
+  rawNonce: string,
+  code: string,
+): Promise<{ value: AuthData } | { inviteError: string }> {
+  const signIn = () => signInWithGoogleToken(credential, rawNonce)
+  if (!typed(code)) return { value: await signIn() }
+  return withInvite(code, emailFromCredential(credential), signIn)
+}
+
+/** Draws the Google button once into `parentRef`; `onCredential` is read through a ref, so it sees the latest state. */
+function useGoogleButton(
+  on: boolean,
+  parentRef: RefObject<HTMLDivElement>,
+  onCredential: (credential: string, rawNonce: string) => Promise<void>,
+  onUnavailable: () => void,
+): void {
+  const handler = useRef(onCredential)
+  handler.current = onCredential
+  useEffect(() => {
+    const parent = parentRef.current
+    if (!on || !parent) return
+    // A lazy chunk: a build without Google leaves it out, and a build with it loads it only when this screen draws.
+    import('../googleSignIn')
+      .then(({ renderGoogleButton }) =>
+        renderGoogleButton(parent, (credential, rawNonce) => handler.current(credential, rawNonce)),
+      )
+      .catch(() => onUnavailable())
+  }, [])
+}
+
+interface InviteFieldProps {
+  open: boolean
+  value: string
+  error: string
+  inputRef: RefObject<HTMLInputElement>
+  onValueChange: (value: string) => void
+  onOpen: () => void
+}
+
+/** The optional invite code: typed before sign-up, it reserves the address (see inviteFirst.ts). */
+const InviteField = ({ open, value, error, inputRef, onValueChange, onOpen }: InviteFieldProps) => (
+  <div class="mb-4 text-left">
+    {open ? (
+      <Field
+        id="auth-invite"
+        label={session.inviteLabel}
+        hint={session.inviteHint}
+        error={error}
+        errorRole="alert"
+      >
+        {(control) => (
+          <input
+            {...control}
+            ref={inputRef}
+            name="invite"
+            type="text"
+            value={value}
+            onInput={(e) => onValueChange(e.currentTarget.value)}
+            autocapitalize="off"
+            autocorrect="off"
+            autocomplete="off"
+            spellcheck={false}
+            placeholder={session.invitePlaceholder}
+          />
+        )}
+      </Field>
+    ) : (
+      <Button variant="ghost" full onClick={onOpen}>
+        {session.haveInvite}
+      </Button>
+    )}
+  </div>
+)
+
+/** Where the Google button is drawn, then the divider before the emailed code. */
+const GoogleButton = ({
+  buttonRef,
+  error,
+}: {
+  buttonRef: RefObject<HTMLDivElement>
+  error: string
+}) => (
+  <>
+    <div class="flex min-h-11 flex-col items-center justify-center gap-2">
+      <div ref={buttonRef} />
+      {error && <p class="text-caption text-text-muted">{error}</p>}
+    </div>
+
+    <div class="my-5 flex items-center gap-3 text-caption text-text-muted">
+      <span class="h-px flex-1 bg-border" />
+      {session.or}
+      <span class="h-px flex-1 bg-border" />
+    </div>
+  </>
+)
+
+interface EmailStepProps {
+  error: string
+  loading: boolean
+  onSubmit: (e: Event) => void
+}
+
+const EmailStep = ({ error, loading, onSubmit }: EmailStepProps) => (
+  <form onSubmit={onSubmit} class="flex flex-col gap-3 text-left">
+    <Field id="auth-email" label={session.email} error={error} hideLabel>
+      {(control) => (
+        <input
+          {...control}
+          name="email"
+          type="email"
+          inputmode="email"
+          autocapitalize="off"
+          autocorrect="off"
+          autocomplete="email"
+          spellcheck={false}
+          placeholder={session.email}
+          required
+        />
+      )}
+    </Field>
+    <Button type="submit" full loading={loading}>
+      {loading ? session.sending : session.emailMe}
+    </Button>
+  </form>
+)
+
+interface CodeStepProps {
+  length: number
+  email: string
+  code: string
+  error: string
+  notice: string
+  loading: boolean
+  /** Seconds before another code may be asked for. */
+  cooldown: number
+  onCodeChange: (raw: string) => void
+  onVerify: () => void
+  onResend: () => void
+  onOtherEmail: () => void
+}
+
+const CodeStep = (p: CodeStepProps) => (
+  <form
+    onSubmit={(e) => {
+      e.preventDefault()
+      p.onVerify()
+    }}
+    class="flex flex-col gap-3 text-left"
+  >
+    <p class="text-sm text-text-secondary">{session.sentCode(p.length, p.email)}</p>
+    <Field id="auth-code" label={session.code} error={p.error} hideLabel>
+      {(control) => (
+        <input
+          {...control}
+          name="code"
+          type="text"
+          inputmode="numeric"
+          pattern="[0-9]*"
+          maxLength={p.length}
+          value={p.code}
+          onInput={(e) => p.onCodeChange(e.currentTarget.value)}
+          placeholder={session.code}
+          autocomplete="one-time-code"
+          autocapitalize="off"
+          autocorrect="off"
+          required
+        />
+      )}
+    </Field>
+    {p.notice && <p class="text-caption text-success-soft">{p.notice}</p>}
+    <Button type="submit" full loading={p.loading}>
+      {p.loading ? session.checking : session.verify}
+    </Button>
+    <Button variant="ghost" onClick={p.onResend} disabled={p.loading || p.cooldown > 0}>
+      {p.cooldown > 0 ? session.resendIn(p.cooldown) : session.resend}
+    </Button>
+    <span role="status" class="sr-only">
+      {p.cooldown === 0 ? session.canResend : ''}
+    </span>
+    <Button variant="ghost" onClick={p.onOtherEmail}>
+      {session.otherEmail}
+    </Button>
+  </form>
+)
 
 export const AuthGate = ({ onAuth }: AuthGateProps): JSX.Element => {
   const [step, setStep] = useState<'email' | 'code'>('email')
@@ -95,11 +273,6 @@ export const AuthGate = ({ onAuth }: AuthGateProps): JSX.Element => {
   // No client id in this build: no Google button, the emailed code alone.
   const google = googleSignInOn()
   const googleRef = useRef<HTMLDivElement>(null)
-  // The Google button is drawn once; the callback reads the latest onAuth and code through refs.
-  const onAuthRef = useRef(onAuth)
-  onAuthRef.current = onAuth
-  const inviteRef = useRef(invite)
-  inviteRef.current = invite
 
   /** The hook refused the sign-up: open the invite field and say why there. */
   const askForInvite = (): void => {
@@ -108,37 +281,24 @@ export const AuthGate = ({ onAuth }: AuthGateProps): JSX.Element => {
     requestAnimationFrame(() => inviteInput.current?.focus())
   }
 
-  useEffect(() => {
-    const parent = googleRef.current
-    if (!google || !parent) return
-    // A lazy chunk: a build without Google leaves it out.
-    import('../googleSignIn')
-      .then(({ renderGoogleButton }) =>
-        renderGoogleButton(parent, async (credential, rawNonce) => {
-          setError('')
-          setInviteError('')
-          try {
-            const code = inviteRef.current
-            if (!typed(code)) {
-              onAuthRef.current(await signInWithGoogleToken(credential, rawNonce))
-              return
-            }
-            const res = await withInvite(
-              code,
-              (m) => m.emailFromCredential(credential),
-              () => signInWithGoogleToken(credential, rawNonce),
-            )
-            if ('inviteError' in res) setInviteError(res.inviteError)
-            else onAuthRef.current(res.value)
-          } catch (error) {
-            logger.warn('google', error)
-            if (inviteRequired(error)) askForInvite()
-            else setError(session.googleFailed)
-          }
-        }),
-      )
-      .catch(() => setGoogleError(session.googleUnavailable))
-  }, [])
+  useGoogleButton(
+    google,
+    googleRef,
+    async (credential, rawNonce) => {
+      setError('')
+      setInviteError('')
+      try {
+        const res = await googleSignIn(credential, rawNonce, invite)
+        if ('inviteError' in res) setInviteError(res.inviteError)
+        else onAuth(res.value)
+      } catch (error) {
+        logger.warn('google', error)
+        if (inviteRequired(error)) askForInvite()
+        else setError(session.googleFailed)
+      }
+    },
+    () => setGoogleError(session.googleUnavailable),
+  )
 
   const sendCode = async (e: Event): Promise<void> => {
     e.preventDefault()
@@ -148,11 +308,7 @@ export const AuthGate = ({ onAuth }: AuthGateProps): JSX.Element => {
     setLoading(true)
     try {
       if (typed(invite)) {
-        const res = await withInvite(
-          invite,
-          () => address,
-          () => requestEmailCode(address),
-        )
+        const res = await withInvite(invite, address, () => requestEmailCode(address))
         if ('inviteError' in res) {
           setInviteError(res.inviteError)
           return
@@ -220,140 +376,45 @@ export const AuthGate = ({ onAuth }: AuthGateProps): JSX.Element => {
             <p class="text-sm font-medium text-text-primary">{session.inviteOnly}</p>
           </div>
 
-          <div class="mb-4 text-left">
-            {inviteOpen ? (
-              <Field
-                id="auth-invite"
-                label={session.inviteLabel}
-                hint={session.inviteHint}
-                error={inviteError}
-                errorRole="alert"
-              >
-                {(control) => (
-                  <input
-                    {...control}
-                    ref={inviteInput}
-                    name="invite"
-                    type="text"
-                    value={invite}
-                    onInput={(e) => setInvite(e.currentTarget.value)}
-                    autocapitalize="off"
-                    autocorrect="off"
-                    autocomplete="off"
-                    spellcheck={false}
-                    placeholder={session.invitePlaceholder}
-                  />
-                )}
-              </Field>
-            ) : (
-              <Button
-                variant="ghost"
-                full
-                onClick={() => {
-                  setInviteOpen(true)
-                  requestAnimationFrame(() => inviteInput.current?.focus())
-                }}
-              >
-                {session.haveInvite}
-              </Button>
-            )}
-          </div>
+          <InviteField
+            open={inviteOpen}
+            value={invite}
+            error={inviteError}
+            inputRef={inviteInput}
+            onValueChange={setInvite}
+            onOpen={() => {
+              setInviteOpen(true)
+              requestAnimationFrame(() => inviteInput.current?.focus())
+            }}
+          />
 
-          {google && (
-            <>
-              <div class="flex min-h-11 flex-col items-center justify-center gap-2">
-                <div ref={googleRef} />
-                {googleError && <p class="text-caption text-text-muted">{googleError}</p>}
-              </div>
+          {google && <GoogleButton buttonRef={googleRef} error={googleError} />}
 
-              <div class="my-5 flex items-center gap-3 text-caption text-text-muted">
-                <span class="h-px flex-1 bg-border" />
-                {session.or}
-                <span class="h-px flex-1 bg-border" />
-              </div>
-            </>
-          )}
-
-          {step === 'email' && (
-            <form onSubmit={sendCode} class="flex flex-col gap-3 text-left">
-              <Field id="auth-email" label={session.email} error={error} hideLabel>
-                {(control) => (
-                  <input
-                    {...control}
-                    name="email"
-                    type="email"
-                    inputmode="email"
-                    autocapitalize="off"
-                    autocorrect="off"
-                    autocomplete="email"
-                    spellcheck={false}
-                    placeholder={session.email}
-                    required
-                  />
-                )}
-              </Field>
-              <Button type="submit" full loading={loading}>
-                {loading ? session.sending : session.emailMe}
-              </Button>
-            </form>
-          )}
+          {step === 'email' && <EmailStep error={error} loading={loading} onSubmit={sendCode} />}
 
           {step === 'code' && (
-            <form
-              onSubmit={(e) => {
-                e.preventDefault()
-                void verify(code)
+            <CodeStep
+              length={length}
+              email={email}
+              code={code}
+              error={error}
+              notice={notice}
+              loading={loading}
+              cooldown={cooldown.remaining}
+              onCodeChange={typeCode}
+              onVerify={() => void verify(code)}
+              onResend={resend}
+              onOtherEmail={() => {
+                setStep('email')
+                setError('')
+                setNotice('')
               }}
-              class="flex flex-col gap-3 text-left"
-            >
-              <p class="text-sm text-text-secondary">{session.sentCode(length, email)}</p>
-              <Field id="auth-code" label={session.code} error={error} hideLabel>
-                {(control) => (
-                  <input
-                    {...control}
-                    name="code"
-                    type="text"
-                    inputmode="numeric"
-                    pattern="[0-9]*"
-                    maxLength={length}
-                    value={code}
-                    onInput={(e) => typeCode(e.currentTarget.value)}
-                    placeholder={session.code}
-                    autocomplete="one-time-code"
-                    autocapitalize="off"
-                    autocorrect="off"
-                    required
-                  />
-                )}
-              </Field>
-              {notice && <p class="text-caption text-success-soft">{notice}</p>}
-              <Button type="submit" full loading={loading}>
-                {loading ? session.checking : session.verify}
-              </Button>
-              <Button variant="ghost" onClick={resend} disabled={loading || cooldown.remaining > 0}>
-                {cooldown.remaining > 0 ? session.resendIn(cooldown.remaining) : session.resend}
-              </Button>
-              <span role="status" class="sr-only">
-                {cooldown.remaining === 0 ? session.canResend : ''}
-              </span>
-              <Button
-                variant="ghost"
-                onClick={() => {
-                  setStep('email')
-                  setError('')
-                  setNotice('')
-                }}
-              >
-                {session.otherEmail}
-              </Button>
-            </form>
+            />
           )}
 
-          <p class="mt-5 text-caption text-text-muted">{session.disclaimer}</p>
-          <p class="mt-2 text-caption text-text-muted">{session.acceptNotice}</p>
           <a
             href="#/privacy"
-            class="mt-2 inline-flex min-h-11 items-center text-sm font-semibold text-accent-hover underline"
+            class="mt-5 inline-flex min-h-11 items-center text-sm font-semibold text-accent-hover underline"
           >
             {app.privacy}
           </a>

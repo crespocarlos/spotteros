@@ -8,25 +8,13 @@
  *   npm run upgrade -- --apply --ack-required   # the same when a release in between lists a "Required action"
  *   npm run upgrade -- --bridge                 # once, when this repository shares no history with the template (add --yes to do it)
  *
- * The target is the newest `vX.Y.Z` tag on the template's `main`, else `main` itself when the template has no tag.
- * It prints the CHANGELOG.md sections between the version you are on and the target, and `--apply` stops before
- * merging when one of them has a "Required action" line, until you pass `--ack-required`. It also lists the variables
- * those releases renamed, newly require or no longer read, from the target's `scripts/upgrade-notes.json`: advice
- * only, never a second stop. After a merge it records
- * the merged version in `instance/template-version` (VERSION_FILE), which the template ignores and you track, so it
- * never conflicts. It refuses a tag older than that version, an unknown tag, a dirty working tree and a missing
- * `upstream` remote (`npm run upstream:link`).
- *
- * A repository made with GitHub's "Use this template", or from a history-free export of the template, has no
- * common ancestor with it, and a plain merge would conflict on every file. `--bridge` records the template's `main` (what
- * "Use this template" copies; `--to <tag>` when you created the repository from that release) as already merged and keeps every file of yours as it is (`git merge -s ours`), so that later merges only bring what the
- * template changed afterwards. Run it right after you create the repository, or after you have brought your tree
- * level with the template by hand: whatever the template has and you lack at that moment is not merged later.
+ * The target defaults to the newest `vX.Y.Z` tag on the template's `main`; a "Required action" in between stops `--apply`
+ * until `--ack-required`. Behaviour and the bridge: docs/self-hosting.md, "Updating from the template".
  */
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { BASELINE, REPLACED_BY_BASELINE } from '../db/baseline.ts';
+import { guidanceInInstance } from '../db/gen-guidance-migration.ts';
 import { CATALOG_SYNCS, type CatalogSync, INSTANCE_DIR, instanceMode, lastMatching, nameProblems, SQL_FILE } from '../db/migration-files.ts';
 import { INSTANCE_ROOT, mergeOverlay, overlayExists } from '../lib/catalog/load.ts';
 import { describeNote, NOTES_FILE, parseUpgradeNotesText, type UpgradeNote } from './upgrade-notes.ts';
@@ -72,10 +60,6 @@ export interface UpgradeState {
   changedMigrations: string[];
   /** What the runner would refuse in `db/migrations/` after the merge, each with its fix (`postMergeMigrationProblems`). */
   migrationProblems: string[];
-  /** When the template ships the schema baseline and this branch does not: the files it replaced that this branch lacks (taking the template would leave no way to apply them). */
-  missingReplacedMigrations: string[];
-  /** Of those, the ones the common ancestor had: deleted on this branch, so merging v0.3.0 does not bring them back. */
-  missingDeletedHere: string[];
   /** Every file the merge would change. */
   changedFiles: string[];
   /** Files outside the customization surface that both this branch and the template changed since they diverged: the likely conflicts. */
@@ -115,7 +99,8 @@ export type CatalogMode = 'own-sync' | 'overlay' | null;
 
 /** The mode of each catalog in this checkout. */
 const catalogModes = (): Record<CatalogSync, CatalogMode> => {
-  const mode = (kind: CatalogSync): CatalogMode => (lastMatching(INSTANCE_DIR, CATALOG_SYNCS[kind].file) !== null ? 'own-sync' : instanceMode(kind) ? 'overlay' : null);
+  const inInstance = (kind: CatalogSync): boolean => (kind === 'guidance' ? guidanceInInstance() : instanceMode(kind));
+  const mode = (kind: CatalogSync): CatalogMode => (lastMatching(INSTANCE_DIR, CATALOG_SYNCS[kind].file) !== null ? 'own-sync' : inInstance(kind) ? 'overlay' : null);
   return { equipment: mode('equipment'), guidance: mode('guidance') };
 };
 
@@ -132,9 +117,7 @@ export function catalogReminder(incoming: readonly string[], modes: Readonly<Rec
   const maybe = brought.filter((kind) => modes[kind] === 'overlay');
   const parts = [
     ...(due.length > 0
-      ? [
-          `the template brings a ${due.join(' and ')} sync that runs after yours on your database: after the merge run ${run(due)} and commit what it writes in instance/migrations/, then deploy (npm run migrate refuses until then)`,
-        ]
+      ? [`the template brings a ${due.join(' and ')} sync that runs after yours: after the merge run ${run(due)} and commit what it writes, then deploy (npm run migrate refuses until then)`]
       : []),
     ...(maybe.length > 0
       ? [
@@ -421,19 +404,6 @@ export function planUpgrade(state: UpgradeState): UpgradePlan {
   const lines: string[] = [];
   const required: string[] = [];
   if (blockers.length > 0) return { blockers, lines, required };
-  const missing = state.missingReplacedMigrations;
-  if (missing.length > 0) {
-    const restore = `git checkout ${TAGS}v0.3.0 -- ${missing.map((name) => `db/migrations/${name}`).join(' ')}`;
-    const how = !state.related
-      ? `this repository shares no history with the template, so take them from the tag v0.3.0 by hand (${restore}), commit, deploy`
-      : state.missingDeletedHere.length > 0
-        ? `merging v0.3.0 will not restore ${state.missingDeletedHere.join(', ')} (deleted on this branch): restore by hand (${restore}), commit, deploy`
-        : 'merge the template tag v0.3.0 first (npm run upgrade -- --to v0.3.0 --apply) and deploy it, so its build applies them';
-    blockers.push(
-      `the template replaced migrations 001 to 018 with one baseline file, and this branch lacks ${missing.join(', ')}: ${how}, then run this again (docs/runbooks/migrations.md, "The schema baseline")`,
-    );
-    return { blockers, lines, required };
-  }
   if (state.migrationProblems.length > 0) {
     blockers.push(...state.migrationProblems.map((p) => `after the merge every build would refuse db/migrations/: ${p} (docs/runbooks/migrations.md, "Your own migrations")`));
     return { blockers, lines, required };
@@ -445,7 +415,7 @@ export function planUpgrade(state: UpgradeState): UpgradePlan {
   if (!state.related) {
     lines.push('this repository shares no history with the template (made with "Use this template", or from a history-free export).');
     lines.push(
-      `a plain merge would conflict on every file. First time: npm run upgrade -- --bridge (it records the template's main as merged, or with --to <tag> the release you created this repository from; it lists what it would skip and asks for --yes; read the header of scripts/upgrade.ts).`,
+      'a plain merge would conflict on every file. First time: npm run upgrade -- --bridge, which lists what it would skip and asks for --yes (docs/self-hosting.md#updating-from-the-template).',
     );
     lines.push('already bridged before? Then the template rewrote its history. Do NOT bridge again: that would skip every change in the rewrite. Read `git log upstream/main` and merge by hand.');
     return { blockers, lines, required };
@@ -479,9 +449,7 @@ export function planUpgrade(state: UpgradeState): UpgradePlan {
   }
   const { groups, docs, unclassified } = exposureOf(state.changedFiles);
   if (groups.length > 0 || unclassified.length > 0) {
-    lines.push(
-      `before merging, read the code this merge makes you run. It is not a short list: each file below runs with a secret or with your people's data, so link only a template you trust (git diff HEAD...${refOf(state.target)} -- <file>):`,
-    );
+    lines.push(`before merging, read the code this merge makes you run: each file below runs with a secret or your people's data (git diff HEAD...${refOf(state.target)} -- <file>):`);
     for (const group of groups) lines.push(` - ${listed(group)}`);
     if (unclassified.length > 0) lines.push(` - unclassified, no rule says where these run, so read each: ${unclassified.join(', ')}`);
   }
@@ -591,8 +559,6 @@ function gather(to: string | null, bridge: boolean): { state: UpgradeState; rele
     overlayProblems: [],
     changedMigrations: [],
     migrationProblems: [],
-    missingReplacedMigrations: [],
-    missingDeletedHere: [],
     changedFiles: [],
     divergedFiles: [],
   };
@@ -645,11 +611,7 @@ function gather(to: string | null, bridge: boolean): { state: UpgradeState; rele
     }
     state.overlayProblems.push(...overlayProblems(name, gitOrNull(['show', `${target}:data/${name}`]), overlay));
   }
-  // Taking a template that ships the baseline (by merge or by bridge) deletes the files it replaced: this branch must have them all first.
   const mine = migrationsAt('HEAD');
-  if (migrationsAt(target).has(BASELINE) && !mine.has(BASELINE)) {
-    state.missingReplacedMigrations = REPLACED_BY_BASELINE.filter((name) => !mine.has(name));
-  }
   state.related = isRelated(target);
   if (!state.related) return { state, releaseTags };
   state.behind = Number(git(['rev-list', '--count', `HEAD..${target}`]));
@@ -659,8 +621,6 @@ function gather(to: string | null, bridge: boolean): { state: UpgradeState; rele
     const base = git(['merge-base', 'HEAD', target]);
     const changed = (rev: string): string[] => lines(git(['-c', 'core.quotePath=false', 'diff', '--name-only', '--no-renames', base, rev]));
     state.divergedFiles = divergedOutsideSurface(changed('HEAD'), changed(target));
-    const inBase = migrationsAt(base);
-    state.missingDeletedHere = state.missingReplacedMigrations.filter((name) => inBase.has(name));
     // Only the base's "Unreleased" actions were merged without their release: the same text under an older release is not.
     const baseUnreleased = changelogSections(gitOrNull(['show', `${base}:CHANGELOG.md`]) ?? '').filter((section) => section.version === null);
     state.seenRequired = baseUnreleased.flatMap((section) => requiredLines(section.body));

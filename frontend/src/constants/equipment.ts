@@ -11,9 +11,9 @@ export interface EquipmentItem {
 // the template's file. Groups appear in the order of their first item.
 export const EQUIPMENT_LIST: EquipmentItem[] = list
 
+/** A preset's name is in the onboarding dictionary (`presets`, by key). */
 export interface EquipmentPreset {
-  key: string
-  label: string
+  key: 'commercial_gym' | 'home_dumbbells' | 'bodyweight'
   keys: string[]
 }
 
@@ -25,19 +25,17 @@ const keysIn = (wanted: string[]): string[] =>
 export const EQUIPMENT_PRESETS: EquipmentPreset[] = [
   {
     key: 'commercial_gym',
-    label: 'Commercial gym',
+    // "Cardio" is the category's name in every language of data/i18n/ (a test keeps it so).
     keys: EQUIPMENT_LIST.filter(
       (item) => item.category !== 'Cardio' && item.key !== 'no_equipment',
     ).map((item) => item.key),
   },
   {
     key: 'home_dumbbells',
-    label: 'Home: dumbbells + bench',
     keys: keysIn(['dumbbells', 'adjustable_bench', 'floor_mat']),
   },
   {
     key: 'bodyweight',
-    label: 'Bodyweight only',
     keys: keysIn(['floor_mat', 'no_equipment']),
   },
 ]

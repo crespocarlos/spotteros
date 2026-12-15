@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs'
+import { LANGUAGES, type Language, parseLanguage } from '../lib/i18n/language.ts'
 import { type OperatorConfig, parseOperator } from './operator-config.ts'
-import { parseTheme, type Theme } from './theme-config.ts'
+import { parseTheme, type Theme, themeWarning } from './theme-config.ts'
 
 // The deployment's own name, read at build time from `instance/spotter.config.json` (or the example beside it)
 // by vite.config.ts and the e2e config. Pure parsing plus one file read, so a node test can run it.
@@ -10,13 +11,9 @@ export interface Brand {
   shortName: string
 }
 
-/**
- * The languages the app has dictionaries for, one folder each under `src/i18n/` (docs/i18n.md). The one list:
- * the build, doctor and the schema's enum accept exactly these.
- */
-export const LANGUAGES = ['en'] as const
-
-export type Language = (typeof LANGUAGES)[number]
+// The languages and the parse of `language` live in lib/ (lib/i18n/language.ts), so the coach and the catalogue
+// read the language without this file's other checks; re-exported here for the build's side.
+export { LANGUAGES, type Language }
 
 /** Everything the build reads from the instance config. */
 export interface Instance {
@@ -24,9 +21,10 @@ export interface Instance {
   theme: Theme
   operator: OperatorConfig
   language: Language
+  /** What the build prints and still builds with: a theme colour below a contrast rule (`themeWarning`). */
+  warnings: string[]
 }
 
-const DEFAULT_LANGUAGE: Language = 'en'
 const ROOT_KEYS = ['$schema', 'brand', 'theme', 'operator', 'language']
 const NAME_MAX = 30
 const SHORT_NAME_MAX = 12
@@ -45,6 +43,30 @@ function field(brand: Record<string, unknown>, key: keyof Brand, max: number): s
   if (UNSAFE.test(text) || hasControlCharacter(text))
     throw new Error(`instance config: brand.${key} must not contain < > & " or control characters`)
   return text
+}
+
+/**
+ * A home-screen label for `name` when none is given: the name itself when it fits in 12 characters, else its
+ * longest run of whole leading words that fits, else its first 12 characters. For `npm run setup`, which writes
+ * the result; an explicit `brand.shortName` is still held to 12 characters by `parseBrand`.
+ */
+export function deriveShortName(name: string): string {
+  const text = name.trim()
+  if (text.length <= SHORT_NAME_MAX) return text
+  let label = ''
+  for (const word of text.split(/\s+/)) {
+    const next = label === '' ? word : `${label} ${word}`
+    if (next.length > SHORT_NAME_MAX) break
+    label = next
+  }
+  if (label !== '') return label
+  // Whole characters only, so a cut never splits a surrogate pair; the limit counts UTF-16 units, as `field` does.
+  let cut = ''
+  for (const character of text) {
+    if (cut.length + character.length > SHORT_NAME_MAX) break
+    cut += character
+  }
+  return cut
 }
 
 /** Checks a parsed config file and returns its brand; throws a message that names the field. */
@@ -71,18 +93,6 @@ export function parseBrand(raw: unknown): Brand {
   }
 }
 
-const isLanguage = (value: unknown): value is Language =>
-  LANGUAGES.some((language) => language === value)
-
-/** The `language` of a parsed config: one of `LANGUAGES`; absent is English. */
-export function parseLanguage(raw: unknown): Language {
-  if (raw === undefined) return DEFAULT_LANGUAGE
-  if (!isLanguage(raw)) {
-    throw new Error(`instance config: language must be one of ${LANGUAGES.join(', ')}`)
-  }
-  return raw
-}
-
 function readConfig(dir: URL): unknown {
   const own = new URL('spotter.config.json', dir)
   const file = existsSync(own) ? own : new URL('spotter.config.example.json', dir)
@@ -99,9 +109,9 @@ export function loadBrand(dir: URL): Brand {
 }
 
 /**
- * Every check the build runs on `<dir>`'s config (brand, theme with its contrast rules, operator facts, language), in the
- * build's order; throws the first failure's message. vite.config.ts and `npm run doctor` both call it, so doctor
- * passes exactly the configs the build accepts.
+ * Every check the build runs on `<dir>`'s config (brand, theme, operator facts, language), in the build's order; throws
+ * the first failure's message. A theme colour below a contrast rule is not a failure: it is in `warnings`. vite.config.ts
+ * and `npm run doctor` both call it, so doctor passes exactly the configs the build accepts and warns where it warns.
  */
 export function loadInstance(dir: URL): Instance {
   return checkInstance(readConfig(dir))
@@ -110,12 +120,11 @@ export function loadInstance(dir: URL): Instance {
 function checkInstance(raw: unknown): Instance {
   const brand = parseBrand(raw)
   const root = raw as Record<string, unknown>
-  return {
-    brand,
-    theme: parseTheme(root.theme),
-    operator: parseOperator(root.operator),
-    language: parseLanguage(root.language),
-  }
+  const theme = parseTheme(root.theme)
+  const operator = parseOperator(root.operator)
+  const language = parseLanguage(root.language)
+  const warning = themeWarning(theme)
+  return { brand, theme, operator, language, warnings: warning === undefined ? [] : [warning] }
 }
 
 /** The sections of a saved config that a new brand is written beside. */

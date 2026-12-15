@@ -2,9 +2,10 @@
 // schedule keeps the week-1 prescription the coach wrote, and the week's `sets_multiplier` scales the
 // sets shown. The week's `load_multiplier` reaches the suggested weight (`progression.ts`) through
 // `currentDeload`; the deload line on Today and Plan says the week is lighter.
+import { blockWeekCount } from '../../../lib/schedule/weeks.ts'
 import { shiftDay } from '../stats/weeks.ts'
 import type { Exercise, Schedule } from '../types.ts'
-import { blockProgress, blockWeekCount } from './dates.ts'
+import { blockProgress } from './dates.ts'
 import { parsePrescription } from './prescription.ts'
 import type { Deload } from './progression.ts'
 
@@ -69,7 +70,7 @@ export const currentDeload = (schedule: Schedule, today: string): Deload | null 
  * The exercise (and each of its swap options) with its sets passed through `change`: `sets` and the
  * leading number of the prescription. An exercise whose sets are unknown keeps them.
  */
-export const mapSets = (exercise: Exercise, change: (sets: number) => number): Exercise => {
+const mapSets = (exercise: Exercise, change: (sets: number) => number): Exercise => {
   const parsed = parsePrescription(exercise.prescription)
   const base = exercise.sets ?? parsed?.sets
   const out: Exercise = { ...exercise }

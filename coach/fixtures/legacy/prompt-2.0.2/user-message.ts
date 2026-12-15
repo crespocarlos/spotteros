@@ -1,4 +1,5 @@
-import { DEFAULT_BLOCK_WEEKS, MAX_SESSION_NOTE_CHARS, MAX_SESSION_NOTES } from '../../../config.ts';
+import { DEFAULT_BLOCK_WEEKS } from '../../../../lib/schedule/weeks.ts';
+import { MAX_SESSION_NOTE_CHARS, MAX_SESSION_NOTES } from '../../../config.ts';
 import type { LoadedFacts } from '../../../history/facts.ts';
 import type { UntrustedNotes } from '../../../model/prompt.ts';
 import { escapeText } from '../../../model/prompt.ts';

@@ -47,5 +47,10 @@ test('offline, after Today has loaded once, a reload still shows the plan', asyn
   await expectNoHorizontalOverflow(page)
   await screenshot(page, 'offline-today')
 
+  // The whole build is precached: a screen never opened on this device, the privacy notice, opens with no network.
+  await page.getByRole('button', { name: 'Settings' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Privacy' }).click()
+  await expect(page.getByRole('heading', { name: 'What is stored about you' })).toBeVisible()
+
   await context.setOffline(false)
 })

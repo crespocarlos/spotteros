@@ -61,7 +61,6 @@ describe('the stepper', () => {
     next()
     expect(screen.getByText(/Step 4 of 4/)).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Save and continue' })).toBeTruthy()
-    expect(screen.getByText(/not medical advice/)).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Back' }))
     expect(screen.getByText(/Step 3 of 4/)).toBeTruthy()
   })

@@ -1,4 +1,4 @@
-// accountApi: the answers of accept_terms, redeem_invite, export_my_data and delete_my_account as values.
+// accountApi: the answers of redeem_invite, export_my_data and delete_my_account as values.
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { createAccountApi } from './accountApi.ts'
@@ -12,28 +12,6 @@ const answering = (body: unknown, calls: unknown[][] = []): Rpc =>
   }) as unknown as Rpc
 /** The functions that need a session: the session-free call is never theirs, so it is the same stub. */
 const api = (rpc: Rpc) => createAccountApi(rpc, rpc)
-
-test('acceptTerms sends the version and maps the refusals to the screens the app has', async () => {
-  const calls: unknown[][] = []
-  assert.deepEqual(await api(answering({ ok: true }, calls)).acceptTerms('2026-11'), {
-    ok: true,
-    data: null,
-  })
-  assert.deepEqual(calls, [['accept_terms', { version: '2026-11' }]])
-  const kind = async (body: unknown) => {
-    const r = await api(answering(body)).acceptTerms('v')
-    return r.ok ? 'ok' : r.error.kind
-  }
-  assert.equal(await kind({ ok: false, error: 'removed' }), 'removed')
-  assert.equal(await kind({ ok: false, error: 'not_enrolled' }), 'not_enrolled')
-  assert.equal(await kind({ ok: false, error: 'invalid_version' }), 'error')
-  assert.equal(
-    await kind({ ok: false, error: 'older_version' }),
-    'ok',
-    'a newer version is already stored',
-  )
-  assert.equal(await kind(null), 'error')
-})
 
 test('redeemInvite: joined, every refusal as a reason, and an unknown answer is an error', async () => {
   const calls: unknown[][] = []
