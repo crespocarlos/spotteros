@@ -8,10 +8,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { INSTANCE_DIR } from '../migration-files.ts';
+import { instanceContract, inventoryProblems } from '../rls-contract.ts';
 import type { Row, ScratchDb } from '../testing/scratch.ts';
 import { makeScratchDb } from '../testing/scratch.ts';
 import { makeRlsDb } from './fixtures.ts';
-import { instanceContract, inventoryProblems } from './inventory-lib.ts';
 
 let db: ScratchDb;
 test.before(async () => {

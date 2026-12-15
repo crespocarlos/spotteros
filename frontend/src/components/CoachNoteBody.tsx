@@ -1,6 +1,5 @@
 import type { JSX } from 'preact'
 import { useId, useState } from 'preact/hooks'
-import * as app from '../i18n/en/app'
 import * as session from '../i18n/en/session'
 import type { Schedule } from '../types'
 import { Button } from '../ui/Button'
@@ -19,7 +18,7 @@ const SHORT_CHARS = 280
 /**
  * Plan's card of what the coach wrote for the block: its note, then the reasons stored with it
  * (`coachLines`, `utils/coachLines.ts`). Long, it shows the first line
- * and opens the rest. Nothing when the block has neither (a lazy chunk, `PlanTab`).
+ * and opens the rest. Nothing when the block has neither (`PlanTab`).
  */
 export const CoachNoteBody = ({ schedule }: CoachNoteBodyProps): JSX.Element | null => {
   const [open, setOpen] = useState(false)
@@ -61,7 +60,6 @@ export const CoachNoteBody = ({ schedule }: CoachNoteBodyProps): JSX.Element | n
           </div>
         </>
       )}
-      <p class="text-caption text-text-muted">{app.coachDisclaimer}</p>
     </Card>
   )
 }

@@ -1,13 +1,10 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import test from 'node:test';
-import { BASELINE, REPLACED_BY_BASELINE } from '../db/baseline.ts';
+import test, { after, before } from 'node:test';
 import type { CatalogSync } from '../db/migration-files.ts';
-import { DEFAULT_OPERATOR } from '../frontend/src/operatorFacts.ts';
-import { diagnose } from './doctor.ts';
 import { type CatalogMode, catalogReminder, divergedOutsideSurface, exposureOf, overlayProblems, planUpgrade, postMergeMigrationProblems, SURFACE, type UpgradeState } from './upgrade.ts';
 import { isTemplateUrl } from './upstream.ts';
 
@@ -27,8 +24,6 @@ const state = (over: Partial<UpgradeState> = {}): UpgradeState => ({
   overlayProblems: [],
   changedMigrations: [],
   migrationProblems: [],
-  missingReplacedMigrations: [],
-  missingDeletedHere: [],
   changedFiles: [],
   divergedFiles: [],
   ...over,
@@ -123,57 +118,6 @@ test('a repository with no shared history is pointed at the one-time bridge inst
   assert.match(plan.lines.join('\n'), /--bridge/);
 });
 
-test('doctor fails only on an old Node or a bad instance config, and advises on the rest without printing values', () => {
-  const ok = {
-    nodeVersion: '22.18.0',
-    env: { VITE_SUPABASE_URL: 'https://x.supabase.co', VITE_SUPABASE_ANON_KEY: 'anon-secret', VITE_SUPPORT_EMAIL: 'a@b.co', DATABASE_URL: 'postgres://u:pw@h/db', COACH_API_KEY: 'sk-secret' },
-    instance: { brand: 'Spotter', operator: DEFAULT_OPERATOR, source: 'template example' as const, icons: 'example' as const },
-    remotes: ['origin', 'upstream'],
-    github: { skipped: 'gh is not installed' },
-    notes: [],
-  };
-  const clean = diagnose(ok);
-  // GitHub not read here is its own warning (doctor.test.ts); everything else is clean.
-  assert.ok(clean.filter((c) => c.name !== 'github').every((c) => c.level === 'ok' || c.level === 'info'));
-  assert.ok(!JSON.stringify(clean).includes('secret') && !JSON.stringify(clean).includes('pw@'));
-
-  const bad = diagnose({ ...ok, nodeVersion: '20.11.0', env: {}, instance: { error: 'instance config: brand.name must be a non-empty string' }, remotes: ['origin'] });
-  assert.deepEqual(
-    bad.filter((c) => c.level === 'fail').map((c) => c.name),
-    ['node', 'instance config'],
-  );
-  const key = bad.find((c) => c.name === 'COACH_API_KEY');
-  assert.equal(key?.level, 'warn');
-  assert.match(key?.detail ?? '', /bring your own key/);
-  // One key name for every provider.
-  const keyLevel = (env: Record<string, string>) => diagnose({ ...ok, env: { ...ok.env, COACH_API_KEY: '', ...env } }).find((c) => c.name === 'COACH_API_KEY')?.level;
-  assert.equal(keyLevel({ COACH_API_KEY: 'k' }), 'ok');
-  assert.equal(keyLevel({ COACH_API_KEY: 'k', COACH_PROVIDER: 'openai-compatible' }), 'ok');
-  // Another provider while the notice still names the template's model company is a failure that names the key to set.
-  const noticeCheck = (operator = DEFAULT_OPERATOR) =>
-    diagnose({ ...ok, env: { ...ok.env, COACH_PROVIDER: 'openai-compatible' }, instance: { ...ok.instance, operator } }).find((c) => c.name === 'operator.model.company');
-  assert.equal(noticeCheck()?.level, 'fail');
-  assert.equal(noticeCheck({ ...DEFAULT_OPERATOR, model: { company: 'Mistral AI', product: '' } }), undefined);
-  // A deployment (its own config) with no logo and no ready-made icons is told it shows the template's example logo.
-  const iconsCheck = (icons: 'example' | 'logo' | 'prebuilt') => diagnose({ ...ok, instance: { ...ok.instance, source: 'own file', icons } }).find((c) => c.name === 'icons');
-  assert.equal(iconsCheck('example')?.level, 'warn');
-  assert.match(iconsCheck('example')?.detail ?? '', /instance\/logo\.svg.*instance\/icons\//);
-  assert.equal(iconsCheck('prebuilt')?.level, 'ok');
-  // COACH_BLOCK_WEEKS is checked only when set, and its value is never printed.
-  const weeksCheck = (value: string) => diagnose({ ...ok, env: { ...ok.env, COACH_BLOCK_WEEKS: value } }).find((c) => c.name === 'COACH_BLOCK_WEEKS');
-  assert.equal(weeksCheck('')?.level, undefined, 'empty is the default and needs no check');
-  assert.equal(weeksCheck('6')?.level, 'ok');
-  const badWeeks = weeksCheck('12');
-  assert.equal(badWeeks?.level, 'warn');
-  assert.match(badWeeks?.detail ?? '', /2 to 8/);
-  assert.doesNotMatch(badWeeks?.detail ?? '', /12/);
-  assert.equal(bad.find((c) => c.name === 'template remote')?.level, 'warn');
-  assert.equal(
-    diagnose({ ...ok, remotes: null }).some((c) => c.name === 'template remote'),
-    false,
-  );
-});
-
 test('every changed file is named under where it runs and with what, before the merge; only docs are left out, and an unknown file is unclassified, never safe', () => {
   const where = (file: string) => {
     const { groups, docs, unclassified } = exposureOf([file]);
@@ -235,7 +179,7 @@ test('a file both sides changed outside the customization surface is warned abou
 test('a template catalog sync reminds a deployment that overlays that catalog: firmly with a sync of its own, conditionally without', () => {
   const both: Record<CatalogSync, CatalogMode> = { equipment: 'own-sync', guidance: 'own-sync' };
   const cases: [string[], Record<CatalogSync, CatalogMode>, RegExp | null][] = [
-    [['021_equipment_catalog.sql'], both, /equipment sync that runs after yours .*run node db\/gen-equipment-migration\.ts --next and commit what it writes.*refuses until then/],
+    [['021_equipment_catalog.sql'], both, /equipment sync that runs after yours.*run node db\/gen-equipment-migration\.ts --next and commit what it writes.*refuses until then/],
     [['021_guidance_sync.sql', '022_equipment_catalog.sql'], both, /equipment and guidance sync .*gen-equipment-migration\.ts --next and node db\/gen-guidance-migration\.ts --next/],
     [
       ['021_guidance_sync.sql'],
@@ -384,50 +328,6 @@ test('bridge needs --yes, then a later apply merges only what the template chang
   }
 });
 
-test('a branch behind v0.3.0 is blocked, by merge or by bridge, from the template that replaced the migrations with the baseline', () => {
-  const root = mkdtempSync(join(tmpdir(), 'upgrade-'));
-  try {
-    const template = join(root, 'template');
-    const mine = join(root, 'mine');
-    const migrations = join(template, 'db', 'migrations');
-    mkdirSync(migrations, { recursive: true });
-    git(template, 'init', '-q', '-b', 'main');
-    // The fork took the template when it had 001 to 016, like v0.2.0.
-    for (const name of REPLACED_BY_BASELINE.slice(0, 16)) writeFileSync(join(migrations, name), `-- ${name}\n`);
-    commit(template, 'v0.2.0');
-    git(root, 'clone', '-q', template, mine);
-    git(mine, 'remote', 'rename', 'origin', 'upstream');
-    // The template then shipped 017 and 018 (v0.3.0) and replaced all 18 with the baseline.
-    for (const name of REPLACED_BY_BASELINE.slice(16)) writeFileSync(join(migrations, name), `-- ${name}\n`);
-    commit(template, 'v0.3.0');
-    for (const name of REPLACED_BY_BASELINE) rmSync(join(migrations, name));
-    writeFileSync(join(migrations, BASELINE), '-- baseline\n');
-    commit(template, 'baseline');
-
-    const before = git(mine, 'rev-parse', 'HEAD');
-    for (const args of [[], ['--apply']]) {
-      const result = upgrade(mine, ...args);
-      assert.equal(result.code, 1);
-      assert.match(result.out, /error: .*lacks 017_delete_revokes_invite\.sql, 018_terms_version_digest\.sql: merge the template tag v0\.3\.0 first/);
-    }
-    assert.equal(git(mine, 'rev-parse', 'HEAD'), before, 'nothing was merged');
-
-    // A repository with no shared history cannot bridge onto the baseline either: it is told to take the files by hand.
-    const unrelated = join(root, 'unrelated');
-    mkdirSync(join(unrelated, 'db', 'migrations'), { recursive: true });
-    git(unrelated, 'init', '-q', '-b', 'main');
-    for (const name of REPLACED_BY_BASELINE.slice(0, 16)) writeFileSync(join(unrelated, 'db', 'migrations', name), `-- ${name}\n`);
-    commit(unrelated, 'own');
-    git(unrelated, 'remote', 'add', 'upstream', template);
-    const bridged = upgrade(unrelated, '--bridge', '--yes');
-    assert.equal(bridged.code, 1);
-    assert.match(bridged.out, /lacks 017_delete_revokes_invite\.sql, 018_terms_version_digest\.sql: .*git checkout upstream-tags\/v0\.3\.0 -- db\/migrations\/017_delete_revokes_invite\.sql/);
-    assert.equal(git(unrelated, 'rev-list', '--count', 'HEAD'), '1', 'nothing was bridged');
-  } finally {
-    rmSync(root, { recursive: true, force: true });
-  }
-});
-
 test('a failed merge-base that is not "no common ancestor" is an error, never a bridge hint', () => {
   const root = mkdtempSync(join(tmpdir(), 'upgrade-'));
   try {
@@ -455,41 +355,65 @@ const RELEASES = [
 ] as const;
 
 /**
- * Runs `fn` with a template (tags v0.9.0 to v1.2.0, then an untagged "Unreleased" commit with a required action) and a
- * deployment on v1.0.0 that recorded it (unless `recorded` is false). The deployment owns tags of its own: v5.0.0, and
- * v1.2.0 on its own commit, which would make a plain `git fetch --tags` refuse to clobber it.
+ * A template (tags v0.9.0 to v1.2.0, then an untagged "Unreleased" commit with a required action) and two deployments
+ * on v1.0.0, one that recorded it (`mine-recorded`) and one that did not (`mine-unrecorded`). Each deployment owns tags
+ * of its own: v5.0.0, and v1.2.0 on its own commit, which would make a plain `git fetch --tags` refuse to clobber it.
+ * Built once in `before`; every test works on its own copy (`withTaggedTemplate`).
  */
+let taggedFixtures = '';
+before(() => {
+  taggedFixtures = mkdtempSync(join(tmpdir(), 'upgrade-fixtures-'));
+  buildTaggedTemplate(taggedFixtures);
+});
+after(() => {
+  if (taggedFixtures) rmSync(taggedFixtures, { recursive: true, force: true });
+});
+
+/** Runs `fn` on a fresh copy of the template and of the deployment that recorded its version (unless `recorded` is false). */
 function withTaggedTemplate(fn: (mine: string, template: string) => void, recorded = true): void {
   const root = mkdtempSync(join(tmpdir(), 'upgrade-'));
   try {
     const template = join(root, 'template');
     const mine = join(root, 'mine');
-    mkdirSync(template);
-    git(template, 'init', '-q', '-b', 'main');
-    writeFileSync(join(template, '.gitignore'), 'instance/template-version\n');
-    let changelog = '';
-    for (const [tag, notes] of RELEASES) {
-      changelog = `## ${tag} (2026-12-11): release\n\n${notes}\n\n${changelog}`;
-      // v1.1.0 was tagged with an "Unreleased" section left in: a tag target never shows it nor stops on it.
-      const unreleased = tag === 'v1.1.0' ? '## Unreleased\n\n- Required action: never shown for a tag.\n\n' : '';
-      writeFileSync(join(template, 'CHANGELOG.md'), `# Changelog\n\n${unreleased}${changelog}`);
-      writeFileSync(join(template, `${tag}.txt`), `${tag}\n`);
-      if (tag === 'v1.2.0') {
-        // The notes start at v1.2.0; its "Unreleased" entry, like a CHANGELOG section, shows only for main.
-        mkdirSync(join(template, 'scripts'));
-        const notes = [
-          { version: 'Unreleased', required: [{ name: 'NEW_FLAG', where: ['github-variable'] }] },
-          { version: 'v1.2.0', renamed: [{ from: 'OLD_KEY', to: 'NEW_KEY', where: ['github-secret'] }] },
-          { version: 'v1.0.0', removed: [{ name: 'ANCIENT', where: ['env'] }] },
-        ];
-        writeFileSync(join(template, 'scripts', 'upgrade-notes.json'), JSON.stringify({ notes }));
-      }
-      commit(template, tag);
-      git(template, 'tag', '-a', tag, '-m', tag);
-    }
-    writeFileSync(join(template, 'CHANGELOG.md'), `# Changelog\n\n## Unreleased\n\n- Required action: set NEW_FLAG.\n- Added d.\n\n${changelog}`);
-    commit(template, 'unreleased');
+    cpSync(join(taggedFixtures, 'template'), template, { recursive: true });
+    cpSync(join(taggedFixtures, recorded ? 'mine-recorded' : 'mine-unrecorded'), mine, { recursive: true });
+    git(mine, 'remote', 'set-url', 'upstream', template);
+    fn(mine, template);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+}
 
+function buildTaggedTemplate(root: string): void {
+  const template = join(root, 'template');
+  mkdirSync(template);
+  git(template, 'init', '-q', '-b', 'main');
+  writeFileSync(join(template, '.gitignore'), 'instance/template-version\n');
+  let changelog = '';
+  for (const [tag, notes] of RELEASES) {
+    changelog = `## ${tag} (2026-12-11): release\n\n${notes}\n\n${changelog}`;
+    // v1.1.0 was tagged with an "Unreleased" section left in: a tag target never shows it nor stops on it.
+    const unreleased = tag === 'v1.1.0' ? '## Unreleased\n\n- Required action: never shown for a tag.\n\n' : '';
+    writeFileSync(join(template, 'CHANGELOG.md'), `# Changelog\n\n${unreleased}${changelog}`);
+    writeFileSync(join(template, `${tag}.txt`), `${tag}\n`);
+    if (tag === 'v1.2.0') {
+      // The notes start at v1.2.0; its "Unreleased" entry, like a CHANGELOG section, shows only for main.
+      mkdirSync(join(template, 'scripts'));
+      const notes = [
+        { version: 'Unreleased', required: [{ name: 'NEW_FLAG', where: ['github-variable'] }] },
+        { version: 'v1.2.0', renamed: [{ from: 'OLD_KEY', to: 'NEW_KEY', where: ['github-secret'] }] },
+        { version: 'v1.0.0', removed: [{ name: 'ANCIENT', where: ['env'] }] },
+      ];
+      writeFileSync(join(template, 'scripts', 'upgrade-notes.json'), JSON.stringify({ notes }));
+    }
+    commit(template, tag);
+    git(template, 'tag', '-a', tag, '-m', tag);
+  }
+  writeFileSync(join(template, 'CHANGELOG.md'), `# Changelog\n\n## Unreleased\n\n- Required action: set NEW_FLAG.\n- Added d.\n\n${changelog}`);
+  commit(template, 'unreleased');
+
+  for (const recorded of [true, false]) {
+    const mine = join(root, recorded ? 'mine-recorded' : 'mine-unrecorded');
     git(root, 'clone', '-q', template, mine);
     git(mine, 'remote', 'rename', 'origin', 'upstream');
     git(mine, 'reset', '-q', '--hard', 'v1.0.0');
@@ -503,9 +427,6 @@ function withTaggedTemplate(fn: (mine: string, template: string) => void, record
     git(mine, 'commit', '-q', '-m', 'own');
     git(mine, 'tag', 'v5.0.0');
     git(mine, 'tag', '-f', 'v1.2.0', 'HEAD');
-    fn(mine, template);
-  } finally {
-    rmSync(root, { recursive: true, force: true });
   }
 }
 

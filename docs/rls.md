@@ -10,7 +10,7 @@ The Data API serves `public` and the anon key is public, so safety rests on thes
 - Every `SECURITY DEFINER` function fixes `search_path = ''` and has `EXECUTE` revoked from `public` and `anon`, except that one.
 - `supabase_auth_admin`, the role Supabase Auth runs its hooks as, may execute only `hook_before_user_created(event)` (`EXPECTED.authAdminFunctions`).
 
-`db/tests/inventory-lib.ts` reads the catalogs; its `EXPECTED`, plus a deployment's own `instance/rls-expected.json` (add-only: never a template table or function), is the contract. A migration that adds a table, grant or function without updating it fails the suite. The policies and grants themselves are in `db/migrations/` and a deployment's `instance/migrations/` ([runbooks/migrations.md](runbooks/migrations.md#your-own-migrations)).
+`db/rls-contract.ts` reads the catalogs; its `EXPECTED`, plus a deployment's own `instance/rls-expected.json` (add-only: never a template table or function), is the contract. A migration that adds a table, grant or function without updating it fails the suite. The policies and grants themselves are in `db/migrations/` and a deployment's `instance/migrations/` ([runbooks/migrations.md](runbooks/migrations.md#your-own-migrations)).
 
 ## Access by table
 
@@ -37,7 +37,7 @@ The functions `authenticated` may execute are listed in `EXPECTED`. Rules that a
 - **`remove_imported_sessions(source)`**: undoes the imports from one app (`strong` or `hevy`). `SECURITY DEFINER`, because `authenticated` holds no `DELETE` on `sessions`: it deletes only the caller's sessions with that `imported_from`, for an enrolled person; their sets go by the `on delete cascade` of `session_sets.session_id`. Sessions logged in the app and the other source's imports stay. Returns `{ ok, removed }`, or `invalid` for any other source.
 - **`request_new_block(reason)`** and **`block_request_status()`**: ask for a new block from Plan ([coach.md](coach.md), "Asking for a new block"). `SECURITY DEFINER`, because the request is a column of `preferences` (read through its select policy, never writable by `authenticated`) and the budget counts `blocks` rows the app cannot read. For `auth.uid()` only. `reason` is null or a code (`too_hard`, `too_easy`, `wrong_equipment`, `other`), never free text. Errors are values: `not_signed_in`, `not_enrolled`, `removed`, `invalid`, `no_block` (no schedule yet), `already_requested` (one open at a time), `limit_reached` (2 fulfilled in 30 days); nothing is written on a refusal, and the `preferences` row is locked so two calls at once cannot both pass. The status answers `{ ok, open, requested_at, reason, left, limit }` and writes nothing. The coach's save clears the request.
 - **`last_sets(keys)`**: the sets of the latest session that has any, for at most 100 keys. A function because PostgREST returns at most 1000 rows per request.
-- **`accept_terms(version)`**: records the version (`YYYY-MM`, or `YYYY-MM.<8 hex>` when the deployment's notice facts differ from the template's) and refuses one of an earlier month (`older_version`). Within a month the submitted version is stored.
+- **`accept_terms(version)`**: records the version (`YYYY-MM`, or `YYYY-MM.<8 hex>` when the deployment's notice facts differ from the template's) and refuses one of an earlier month (`older_version`). Within a month the submitted version is stored. Kept for compatibility (expand-only): the app no longer calls it.
 - **`export_my_data()`**: one jsonb document of the caller's rows in every table with a `user_id` column (read from the catalog), plus the `block_exercises` of their blocks.
 - **`delete_my_account()`**: deletes the caller's rows in one transaction in a fixed order, then the `auth.users` row inside an exception block. A test fails when a table with a `user_id` column is missing from the order. Returns `{ ok, auth_deleted, auth_error?, deleted }`. `auth_deleted: false` means the data is gone but the auth delete was refused; `scripts/admin/purge.ts` retries it. Not yet tried against the real Supabase project: [runbooks/security.md](runbooks/security.md).
 - **`admin_*`, `is_admin()`**: see [admin.md](admin.md). `admin_actions` has `admin_id`, not `user_id`, so `delete_my_account()` does not sweep it.
@@ -61,7 +61,7 @@ The functions `authenticated` may execute are listed in `EXPECTED`. Rules that a
 
 ## Rollout
 
-1. Back up the database. Run `node db/migrate.ts --prod --yes` (the production build runs it too). Migrations are expand-only ([toolchain.md](toolchain.md)).
+1. Back up the database. Run `node db/migrate.ts --prod --yes` (the production build runs it too). Migrations are expand-only ([runbooks/migrations.md](runbooks/migrations.md#expand-deploy-contract)).
 2. Check the Data API with the anon key: `GET <SUPABASE_URL>/rest/v1/sessions` returns an empty list or a permission error, never rows, and `POST /rest/v1/rpc/enrollment` is refused. With your own token, `GET /rest/v1/sessions` returns only your rows.
 3. Deploy the frontend (the Netlify build).
 

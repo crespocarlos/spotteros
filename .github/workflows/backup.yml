@@ -7,7 +7,8 @@ name: Backup Database
 # A weekly, encrypted copy of the database that the owner holds, apart from Supabase's own backups.
 # `pg_dump` streams into `age` encrypted to a PUBLIC key, so the dump never exists unencrypted on the
 # runner's disk, and the private key (which can decrypt it) is never on GitHub: it stays offline with the
-# owner. The encrypted file is kept as a workflow artifact for 30 days.
+# owner. The encrypted file is kept as a workflow artifact for BACKUP_RETENTION_DAYS days (a variable of the
+# environment `backup`, else of the repository; default 30): the days the privacy notice promises (operator.backups.retentionDays), which `npm run doctor` compares.
 # Restore: docs/runbooks/restore.md (the drill has NOT been done yet: do it once before trusting this).
 # The dump is checked BEFORE it is encrypted (the private key is not here, so it cannot be opened afterwards):
 # the stream is tee'd into `pg_restore --list`, which must name public.sessions and public.allowed_users.
@@ -37,7 +38,11 @@ concurrency:
 
 env:
   # The pg_dump major version must be at least the server's (Supabase, Project Settings, Database).
-  PG_MAJOR: "17"
+  # The optional repository variable BACKUP_PG_MAJOR replaces it (default 17).
+  PG_MAJOR: ${{ vars.BACKUP_PG_MAJOR || '17' }}
+  # The schemas pg_dump copies, separated by spaces. The optional repository variable BACKUP_SCHEMAS replaces them
+  # (default "public auth"); `public` must stay: the check below looks for its tables.
+  BACKUP_SCHEMAS: ${{ vars.BACKUP_SCHEMAS || 'public auth' }}
 
 jobs:
   backup:
@@ -83,6 +88,19 @@ jobs:
             age1*) ;;
             *) echo "BACKUP_AGE_PUBLIC_KEY must be an age PUBLIC key (it starts with age1)" >&2; exit 1 ;;
           esac
+          # public: the app's data; auth: the sign-in accounts (without them every friend would sign up anew).
+          schema_args=() schemas=()
+          read -ra schemas -d '' <<< "$BACKUP_SCHEMAS" || true # the whole value, split on spaces and newlines, no glob expansion
+          for schema in "${schemas[@]}"; do
+            case "$schema" in
+              *[!A-Za-z0-9_]* | [0-9]*) echo "BACKUP_SCHEMAS: \"$schema\" is not a schema name (letters, digits and _, separated by spaces)" >&2; exit 1 ;;
+            esac
+            schema_args+=("--schema=$schema")
+          done
+          case " ${schemas[*]} " in
+            *" public "*) ;;
+            *) echo "BACKUP_SCHEMAS must include public: it holds the app's data" >&2; exit 1 ;;
+          esac
           # The certificate is always verified: against DATABASE_CA when it is set, else the bundled Supabase root.
           export PGSSLMODE=verify-full PGSSLROOTCERT="$GITHUB_WORKSPACE/lib/db/supabase-root-2021-ca.pem"
           if [ -n "$DATABASE_CA" ]; then
@@ -97,8 +115,8 @@ jobs:
           mkfifo "$fifo"
           { pg_restore --list > "$toc"; cat > /dev/null; } < "$fifo" &
           lister=$!
-          # public: the app's data; auth: the sign-in accounts (without them every friend would sign up anew).
-          pg_dump --format=custom --no-owner --no-privileges --schema=public --schema=auth "$BACKUP_DATABASE_URL" \
+          # --strict-names: a listed schema that matches nothing fails the dump instead of being skipped.
+          pg_dump --format=custom --no-owner --no-privileges --strict-names "${schema_args[@]}" "$BACKUP_DATABASE_URL" \
             | tee "$fifo" \
             | age --recipient "$BACKUP_AGE_PUBLIC_KEY" --output "$out"
           wait "$lister"
@@ -115,12 +133,12 @@ jobs:
           echo "file=$out" >> "$GITHUB_OUTPUT"
           echo "stamp=$stamp" >> "$GITHUB_OUTPUT"
 
-      - name: Keep the encrypted file for 30 days
+      - name: Keep the encrypted file for the retention days
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: db-backup-${{ steps.dump.outputs.stamp }}
           path: ${{ steps.dump.outputs.file }}
-          retention-days: 30
+          retention-days: ${{ vars.BACKUP_RETENTION_DAYS || 30 }}
           if-no-files-found: error
 
       - name: Open or update an issue when the backup failed

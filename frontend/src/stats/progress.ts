@@ -2,12 +2,15 @@
 // sets in, buckets, series and a takeaway out; the charts only draw them. Days are LOCAL
 // (`localDay`), weeks run Monday to Sunday (the same weeks as the streak), and a workout length of 0
 // or above 6 hours never counts (`durationStats`).
+
+import { blockWeekCount } from '../../../lib/schedule/weeks.ts'
+import { DAY_MS } from '../../../lib/util/days.ts'
 import * as app from '../i18n/en/app.ts'
 import * as progress from '../i18n/en/progress.ts'
 import * as session from '../i18n/en/session.ts'
 import { plural } from '../i18n/format.ts'
 import type { SessionRow, SetRow } from '../types.ts'
-import { blockWeekCount, daysBetween } from '../utils/dates.ts'
+import { daysBetween } from '../utils/dates.ts'
 import { displayWeight, formatLoad, formatWeight, type WeightUnit } from '../utils/units.ts'
 import { type Band, EFFORT_HIGH, EFFORT_LOW, EFFORT_RECENT, groupOfMuscle } from './bands.ts'
 import { durationStats, isCountedDuration } from './duration.ts'
@@ -25,7 +28,6 @@ const WEEKS_SHOWN = 12
 const WORKOUTS_SHOWN = 30
 /** Workouts (or rated workouts) a chart needs before it draws a trend: below it the tab says how many are missing. */
 export const MIN_FOR_TREND = 3
-const DAY_MS = 86_400_000
 
 /** What the charts need of a workout. */
 type SessionLike = Pick<SessionRow, 'id' | 'logged_at' | 'duration_seconds' | 'effort' | 'day'>

@@ -1,4 +1,6 @@
 import coachBands from '../data/coach-bands.json' with { type: 'json' };
+import type { Language } from '../lib/i18n/language.ts';
+import { DEFAULT_BLOCK_WEEKS, MIN_BLOCK_WEEKS } from '../lib/schedule/weeks.ts';
 import type { Band, Experience, Goal, Phase, ProfileInput, Role } from './types.ts';
 import { RunError } from './types.ts';
 
@@ -16,9 +18,6 @@ export const INJURY_BLOCKS: Record<string, readonly string[]> = {
   neck: ['overhead'],
   other: [],
 };
-
-/** `contra` tags no injury blocks, each with the reason. Empty: every bank tag is blocked. */
-export const UNBLOCKED_BY_DESIGN: Record<string, string> = {};
 
 /** Patterns that train one joint: in a day they come after every multi-joint pattern. */
 export const ISOLATION_PATTERNS: readonly string[] = [
@@ -78,8 +77,16 @@ export const MAX_FORCED_ROTATIONS = 3;
 /** Single-slot swaps the fallback may try when repairing soft violations. */
 export const MAX_FALLBACK_SWAPS = 50;
 
-/** Version of the system prompt and the tool contract; bump it on any change to either. */
+/**
+ * Version of the prompt: `prompts/system.md`, the language sections (`languageSection` and `PROMPT_LANGUAGES` in
+ * coach/model/generate.ts) and the tool contract. Bump it on any change to one of them.
+ */
 export const PROMPT_VERSION = 'coach-3.3.2';
+/**
+ * The prompt version a block or a recording stores: `PROMPT_VERSION`, plus `+<language>` when the prompt carries a
+ * language section (`languageSection`, coach/model/generate.ts), so an English and a pt-BR answer never compare as one.
+ */
+export const promptVersionFor = (language: Language): string => (language === 'en' ? PROMPT_VERSION : `${PROMPT_VERSION}+${language}`);
 /** Model used unless `COACH_MODEL` or `--model` says otherwise. */
 export const DEFAULT_MODEL = 'claude-sonnet-5-5';
 export const MAX_ATTEMPTS = 3;
@@ -192,9 +199,7 @@ export const FLAG_CODES = ['notes_ignored', 'request_unsatisfiable', 'plan_conce
 /** How many past blocks the generator loads: enough to see a streak of 10. */
 export const HISTORY_BLOCKS = 12;
 
-/** Weeks in a block unless `COACH_BLOCK_WEEKS` says otherwise. */
-export const DEFAULT_BLOCK_WEEKS = 4;
-export const MIN_BLOCK_WEEKS = 2;
+/** The longest `COACH_BLOCK_WEEKS`; the default and the shortest are lib/schedule/weeks.ts's. */
 export const MAX_BLOCK_WEEKS = 8;
 /**
  * The block length from `COACH_BLOCK_WEEKS` (a whole number of weeks, 2 to 8); unset or empty gives the

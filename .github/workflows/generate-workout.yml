@@ -25,10 +25,6 @@ on:
         description: "One person (their id, or the first 8 or more hex characters of it, as the run summary shows it), due or not. Empty: everyone whose block has expired or ends tomorrow"
         type: string
         default: ""
-      enrich_only:
-        description: "Only add ids, slots and swap options to live schedules saved before them: no new block, no model call"
-        type: boolean
-        default: false
 
 # One run at a time: a manual dispatch or a new-only run that overlaps the daily run would pay for the model calls
 # twice. A run that arrives while one is running waits; GitHub keeps one waiting run and cancels an older waiting one.
@@ -77,7 +73,6 @@ jobs:
         env:
           PERSON: ${{ inputs.user }}
           DRY_RUN: ${{ inputs.dry_run }}
-          ENRICH_ONLY: ${{ inputs.enrich_only }}
           COACH_API_KEY: ${{ secrets.COACH_API_KEY }} # the model key, any provider (docs/coach.md "Other providers")
           # Optional: 'true' is the no-key mode, every block from the deterministic planner (docs/self-hosting.md "No model key").
           COACH_FALLBACK_ONLY: ${{ vars.COACH_FALLBACK_ONLY }}
@@ -100,10 +95,9 @@ jobs:
             args+=(--user "$PERSON")
           elif [ "$NEW_ONLY" = "true" ]; then
             args+=(--new-only)
-          elif [ "$ENRICH_ONLY" != "true" ]; then
+          else
             args+=(--all-expired)
           fi
-          if [ "$ENRICH_ONLY" = "true" ]; then args+=(--enrich-only); fi
           if [ "$DRY_RUN" = "true" ]; then args+=(--dry-run); fi
           npm run coach:run -- "${args[@]}" --summary-file "$RUNNER_TEMP/run-summary.md" --alert-file "$RUNNER_TEMP/run-alert.json"
 
@@ -120,7 +114,7 @@ jobs:
       # the text already cleaned (no backticks, mentions, links or emails; short ids only). When the file is
       # missing and the generator did not succeed (an earlier step failed, the step timed out, the file could
       # not be written), that is itself an alert. scripts/ci/coach-alert.ts holds the rules (tested beside it):
-      #  - a full, real run (no person, no dry run, not enrich-only, not the new-only schedule: NEW_ONLY, set on the
+      #  - a full, real run (no person, no dry run, not the new-only schedule: NEW_ONLY, set on the
       #    job) opens, edits and closes the issue; any other run never edits or closes it, it may only add a comment
       #    starting "manual run:" (a new person it could not serve is retried and reported by the daily run);
       #  - every edit stamps the time of this alert in the body; when the SET of reasons changes, a new comment
@@ -140,7 +134,6 @@ jobs:
           RUN_OUTCOME: ${{ steps.run.outcome }}
           PERSON: ${{ inputs.user }}
           DRY_RUN: ${{ inputs.dry_run }}
-          ENRICH_ONLY: ${{ inputs.enrich_only }}
         run: |
           done="$RUNNER_TEMP/coach-alert.done"
           rm -f "$done"
@@ -151,7 +144,7 @@ jobs:
           text="The alert step could not run scripts/ci/coach-alert.ts (exit $status), so the run's report was not read (run $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID, generator outcome: $RUN_OUTCOME). Open the run to read the log."
           printf '### Alert step could not run\n\n%s\n' "$text" >> "$GITHUB_STEP_SUMMARY"
           existing="$(gh issue list --label coach-run --state open --json number --jq '.[0].number // empty')" || existing=""
-          if [ -n "$PERSON" ] || [ "$DRY_RUN" = "true" ] || [ "$ENRICH_ONLY" = "true" ] || [ "$NEW_ONLY" = "true" ]; then
+          if [ -n "$PERSON" ] || [ "$DRY_RUN" = "true" ] || [ "$NEW_ONLY" = "true" ]; then
             if [ -n "$existing" ]; then gh issue comment "$existing" --body "manual run: $text" || echo "::warning::alert not filed: $text"; fi
           elif [ -n "$existing" ]; then
             gh issue comment "$existing" --body "$text" || echo "::warning::alert not filed: $text"

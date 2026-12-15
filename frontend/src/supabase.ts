@@ -1,13 +1,5 @@
-// The Supabase client of the app, built from the two libraries it needs (`@supabase/auth-js` for the
-// session, `@supabase/postgrest-js` for the tables and functions) instead of the whole `supabase-js`
-// package. It does what `supabase-js` did for these two parts, and nothing else:
-//
-//   - the session is stored under `sb-<project ref>-auth-token`, the key `supabase-js` used (the first
-//     label of the project's host), in the same format, so a phone that is already signed in stays
-//     signed in after this build;
-//   - every Data API request carries `apikey` and `Authorization: Bearer <access token>` (the anon key
-//     when there is no session), and the token comes from `getSession()`, which refreshes an expired one.
-//
+// The app's Supabase client from `@supabase/auth-js` and `@supabase/postgrest-js` alone. The session keeps the
+// `supabase-js` key `sb-<project ref>-auth-token`, so a signed-in phone stays signed in.
 // Only erasable syntax and `.ts` specifiers: `data.ts` imports the types from here and runs under Node.
 import { GoTrueClient } from '@supabase/auth-js'
 import { PostgrestClient } from '@supabase/postgrest-js'

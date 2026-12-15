@@ -11,11 +11,17 @@
  * (`.env.production` with --env production or prod; without the flag it asks, and --yes takes local), mode 600, never over
  * an existing env file: doctor says what one lacks. With --yes the variables come from the shell under their own names, never
  * from flags, so no secret lands in the shell history or the process list; nothing typed for a password or key is echoed or printed back.
+ * Without --short-name, a name over 12 characters gets a short name made from its leading words (printed before anything is written).
  *
  * It reads no env file but the one it would write, and that only for its database host. It touches a database only through
  * `npm run migrate`, and only after the printed host is confirmed (interactive) or `--migrate` is given (--yes). Then it runs
  * `npm run doctor` (read only). `--root <dir>` points it at another checkout's files, for tests; commands are then skipped unless
  * the test injects its own runner. Ctrl-C or Ctrl-D at a prompt cancels with status 130.
+ *
+ *   npm run setup -- --github [--dry-run] [--yes] [--overwrite] [--allow-public]
+ *
+ * does only the GitHub part instead: the secrets and variables the workflows read, from `.env.production` (scripts/setup-github.ts).
+ * It reads that file, writes nothing on this machine, and sets on GitHub only after you confirm (or with --yes).
  */
 import { spawn } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
@@ -23,6 +29,9 @@ import { join, resolve } from 'node:path';
 import { createInterface, type Interface } from 'node:readline/promises';
 import { Writable } from 'node:stream';
 import { parseArgs } from 'node:util';
+import { deriveShortName } from '../frontend/brand-config.ts';
+import { gatherOrigin } from './doctor.ts';
+import { type GhRun, ghCli, runGitHub } from './setup-github.ts';
 import {
   type Answers,
   type BrandAnswers,
@@ -39,6 +48,7 @@ import {
   planSetup,
   SECRET,
 } from './setup-plan.ts';
+import { UPSTREAM_REMOTE } from './upstream.ts';
 
 const REPO_ROOT = resolve(import.meta.dirname, '..');
 const SCRIPTS: Record<Command['kind'], string> = { migrate: join(REPO_ROOT, 'db', 'migrate.ts'), doctor: join(REPO_ROOT, 'scripts', 'doctor.ts') };
@@ -73,6 +83,12 @@ interface Options {
   noKey: boolean;
   migrate: boolean;
   doctor: boolean;
+  /** Only the GitHub secrets and variables, from `.env.production`. */
+  github: boolean;
+  /** With --github: replace names already set. */
+  overwrite: boolean;
+  /** With --github: set secrets on a public repository too. */
+  allowPublic: boolean;
 }
 
 /** Stops the run at a prompt (Ctrl-C or Ctrl-D), with the status of an interrupted command. */
@@ -179,6 +195,9 @@ function parseOptions(argv: string[]): Options {
       'no-key': { type: 'boolean', default: false },
       migrate: { type: 'boolean', default: false },
       'no-doctor': { type: 'boolean', default: false },
+      github: { type: 'boolean', default: false },
+      overwrite: { type: 'boolean', default: false },
+      'allow-public': { type: 'boolean', default: false },
     },
     strict: true,
   });
@@ -197,7 +216,32 @@ function parseOptions(argv: string[]): Options {
     noKey: values['no-key'] || process.env.COACH_FALLBACK_ONLY === 'true',
     migrate: values.migrate,
     doctor: !values['no-doctor'],
+    github: values.github,
+    overwrite: values.overwrite,
+    allowPublic: values['allow-public'],
   };
+}
+
+/** `--github`: the GitHub secrets and variables from `.env.production`, the only file it reads. */
+async function setupGitHub(options: Options, gh: GhRun): Promise<number> {
+  // Development values must never reach the secrets the scheduled jobs and the production migration use.
+  if (options.envTarget !== undefined) {
+    console.error('error: --github always reads .env.production: leave out --env');
+    return 1;
+  }
+  const path = envPath('production');
+  return runGitHub(
+    {
+      envFile: { path, text: readIfThere(join(options.root, path)) },
+      origin: gatherOrigin(options.root),
+      upstream: gatherOrigin(options.root, UPSTREAM_REMOTE),
+      yes: options.yes,
+      dryRun: options.dryRun,
+      overwrite: options.overwrite,
+      allowPublic: options.allowPublic,
+    },
+    { gh, ...(process.stdin.isTTY ? { confirm } : {}), log: (line) => console.log(line) },
+  );
 }
 
 const readIfThere = (path: string): string | null => (existsSync(path) ? readFileSync(path, 'utf8') : null);
@@ -237,7 +281,7 @@ async function askBrand(ask: Prompter, options: Options, files: Files): Promise<
   for (;;) {
     const name = await ask.text('Product name (empty to skip)', options.name ?? '');
     if (name === '') return { overwrite };
-    const shortName = await ask.text('Short name for the home screen, at most 12 characters', options.shortName ?? (name.length <= 12 ? name : ''));
+    const shortName = await ask.text('Short name for the home screen, at most 12 characters', options.shortName ?? deriveShortName(name));
     const accent = await ask.text('Accent colour (#rrggbb; empty keeps the current one)', options.accent ?? '');
     const brand: BrandAnswers = { name, shortName, ...(accent ? { accent } : {}) };
     try {
@@ -296,8 +340,9 @@ function spawnCommand(command: Command): Promise<number> {
  * The whole run; resolves to the exit status. `run` is injected by tests: with one, `--root` keeps the commands, since the runner
  * never reaches this checkout's database or env files.
  */
-export async function main(argv: string[] = process.argv.slice(2), run: Runner = spawnCommand): Promise<number> {
+export async function main(argv: string[] = process.argv.slice(2), run: Runner = spawnCommand, gh: GhRun = ghCli): Promise<number> {
   const options = parseOptions(argv);
+  if (options.github) return setupGitHub(options, gh);
   if (!options.yes && !process.stdin.isTTY) {
     console.error('setup: no terminal to ask in. Pass --yes, with the values as flags and shell variables (see the top of scripts/setup.ts).');
     return 2;

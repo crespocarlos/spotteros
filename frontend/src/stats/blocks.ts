@@ -1,35 +1,12 @@
 // Which block each logged workout belongs to, and what each block adds up to (Progress, "Your workouts").
-//
-// The app can read only the CURRENT block's schedule (`blocks` is not exposed), so older blocks are
-// rebuilt from the sessions themselves. Membership, in order:
-//
-//   1. `block_id` (written since set logging): sessions with the same id are one block.
-//   2. The current schedule: a session without an id is in the current block when its `workout`
-//      title is the schedule's title or its day falls between `from_date` and `to_date`.
-//   3. A numbered title ("Workout 26": the coach stamps it on every session of a block, N rises by one per
-//      block and is never reused) IS the block: a session without an id whose title is `Workout N` joins
-//      the one block with that title, however large the gap (a person who paused training for weeks inside
-//      a block still has one block). The block is the one with ids that carries the title, else one block
-//      per title. Real history showed the cost of splitting on gaps here: "Block 26" appeared twice.
-//   4. Everything else (a title that is not `Workout N`, such as "Starter plan", or none: titles that can be
-//      reused) is cut on the timeline into runs. A new run starts when the title changes, when two sessions
-//      are 10 or more days apart, or, for a session with no title, when 28 days have passed since the run's
-//      first session (the length of a block).
-//      The weakness is a legacy block whose sessions were all logged under one reusable title for months
-//      with no 10-day gap: it stays one long block.
-//
-// Labels are unique: two groups that would read the same get their date range in the label.
-//
-// Days are LOCAL (`localDay`), never the UTC prefix of the timestamp. A block found this way is
-// `derived`; the app says "estimated" for it (and for a block whose plan is not known).
-//
-// Planned workouts: the current block knows its plan (non-bonus days of the week times its weeks).
-// Any other block estimates it: the median of workouts per week the block had, times its ACTIVE weeks (weeks
-// with a workout, at most the block's own weeks (4 to 8), so a paused block does not get an absurd plan), never fewer than done.
+// Older blocks are rebuilt from the sessions, in order: `block_id`; the current schedule's title or dates; a
+// `Workout N` title (one block however large the gap); else runs cut on a title change, a 10-day gap or 28 days.
+// Days are LOCAL; such a block is `derived` ("estimated"), its plan the median weekly workouts times its active weeks.
 import * as app from '../i18n/en/app.ts'
 import * as progress from '../i18n/en/progress.ts'
 import type { Schedule, SessionRow } from '../types.ts'
 import { blockLabel } from '../utils/blockLabel.ts'
+import { daysBetween } from '../utils/dates.ts'
 import { durationStats } from './duration.ts'
 import { localDay } from './localDay.ts'
 import { shortDay } from './progress.ts'
@@ -39,13 +16,6 @@ import { weeklyTarget, weekStart } from './weeks.ts'
 const BLOCK_GAP_DAYS = 10
 /** A block lasts about this many days: the window for sessions that carry no title. Kept at 28 (a past block's length is unknown here) so legacy history groups as before. */
 const BLOCK_WINDOW_DAYS = 28
-const DAY_MS = 86_400_000
-
-const dayNumber = (day: string): number => {
-  const [y = 0, m = 1, d = 1] = day.split('-').map(Number)
-  return Math.round(Date.UTC(y, m - 1, d) / DAY_MS)
-}
-const daysBetween = (from: string, to: string): number => dayNumber(to) - dayNumber(from)
 
 export interface BlockGroup {
   /** Stable id of the group (`id:7`, `title:Workout 7` or `from:2026-09-01`). */

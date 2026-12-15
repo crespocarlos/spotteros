@@ -1,4 +1,5 @@
-import { addDays, todayIn } from '../dates.ts';
+import { addDays } from '../../lib/util/days.ts';
+import { todayIn } from '../dates.ts';
 import type { Db } from '../types.ts';
 
 /** One person who needs a new block. */

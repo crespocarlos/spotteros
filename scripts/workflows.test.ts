@@ -12,7 +12,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { MAX_TIME_BUDGET_MINUTES } from '../coach/config.ts';
-import { WORKFLOW_NEEDS } from './doctor.ts';
+import { BACKUP_FRESHNESS_DAYS, WORKFLOW_NEEDS } from './doctor.ts';
 
 const DIR = join(import.meta.dirname, '..', '.github', 'workflows');
 const files = readdirSync(DIR).filter((f) => f.endsWith('.yml'));
@@ -223,4 +223,9 @@ test('the backup never writes the dump in the clear: pg_dump is piped into age w
   assert.ok(!/PGSSLMODE=(disable|allow|prefer|require|verify-ca)\b/.test(w), 'no weaker TLS mode, even as a fallback');
   assert.match(w, /PGSSLROOTCERT="\$GITHUB_WORKSPACE\/lib\/db\/supabase-root-2021-ca\.pem"/, 'verifies against the bundled Supabase root by default');
   assert.match(w, /\*sslmode=\*\)/, 'refuses a URL that carries its own TLS mode, which would override the verification');
+});
+
+test("doctor's backup freshness window is the one smoke.yml's backup-check applies", () => {
+  const days = /if \[ "\$age_days" -le (\d+) \]/.exec(code('smoke.yml'))?.[1];
+  assert.equal(Number(days), BACKUP_FRESHNESS_DAYS, 'BACKUP_FRESHNESS_DAYS in scripts/doctor.ts');
 });

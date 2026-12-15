@@ -16,12 +16,12 @@
     "@tailwindcss/vite": "^4.2.1",
     "preact": "^10.27.2",
     "tailwindcss": "^4.2.1",
-    "valibot": "1.5.0"
+    "valibot": "1.6.0"
   },
   "devDependencies": {
     "@preact/preset-vite": "^2.10.2",
     "@testing-library/preact": "^3.2.6",
-    "@types/node": "^24.10.1",
+    "@types/node": "^24.19.4",
     "happy-dom": "^21.0.4",
     "typescript": "~7.0.2",
     "vite": "^7.3.1",

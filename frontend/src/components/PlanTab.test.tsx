@@ -190,4 +190,21 @@ describe('Plan', () => {
     render(view({ activeDay: 0 }))
     expect(screen.queryByText('Start this day instead')).toBeNull()
   })
+
+  it('notes a block written in another language than the app, naming it in itself', () => {
+    today(2026, 6, 10)
+    render(view({ schedule: { ...schedule, language: 'pt-BR' } }))
+    expect(
+      screen.getByText(
+        "This block was written in Português (Brasil). The next one follows the app's language.",
+      ),
+    ).toBeTruthy()
+    cleanup()
+    // Unstamped is English, the language of this (test) build: nothing to say.
+    render(view())
+    expect(screen.queryByText(/This block was written in/)).toBeNull()
+    cleanup()
+    render(view({ schedule: { ...schedule, language: 'en' } }))
+    expect(screen.queryByText(/This block was written in/)).toBeNull()
+  })
 })

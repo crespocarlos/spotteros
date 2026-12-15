@@ -1,6 +1,8 @@
+import type { Language } from '../../lib/i18n/language.ts';
 import { loadBank } from '../bank.ts';
 import { PHASE_CYCLE } from '../config.ts';
 import type { Preferences } from '../history/choices.ts';
+import { deploymentLanguage } from '../i18n/index.ts';
 import { adapt } from '../plan/adapt.ts';
 import { buildSkeleton } from '../plan/skeleton.ts';
 import type { Schedule } from '../run/schedule.ts';
@@ -40,6 +42,9 @@ export interface FallbackReport {
 }
 
 const FROM_DATE = '2026-01-05';
+
+/** The language a profile's block is written and asked in: its own `language`, else the deployment's. */
+export const caseLanguage = (c: EvalCase): Language => c.language ?? deploymentLanguage();
 
 /** A saved block as the history reads it back: what `saveBlock` stores in `block_exercises`. */
 function toBlockRecord(skeleton: Skeleton, plan: Plan, number: number): BlockRecord {
@@ -165,10 +170,10 @@ export function planCase(c: EvalCase, blockWeeks?: number): { generated: Generat
  * The schedule of a chosen plan with its reasons, the ratings line computed from that plan as a run does
  * (`ratingsUsed` against the newest prior block). The replay of a recorded answer calls it again for its plan.
  */
-export function scheduleFor(g: Omit<Generated, 'schedule'>, skeleton: Skeleton, plan: Plan): { adjustments: AdaptResult; schedule: Schedule } {
+export function scheduleFor(g: Omit<Generated, 'schedule'>, skeleton: Skeleton, plan: Plan, language: Language = caseLanguage(g.case)): { adjustments: AdaptResult; schedule: Schedule } {
   const ratings = ratingsUsed({ plan, candidates: g.candidates, history: g.history, bank: g.bank, preferences: g.preferences, releasedAnchors: g.releasedAnchors });
   const { ratings: _stale, ...base } = g.adjustments;
   const adjustments = withRatings(base, ratings);
-  const schedule = planToSchedule({ skeleton, plan, bank: g.bank, equipmentLabels: loadEquipmentLabels(), fromDate: FROM_DATE, adjustments, swap: g.swap });
+  const schedule = planToSchedule({ skeleton, plan, bank: g.bank, equipmentLabels: loadEquipmentLabels(), fromDate: FROM_DATE, adjustments, swap: g.swap, language });
   return { adjustments, schedule };
 }

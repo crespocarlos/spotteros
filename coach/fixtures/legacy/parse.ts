@@ -1,5 +1,5 @@
 // Test support: reads the synthetic Markdown fixtures in this folder (the shape the original deployment kept its
-// history in before the database) into blocks, for the seeds and the enrichment tests.
+// history in before the database) into blocks, for the seeds.
 
 interface LegacyExercise {
   name: string;

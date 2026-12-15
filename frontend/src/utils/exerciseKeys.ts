@@ -5,7 +5,7 @@ import { logger } from '../logger.ts'
 // and legacy names). A name the map does not know keeps a key of its own (the normalized name), so
 // history under it still lines up from one session to the next.
 
-/** The same rule as `normalizeName` in scripts/exercises/validate.ts (the generated map is keyed by it). */
+/** The same rule as `normalizeName` in lib/catalog/validate.ts (the generated map is keyed by it). */
 export const normalizeName = (name: string): string => name.toLowerCase().replace(/[^a-z0-9]/g, '')
 
 let idsPromise: Promise<Record<string, string>> | null = null

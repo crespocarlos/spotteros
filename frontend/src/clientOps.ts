@@ -1,14 +1,12 @@
-// Small jobs the app does after it is up, in one lazy chunk so none of this costs the entry: sending
-// an error report, telling the server the device's time zone, and reading or saving the person's weight
+// Small jobs the app does after it is up: sending an error report, telling the server the device's time zone, and reading or saving the person's weight
 // unit. They never throw, never block anything and send nothing while signed out.
 import { loadSession } from './auth'
 import { data } from './data'
 import { buildReport } from './errorReport'
 import { logger } from './logger'
 import { setDayZone } from './stats/localDay'
-import { readJson, writeJson } from './utils/storage'
+import { readJson, unitKey, writeJson, zoneKey, zoneRefusedKey } from './utils/storage'
 import { isWeightUnit, type WeightUnit } from './utils/units'
-import { unitKey, zoneKey, zoneRefusedKey } from './utils/userData'
 
 /** At most this many reports per page load, and the same one only once. */
 const MAX_PER_LOAD = 5

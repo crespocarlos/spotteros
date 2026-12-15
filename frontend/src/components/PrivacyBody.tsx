@@ -4,7 +4,7 @@ import * as account from '../i18n/en/account'
 import { operator } from '../operator'
 import { supportAddress, supportHref } from '../utils/support'
 
-/** The text of the privacy notice (a lazy chunk: the page header loads first). */
+/** The text of the privacy notice. */
 export const PrivacyBody = (): JSX.Element => {
   const address = supportAddress()
   return (

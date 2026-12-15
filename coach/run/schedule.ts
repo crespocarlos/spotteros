@@ -1,11 +1,14 @@
 import { loadEquipment } from '../../lib/catalog/load.ts';
+import type { Language } from '../../lib/i18n/language.ts';
 import type { LoggingKind } from '../../lib/logging/kind.ts';
 import { loggingKind } from '../../lib/logging/kind.ts';
 import { MACHINE_SEPARATOR } from '../../lib/schedule/machine.ts';
+import type { Adaptation, Day, Exercise, Schedule as StoredSchedule, WeekPlanEntry } from '../../lib/schedule/types.ts';
 import { SCHEDULE_VERSION } from '../../lib/schedule/version.ts';
+import { addDays } from '../../lib/util/days.ts';
 import { HOLD_SECONDS } from '../config.ts';
-import { addDays } from '../dates.ts';
 import type { RequestReason } from '../history/request.ts';
+import { coachWords, dayTitle } from '../i18n/index.ts';
 import { adaptReasons, blockReasons } from '../plan/adapt.ts';
 import { repRange, restSeconds, skeletonWeeks } from '../plan/phase.ts';
 import { slotKey } from '../select/candidates.ts';
@@ -14,8 +17,8 @@ import { swapOptionsFor } from '../select/swapOptions.ts';
 import type { AdaptResult, BankEntry, Phase, Plan, Profile, Skeleton, Slot } from '../types.ts';
 import { RunError } from '../types.ts';
 
-/** The schedule JSON the app reads (`frontend/src/types.ts`), with the optional block note. */
-interface ScheduleExercise {
+/** The schedule JSON the app reads (lib/schedule/types.ts), as the coach writes it: the fields the coach always writes are required. */
+interface ScheduleExercise extends Exercise {
   name: string;
   prescription: string;
   rest: string;
@@ -40,21 +43,21 @@ interface ScheduleExercise {
   slot_index: number;
 }
 /** An alternative of a slot: a schedule exercise and why it is offered ("Same movement", "Same muscles" in the app). */
-export interface ScheduleOption extends ScheduleExercise {
+interface ScheduleOption extends ScheduleExercise {
   match: SwapMatch;
 }
 /** A schedule exercise of a slot, with the alternatives the app may swap it to (each one carries the slot's indexes). */
 interface ScheduleSlotExercise extends ScheduleExercise {
   swapOptions: ScheduleOption[];
 }
-interface ScheduleDay {
+interface ScheduleDay extends Day {
   title: string;
   coach_brief?: string;
   /** The coach's estimate for the day, from the same model that trims a day to the session length. */
   estimated_minutes: number;
   exercises: ScheduleSlotExercise[];
 }
-export interface Schedule {
+export interface Schedule extends StoredSchedule {
   /** `SCHEDULE_VERSION`: an app that knows only an older version refuses the block instead of misdrawing it. */
   schema_version: number;
   title: string;
@@ -65,13 +68,15 @@ export interface Schedule {
   /** `blocks.id` of the saved block; written by `saveBlock`, which knows it only after the insert. */
   block_id?: number;
   /** Why the coach changed the block after the last one, in plain words. Absent when nothing changed. */
-  adaptations?: AdaptationReason[];
+  adaptations?: Adaptation[];
   /** The 1-based weeks of the block that are lighter (the last week, and the one before it after an early deload). */
   deload_weeks?: number[];
   /** What each week asks, so a lighter week is a prescription and not only a label: sets and load against week 1. */
-  week_plan?: WeekEntry[];
+  week_plan?: WeekPlanEntry[];
   /** What the coach used for this block, shown as "What the coach used for this block". No free text. */
   inputs?: CoachInputs;
+  /** The language the block is written in (the deployment's then), absent for English; the app notes a block whose language differs from its own. */
+  language?: Exclude<Language, 'en'>;
 }
 /** A compact summary of what a block was built from. Only answers and numbers the app already holds or the coach derived. */
 export interface CoachInputs {
@@ -85,16 +90,6 @@ export interface CoachInputs {
   planner: 'model' | 'fallback';
   /** Present when the person asked for this block (`request_new_block`), with the reason they gave. */
   request?: { reason: RequestReason | null };
-}
-interface WeekEntry {
-  week: number;
-  kind: 'build' | 'deload';
-  sets_multiplier: number;
-  load_multiplier: number;
-}
-interface AdaptationReason {
-  code: string;
-  text: string;
 }
 
 /** Equipment key to display label, from the equipment list (`data/equipment.json` with `instance/equipment.json` applied). */
@@ -140,7 +135,7 @@ function scheduleExercise(entry: BankEntry, slot: Slot, dayIndex: number, phase:
  * (`SwapOption.role`) with the coach's rep range and rest for the phase and the person's goal and session length, and
  * why it is offered (`match`).
  */
-export function optionExercise({
+function optionExercise({
   option,
   slot,
   dayIndex,
@@ -193,6 +188,7 @@ export function planToSchedule({
   adjustments,
   swap,
   inputs,
+  language,
 }: {
   skeleton: Skeleton;
   plan: Plan;
@@ -205,7 +201,13 @@ export function planToSchedule({
   swap?: SwapContext | undefined;
   /** What the block was built from (`BuiltBlock.inputs`), stored as `inputs`. */
   inputs?: CoachInputs | undefined;
+  /**
+   * The language of the day titles and reasons, stamped as `language` unless English. A run passes `deploymentLanguage()`;
+   * the bank and the plan's briefs and note come in it already. Required, so a test that means English says so.
+   */
+  language: Language;
 }): Schedule {
+  const words = coachWords(language);
   const byId = new Map(bank.map((e) => [e.id, e]));
   const options = swap ? swapOptionsFor({ skeleton, plan, bank, context: swap }) : {};
   const days: ScheduleDay[] = skeleton.days.map((day) => {
@@ -224,7 +226,7 @@ export function planToSchedule({
       return { ...scheduleExercise(entry, slot, day.index, skeleton.phase, equipmentLabels), swapOptions: alternatives };
     });
     const brief = plan.briefs?.[day.index];
-    return { title: day.title, ...(brief ? { coach_brief: brief } : {}), estimated_minutes: day.estimatedMinutes, exercises };
+    return { title: dayTitle(day.title, words), ...(brief ? { coach_brief: brief } : {}), estimated_minutes: day.estimatedMinutes, exercises };
   });
   const schedule: Schedule = {
     schema_version: SCHEDULE_VERSION,
@@ -238,8 +240,10 @@ export function planToSchedule({
   const deloadWeeks = skeleton.weeks.filter((w) => w.kind === 'deload').map((w) => w.week);
   if (deloadWeeks.length > 0) schedule.deload_weeks = deloadWeeks;
   if (skeleton.weeks.length > 0) schedule.week_plan = skeleton.weeks.map((w) => ({ week: w.week, kind: w.kind, sets_multiplier: w.setsMultiplier, load_multiplier: w.loadMultiplier }));
-  const reasons = [...(adjustments ? adaptReasons(adjustments, bank, skeleton.applied, deloadWeeks) : []), ...blockReasons(skeleton)];
+  const reasons = [...(adjustments ? adaptReasons(adjustments, bank, skeleton.applied, deloadWeeks, words) : []), ...blockReasons(skeleton, words)];
   if (reasons.length > 0) schedule.adaptations = reasons;
   if (inputs) schedule.inputs = inputs;
+  // Absent means English (blocks saved before the stamp too), so an English deployment stores what it always did.
+  if (language !== 'en') schedule.language = language;
   return schedule;
 }

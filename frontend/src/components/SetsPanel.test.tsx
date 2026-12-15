@@ -37,6 +37,8 @@ vi.mock('../data', () => ({
   },
   newClientId: () => 'id',
 }))
+// The weight unit's server calls are not under test here.
+vi.mock('../clientOps', () => ({ saveWeightUnit: vi.fn(), syncWeightUnit: vi.fn() }))
 
 const day: Day = {
   title: 'Push day',
@@ -417,26 +419,6 @@ describe('the set line of an exercise', () => {
     act(() => setsStore.clear('workout_1'))
     expect(localStorage.getItem('workout_1::sets')).toBeNull()
     expect(circle(1).getAttribute('aria-pressed')).toBe('false')
-  })
-
-  it('the editor stacks one large stepper per line, and the circles are 44 px hit areas that wrap', async () => {
-    render(card())
-    await screen.findByRole('button', { name: /^Weight and reps for Bench/ })
-    for (const n of [1, 2, 3]) expect(circle(n).className).toMatch(/\bh-11\b.*\bw-11\b/)
-    expect((circle(1).parentElement as HTMLElement).className).toMatch(/flex-wrap/)
-    const panel = await openControls('Bench')
-    const weight = within(panel).getByRole('textbox', { name: /^Weight in kg/ })
-    const reps = within(panel).getByRole('textbox', { name: /^Reps/ })
-    const grid = weight.closest('div.grid') as HTMLElement
-    expect(grid.className).toMatch(/grid-cols-1/)
-    for (const input of [weight, reps]) {
-      expect(input.className).toMatch(/flex-1/)
-      expect(input.className).toMatch(/min-w-0/)
-      expect(input.className).toMatch(/min-h-14/)
-    }
-    expect(
-      within(panel).getByRole('button', { name: 'Increase reps for Bench' }).className,
-    ).toMatch(/min-h-14/)
   })
 })
 

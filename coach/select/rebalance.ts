@@ -20,27 +20,10 @@ const MIN_SETS: Record<Role, number> = { main: 3, secondary: 2, accessory: 2, is
 const MIN_PULL_PUSH = 0.8;
 
 /**
- * The planner sizes sets from the average muscles of each pattern; the exercise that is then
- * chosen trains slightly different muscles, so weekly volume on the real exercises drifts out of
- * the bands (a row that is back and biceps, a squat that is quads and glutes). This closes the gap
- * after the choice, with the exercises as given: one set more or less on a slot that is not a main
- * lift, until the weekly hard sets per muscle group sit in their bands and pulling is not far behind
- * pushing. The rules a move keeps:
- * - an exercise never gets more than 4 sets (3 for an isolation exercise in a day with a main lift), and
- *   among moves that help equally the one that leaves the fewest sets on a slot wins, so sets spread
- *   across a group's slots before one is stacked;
- * - for strength and powerbuilding, a fly or a lateral raise is never given a set while the week has a
- *   pressing slot (chest and shoulder volume comes from presses);
- * - a move never pushes a day further over its budget: it is accepted when the day ends within the
- *   time budget, or when the day's minutes do not increase (a day trimmed over its budget stays as it was);
- * - for each injury, the groups of the injured region (`INJURY_GROUPS`) are never raised above their band
- *   minimum (a group already above it is never raised at all).
- * With `allowSwaps` it may also swap a slot to another candidate, never an anchored or single-candidate
- * slot and never breaking the one-per-day, twice-a-week or novelty rules, never to a less liked exercise
- * (`prefRank`) and never adding a wrong disliked pick (`dislikedPicks`); the candidates are tried in rank
- * order, so of equal moves the better-liked wins. A moves-only greedy search:
- * deterministic, and it stops when no single move helps, which can leave a band missed when the equipment
- * cannot reach it (the skeleton keeps that as a warning).
+ * Moves weekly hard sets per muscle group back into their bands after the exercises are chosen: one set more or less
+ * on a non-main slot (at most 4, 3 for an isolation beside a main lift; no fly or lateral raise for strength while the
+ * week presses), never past a day's time budget or above an injured group's minimum. With `allowSwaps` it may also swap
+ * a slot to an equally or better liked candidate. Deterministic and greedy: it stops when no single move helps.
  */
 export function rebalance({
   skeleton,

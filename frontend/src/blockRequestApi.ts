@@ -1,5 +1,5 @@
 // Ask for a new block (`request_new_block`) and read the budget (`block_request_status`), db/migrations/022.
-// Part of the new-block sheet's lazy chunk; it calls the database through `data.rpc`, so it shares the session refresh
+// It calls the database through `data.rpc`, so it shares the session refresh
 // and the one error mapper of data.ts. Every failure comes back as a value.
 import type { DataFailure, Result } from './data.ts'
 import type { BlockRequestReason } from './types.ts'

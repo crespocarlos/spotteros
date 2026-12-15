@@ -1,6 +1,6 @@
 // The best estimated one-rep max of each exercise of a workout, from every workout saved before it (imported
 // ones too): what the workout's "PR" marker and the line after Done compare against (`stats/records.ts`). Last
-// time's sets (`last_sets`) hold one workout, so this is its own read. A lazy chunk: it calls the database
+// time's sets (`last_sets`) hold one workout, so this is its own read. It calls the database
 // through `data.query`, so it shares the session refresh and the one error mapper of data.ts.
 import { data, type Result } from './data.ts'
 import { bestE1rm, type CountedSet, E1RM_MAX_REPS } from './stats/records.ts'

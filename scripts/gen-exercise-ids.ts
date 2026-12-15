@@ -1,13 +1,7 @@
 #!/usr/bin/env node
 /**
- * Writes frontend/src/generated/exercise-ids.json: every exercise name, alias and legacy name of
- * the bank mapped to the bank id, so the app can key a block saved before schedules carried `id`
- * by name. Keys are normalized the way `normalizeName` does (lower case, letters and digits only);
- * the app applies the same rule to the name it looks up.
- *
- * It reads the template's bank alone, never a deployment's `instance/exercises.json`: the map only
- * serves blocks saved before ids, whose names are the template's, and a tracked file that stayed the
- * template's never conflicts on upgrade. A deployment's own entries always reach a block with their id.
+ * Writes frontend/src/generated/exercise-ids.json: every name, alias and legacy name of the template's bank (never an
+ * overlay: only blocks saved before ids need it), normalized like `normalizeName`, mapped to its id.
  *
  *   node scripts/gen-exercise-ids.ts            # write the file
  *   node scripts/gen-exercise-ids.ts --check    # exit 1 when the file is missing or differs
@@ -15,8 +9,8 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { loadBank } from '../lib/catalog/load.ts';
+import { normalizeName } from '../lib/catalog/validate.ts';
 import legacyNames from './exercises/legacy-names.json' with { type: 'json' };
-import { normalizeName } from './exercises/validate.ts';
 
 const ROOT = join(import.meta.dirname, '..');
 const OUTPUT = join(ROOT, 'frontend', 'src', 'generated', 'exercise-ids.json');

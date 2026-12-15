@@ -1,36 +1,21 @@
 #!/usr/bin/env node
 /**
- * The last word of generate-workout.yml: opens, updates or closes the one `coach-run` issue from the run's alert
- * file (`{ alert, title, reasons, body }`, written by coach/run/alerts.ts).
+ * The last step of generate-workout.yml: opens, updates or closes the one `coach-run` issue from the run's alert file
+ * (docs/coach.md, "Alerts"). Only a full, real run edits or closes it; any other run may only comment on an open one.
  *
- *   node scripts/ci/coach-alert.ts <alert-file> [<done-file>]
+ *   node scripts/ci/coach-alert.ts <alert-file> [<done-file>]    # the done-file, written last, tells the workflow it ran
  *
- * The done-file is written last, once the outcome is reported. The workflow step reads its absence as "the script
- * could not run" (no checkout, no Node that runs .ts, a crash) and falls back to a plain `gh` issue of its own.
- *
- * Environment: RUN_OUTCOME (the generator step's outcome), PERSON, DRY_RUN, ENRICH_ONLY (the dispatch inputs),
- * NEW_ONLY ('true' for the frequent new-people schedule), GITHUB_STEP_SUMMARY, GITHUB_SERVER_URL, GITHUB_REPOSITORY,
+ * Environment: RUN_OUTCOME, PERSON, DRY_RUN, NEW_ONLY, GITHUB_STEP_SUMMARY, GITHUB_SERVER_URL, GITHUB_REPOSITORY,
  * GITHUB_RUN_ID; `gh` reads GH_TOKEN and GH_REPO.
- *
- * Rules:
- *  - a missing or unreadable alert file after a generator that did not succeed is itself an alert (`nofile`);
- *  - a full, real run (no person, no dry run, not enrich-only, not new-only) opens, edits and closes the issue; any
- *    other run (called manual here) never edits or closes it, it may only comment "manual run:" on an open one;
- *  - every edit stamps `<!-- last-alert:<ISO> -->`; when the SET of reasons changes, a comment follows the edit
- *    (GitHub notifies for a comment, not for an edit), only once the edit landed;
- *  - the issue closes after a full run that succeeded and whose own report says alert:false, once the last alert is
- *    more than 3 days old (the stamp, else the issue's creation for an issue older than the stamp);
- *  - when GitHub refuses, the alert goes to the job summary and a warning annotation instead ("Issues unavailable" when
- *    the refusal says Issues are off, else "GitHub refused"), and the step fails, so the run is red; with no alert, it
- *    is a warning only.
  */
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
 import { ALERT_TITLE } from '../../coach/run/alerts.ts';
+import { DAY_MS } from '../../lib/util/days.ts';
 
 const LABEL = 'coach-run';
-const CLOSE_AFTER_MS = 3 * 86_400_000;
+const CLOSE_AFTER_MS = 3 * DAY_MS;
 const GH_TIMEOUT_MS = 60_000;
 const LAST_ALERT = /<!-- last-alert:(\S+) -->/;
 
@@ -42,7 +27,7 @@ export interface StepInput {
   /** The alert file's text; null when it is missing or empty. */
   alertFile: string | null;
   runOutcome: string;
-  /** A dry, one-person, enrich-only or new-only run. */
+  /** A dry, one-person or new-only run. */
   manual: boolean;
   runUrl: string;
   runbookUrl: string;
@@ -176,7 +161,7 @@ export function fileAlert(input: StepInput, gh: GhRun): StepResult {
     if (!issue) return { exitCode: 0, summary: '', log: ['manual run: an alert, and no open issue to comment on'] };
     const said = gh(
       ['issue', 'comment', String(issue.number), '--body-file', '-'],
-      `manual run: a dry, one-person, enrich-only or new-people-only run found this (it does not change the issue above).\n\n${alert.body}\n`,
+      `manual run: a dry, one-person or new-people-only run found this (it does not change the issue above).\n\n${alert.body}\n`,
     );
     return said.ok ? { exitCode: 0, summary: '', log: [`commented on #${issue.number} (manual run)`] } : notFiled(alert, said.message);
   }
@@ -237,7 +222,7 @@ function main(): void {
     {
       alertFile: readText(path),
       runOutcome: env.RUN_OUTCOME ?? '',
-      manual: Boolean(env.PERSON) || env.DRY_RUN === 'true' || env.ENRICH_ONLY === 'true' || env.NEW_ONLY === 'true',
+      manual: Boolean(env.PERSON) || env.DRY_RUN === 'true' || env.NEW_ONLY === 'true',
       runUrl: `${site}/actions/runs/${env.GITHUB_RUN_ID ?? ''}`,
       runbookUrl: `${site}/blob/main/docs/runbooks/model-down.md`,
       now: new Date(),

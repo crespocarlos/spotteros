@@ -15,7 +15,8 @@ const labels = loadEquipmentLabels();
 const run = runPipeline({ profile: must(PROFILES.a, 'fixture profile a'), blockNumber: 23 });
 const plan: Plan = { ...run.result.plan, briefs: Object.fromEntries(run.skeleton.days.map((d) => [d.index, `Brief for ${d.title}`])), note: 'A block note.' };
 const earlySkeleton = { ...run.skeleton, weeks: run.skeleton.weeks.map((w) => (w.week === 3 ? { ...w, kind: 'deload' as const } : w)) };
-const convert = (p: Plan = plan, fromDate = '2026-12-01', b: readonly BankEntry[] = bank) => planToSchedule({ skeleton: run.skeleton, plan: p, bank: b, equipmentLabels: labels, fromDate });
+const convert = (p: Plan = plan, fromDate = '2026-12-01', b: readonly BankEntry[] = bank) =>
+  planToSchedule({ skeleton: run.skeleton, plan: p, bank: b, equipmentLabels: labels, fromDate, language: 'en' });
 
 test('the schedule has the shape the app reads', () => {
   const s = convert();
@@ -94,13 +95,21 @@ test('every exercise carries the bank id, numeric sets, reps, rest and muscles, 
 test('adaptation reasons are stored only when something changed, and block_id is left to the save', () => {
   assert.deepEqual(convert().adaptations, [{ code: 'deload_week', text: 'Week 4 lists fewer sets; use a little less weight.' }], 'a plain block says only what its last week asks');
   assert.ok(!('block_id' in convert()));
-  const s = planToSchedule({ skeleton: earlySkeleton, plan, bank, equipmentLabels: labels, fromDate: '2026-12-01', adjustments: { dropCandidates: [], forceRotate: [], earlyDeload: true } });
+  const s = planToSchedule({
+    skeleton: earlySkeleton,
+    plan,
+    bank,
+    equipmentLabels: labels,
+    fromDate: '2026-12-01',
+    adjustments: { dropCandidates: [], forceRotate: [], earlyDeload: true },
+    language: 'en',
+  });
   assert.deepEqual(
     s.adaptations?.map((a) => a.code),
     ['early_deload', 'deload_week'],
   );
   assert.match(s.adaptations?.[0]?.text ?? '', /lighter week 3 as well as week 4/);
-  const none = planToSchedule({ skeleton: run.skeleton, plan, bank, equipmentLabels: labels, fromDate: '2026-12-01', adjustments: { dropCandidates: [], forceRotate: [] } });
+  const none = planToSchedule({ skeleton: run.skeleton, plan, bank, equipmentLabels: labels, fromDate: '2026-12-01', adjustments: { dropCandidates: [], forceRotate: [] }, language: 'en' });
   assert.deepEqual(
     none.adaptations?.map((a) => a.code),
     ['deload_week'],
@@ -168,7 +177,7 @@ test('to_date is 27 days after from_date, across month ends and a leap day', () 
 
 test('deload_weeks lists the lighter weeks of the block, week 3 included after an early deload', () => {
   assert.deepEqual(convert().deload_weeks, [4]);
-  const s = planToSchedule({ skeleton: earlySkeleton, plan, bank, equipmentLabels: labels, fromDate: '2026-12-01' });
+  const s = planToSchedule({ skeleton: earlySkeleton, plan, bank, equipmentLabels: labels, fromDate: '2026-12-01', language: 'en' });
   assert.deepEqual(s.deload_weeks, [3, 4]);
 });
 
@@ -226,6 +235,7 @@ test('with a swap context every exercise stores up to four alternatives of its s
     equipmentLabels: labels,
     fromDate: '2026-12-01',
     swap: { profile, history: [], dropCandidates: new Set(['flat-dumbbell-bench-press']), stableMains: false },
+    language: 'en',
   });
   let stored = 0;
   for (const d of s.days) {

@@ -339,7 +339,7 @@ describe('videos', () => {
 })
 
 describe('the sheet from the shared host', () => {
-  it('opens as a lazy chunk in the one dialog with a scrolling panel and one history entry', async () => {
+  it('opens in the one dialog with a scrolling panel and one history entry', async () => {
     answer(guidance())
     const { container } = render(<SheetHost />)
     const before = fake.length

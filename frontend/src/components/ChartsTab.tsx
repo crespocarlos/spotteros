@@ -1,5 +1,6 @@
 import type { JSX } from 'preact'
 import { useMemo } from 'preact/hooks'
+import { blockWeekCount } from '../../../lib/schedule/weeks.ts'
 import {
   ChartCard,
   DurationChart,
@@ -27,7 +28,7 @@ import {
 import { weeklyTarget } from '../stats/weeks'
 import type { Schedule, SessionRow } from '../types'
 import { Button } from '../ui/Button'
-import { blockWeekCount, daysBetween, localToday } from '../utils/dates'
+import { daysBetween, localToday } from '../utils/dates'
 import { deloadWeeks } from '../utils/weekPlan'
 
 interface ChartsTabProps {

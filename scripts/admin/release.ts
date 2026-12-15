@@ -5,11 +5,7 @@
  *
  *   node scripts/admin/release.ts <id|id-prefix|email> [--yes]
  *
- * Without --yes it only prints the database host, the person and their row counts (a dry run).
- *
- * This replaces the manual SQL of the enrollment runbook. The schedule of the old id is deleted (the
- * next `coach:run` writes a fresh one); sessions, sets, profile and the rest are moved by enrollment().
- * Requires DATABASE_URL.
+ * A dry run without --yes. Deletes the old id's schedule; enrollment() moves the rest. Requires DATABASE_URL.
  */
 import type { Db } from '../../lib/db/client.ts';
 import { createDb } from '../../lib/db/client.ts';

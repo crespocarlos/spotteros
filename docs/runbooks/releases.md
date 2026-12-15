@@ -1,6 +1,6 @@
 # Releases
 
-A release is a **tag on `main`** plus a GitHub release. [CHANGELOG.md](../../CHANGELOG.md) is the owner-facing record; the app does not link it. Netlify deploys every merge to `main`; the tag marks the ones you want to be able to go back to.
+A release is a **tag on `main`** plus a GitHub release. [CHANGELOG.md](../../CHANGELOG.md) is the owner-facing record; the app does not link it. Netlify deploys every merge to `main`; the tag marks the ones you want to be able to go back to. This page is the template maintainer's release process; a deployment takes a release with [../self-hosting.md](../self-hosting.md#updating-from-the-template).
 
 ## Versions
 
@@ -19,7 +19,7 @@ Every change to `instance/spotter.config.schema.json`, to [the customization sur
 
 ## The upgrade notes that `npm run doctor` and `npm run upgrade` read
 
-`scripts/upgrade-notes.json` is the machine-readable half of the CHANGELOG, for variables and secrets only. When a change renames a variable or secret, makes a new one required, or stops reading one, add it to the entry of its release (`"Unreleased"` until you cut it), beside the CHANGELOG line, which still carries the "Required action" marker. An illustration (`NEW_SECRET` is made up; the real file holds the rename and the removal):
+`scripts/upgrade-notes.json` is the machine-readable half of the CHANGELOG, for variables and secrets only. When a change renames a variable or secret, makes a new one required, or stops reading one, add it to the entry of its release (`"Unreleased"` until you cut it), beside the CHANGELOG line, which still carries the "Required action" marker. An illustration (`NEW_SECRET` is made up; the real file holds no notes now):
 
 ```json
 { "notes": [
@@ -31,9 +31,8 @@ Every change to `instance/spotter.config.schema.json`, to [the customization sur
 ```
 
 - `where` lists the places it lives: `env` (the env files and shell that the command-line tools read), `github-secret` (a repository or GitHub environment secret), `github-variable`, `netlify`. Names are `UPPER_SNAKE_CASE`, and `renamed`, `required` and `removed` are optional. Any other key or value is refused, with its path, by `scripts/upgrade-notes.ts`.
-- `npm run doctor` checks every note itself, in the env and on GitHub (secrets of the repository or its environments, variables). It warns when a renamed name is set under its old name and missing under the new one (naming both and the release), and when a required name is missing (`required NAME`, `github secret NAME`, `github variable NAME`); `--strict` fails on either. A removed name still set is info (`removed NAME`). It never reads Netlify, so a Netlify rename or required name joins the list of names to check there by hand.
+- What `npm run upgrade` and `npm run doctor` do with the notes in a deployment (the list in the preview, the warnings, `--strict`, Netlify names): [../self-hosting.md](../self-hosting.md#updating-from-the-template), "Renamed variables".
 - List as `required` only what a deployment cannot run without from the start: doctor `--strict` is the launch gate, and a name that is meant to be set later (like `ENABLE_SCHEDULED`, set last) would fail it.
-- `npm run upgrade` lists the notes between the deployment's version and the target, read from the target's file. It is advice, not a second stop.
 - `scripts/upgrade-notes.test.ts` fails when an entry's names are missing from its release's CHANGELOG section.
 
 ## The downstream merge check
@@ -62,14 +61,14 @@ When it fails, the log names the step:
 
 Netlify, Deploys, publish an older deploy. The database only moves forward. Migrations are expand-only, so the older frontend keeps working; do not run a contract migration in a release you may roll back ([migrations.md](migrations.md)).
 
-Going back to a build before migration 019 (invite first) while the Before User Created hook is on: turn the hook off first (Supabase, Authentication, Hooks). That build has no invite field on the sign-in screen, so with the hook on no new invitee could create an account. Turn it on again when you deploy 019 or later ([../self-hosting.md](../self-hosting.md#5-sign-in-the-email-code-google-optional), step 5).
+Going back to a build before migration 019 (invite first) while the Before User Created hook is on: turn the hook off first (Supabase, Authentication, Hooks). That build has no invite field on the sign-in screen, so with the hook on no new invitee could create an account. Turn it on again when you deploy 019 or later ([supabase-cutover.md](supabase-cutover.md#settings), step 8).
 
 ## Yearly review
 
 Things that expire without anyone touching the code. Put the date you did each on its line.
 
 - [ ] **Node LTS, April 2027**: Node 22 leaves LTS. Move `.nvmrc`, `netlify.toml` (`NODE_VERSION`), the `engines` fields and the `setup-node` inputs together, in one pull request.
-- [ ] **`PG_MAJOR` in `backup.yml`** against the Postgres major Supabase runs (Project Settings, Database). `pg_dump` must be at least the server's, or the backup fails the week Supabase upgrades.
+- [ ] **`PG_MAJOR` in `backup.yml`** (or the repository variable `BACKUP_PG_MAJOR`, which replaces it) against the Postgres major Supabase runs (Project Settings, Database). `pg_dump` must be at least the server's, or the backup fails the week Supabase upgrades.
 - [ ] **The Supabase CA**: the bundled root `lib/db/supabase-root-2021-ca.pem` expires **2031-04-26**. Before then, replace the file with the root Supabase publishes (Project Settings, Database, SSL), update the fingerprint and expiry in its header, and check **Backup Database** and **Generate Training Blocks** (dry run). If you set `DATABASE_CA`, check its expiry too and replace the secret (GitHub and Netlify) before it passes.
 - [ ] **The `age` key**: both offline copies still exist and still open a recent backup ([restore.md](restore.md)).
 - [ ] **Dependabot majors**: re-read the `ignore` entries in `.github/dependabot.yml` and the Tailwind and Supabase majors.
