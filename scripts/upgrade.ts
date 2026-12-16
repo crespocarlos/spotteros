@@ -7,6 +7,7 @@
  *   npm run upgrade -- --apply                  # merge the target (a merge commit, never a rebase or a force) and record its version
  *   npm run upgrade -- --apply --ack-required   # the same when a release in between lists a "Required action"
  *   npm run upgrade -- --bridge                 # once, when this repository shares no history with the template (add --yes to do it)
+ *   npm run upgrade -- --pr [--no-checks] [--draft]   # the merge on a new branch, the checks, push, and a pull request whose description is the preview
  *
  * The target defaults to the newest `vX.Y.Z` tag on the template's `main`; a "Required action" in between stops `--apply`
  * until `--ack-required`. Behaviour and the bridge: docs/self-hosting.md, "Updating from the template".
@@ -18,6 +19,7 @@ import { guidanceInInstance } from '../db/gen-guidance-migration.ts';
 import { CATALOG_SYNCS, type CatalogSync, INSTANCE_DIR, instanceMode, lastMatching, nameProblems, SQL_FILE } from '../db/migration-files.ts';
 import { INSTANCE_ROOT, mergeOverlay, overlayExists } from '../lib/catalog/load.ts';
 import { describeNote, NOTES_FILE, parseUpgradeNotesText, type UpgradeNote } from './upgrade-notes.ts';
+import { checkPrTools, openUpdatePr, prBody, prTitle, pushAndOpen, runChecks, updateBranch } from './upgrade-pr.ts';
 import { UPSTREAM_REMOTE } from './upstream.ts';
 
 /** The template version this deployment last merged: one line, a tag (`v1.2.0`) or `git describe` of a merged commit (`v1.2.0-4-gabc1234`). */
@@ -660,23 +662,20 @@ function stageVersion(version: string | null): void {
   git(['add', '-f', VERSION_FILE]);
 }
 
-/** Merges without committing, stages VERSION_FILE, then commits; on a conflict the version file waits, staged, for your merge commit. */
-function merge(args: string[], version: string | null): void {
+/**
+ * Merges without committing, stages VERSION_FILE, then commits. On a conflict it commits nothing and returns the
+ * conflicting files, the version file staged for your merge commit; any other failure stops the tool.
+ */
+function merge(args: string[], version: string | null): string[] {
   try {
     // rerere remembers how a conflict was resolved, so the same conflict is not solved by hand on every upgrade.
     // --no-ff: the version file needs a merge commit to land in, even when the merge could fast-forward.
     git(['-c', 'rerere.enabled=true', 'merge', '--no-ff', '--no-commit', ...args]);
   } catch (error) {
     const conflicts = lines(git(['diff', '--name-only', '--diff-filter=U']));
-    if (conflicts.length === 0) {
-      console.error(`error: git merge failed: ${stderrOf(error)}`);
-    } else {
-      stageVersion(version);
-      console.error(`error: the merge stopped on ${conflicts.length} conflicting file${conflicts.length === 1 ? '' : 's'}:`);
-      for (const file of conflicts) console.error(` - ${file}`);
-      console.error(`fix: resolve them and commit (${VERSION_FILE} is staged and lands with your merge commit), or undo with: git merge --abort`);
-    }
-    process.exit(1);
+    if (conflicts.length === 0) fail(`git merge failed: ${stderrOf(error)}`);
+    stageVersion(version);
+    return conflicts;
   }
   stageVersion(version);
   try {
@@ -686,6 +685,57 @@ function merge(args: string[], version: string | null): void {
   } catch (error) {
     fail(`git commit of the merge failed: ${stderrOf(error)}`, 'the merge is staged: git commit, or undo with git merge --abort');
   }
+  return [];
+}
+
+/** Leaves a conflicted merge for you to resolve: names the files and the two ways out. */
+function stopOnConflicts(conflicts: string[]): void {
+  if (conflicts.length === 0) return;
+  console.error(`error: the merge stopped on ${conflicts.length} conflicting file${conflicts.length === 1 ? '' : 's'}:`);
+  for (const file of conflicts) console.error(` - ${file}`);
+  console.error(`fix: resolve them and commit (${VERSION_FILE} is staged and lands with your merge commit), or undo with: git merge --abort`);
+  process.exit(1);
+}
+
+/**
+ * --pr: the merge on a new branch, the checks, the push and the pull request. A conflict undoes the merge and the branch,
+ * so the branch you were on is as it was. Required actions do not stop it: they head the pull request, which is where
+ * they are done before the merge reaches production.
+ */
+function openPullRequest(options: { state: UpgradeState; plan: UpgradePlan; label: string; version: string | null; pin: string; argv: string[]; reminder: string | null }): void {
+  const { state, plan, label, version, pin, argv, reminder } = options;
+  const effects = { git, gitOrNull, fail };
+  const base = state.branch ?? fail('detached HEAD: check out the branch you deploy from');
+  const repo = checkPrTools(effects);
+  const open = openUpdatePr(effects, repo);
+  if (open !== null) {
+    console.log(`an update pull request is already open: ${open}. Merge or close it, then run this again.`);
+    return;
+  }
+  const target = refOf(label);
+  const branch = updateBranch(label, git(['rev-parse', '--short', target]));
+  if (gitOrNull(['rev-parse', '--verify', '--quiet', `refs/heads/${branch}`]) !== null) {
+    fail(`the branch ${branch} already exists here`, `push it and open its pull request, or delete it (git branch -D ${branch}) and run this again`);
+  }
+  git(['switch', '-c', branch]);
+  console.log(`merging ${label} into the new branch ${branch}`);
+  const conflicts = merge(['-m', `Merge template ${label}`, target], version);
+  if (conflicts.length > 0) {
+    git(['merge', '--abort']);
+    git(['switch', base]);
+    git(['branch', '-D', branch]);
+    fail(
+      `nothing opened: the merge conflicts on ${conflicts.length} file${conflicts.length === 1 ? '' : 's'}: ${conflicts.join(', ')}`,
+      `resolve it by hand: git switch -c ${branch} && npm run upgrade --${pin} --apply --ack-required, resolve, commit, push and open the pull request`,
+    );
+  }
+  const checks = argv.includes('--no-checks') ? null : runChecks();
+  const preview = reminder ? [...plan.lines, '', `note: ${reminder}`] : plan.lines;
+  const body = prBody({ from: state.from, target: label, behind: state.behind, required: plan.required, preview, checks, previewCommand: `npm run upgrade --${pin}` });
+  const url = pushAndOpen(effects, repo, branch, base, prTitle(label), body, argv.includes('--draft'));
+  console.log(`opened ${url}`);
+  console.log(`you are on ${branch}; back to your branch: git switch ${base}`);
+  if (checks?.some((check) => check.status === 'fail')) console.log('a check failed: its last lines are in the pull request. Fix it on this branch and push.');
 }
 
 /** `--to <value>` or `--to=<value>`; null when absent. */
@@ -725,7 +775,7 @@ function main(): void {
       console.log(`next: npm run upgrade --${to} --bridge --yes   (on the branch you deploy from)`);
       return;
     }
-    merge([...message, '-s', 'ours', '--allow-unrelated-histories', target], versionOf(label, releaseTags));
+    stopOnConflicts(merge([...message, '-s', 'ours', '--allow-unrelated-histories', target], versionOf(label, releaseTags)));
     console.log(`bridged: ${label} is now recorded as merged and no file of yours changed. next: npm run upgrade`);
     return;
   }
@@ -736,6 +786,10 @@ function main(): void {
   const ack = plan.required.length > 0 ? ' --ack-required' : '';
   // The next command names the target previewed, so a release published in between is not merged unread.
   const pin = ` --to ${toArg ?? (label === MAIN ? 'main' : label)}`;
+  if (argv.includes('--pr')) {
+    openPullRequest({ state, plan, label, version: versionOf(label, releaseTags), pin, argv, reminder });
+    return;
+  }
   if (!apply) {
     console.log(`preview only. To see the changes: git log --oneline HEAD..${target}`);
     console.log(`next: npm run upgrade --${pin} --apply${ack}`);
@@ -749,7 +803,7 @@ function main(): void {
   }
   console.log(`merging ${label} from ${git(['remote', 'get-url', UPSTREAM_REMOTE])}`);
   const version = versionOf(label, releaseTags);
-  merge([...message, target], version);
+  stopOnConflicts(merge([...message, target], version));
   console.log(`merged${version ? `; ${VERSION_FILE} is now ${version}` : ''}. next: npm ci && npm run doctor && npm test, then push; your build applies any new migrations.`);
   if (reminder) console.log(`next, before the deploy: ${reminder}`);
 }

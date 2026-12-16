@@ -568,3 +568,93 @@ test('a bridge records the template main that "Use this template" copied, or wit
     }
   });
 });
+
+// --pr against a bare "origin" and a fake gh that keeps the open pull requests in a file and records what it was asked.
+const FAKE_GH = `#!/usr/bin/env node
+const { appendFileSync, copyFileSync, existsSync, readFileSync, writeFileSync } = require('node:fs');
+const { join } = require('node:path');
+const state = process.env.FAKE_GH_STATE;
+const open = join(state, 'open.json');
+const args = process.argv.slice(2);
+appendFileSync(join(state, 'calls.log'), args.join(' ') + '\\n');
+const [group, verb] = args;
+if (group === 'auth') process.exit(0);
+if (group === 'pr' && verb === 'list') { process.stdout.write(existsSync(open) ? readFileSync(open, 'utf8') : '[]'); process.exit(0); }
+if (group === 'pr' && verb === 'create') {
+  const value = (flag) => args[args.indexOf(flag) + 1];
+  copyFileSync(value('--body-file'), join(state, 'body.md'));
+  writeFileSync(open, JSON.stringify([{ headRefName: value('--head'), url: 'https://example.test/pull/1' }]));
+  console.log('https://example.test/pull/1');
+  process.exit(0);
+}
+process.exit(1);
+`;
+
+function withOriginAndGh(mine: string, fn: (pr: (...args: string[]) => { code: number | null; out: string }, state: string) => void): void {
+  const root = join(mine, '..');
+  const state = join(root, 'gh-state');
+  const bin = join(root, 'bin');
+  mkdirSync(state);
+  mkdirSync(bin);
+  // .cjs: the fake runs as CommonJS wherever the temporary folder is.
+  writeFileSync(join(bin, 'gh.cjs'), FAKE_GH);
+  writeFileSync(join(bin, 'gh'), `#!/bin/sh\nexec node "${join(bin, 'gh.cjs')}" "$@"\n`, { mode: 0o755 });
+  git(root, 'init', '-q', '--bare', 'origin.git');
+  // A GitHub address, as a deployment has, that git sends to the bare repository.
+  git(mine, 'remote', 'add', 'origin', 'https://github.com/someone/their-fit.git');
+  git(mine, 'config', `url.${join(root, 'origin.git')}.insteadOf`, 'https://github.com/someone/their-fit.git');
+  const env = { ...ENV, PATH: `${bin}:${process.env.PATH ?? ''}`, FAKE_GH_STATE: state };
+  fn((...args) => {
+    const result = spawnSync('node', [UPGRADE, '--pr', '--no-checks', ...args], { cwd: mine, env, encoding: 'utf8' });
+    return { code: result.status, out: result.stdout + result.stderr };
+  }, state);
+}
+
+test('--pr merges on a new branch, pushes it and opens one pull request with the required actions and the preview; a second run points at the open one', () => {
+  withTaggedTemplate((mine) => {
+    withOriginAndGh(mine, (pr, state) => {
+      const main = git(mine, 'rev-parse', 'main');
+      const first = pr();
+      assert.equal(first.code, 0, first.out);
+      // A required action does not stop --pr: it heads the pull request, where it is done before the merge deploys.
+      const branch = 'template-update/v1.2.0';
+      assert.equal(git(mine, 'rev-parse', '--abbrev-ref', 'HEAD'), branch);
+      assert.equal(git(mine, 'rev-parse', 'main'), main, 'the branch you deploy from is untouched');
+      assert.equal(git(mine, 'show', `origin/${branch}:instance/template-version`), 'v1.2.0', 'pushed with the version it took');
+      const calls = readFileSync(join(state, 'calls.log'), 'utf8');
+      // Every gh call names origin's repository: with an "upstream" remote, gh would pick the template.
+      assert.match(calls, /^pr list --repo someone\/their-fit /m);
+      assert.match(calls, /^pr create --repo someone\/their-fit --base main --head template-update\/v1\.2\.0 --title Template update to v1\.2\.0 /m);
+      const body = readFileSync(join(state, 'body.md'), 'utf8');
+      assert.match(body, /^- \[ \] v1\.2\.0: \*\*Required action, before you merge:\*\* rename the secret OLD_KEY to NEW_KEY\.$/m);
+      assert.match(body, /Not run here \(`--no-checks`\)/);
+      assert.match(body, /^## v1\.2\.0\b/m, 'the changelog of the preview');
+
+      git(mine, 'switch', '-q', 'main');
+      const again = pr();
+      assert.equal(again.code, 0, again.out);
+      assert.match(again.out, /an update pull request is already open: https:\/\/example\.test\/pull\/1/);
+      assert.equal(readFileSync(join(state, 'calls.log'), 'utf8').match(/^pr create/gm)?.length, 1, 'one pull request');
+    });
+  });
+});
+
+test('--pr on a conflict opens nothing and leaves the branch you were on as it was, with no update branch behind', () => {
+  withTaggedTemplate((mine, template) => {
+    writeFileSync(join(template, 'v0.9.0.txt'), 'the template\n');
+    commit(template, 'template edit');
+    writeFileSync(join(mine, 'v0.9.0.txt'), 'mine\n');
+    commit(mine, 'my edit');
+    withOriginAndGh(mine, (pr, state) => {
+      const before = git(mine, 'rev-parse', 'HEAD');
+      const result = pr('--to', 'main');
+      assert.equal(result.code, 1, result.out);
+      assert.match(result.out, /error: nothing opened: the merge conflicts on 1 file: v0\.9\.0\.txt/);
+      assert.equal(git(mine, 'rev-parse', '--abbrev-ref', 'HEAD'), 'main');
+      assert.equal(git(mine, 'rev-parse', 'HEAD'), before);
+      assert.equal(git(mine, 'status', '--porcelain'), '');
+      assert.equal(git(mine, 'branch', '--list', 'template-update/*'), '');
+      assert.doesNotMatch(readFileSync(join(state, 'calls.log'), 'utf8'), /^pr create/m);
+    });
+  });
+});

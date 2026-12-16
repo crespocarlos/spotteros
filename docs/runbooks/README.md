@@ -22,7 +22,7 @@ Every command that writes (`migrate`, `coach:run`, the admin scripts, `pg_restor
 
 ## Automatic jobs
 
-The scheduled runs of `generate-workout.yml`, `smoke.yml` and `backup.yml` stay off until the repository variable `ENABLE_SCHEDULED` is `true` (`gh variable set ENABLE_SCHEDULED --body true`). A fork has none of the secrets, so the jobs would fail daily and open issues. Manual runs need no variable.
+The scheduled runs of `generate-workout.yml`, `smoke.yml`, `backup.yml` and `template-update.yml` stay off until the repository variable `ENABLE_SCHEDULED` is `true` (`gh variable set ENABLE_SCHEDULED --body true`). A fork has none of the secrets, so the jobs would fail daily and open issues. Manual runs need no variable.
 
 | Workflow | When | Secrets | Runbook |
 |---|---|---|---|
@@ -31,6 +31,7 @@ The scheduled runs of `generate-workout.yml`, `smoke.yml` and `backup.yml` stay 
 | `generate-workout.yml` | daily 08:00 UTC; with the variable `COACH_FIRST_BLOCK_RUN=true` also first blocks, or a block requested in the last 3 hours (`--new-only`), at :10 and :40 except 07:00 to 08:59 UTC (about 1,320 billed minutes a month); manual (`dry_run`, `user`) | `COACH_API_KEY`, `DATABASE_URL`, `DATABASE_CA` | [model-down.md](model-down.md) |
 | `smoke.yml` | daily 06:15 UTC; manual. Mondays 06:20 UTC: `backup-check` | `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` | [smoke.md](smoke.md) |
 | `backup.yml` | Sundays 03:30 UTC; manual; environment `backup` | `BACKUP_DATABASE_URL`, `DATABASE_CA`, `BACKUP_AGE_PUBLIC_KEY` | [restore.md](restore.md) |
+| `template-update.yml` | Mondays 07:23 UTC; manual (`to`); in a deployment only: opens a template update pull request (`npm run upgrade -- --pr`) | `TEMPLATE_UPDATE_TOKEN` (optional) | [self-hosting.md](../self-hosting.md#updating-from-the-template) |
 | `e2e.yml` | manual | none | [e2e.md](../e2e.md) |
 | `e2e-supabase.yml` | manual; a local Supabase on the runner | none | [e2e.md](../e2e.md) |
 | `migrate.yml` | manual, `main` only, environment `production` | `DATABASE_URL_DIRECT`, `DATABASE_CA` | [migrations.md](migrations.md) |

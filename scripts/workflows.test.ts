@@ -82,7 +82,7 @@ test("doctor's WORKFLOW_NEEDS names every variable each workflow reads and the e
 test('every job of a workflow with a schedule is gated on ENABLE_SCHEDULED for the schedule trigger only, and a manual dispatch still exists', () => {
   const gate = "github.event_name != 'schedule' || vars.ENABLE_SCHEDULED == 'true'";
   const scheduled = files.filter((f) => triggers(code(f)).includes('schedule'));
-  assert.deepEqual(scheduled, ['backup.yml', 'generate-workout.yml', 'smoke.yml'], 'the workflows that run on a schedule');
+  assert.deepEqual(scheduled, ['backup.yml', 'generate-workout.yml', 'smoke.yml', 'template-update.yml'], 'the workflows that run on a schedule');
   for (const f of scheduled) {
     const w = code(f);
     assert.ok(triggers(w).includes('workflow_dispatch'), `${f}: a manual dispatch must stay`);
@@ -113,6 +113,13 @@ test("the Dependabot closer runs only outside the template, by the template's nu
   for (const job of jobs) {
     // The id (crespocarlos/spotteros) survives a rename or a transfer; a name check would start closing the template's own bumps.
     assert.match(job, /^ {4}if: github\.repository_id != 1491154942 && github\.event\.pull_request\.user\.login == 'dependabot\[bot\]'$/m);
+  }
+});
+
+test("the template update runs only outside the template, by the template's numeric id", () => {
+  for (const job of jobsOf(code('template-update.yml'))) {
+    // Run in the template, it would merge the template into itself and open a pull request there.
+    assert.match(job, /^ {4}if: \(github\.event_name != 'schedule' \|\| vars\.ENABLE_SCHEDULED == 'true'\) && github\.repository_id != 1491154942$/m);
   }
 });
 

@@ -1,0 +1,63 @@
+name: Template update
+
+# In a deployment, opens one pull request that merges the template's latest release: `npm run upgrade -- --pr`, whose
+# description is the preview (required actions as a checklist, the check results, the changelog, what runs with your
+# secrets). Merging it is the update; nothing reaches main before that. While one is open, a later run only names it.
+# A conflict opens nothing and fails the run: resolve it on your machine (docs/self-hosting.md, "Updating from the template").
+# It never runs in the template itself (the numeric repository id, which a rename or transfer keeps).
+#
+# Weekly (Mondays 07:23 UTC) once the repository variable ENABLE_SCHEDULED is 'true', or by hand: Actions, Template
+# update, Run workflow, with an optional release tag or `main`.
+#
+# TEMPLATE_UPDATE_TOKEN (optional secret): a fine-grained personal access token for this repository only, with
+# Contents, Pull requests and Workflows set to Read and write. Without it the run uses the workflow token, and then
+# (GitHub's rules) the pull request starts no CI run, an update that changes a file under .github/workflows/ cannot be
+# pushed, and Settings, Actions, General must allow GitHub Actions to create pull requests.
+
+on:
+  schedule:
+    - cron: "23 7 * * 1" # Mondays at 07:23 UTC
+  workflow_dispatch:
+    inputs:
+      to:
+        description: "A release tag (v2.1.0) or main; empty for the latest release"
+        required: false
+        default: ""
+
+# Two runs at once would race for the same branch.
+concurrency:
+  group: template-update
+  cancel-in-progress: false
+
+jobs:
+  update:
+    name: Open a template update pull request
+    if: (github.event_name != 'schedule' || vars.ENABLE_SCHEDULED == 'true') && github.repository_id != 1491154942
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    # Pushing the update branch and opening its pull request; with TEMPLATE_UPDATE_TOKEN set, that token does both.
+    permissions:
+      contents: write
+      pull-requests: write
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The whole history: the update merges the template into it.
+          fetch-depth: 0
+          token: ${{ secrets.TEMPLATE_UPDATE_TOKEN || github.token }}
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Merge the template and open the pull request
+        env:
+          GH_TOKEN: ${{ secrets.TEMPLATE_UPDATE_TOKEN || github.token }}
+          TO: ${{ inputs.to }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          npm run upstream:link
+          if [ -n "$TO" ]; then npm run upgrade -- --pr --to "$TO"; else npm run upgrade -- --pr; fi
