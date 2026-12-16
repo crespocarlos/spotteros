@@ -2,6 +2,8 @@
 // comes from `localToday()`: a session logged at 23:30 is still that evening's workout, and a block
 // that ends on the 28th is still running on the evening of the 28th, whatever UTC says.
 
+import { blockWeekCount } from '../../../lib/schedule/weeks.ts'
+import { DAY_MS } from '../../../lib/util/days.ts'
 import * as app from '../i18n/en/app.ts'
 import { localDay } from '../stats/localDay.ts'
 
@@ -11,9 +13,8 @@ export const localToday = (now: Date = new Date()): string => localDay(now.toISO
 /** The local calendar date of a stored timestamp (`sessions.logged_at`, an ISO string); '' when it is not a date. */
 export const localDate = (iso: string): string => localDay(iso)
 
-const DAY_MS = 86_400_000
-
-const toDayNumber = (date: string): number => {
+/** A plain `YYYY-MM-DD` date as a whole number of days since 1970-01-01. */
+export const toDayNumber = (date: string): number => {
   const [y = 0, m = 1, d = 1] = date.split('-').map(Number)
   // UTC arithmetic on a plain date has no daylight-saving hour in it.
   return Math.round(Date.UTC(y, m - 1, d) / DAY_MS)
@@ -21,15 +22,6 @@ const toDayNumber = (date: string): number => {
 
 /** Whole days from `from` to `to` (negative when `to` is earlier). */
 export const daysBetween = (from: string, to: string): number => toDayNumber(to) - toDayNumber(from)
-
-/**
- * The weeks a block of `totalDays` days has, from its own dates (mirrors the coach's `storedBlockWeeks`):
- * days over 7, rounded, so 28 to 31 days are 4. Under 2 weeks is not a block (a placeholder row): 4.
- */
-export const blockWeekCount = (totalDays: number): number => {
-  const weeks = Math.round(totalDays / 7)
-  return weeks < 2 ? 4 : weeks
-}
 
 export interface BlockProgress {
   /** 1-based day of the block; 0 before it starts, `totalDays` + 1 or more after it ends. */

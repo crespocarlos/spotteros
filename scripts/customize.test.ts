@@ -57,13 +57,12 @@ test('a saved config that cannot be parsed is not written over: the save is refu
   assert.equal(readFileSync(new URL('spotter.config.json', dirs.instance), 'utf8'), broken);
 });
 
-test('the light theme is saved as mode "light", its own standard background is left out, and a dark background is refused with it', () => {
+test('the light theme is saved as mode "light", and its own standard background is left out', () => {
   const dirs = scratch();
   const light: Customization = { name: 'Atlas', shortName: 'Atlas', accent: '#6366f1', appBg: '#f6f7f9', mode: 'light' };
   save(light, dirs);
   assert.deepEqual(JSON.parse(readFileSync(new URL('spotter.config.json', dirs.instance), 'utf8')).theme, { mode: 'light' });
   assert.deepEqual({ ...current(dirs), logo: undefined }, { ...light, logo: undefined });
-  assert.throws(() => configFrom({ ...light, appBg: '#111318' }), /does not suit the light theme/);
 });
 
 test('the template defaults are left out of the config, so it stays the smallest file that says what you chose', () => {
@@ -73,11 +72,11 @@ test('the template defaults are left out of the config, so it stays the smallest
 
 test('a saved config the build now refuses still opens the page, with the template values and a warning', () => {
   const dirs = scratch();
-  writeFileSync(new URL('spotter.config.json', dirs.instance), JSON.stringify({ brand: { name: 'Atlas', shortName: 'Atlas' }, theme: { appBg: '#ffffff' } }));
+  writeFileSync(new URL('spotter.config.json', dirs.instance), JSON.stringify({ brand: { name: 'Atlas', shortName: 'Atlas' }, theme: { appBg: 'white' } }));
   writeFileSync(new URL('logo.svg', dirs.instance), '<svg viewBox="0 0 10 5"/>');
   const state = current(dirs);
   assert.equal(state.appBg, '#111318');
-  assert.match(state.warning ?? '', /does not suit the dark theme.*must be a square/s);
+  assert.match(state.warning ?? '', /theme\.appBg must be a colour.*must be a square/s);
   assert.ok(state.logo?.includes('viewBox'), 'the example logo is shown instead');
 });
 
@@ -95,8 +94,6 @@ test('what the build would refuse is refused before anything is written', () => 
   const bad: [Partial<Customization>, RegExp][] = [
     [{ name: '' }, /brand\.name/],
     [{ name: 'A<b>' }, /must not contain/],
-    [{ accent: '#ffff00' }, /too light for white button text/],
-    [{ appBg: '#ffffff' }, /does not suit the dark theme/],
     [{ accent: 'teal' }, /six hex digits/],
     [{ logo: '<svg viewBox="0 0 10 5"/>' }, /must be a square/],
     [{ logo: '<svg viewBox="0 0 10 10"><script/></svg>' }, /not allowed/],
@@ -128,9 +125,15 @@ test('the server only answers this computer, with the token, and saves through t
   assert.equal((await post('/save', { token, origin: 'http://evil.example' })).status, 403, 'another origin');
   assert.equal(existsSync(new URL('spotter.config.json', dirs.instance)), false);
 
-  const refused = await post('/check', { token, body: { ...GOOD, appBg: '#ffffff' } });
+  const refused = await post('/check', { token, body: { ...GOOD, appBg: 'white' } });
   assert.equal(refused.status, 400);
-  assert.match(((await refused.json()) as { error: string }).error, /does not suit the dark theme/);
+  assert.match(((await refused.json()) as { error: string }).error, /theme\.appBg must be a colour/);
+
+  // A colour below a contrast rule passes the check, as in the build, with the build's warning and the nearest passing colour.
+  const warned = await post('/check', { token, body: { ...GOOD, appBg: '#ffffff' } });
+  assert.equal(warned.status, 200);
+  assert.match(((await warned.json()) as { warning?: string }).warning ?? '', /does not suit the dark theme.*nearest passing theme\.appBg is #[0-9a-f]{6}/);
+  assert.equal(((await (await post('/check', { token })).json()) as { warning?: string }).warning, undefined);
 
   const saved = await post('/save', { token, body: { ...GOOD, logo: LOGO } });
   assert.equal(saved.status, 200);

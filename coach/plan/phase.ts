@@ -1,4 +1,5 @@
-import { DEFAULT_BLOCK_WEEKS, DELOAD_LOAD_MULTIPLIER, DELOAD_SETS_MULTIPLIER, GOAL_REPS, GOAL_REST, PHASE_CYCLE, SHORT_SESSION_MINUTES, SHORT_SESSION_REST_CAP } from '../config.ts';
+import { DEFAULT_BLOCK_WEEKS } from '../../lib/schedule/weeks.ts';
+import { DELOAD_LOAD_MULTIPLIER, DELOAD_SETS_MULTIPLIER, GOAL_REPS, GOAL_REST, PHASE_CYCLE, SHORT_SESSION_MINUTES, SHORT_SESSION_REST_CAP } from '../config.ts';
 import type { Goal, Phase, Role, WeekPlan } from '../types.ts';
 
 /** `volume` for no history, otherwise the next phase in the cycle. */

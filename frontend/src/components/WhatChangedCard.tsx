@@ -46,7 +46,6 @@ export const WhatChangedCard = ({
           </li>
         ))}
       </ul>
-      <p class="text-caption text-text-muted">{app.coachDisclaimer}</p>
       <div>
         <Button
           variant="ghost"

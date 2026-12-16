@@ -8,7 +8,19 @@ export type PluralForms = { other: string } & Partial<
 >
 
 /** The build's language (`language` of the instance config); English under node:test and Vitest. */
-const LANGUAGE: string = typeof __LANGUAGE__ === 'undefined' ? 'en' : __LANGUAGE__
+export const LANGUAGE: string = typeof __LANGUAGE__ === 'undefined' ? 'en' : __LANGUAGE__
+
+/**
+ * Each language of `LANGUAGES` (frontend/brand-config.ts) named in itself: "Your program will be written in Português
+ * (Brasil)". parity.test.ts asks for one per language.
+ */
+export const LANGUAGE_NAMES: Readonly<Record<string, string>> = {
+  en: 'English',
+  'pt-BR': 'Português (Brasil)',
+}
+
+/** A language's own name; a code this build does not know is shown as it is. */
+export const languageName = (language: string): string => LANGUAGE_NAMES[language] ?? language
 
 const PLURAL_RULES = new Intl.PluralRules(LANGUAGE)
 const NUMBER_FORMAT = new Intl.NumberFormat(LANGUAGE)

@@ -1,21 +1,6 @@
-// The exercise card, in focus mode. Every exercise is one compact row (name, "How to", the
-// prescription and the progress); only the current exercise is open, with its set circles and the
-// value pill that opens the editor sheet. The grid (docs/ux/card-variants.md, "The grid"):
-//
-//   padding 12 px above and below, 16 px left and right (`px-card-x py-card-y`)
-//   columns   [ title block (1fr) | How to (3rem) ], 12 px between; with Feedback (`onOptions`)
-//             [ title block (1fr) | Feedback + How to (5.5rem) ]: the speech-bubble icon right before
-//             "How to" on a closed row (12 px between icon and text), "Feedback" on the pill line of
-//             the open one (the column stays, so the name wraps the same whether open or closed)
-//   line 1    the name, 14 px semibold, 17.5 px line box, wraps to as many lines as it needs
-//   line 2    the meta line, 12 px, 4 px under the name, at the same left edge:
-//             prescription and progress ("0/4" and a dot per set), or a check and the prescription when done
-//   hit areas the name block reaches up to the card's top edge (44 px or more, nothing below its text)
-//   open      the circles (drawn circle on the left edge), then the value pill on its own line, right-aligned
-//
-// "How to" sits on the baseline of the name's first line: a 44 px button that is taken out of the flow
-// (absolute), so its hit area adds no height and overlaps no other control. The Feedback icon's 44 px
-// square sits in the same absolute group, centred on the name's first line, ending where How to's starts.
+// The exercise card, in focus mode: one compact row per exercise, only the current one open with its set circles and
+// value pill. The grid: docs/ux/card-variants.md, "The grid"; "How to" and Feedback are absolute, so their 44 px hit
+// areas add no height.
 import type { JSX } from 'preact'
 import { useEffect, useId, useRef } from 'preact/hooks'
 import type { RowRecord } from '../hooks/useRecords'
@@ -27,7 +12,6 @@ import type { Exercise, SetRow } from '../types'
 import { Button } from '../ui/Button'
 import { Collapsible, collapsibleTrigger } from '../ui/Collapsible'
 import { Icon } from '../ui/Icon'
-import { preloadExerciseIds } from '../utils/exerciseKeys'
 import { prefersReducedMotion } from '../utils/motion'
 import {
   prescriptionLabel,
@@ -42,20 +26,6 @@ import { chipLabel, controlKey, setCount, spokenControl } from '../utils/setEntr
 import { setsStore } from '../utils/setsStore'
 import { type SetChange, SetCircles } from './SetCircles'
 import { SwipeRow } from './SwipeRow'
-
-/**
- * Load the editor sheet, the "How to" sheet, the crash screen and the effort rating after Done ahead of need, and
- * the exercise-id map when online; failures are ignored (the chunk is retried when opened). Those chunks are precached, so this
- * works offline too, and once loaded they stay in memory even if another open page switches the app to a new
- * version and its precache replaces this version's files (docs/toolchain.md, "Updates").
- */
-export const warmSets = (): void => {
-  void import('./SetEditorSheet').catch(() => {})
-  void import('./GuidanceSheet').catch(() => {})
-  void import('../screens/Crash').catch(() => {})
-  void import('./EffortPrompt').catch(() => {})
-  if (navigator.onLine) void preloadExerciseIds()
-}
 
 /** What the card needs to log sets; absent while the workout has not started (the card is a preview). */
 export interface SetsConfig {
@@ -289,7 +259,6 @@ const ValuePill = ({ exercise, sets }: { exercise: Exercise; sets: SetsConfig })
         aria-haspopup="dialog"
         aria-label={app.exerciseWeightAndReps(exercise.name, spokenControl(kind, ctl, unit))}
         data-pill
-        onPointerDown={() => void import('./SetEditorSheet').catch(() => {})}
         onClick={() =>
           openSheet('setEditor', {
             exercise,

@@ -3,7 +3,7 @@ import { generateBlock } from '../model/generate.ts';
 import type { ModelClient, ModelReply } from '../model/llm.ts';
 import { seedFor } from '../select/fallback.ts';
 import type { Generated } from './generate.ts';
-import { scheduleFor } from './generate.ts';
+import { caseLanguage, scheduleFor } from './generate.ts';
 
 /** One model call as a recording keeps it: the reply as the client returned it, or the error it threw. */
 export type RecordedCall = ModelReply | { error: { status: number | null; message: string } };
@@ -24,6 +24,7 @@ export function generateFor(g: Generated, run: { client: ModelClient; model: str
     model: run.model,
     seed: seedFor(g.case.name, g.case.blockNumber),
     preferences: g.preferences,
+    language: caseLanguage(g.case),
     ...(run.maxAttempts === undefined ? {} : { maxAttempts: run.maxAttempts }),
     ...(run.sleep === undefined ? {} : { sleep: run.sleep }),
   });

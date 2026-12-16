@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import vocab from '../../lib/catalog/vocab.ts';
 import { INJURY_TAGS } from '../../lib/profile/row.ts';
-import vocab from '../../scripts/exercises/vocab.ts';
 import { loadBank } from '../bank.ts';
-import { INJURY_BLOCKS, MAX_CANDIDATES, MAX_FORCED_ROTATIONS, UNBLOCKED_BY_DESIGN } from '../config.ts';
+import { INJURY_BLOCKS, MAX_CANDIDATES } from '../config.ts';
 import { makeHistory, oneDaySkeleton, PROFILES } from '../fixtures.ts';
 import type { Rating } from '../history/choices.ts';
 import { buildSkeleton } from '../plan/skeleton.ts';
@@ -50,10 +50,10 @@ test('every injury tag removes the entries carrying a blocked contra tag', () =>
   }
 });
 
-test('the injury table covers every contra tag in the bank (or the allow-list says why not)', () => {
+test('the injury table covers every contra tag in the bank', () => {
   const covered = new Set(Object.values(INJURY_BLOCKS).flat());
   const used = new Set(bank.flatMap((e) => e.contra));
-  for (const tag of used) assert.ok(covered.has(tag) || tag in UNBLOCKED_BY_DESIGN, `contra tag "${tag}" is not blocked by any injury`);
+  for (const tag of used) assert.ok(covered.has(tag), `contra tag "${tag}" is not blocked by any injury`);
   assert.deepEqual(Object.keys(INJURY_BLOCKS).sort(), [...INJURY_TAGS].sort(), 'exactly the injury tags a profile can store');
   assert.deepEqual([...blockedTags(['other'])], []);
   assert.equal(blockedTags(['made-up']).size, 0, 'an unknown tag blocks nothing');
@@ -242,7 +242,6 @@ test('a released anchor that is also stalled does not count as a rotated stall o
     stalled: new Set([squat, ...others]),
     unanchor: new Set([squat]),
   });
-  assert.equal(MAX_FORCED_ROTATIONS, 3);
   assert.deepEqual(r.rotatedStalled, [...others].sort(), 'the three others still rotate: the released lift took no place in the cap');
   assert.ok(!r.rotatedStalled.includes(squat), 'the stalled-lift reason never names it');
   assert.ok(r.keptStalled.includes(squat));

@@ -1,16 +1,16 @@
 import { PublicError } from '../../lib/errors.ts';
 import { shortId } from '../../lib/identity/resolve.ts';
-import { loadBank } from '../bank.ts';
+import { addDays } from '../../lib/util/days.ts';
 import { DEFAULT_MAX_USERS_PER_RUN, PERSON_RESERVE_MS, REQUEST_URGENT_AFTER_DAYS } from '../config.ts';
-import { addDays, todayIn } from '../dates.ts';
+import { todayIn } from '../dates.ts';
 import type { DuePerson } from '../history/due.ts';
 import { dueUsers, NEW_PROFILE_WINDOW_HOURS, newUsers } from '../history/due.ts';
+import { deploymentLanguage } from '../i18n/index.ts';
 import type { GenerateResult } from '../model/generate.ts';
 import type { ModelClient } from '../model/llm.ts';
 import { dollars, priceOf } from '../model/prices.ts';
 import type { Db, Skeleton } from '../types.ts';
 import { NoValidPlanError, RunError } from '../types.ts';
-import { enrichForUser } from './enrich.ts';
 import { saveBlock } from './persist.ts';
 import { buildForUser } from './run.ts';
 import { loadEquipmentLabels, planToSchedule } from './schedule.ts';
@@ -46,11 +46,8 @@ const isUniqueViolation = (error: unknown): boolean => codeOf(error) === '23505'
 export const messageOf = (error: unknown): string => (error instanceof Error ? error.message : String(error));
 
 /**
- * Why a person or the run failed, fit for the Actions log, the job summary and the alert issue (public on a public
- * repository). Only a `PublicError` (`RunError`, `ResolveError`, the database URL and `DATABASE_TLS` refusals) prints its message; they name a person by short
- * id only. No valid plan is its rule names (the details name exercises and injury tags), a database error its
- * SQLSTATE and class (its message can quote values: `22P02` quotes the input, a failed login names the user), any
- * other coded error its code when the code is plain (its message can name the host), and anything else its type.
+ * Why a person or the run failed, safe for a public alert issue: only a `PublicError` prints its message; anything else
+ * prints its rule names, SQLSTATE and class, plain code or type, since a message can quote database values.
  */
 export function reasonOf(error: unknown): string {
   if (error instanceof PublicError) return error.message;
@@ -99,50 +96,25 @@ export interface Summary {
   failed: { person: string; reason: string }[];
   /** Tokens and estimated dollars of the whole run. */
   usage: { inputTokens: number; outputTokens: number; estimatedUsd: number | null };
-  /** Live schedules that got (or, in a dry run, would get) what a new block carries (`enrichForUser`). */
-  enriched: EnrichedSchedule[];
   /**
-   * Schedules enrichment left alone: `refused` (`enrichForUser` found it unsafe: its block row differs, indexes are
-   * partly stored, no block number or dates) or `failed` (an error, including the step's own
-   * setup, with person `''`). Each is an alert reason (`alerts.ts`).
-   */
-  enrichSkipped: { person: string; status: 'refused' | 'failed'; reason: string }[];
-  /**
-   * Due people the run's time budget did not reach: never started because less than `PERSON_RESERVE_MS` was left, or
-   * started and the budget ran out during their model calls (`fallbackCause: 'budget'`; nothing saved). Their block
-   * stays as it is, so the next run reaches them first (`dueUsers` order).
-   * `urgent`: the live block ends today or earlier, or there is none, so the person was already due on the
-   * previous daily run and is still waiting (an alert); otherwise only informational. `requested`: due because they
-   * asked for a new block; urgent then also when the request is more than `REQUEST_URGENT_AFTER_DAYS` old.
+   * Due people the time budget did not reach (nothing saved; the next run takes them first). `urgent` alerts: they were
+   * already due on the previous run; `requested`: due because they asked, urgent once the request is old.
    */
   deferred: { person: string; urgent: boolean; requested?: true }[];
-}
-
-/** One schedule enriched, as printed in the run's JSON summary. */
-interface EnrichedSchedule {
-  person: string;
-  title: string;
-  /** The block it now names; null in a dry run that would insert one. */
-  blockId: number | null;
-  insertedBlock: boolean;
-  /** How many exercise names no bank entry matches: they stay without an id and without alternatives. */
-  unresolved: number;
 }
 
 export interface BatchOptions {
   allExpired: boolean;
   /**
-   * Only people waiting for their first block or one they asked for within the window (`newUsers`), for the frequent scheduled run: no enrichment, and a
+   * Only people waiting for their first block or one they asked for within the window (`newUsers`), for the frequent scheduled run: a
    * deferral never alerts (the next frequent run is minutes away). The cap and the time budget apply as with `allExpired`.
    */
   newOnly?: boolean;
-  /** `allowed_users.id` of the one person to build for; '' with `allExpired`, `newOnly` or `enrichOnly` for everyone. */
+  /** `allowed_users.id` of the one person to build for; '' with `allExpired` or `newOnly` for everyone. */
   personId: string;
   fallbackOnly: boolean;
   model: string;
   dryRun: boolean;
-  /** Only enrich live schedules (`enrichSchedules`): no block is built and no model is called. */
-  enrichOnly?: boolean;
   /** `--all-expired` and `--new-only` refuse to start when more people than this are due (default 25). */
   maxUsers?: number | undefined;
   /** Weeks in each block built (`blockWeeks(process.env.COACH_BLOCK_WEEKS)`, parsed by the CLI at startup); when omitted `buildForUser` reads its own `env`. */
@@ -190,237 +162,200 @@ const deferral = (p: DuePerson): Summary['deferred'][number] => {
   return { person: shortId(p.id), urgent: blockOver || requestIsOld(p.requestedAt, p.today), requested: true };
 };
 
-/** Who this run builds for: nobody (enrich-only), first blocks or a block requested in the last 3 hours (new-only), everyone due, or the one person. */
+/** Who this run builds for: first blocks or a block requested in the last 3 hours (new-only), everyone due, or the one person. */
 async function peopleToBuild(db: Db, args: BatchOptions, now: Date): Promise<DuePerson[]> {
-  if (args.enrichOnly) return [];
   if (args.newOnly) return newUsers(db, now);
   if (args.allExpired) return dueUsers(db, args.today ?? now);
   // One `--user` person has no due date to read: if the budget ever deferred them, it is worth a look.
   return [{ id: args.personId, toDate: null, today: '', requestedAt: null }];
 }
 
+/** What one run shares while it visits each person. */
+interface RunContext {
+  db: Db;
+  args: BatchOptions;
+  now: Date;
+  summary: Summary;
+  say: (message: string) => void;
+  timeLeft: (() => number) | undefined;
+  labels: ReturnType<typeof loadEquipmentLabels>;
+}
+
+type Built = Awaited<ReturnType<typeof buildForUser>>;
+
+const costText = (cost: number | null): string => (cost === null ? 'no price known for this model' : `about $${cost.toFixed(4)}`);
+
+/** Throws when a run for everyone has more people due than `COACH_MAX_USERS_PER_RUN` allows. */
+function refuseOverLimit(args: BatchOptions, due: DuePerson[]): void {
+  const limit = args.maxUsers ?? DEFAULT_MAX_USERS_PER_RUN;
+  if (!(args.allExpired || args.newOnly === true) || due.length <= limit) return;
+  const dueList = due.map((p) => shortId(p.id)).join(', ');
+  if (args.newOnly) {
+    throw new RunLimitError(
+      `${due.length} people onboarded or asked for a new block in the last ${NEW_PROFILE_WINDOW_HOURS} hours, above COACH_MAX_USERS_PER_RUN=${limit}: nothing was built. Raise the limit if expected, else find out why (docs/coach.md#block-automation; waiting: ${dueList})`,
+    );
+  }
+  const asked = due.filter((p) => p.requestedAt !== null).length;
+  throw new RunLimitError(
+    `${due.length} people are due (${asked} of them asked for a new block), above COACH_MAX_USERS_PER_RUN=${limit}: nothing was built. Raise the limit if expected, else find out why (docs/coach.md#block-automation; due: ${dueList})`,
+  );
+}
+
+function announceDue(say: RunContext['say'], args: BatchOptions, due: DuePerson[]): void {
+  if (args.allExpired || args.newOnly === true) {
+    if (due.length === 0)
+      say(args.newOnly ? 'nobody is waiting for a first or requested block: nothing to do' : 'no schedule has expired or ends tomorrow, and nobody asked for a new block: nothing to do');
+    else say(`due: ${due.map((p) => shortId(p.id)).join(', ')}`);
+  }
+  if (args.dryRun) say('dry run: everything runs except the save');
+}
+
+/** Adds tokens the model already used to the run's total (a person who then failed or was skipped cost money too) and returns their cost. */
+function addUsage(summary: Summary, model: string | null, used: { inputTokens: number; outputTokens: number }): number | null {
+  const cost = costOf(model, used.inputTokens, used.outputTokens);
+  summary.usage.inputTokens += used.inputTokens;
+  summary.usage.outputTokens += used.outputTokens;
+  summary.usage.estimatedUsd = summary.usage.estimatedUsd === null || cost === null ? null : summary.usage.estimatedUsd + cost;
+  return cost;
+}
+
+/** A new-only run's deferral never alerts: another run follows within the hour, and the daily run alerts for anyone still waiting. */
+const deferOf = (args: BatchOptions, p: DuePerson): Summary['deferred'][number] => (args.newOnly ? { ...deferral(p), urgent: false } : deferral(p));
+
+/**
+ * The skip for a model outage while the current block still has days left (no month-long plan without briefs yet; the next
+ * run tries again), or null. A requester's skip is urgent too once the request is old, as for a deferral.
+ */
+function outageSkip(args: BatchOptions, built: Built, entry: DuePerson, liveUntil: string | null, today: string): Summary['skipped'][number] | null {
+  if (!(args.allExpired || args.newOnly) || built.mode !== 'model' || built.result.fallbackCause !== 'unavailable' || liveUntil === null || liveUntil < today) return null;
+  return {
+    person: shortId(entry.id),
+    reason: `the model is unavailable (${built.result.fallbackReason}); the current block runs until ${liveUntil}, so the next run tries again`,
+    urgent: liveUntil <= addDays(today, 2) || requestIsOld(entry.requestedAt, today),
+  };
+}
+
+function savedBlock(person: string, built: Built, schedule: ReturnType<typeof planToSchedule>, used: { inputTokens: number; outputTokens: number }, cost: number | null): SavedBlock {
+  const r = built.result;
+  return {
+    person,
+    blockNumber: built.blockNumber,
+    title: schedule.title,
+    phase: built.phase,
+    from_date: schedule.from_date,
+    to_date: schedule.to_date,
+    mode: built.mode,
+    model: r.model,
+    attempts: r.attempts,
+    fallbackUsed: r.fallbackUsed,
+    fallbackReason: r.fallbackReason,
+    fallbackCause: r.fallbackCause,
+    warnings: r.warnings.map((w) => w.rule),
+    unreachable: r.unreachable.length,
+    inputTokens: used.inputTokens,
+    outputTokens: used.outputTokens,
+    estimatedUsd: cost,
+  };
+}
+
+/** Builds one person's block and saves it unless a dry run, recording the outcome in `ctx.summary`. */
+async function buildPerson(ctx: RunContext, entry: DuePerson): Promise<void> {
+  const { db, args, summary, say } = ctx;
+  const person = shortId(entry.id);
+  say(`--- ${person} ---`);
+  try {
+    const built = await (args.build ?? buildForUser)(db, {
+      personId: entry.id,
+      fallbackOnly: args.fallbackOnly,
+      model: args.model,
+      client: args.client,
+      ...(args.weeks === undefined ? {} : { weeks: args.weeks }),
+      log: say,
+      warn: args.warn ?? say,
+      detail: args.detail,
+      timeLeft: ctx.timeLeft,
+    });
+    // Counted as soon as the model has answered: a save that then fails, or a person who is skipped, still cost these tokens.
+    const used = built.result.usage ?? { inputTokens: 0, outputTokens: 0 };
+    const cost = addUsage(summary, built.result.model, used);
+    say(`${person}: ${used.inputTokens} input and ${used.outputTokens} output tokens, ${costText(cost)}`);
+    // The budget ran out during this person's model calls: not an outage, and no fallback is saved; the next run takes them first.
+    if (built.mode === 'model' && built.result.fallbackCause === 'budget') {
+      summary.deferred.push(deferOf(args, entry));
+      say(`time budget: ${person} deferred to the next run (it ran out during the model calls)`);
+      return;
+    }
+    const today = args.today ?? todayIn(built.timezone ?? null, ctx.now);
+    const current = await db.query('SELECT to_date FROM schedules WHERE user_id = $1', [built.userId]);
+    const skip = outageSkip(args, built, entry, (current.rows[0]?.to_date as string | null | undefined) ?? null, today);
+    if (skip) {
+      summary.skipped.push(skip);
+      return;
+    }
+    // The block replaces the live one as soon as it is saved, so it starts today.
+    const schedule = planToSchedule({
+      skeleton: built.skeleton,
+      plan: built.plan,
+      bank: built.bank,
+      equipmentLabels: ctx.labels,
+      fromDate: today,
+      adjustments: built.adjustments,
+      swap: built.swap,
+      inputs: built.inputs,
+      language: deploymentLanguage(),
+    });
+    if (!args.dryRun) {
+      await saveBlock(db, {
+        userId: built.userId,
+        skeleton: built.skeleton,
+        plan: built.plan,
+        schedule,
+        result: built.result,
+        noteIds: built.noteIds,
+        requestAt: built.request?.at ?? null,
+      });
+    }
+    summary.saved.push(savedBlock(person, built, schedule, used, cost));
+  } catch (error) {
+    recordFailure(ctx, person, error);
+  }
+}
+
+function recordFailure(ctx: RunContext, person: string, error: unknown): void {
+  const { args, summary, say } = ctx;
+  // The model ran, then no valid plan could be made from its answers or the fallback: those tokens were still spent.
+  if (error instanceof NoValidPlanError && error.usage) {
+    const cost = addUsage(summary, args.fallbackOnly ? null : args.model, error.usage);
+    say(`${person}: ${error.usage.inputTokens} input and ${error.usage.outputTokens} output tokens before no valid plan was found, ${costText(cost)}`);
+  }
+  if (isUniqueViolation(error)) {
+    summary.skipped.push({ person, reason: 'this block number was already saved by another run' });
+    return;
+  }
+  summary.failed.push({ person, reason: reasonOf(error) });
+  if (args.detail) say(`${person}: in full: ${messageOf(error)}`);
+}
+
 export async function runBatch(db: Db, args: BatchOptions): Promise<Summary> {
   const now = args.now ?? new Date();
-  /** The calendar day of a person in their own zone (UTC while unset), unless a fixed date was given. */
-  const todayFor = (timezone: string | null): string => args.today ?? todayIn(timezone, now);
   const say = args.log ?? (() => {});
-  const sayDetail = (who: string, error: unknown) => {
-    if (args.detail) say(`${who}: in full: ${messageOf(error)}`);
-  };
-  const build = args.build ?? buildForUser;
   const clock = args.clock ?? Date.now;
   const { deadline } = args;
   const timeLeft = deadline === undefined ? undefined : () => deadline - clock();
   const due = await peopleToBuild(db, args, now);
-  const ids = due.map((p) => p.id);
-  const dueList = ids.map(shortId).join(', ');
-  const limit = args.maxUsers ?? DEFAULT_MAX_USERS_PER_RUN;
-  const everyone = !args.enrichOnly && (args.allExpired || args.newOnly === true);
-  if (everyone && ids.length > limit && args.newOnly) {
-    throw new RunLimitError(
-      `${ids.length} people finished onboarding or asked for a new block in the last ${NEW_PROFILE_WINDOW_HOURS} hours, above COACH_MAX_USERS_PER_RUN=${limit}: nothing was built. If that many are expected, run again with a higher limit or leave them to the daily run; otherwise find out who enrolled them or why so many asked (waiting: ${dueList})`,
-    );
-  }
-  if (everyone && ids.length > limit) {
-    throw new RunLimitError(
-      `${ids.length} people are due (${due.filter((p) => p.requestedAt !== null).length} of them asked for a new block), above COACH_MAX_USERS_PER_RUN=${limit}: nothing was built. If that many blocks are expected, run again with a higher limit; otherwise find out why so many schedules ended or so many people asked (due: ${dueList})`,
-    );
-  }
-  if (everyone && ids.length === 0)
-    say(args.newOnly ? 'nobody is waiting for a first or requested block: nothing to do' : 'no schedule has expired or ends tomorrow, and nobody asked for a new block: nothing to do');
-  else if (everyone) say(`due: ${dueList}`);
-  if (args.dryRun) say('dry run: everything runs except the save');
-  const summary: Summary = {
-    dryRun: args.dryRun,
-    saved: [],
-    skipped: [],
-    failed: [],
-    usage: { inputTokens: 0, outputTokens: 0, estimatedUsd: 0 },
-    enriched: [],
-    enrichSkipped: [],
-    deferred: [],
-  };
-  const labels = loadEquipmentLabels();
-
-  /** Add tokens the model already used to the run's total (a person who then failed or was skipped cost money too). */
-  const count = (model: string | null, used: { inputTokens: number; outputTokens: number }): number | null => {
-    const cost = costOf(model, used.inputTokens, used.outputTokens);
-    summary.usage.inputTokens += used.inputTokens;
-    summary.usage.outputTokens += used.outputTokens;
-    summary.usage.estimatedUsd = summary.usage.estimatedUsd === null || cost === null ? null : summary.usage.estimatedUsd + cost;
-    return cost;
-  };
-
-  // Enrichment first: a live `Workout N` with no block row gets its `legacy` row before a due person's next block is
-  // numbered, so the history is recorded and the numbering continues after N. A new-only run skips it: a first block has
-  // no schedule to enrich, and a requester's live schedule was already enriched by a daily run (every daily run enriches
-  // every live schedule, and every block the coach saves has its row), so only a legacy schedule not yet seen by any
-  // daily run since the upgrade could be replaced without its `legacy` row (accepted: the window is one day, once).
-  try {
-    if (!args.newOnly) {
-      await enrichSchedules(db, summary, { personId: args.allExpired || (args.enrichOnly && !args.personId) ? null : args.personId, dryRun: args.dryRun, labels, say, sayDetail });
-    }
-  } catch (error) {
-    // The step's setup (the people query, the bank) failed: the block step still runs.
-    summary.enrichSkipped.push({ person: '', status: 'failed', reason: reasonOf(error) });
-    say(`enrichment did not run: ${reasonOf(error)}`);
-    sayDetail('enrichment', error);
-  }
-
-  // A new-only run is followed by another within the hour, and the daily run alerts for anyone still without a block.
-  const defer = (p: DuePerson): Summary['deferred'][number] => (args.newOnly ? { ...deferral(p), urgent: false } : deferral(p));
-
+  refuseOverLimit(args, due);
+  announceDue(say, args, due);
+  const summary: Summary = { dryRun: args.dryRun, saved: [], skipped: [], failed: [], usage: { inputTokens: 0, outputTokens: 0, estimatedUsd: 0 }, deferred: [] };
+  const ctx: RunContext = { db, args, now, summary, say, timeLeft, labels: loadEquipmentLabels() };
   for (const [index, entry] of due.entries()) {
-    const personId = entry.id;
     // Worth starting only while one full call and the database work fit (a heuristic: each call is also cut to the budget).
     if (timeLeft !== undefined && timeLeft() < PERSON_RESERVE_MS) {
-      const rest = due.slice(index).map(defer);
+      const rest = due.slice(index).map((p) => deferOf(args, p));
       summary.deferred.push(...rest);
       say(`time budget: ${rest.length} deferred to the next run: ${rest.map((d) => d.person).join(', ')}`);
       break;
     }
-    const person = shortId(personId);
-    say(`--- ${person} ---`);
-    try {
-      const built = await build(db, {
-        personId,
-        fallbackOnly: args.fallbackOnly,
-        model: args.model,
-        client: args.client,
-        ...(args.weeks === undefined ? {} : { weeks: args.weeks }),
-        log: say,
-        warn: args.warn ?? say,
-        detail: args.detail,
-        timeLeft,
-      });
-      // Counted as soon as the model has answered: a save that then fails, or a person who is skipped, still cost these tokens.
-      const used = built.result.usage ?? { inputTokens: 0, outputTokens: 0 };
-      const cost = count(built.result.model, used);
-      say(`${person}: ${used.inputTokens} input and ${used.outputTokens} output tokens, ${cost === null ? 'no price known for this model' : `about $${cost.toFixed(4)}`}`);
-      // The budget ran out during this person's model calls: not an outage, and no fallback is saved; the next run takes them first.
-      if (built.mode === 'model' && built.result.fallbackCause === 'budget') {
-        summary.deferred.push(defer(entry));
-        say(`time budget: ${person} deferred to the next run (it ran out during the model calls)`);
-        continue;
-      }
-      const today = todayFor(built.timezone ?? null);
-      const current = await db.query('SELECT to_date FROM schedules WHERE user_id = $1', [built.userId]);
-      const liveUntil = (current.rows[0]?.to_date as string | null | undefined) ?? null;
-      // The model could not be reached or answered with an HTTP error: do not set a month-long plan
-      // without briefs while the person's current block still has days left. The run is daily, so it
-      // tries again tomorrow; once the block has ended (or there is none) the fallback is saved.
-      // The same for a requested block in a new-only run (a first block has no live one). A requester's skip is
-      // urgent too once the request is old, as for a deferral (`requestIsOld`).
-      if ((args.allExpired || args.newOnly) && built.mode === 'model' && built.result.fallbackCause === 'unavailable' && liveUntil !== null && liveUntil >= today) {
-        summary.skipped.push({
-          person,
-          reason: `the model is unavailable (${built.result.fallbackReason}); the current block runs until ${liveUntil}, so the next run tries again`,
-          urgent: liveUntil <= addDays(today, 2) || requestIsOld(entry.requestedAt, today),
-        });
-        continue;
-      }
-      // The block replaces the live one as soon as it is saved, so it starts today.
-      const fromDate = today;
-      const schedule = planToSchedule({
-        skeleton: built.skeleton,
-        plan: built.plan,
-        bank: built.bank,
-        equipmentLabels: labels,
-        fromDate,
-        adjustments: built.adjustments,
-        swap: built.swap,
-        inputs: built.inputs,
-      });
-      if (!args.dryRun) {
-        await saveBlock(db, {
-          userId: built.userId,
-          skeleton: built.skeleton,
-          plan: built.plan,
-          schedule,
-          result: built.result,
-          noteIds: built.noteIds,
-          requestAt: built.request?.at ?? null,
-        });
-      }
-      const r = built.result;
-      summary.saved.push({
-        person,
-        blockNumber: built.blockNumber,
-        title: schedule.title,
-        phase: built.phase,
-        from_date: schedule.from_date,
-        to_date: schedule.to_date,
-        mode: built.mode,
-        model: r.model,
-        attempts: r.attempts,
-        fallbackUsed: r.fallbackUsed,
-        fallbackReason: r.fallbackReason,
-        fallbackCause: r.fallbackCause,
-        warnings: r.warnings.map((w) => w.rule),
-        unreachable: r.unreachable.length,
-        inputTokens: used.inputTokens,
-        outputTokens: used.outputTokens,
-        estimatedUsd: cost,
-      });
-    } catch (error) {
-      // The model ran, then no valid plan could be made from its answers or the fallback: those tokens were still spent.
-      if (error instanceof NoValidPlanError && error.usage) {
-        const cost = count(args.fallbackOnly ? null : args.model, error.usage);
-        say(
-          `${person}: ${error.usage.inputTokens} input and ${error.usage.outputTokens} output tokens before no valid plan was found, ${cost === null ? 'no price known for this model' : `about $${cost.toFixed(4)}`}`,
-        );
-      }
-      if (isUniqueViolation(error)) summary.skipped.push({ person, reason: 'this block number was already saved by another run' });
-      else {
-        summary.failed.push({ person, reason: reasonOf(error) });
-        sayDetail(person, error);
-      }
-    }
+    await buildPerson(ctx, entry);
   }
-  // A schedule enrichment left alone is replaced by the block saved (or, in a dry run, that would be saved) for the
-  // same person: nothing is left to alert about.
-  const replaced = new Set(summary.saved.map((s) => s.person));
-  summary.enrichSkipped = summary.enrichSkipped.filter((e) => !replaced.has(e.person));
   return summary;
-}
-
-/**
- * Before the block step: give every live schedule that lacks them (`needsEnrichment`) what a new block carries, each
- * person in their own transaction (`enrichForUser`), so one failure stops no one else. `personId` limits it to one person.
- * No model call, and not counted toward `COACH_MAX_USERS_PER_RUN`. A schedule that has the fields is read and left alone.
- */
-async function enrichSchedules(
-  db: Db,
-  summary: Summary,
-  {
-    personId,
-    dryRun,
-    labels,
-    say,
-    sayDetail,
-  }: { personId: string | null; dryRun: boolean; labels: Readonly<Record<string, string>>; say: (message: string) => void; sayDetail: (who: string, error: unknown) => void },
-): Promise<void> {
-  const people = await db.query(
-    `SELECT au.id, au.user_id FROM allowed_users au JOIN schedules s ON s.user_id = au.user_id
-     WHERE au.removed_at IS NULL AND au.user_id IS NOT NULL AND ($1::uuid IS NULL OR au.id = $1::uuid) ORDER BY au.id`,
-    [personId],
-  );
-  const bank = loadBank();
-  for (const row of people.rows) {
-    const who = shortId(row.id);
-    try {
-      const outcome = await enrichForUser(db, { userId: String(row.user_id), person: who, equipmentLabels: labels, bank, dryRun });
-      if (outcome.status === 'enriched') {
-        summary.enriched.push({ person: who, title: outcome.title, blockId: outcome.blockId, insertedBlock: outcome.insertedBlock, unresolved: outcome.unresolved.length });
-        say(`${who}: ${dryRun ? 'would enrich' : 'enriched'} ${outcome.title}${outcome.insertedBlock ? ' (a legacy block row added)' : ''}`);
-      } else if (outcome.status === 'refused') {
-        summary.enrichSkipped.push({ person: who, status: 'refused', reason: outcome.reason });
-        say(`${who}: not enriched: ${outcome.reason}`);
-      }
-    } catch (error) {
-      summary.enrichSkipped.push({ person: who, status: 'failed', reason: reasonOf(error) });
-      say(`${who}: enrichment failed: ${reasonOf(error)}`);
-      sayDetail(who, error);
-    }
-  }
 }

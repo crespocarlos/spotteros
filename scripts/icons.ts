@@ -1,21 +1,10 @@
 #!/usr/bin/env node
 /**
- * Renders the app's icons (the home-screen set, the iOS touch icons and favicon.ico) from one logo.
+ * Renders the app's five icons (two home-screen icons, one maskable icon, the iOS touch icon and favicon.ico) from one logo.
  *
- *   npm run icons                 # instance/icons/ as it is, else instance/logo.svg, else instance/logo.example.svg
+ * A build product: `frontend/vite.config.ts` calls `ensureIcons` into a git-ignored folder (instance/README.md, "Logo").
  *
- * The icons are a build product: `frontend/vite.config.ts` calls `ensureIcons` when the dev server starts and
- * when the app is built, and serves the folder as its public directory. The folder is ignored by git, so a
- * deployment's logo never changes a tracked file. Nothing is rendered when the logo, the accent and this file
- * are the ones the folder was rendered from; `npm run icons` renders regardless. A deployment with no SVG logo
- * puts a ready-made set in `instance/icons/` (every file of `ICON_NAMES`), which is copied and never rendered.
- *
- * The logo is a square SVG (a `viewBox` with equal width and height) that fills its whole square, background
- * included. The "any" icons are the logo as it is. The maskable icons and the iOS touch icons need an opaque
- * square, so they draw the logo on your `theme.accent` (the maskable ones at 80% inside the safe zone the OS
- * crops to): a logo with a transparent background, or one in the accent colour, looks best there.
- *
- * Needs `@resvg/resvg-js` (a development dependency, like Vite itself): it runs in the build, never in the app.
+ *   npm run icons                 # instance/icons/ as it is (only the files of `ICON_NAMES`), else instance/logo.svg, else instance/logo.example.svg
  */
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -33,18 +22,24 @@ const MAX_LOGO_BYTES = 200_000;
 /** The share of a maskable icon the logo fills: the OS may crop the outer 10% on each side. */
 const MASKABLE_SCALE = 0.8;
 
-const ANY_SIZES = [72, 96, 128, 144, 152, 192, 384, 512];
-const MASKABLE_SIZES = [192, 384, 512];
-const TOUCH_SIZES = [120, 152, 167, 180];
+/**
+ * The five files browsers and phones need: the manifest's two "any" icons (192 for the home screen and the install
+ * prompt, 512 for the splash screen and the install dialog), one maskable 512 (Android crops it to its own shape and
+ * scales it down), the 180 px touch icon iOS puts on the home screen (it scales it for every other device), and a
+ * favicon.ico holding 16, 32 and 48 px for the browser tab.
+ */
+const ANY_SIZES = [192, 512];
+const MASKABLE_SIZE = 512;
+const TOUCH_SIZE = 180;
 const FAVICON_SIZES = [16, 32, 48];
 const FAVICON = 'favicon.ico';
 
 const anyName = (size: number): string => `icon-${size}x${size}.png`;
-const maskableName = (size: number): string => `maskable-icon-${size}x${size}.png`;
-const touchName = (size: number): string => `apple-touch-icon-${size}x${size}.png`;
+const MASKABLE = `maskable-icon-${MASKABLE_SIZE}x${MASKABLE_SIZE}.png`;
+const TOUCH = `apple-touch-icon-${TOUCH_SIZE}x${TOUCH_SIZE}.png`;
 
 /** Every file `renderIcons` produces: what the manifest and index.html may name (icons.test.ts checks they name nothing else). */
-export const ICON_NAMES: readonly string[] = [...ANY_SIZES.map(anyName), ...MASKABLE_SIZES.map(maskableName), ...TOUCH_SIZES.map(touchName), FAVICON];
+export const ICON_NAMES: readonly string[] = [...ANY_SIZES.map(anyName), MASKABLE, TOUCH, FAVICON];
 
 /** Checks the logo text: a square `viewBox`, a sane size, nothing that loads another file. Returns the text. */
 export function checkLogo(svg: string): string {
@@ -103,8 +98,8 @@ export function renderIcons(logo: string, background: string): Map<string, Buffe
   const opaque = onBackground(logo, background, 1);
   const maskable = onBackground(logo, background, MASKABLE_SCALE);
   for (const size of ANY_SIZES) files.set(anyName(size), png(logo, size));
-  for (const size of MASKABLE_SIZES) files.set(maskableName(size), png(maskable, size));
-  for (const size of TOUCH_SIZES) files.set(touchName(size), png(opaque, size));
+  files.set(MASKABLE, png(maskable, MASKABLE_SIZE));
+  files.set(TOUCH, png(opaque, TOUCH_SIZE));
   files.set(FAVICON, ico(FAVICON_SIZES.map((size) => ({ size, data: png(logo, size) }))));
   return files;
 }
@@ -121,9 +116,7 @@ export function iconSource(instance: URL = INSTANCE): IconSource {
 function prebuiltIcons(dir: URL): Map<string, Buffer> {
   const missing = ICON_NAMES.filter((name) => !existsSync(new URL(name, dir)));
   if (missing.length > 0) {
-    throw new Error(
-      `instance/${PREBUILT} is missing ${missing.join(', ')}: a ready-made icon set needs every file of the set (instance/README.md); add them, or remove the folder to render the icons from instance/logo.svg`,
-    );
+    throw new Error(`instance/${PREBUILT} is missing ${missing.join(', ')}: add them, or remove the folder to render the icons from instance/logo.svg (instance/README.md#logo)`);
   }
   return new Map(ICON_NAMES.map((name) => [name, readFileSync(new URL(name, dir))]));
 }
@@ -170,22 +163,6 @@ export function ensureIcons(instance: URL = INSTANCE, out: URL = ICONS_DIR, forc
   // Last, so a run that stopped half way is done again.
   writeFileSync(stamp, madeFrom);
   return { files: files.size, ...report };
-}
-
-/**
- * Stops the build when the old public folder still holds files: until icons became a build product they were tracked
- * in `frontend/public/`, and nothing there is served any more, so a deployment's own icons left there would be
- * replaced without a word.
- */
-// Files an editor or a placeholder leaves behind; anything else, dot-prefixed or not, was meant to be served.
-const JUNK = new Set(['.DS_Store', '.gitkeep']);
-
-export function refuseLeftoverPublic(dir: URL = new URL('../frontend/public/', import.meta.url)): void {
-  const left = existsSync(dir) ? readdirSync(dir).filter((name) => !JUNK.has(name)) : [];
-  if (left.length === 0) return;
-  throw new Error(
-    `frontend/public/ holds ${left.length} file${left.length === 1 ? '' : 's'} (${left.slice(0, 3).join(', ')}${left.length > 3 ? ', ...' : ''}), but nothing there is served any more. Icons are built from instance/logo.svg, or copied from a ready-made set in instance/icons/. Move your icons to instance/icons/ or delete the folder: see "Required action" under icons in CHANGELOG.md and instance/README.md. Other static files (such as .well-known/) have no home in the template yet.`,
-  );
 }
 
 function main(): void {

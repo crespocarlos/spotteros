@@ -1,9 +1,10 @@
 // What an exercise row needs from the app to open its options or undo a swap: the block, a plan
 // reload, `handleFailure` and the toast. App provides it once (around the screens and the sheet host);
-// the calls themselves stay in the lazy `exerciseApi` chunk.
+// the calls themselves are in `exerciseApi`.
 import { createContext } from 'preact'
 import { useMemo, useRef } from 'preact/hooks'
 import type { DataFailure } from './data'
+import { exerciseApi } from './exerciseApi'
 import * as app from './i18n/en/app'
 import { logger } from './logger'
 import { openSheet } from './sheets'
@@ -76,7 +77,6 @@ export const undoSwap = async (actions: PlanActions, exercise: Exercise): Promis
   const { day_index, slot_index } = exercise
   if (blockId === undefined || day_index === undefined || slot_index === undefined) return
   try {
-    const { exerciseApi } = await import('./exerciseApi')
     const res = await exerciseApi.unswapExercise({ block_id: blockId, day_index, slot_index })
     if (res.ok && res.data.done) {
       actions.reloadPlan()

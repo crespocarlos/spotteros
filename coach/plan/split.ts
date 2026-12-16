@@ -1,4 +1,4 @@
-import vocab from '../../scripts/exercises/vocab.ts';
+import vocab from '../../lib/catalog/vocab.ts';
 import { patternsFor } from '../bank.ts';
 import type { BandGroup } from '../config.ts';
 import { BAND_GROUPS, ISOLATION_PATTERNS } from '../config.ts';

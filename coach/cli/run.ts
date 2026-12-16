@@ -1,4 +1,6 @@
 import { writeFileSync } from 'node:fs';
+import { catalogSyncProblems } from '../../db/catalog-sync.ts';
+import { type Fail, type FlagSpec, parseFlags, usageFailure } from '../../lib/cli/args.ts';
 import { createDb } from '../../lib/db/client.ts';
 import { inCi } from '../../lib/env/ci.ts';
 import { loadLocalEnv } from '../../lib/env/load-env.ts';
@@ -8,19 +10,15 @@ import { defaultModelOf, modelSetupProblem, providerOf } from '../model/provider
 import { buildAlert, onboardedWithoutSchedule, renderSummary, unknownZones } from '../run/alerts.ts';
 import type { Summary } from '../run/batch.ts';
 import { messageOf, reasonOf, runBatch } from '../run/batch.ts';
-import { requireSchema } from '../run/schema.ts';
+import { requireCatalogSynced, requireSchema } from '../run/schema.ts';
 
-/** The time budget counts from process start: the connection and the enrichment use the workflow step's time too. */
+/** The time budget counts from process start: the connection uses the workflow step's time too. */
 const STARTED_AT = Date.now();
 const MS_PER_MINUTE = 60000;
 
-const USAGE =
-  'usage: run (--all-expired | --new-only | --user <id|id-prefix|email> | --enrich-only [--user <id|id-prefix|email>]) [--fallback-only] [--model <id>] [--dry-run] [--summary-file <path>] [--alert-file <path>]';
+const USAGE = 'usage: run (--all-expired | --new-only | --user <id|id-prefix|email>) [--fallback-only] [--model <id>] [--dry-run] [--summary-file <path>] [--alert-file <path>]';
 
-function fail(message: string): never {
-  console.error(`${message}\n${USAGE}`);
-  process.exit(1);
-}
+const fail: Fail = usageFailure(USAGE);
 const say = (message: string) => console.error(message);
 const warn = (message: string) => console.warn(`warning: ${message}`);
 /** Under CI the log is public on a public repository: the full text of an error is printed only on a local terminal. */
@@ -37,37 +35,36 @@ interface Args {
   fallbackOnly: boolean;
   model: string;
   dryRun: boolean;
-  /** Only enrich the live schedules: no block, no model, no key needed (everyone, or the one `--user`). */
-  enrichOnly: boolean;
   /** Where to write the markdown summary and the JSON alert payload (the workflow reads them); empty: not written. */
   summaryFile: string;
   alertFile: string;
 }
 
-/** The value after a flag. A missing value, or another flag, is an error: swallowing `--dry-run` as a model name would turn a preview into a save. */
-function value(flag: string, next: string | undefined): string {
-  if (next === undefined || next.startsWith('--')) fail(`${flag} needs a value`);
-  return next;
-}
+const FLAGS = {
+  'all-expired': { type: 'boolean' },
+  'new-only': { type: 'boolean' },
+  'fallback-only': { type: 'boolean' },
+  'dry-run': { type: 'boolean' },
+  user: { type: 'string' },
+  model: { type: 'string' },
+  'summary-file': { type: 'string' },
+  'alert-file': { type: 'string' },
+} satisfies FlagSpec;
 
 function parseArgs(argv: string[]): Args {
-  const args: Args = { allExpired: false, newOnly: false, user: '', fallbackOnly: false, model: defaultModelOf(process.env), dryRun: false, enrichOnly: false, summaryFile: '', alertFile: '' };
-  for (let i = 0; i < argv.length; i++) {
-    const arg = argv[i];
-    if (arg === '--all-expired') args.allExpired = true;
-    else if (arg === '--new-only') args.newOnly = true;
-    else if (arg === '--enrich-only') args.enrichOnly = true;
-    else if (arg === '--fallback-only') args.fallbackOnly = true;
-    else if (arg === '--dry-run') args.dryRun = true;
-    else if (arg === '--user') args.user = value(arg, argv[++i]);
-    else if (arg === '--model') args.model = value(arg, argv[++i]);
-    else if (arg === '--summary-file') args.summaryFile = value(arg, argv[++i]);
-    else if (arg === '--alert-file') args.alertFile = value(arg, argv[++i]);
-    else fail(`unknown argument: ${arg}`);
-  }
-  if (args.enrichOnly) {
-    if (args.allExpired || args.newOnly) fail('--enrich-only enriches every live schedule already; leave out --all-expired and --new-only');
-  } else if ([args.allExpired, args.newOnly, Boolean(args.user)].filter(Boolean).length !== 1) fail('pass exactly one of --all-expired, --new-only and --user <id|id-prefix|email>');
+  // A missing value, or another flag, is an error: swallowing `--dry-run` as a model name would turn a preview into a save.
+  const flags = parseFlags(argv, FLAGS, { fail });
+  const args: Args = {
+    allExpired: flags['all-expired'] ?? false,
+    newOnly: flags['new-only'] ?? false,
+    user: flags.user ?? '',
+    fallbackOnly: flags['fallback-only'] ?? false,
+    model: flags.model ?? defaultModelOf(process.env),
+    dryRun: flags['dry-run'] ?? false,
+    summaryFile: flags['summary-file'] ?? '',
+    alertFile: flags['alert-file'] ?? '',
+  };
+  if ([args.allExpired, args.newOnly, Boolean(args.user)].filter(Boolean).length !== 1) fail('pass exactly one of --all-expired, --new-only and --user <id|id-prefix|email>');
   if (!args.model) fail('--model needs an id');
   return args;
 }
@@ -110,15 +107,19 @@ async function main(): Promise<void> {
   outputs.alertFile = args.alertFile;
   // The no-key mode of a deployment (the repository variable of the scheduled run): the same as --fallback-only.
   // A bad value throws here, after the outputs are known, so the run's summary and alert say why it stopped.
-  if (fallbackOnlyMode(process.env.COACH_FALLBACK_ONLY) && !args.fallbackOnly && !args.enrichOnly) {
+  if (fallbackOnlyMode(process.env.COACH_FALLBACK_ONLY) && !args.fallbackOnly) {
     args.fallbackOnly = true;
     warn('COACH_FALLBACK_ONLY=true: every block comes from the deterministic planner, with no model call and no key');
   }
-  outputs.fallbackOnly = args.fallbackOnly && !args.enrichOnly;
+  outputs.fallbackOnly = args.fallbackOnly;
   const url = process.env.DATABASE_URL;
   if (!url) fail('DATABASE_URL is required');
-  const setupProblem = args.enrichOnly || args.fallbackOnly ? null : modelSetupProblem(process.env, args.model);
+  const setupProblem = args.fallbackOnly ? null : modelSetupProblem(process.env, args.model);
   if (setupProblem) fail(setupProblem);
+  // Before any database work: a run that writes blocks waits for the deploy, which waits for the catalog syncs. A dry
+  // run writes nothing: it goes on and says what a real run would wait for.
+  const warning = requireCatalogSynced(catalogSyncProblems(), args);
+  if (warning) warn(warning);
 
   const db = createDb(url);
   let summary: Summary;
@@ -128,9 +129,9 @@ async function main(): Promise<void> {
     // Before anyone is selected: a database behind the code fails every person on a missing column otherwise.
     await requireSchema(db);
     const personId = args.user ? (await resolveUser(db, args.user)).id : '';
-    // Read once, before anyone is planned: a bad COACH_BLOCK_WEEKS stops the run instead of failing every person. An enrich-only run builds no block.
-    const weeks = args.enrichOnly ? undefined : blockWeeks(process.env.COACH_BLOCK_WEEKS);
-    const deadline = args.enrichOnly ? undefined : STARTED_AT + timeBudgetMinutes(process.env.COACH_TIME_BUDGET_MINUTES) * MS_PER_MINUTE;
+    // Read once, before anyone is planned: a bad COACH_BLOCK_WEEKS stops the run instead of failing every person.
+    const weeks = blockWeeks(process.env.COACH_BLOCK_WEEKS);
+    const deadline = STARTED_AT + timeBudgetMinutes(process.env.COACH_TIME_BUDGET_MINUTES) * MS_PER_MINUTE;
     summary = await runBatch(db, {
       ...args,
       personId,
@@ -143,9 +144,8 @@ async function main(): Promise<void> {
     });
     // After the run, each in its own try: a failed side query must not lose the summary of blocks already saved.
     // Someone who finished onboarding and still has no block (a dry run saved nothing, so those it would have saved are not counted as missing).
-    // An enrich-only run builds no block, so it looks for neither: only a refused or failed enrichment alerts. A new-only
-    // run leaves both to the daily run, so a person it does not select is not reported every half hour.
-    if (!args.enrichOnly && !args.newOnly) {
+    // A new-only run leaves both to the daily run, so a person it does not select is not reported every half hour.
+    if (!args.newOnly) {
       try {
         // A deferred person is reported as deferred, not again as missing a schedule.
         noSchedule = await onboardedWithoutSchedule(
@@ -166,10 +166,8 @@ async function main(): Promise<void> {
   }
   console.log(JSON.stringify(summary, null, 2));
   say(`${summary.dryRun ? 'dry run, nothing saved: ' : ''}${summary.saved.length} ${summary.dryRun ? 'would be saved' : 'saved'}, ${summary.skipped.length} skipped, ${summary.failed.length} failed`);
-  say(`live schedules ${summary.dryRun ? 'that would be ' : ''}enriched: ${summary.enriched.length}, not enriched: ${summary.enrichSkipped.length}`);
   for (const f of summary.failed) say(`failed ${f.person}: ${f.reason}`);
   if (summary.deferred.length > 0) say(`deferred to the next run (time budget): ${summary.deferred.map((d) => d.person).join(', ')}`);
-  for (const e of summary.enrichSkipped) say(`not enriched (${e.status}) ${e.person || 'everyone'}: ${e.reason}`);
   const { inputTokens, outputTokens, estimatedUsd } = summary.usage;
   say(
     `model use: ${inputTokens} input and ${outputTokens} output tokens, ${estimatedUsd === null ? 'cost unknown (no price for the model)' : `about $${estimatedUsd.toFixed(4)}`} (an estimate: your model provider has the bill)`,
@@ -177,8 +175,7 @@ async function main(): Promise<void> {
   writeOutputs(summary, { noSchedule, badZones });
   if (noSchedule.length > 0) warn(`onboarded without a schedule: ${noSchedule.join(', ')}`);
   if (badZones.length > 0) warn(`unknown time zone stored for: ${badZones.join(', ')}`);
-  // Enriching is all an enrich-only run does: one it could not do is its failure.
-  if (summary.failed.length > 0 || (args.enrichOnly && summary.enrichSkipped.length > 0)) process.exit(1);
+  if (summary.failed.length > 0) process.exit(1);
 }
 
 try {

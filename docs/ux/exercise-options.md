@@ -27,7 +27,7 @@ A block saved without an `id` is rated and excluded by the id its name maps to (
 
 - Swap disabled: "You have started this exercise. Undo its sets to swap it." A confirmed set, a swipe or a completion locks the slot.
 - A block not yet given alternatives: "Alternatives aren't ready for this block yet." A slot with none: "Nothing else fits this slot right now." Rate and Never again still work.
-- `unknown_exercise` from the server (legacy block before enrichment): "You can rate this or leave it out once your plan gets its daily update." in neutral text. Nothing is saved.
+- `unknown_exercise` from the server (a schedule saved before block ids): "You can rate this or leave it out once your next block starts." in neutral text. Nothing is saved.
 - Offline: "No connection. Nothing changed." Signed out, not enrolled and removed go through `handleFailure`. `stale_block` says "Your plan has changed. Loading the new one." and reloads.
 - Rating Hurts also excludes: "<name> is left out from your next block." with Swap now.
 - Excluded exercises lists each by its stored name with the reason ("You chose Never again", "You said it hurts") and Restore ("<name> can come back from your next block"). Empty: "No excluded exercises. To leave one out, open its Feedback and choose Never again."

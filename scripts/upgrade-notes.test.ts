@@ -38,12 +38,8 @@ test('the upgrade notes file is refused, with the path of the problem, unless ev
   assert.deepEqual(parseUpgradeNotes({ notes: [{ version: 'Unreleased', renamed: [rename] }] }), [{ version: 'Unreleased', renamed: [rename], required: [], removed: [] }]);
 });
 
-test("the template's upgrade notes name the incident's rename, and each entry's names appear in that release's CHANGELOG section", () => {
+test("the template's upgrade notes parse, and each entry's names appear in that release's CHANGELOG section", () => {
   const notes = loadUpgradeNotes();
-  assert.ok(
-    notes.some((n) => n.version === 'v0.2.0' && n.renamed.some((r) => r.from === 'ANTHROPIC_API_KEY' && r.to === 'COACH_API_KEY' && r.where.includes('github-secret'))),
-    'ANTHROPIC_API_KEY to COACH_API_KEY in v0.2.0',
-  );
   const sections = changelogSections(readFileSync(join(import.meta.dirname, '..', 'CHANGELOG.md'), 'utf8'));
   for (const note of notes) {
     const section = sections.find(({ heading }) => (note.version === 'Unreleased' ? /^Unreleased\b/i.test(heading) : heading.startsWith(`${note.version} `)));

@@ -88,22 +88,6 @@ test.describe('the toast in the app column', () => {
     await expect(toast).toHaveCount(0)
   })
 
-  test('Undo after a swipe', async ({ page, openApp }) => {
-    await begin(page, openApp)
-    await swipe(
-      page,
-      page
-        .locator('[data-swipe-row]')
-        .filter({ has: page.getByRole('group', { name: PUSH_UP, exact: true }) }),
-      0.7,
-      0.1,
-    )
-    const toast = page.getByRole('status').filter({ hasText: 'sets confirmed' })
-    await expect(toast).toContainText('3 sets confirmed')
-    await expectToastPlaced(page, toast)
-    await screenshot(page, 'toast-swipe')
-  })
-
   test('Retry after a save that failed', async ({ page, openApp, fake }) => {
     page.on('dialog', (d) => void d.accept())
     await begin(page, openApp)

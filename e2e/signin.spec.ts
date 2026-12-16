@@ -20,7 +20,6 @@ test.describe('sign-in screen', () => {
     await expect(
       page.getByText('Invite-only. Sign in with the email address you were invited with.'),
     ).toBeVisible()
-    await expect(page.getByText(/not medical advice/i).first()).toBeVisible()
 
     const email = page.getByLabel('Email')
     await expect(email).toHaveAttribute('type', 'email')

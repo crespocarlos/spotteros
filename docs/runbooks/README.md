@@ -2,7 +2,7 @@
 
 What the owner does, by situation. First launch: [launch.md](launch.md).
 
-Every command that writes (`migrate`, `coach:run`, the admin scripts, `pg_restore`) acts on the database named by `DATABASE_URL`. The command-line tools read `.env.local` by default and your **production** values (`.env.production`) only with `--prod`; `migrate` also needs `--yes` for a database that is not on your machine. Read the host the script prints before you confirm. Set `SPOTTER_NO_DOTENV=1` to only look.
+Every command that writes (`migrate`, `coach:run`, the admin scripts, `pg_restore`) acts on the database it is given: the env file's `DATABASE_URL` (`migrate`: `DATABASE_URL_DIRECT`, else `DATABASE_URL`), or the URL you pass `pg_restore`. Read the host the script prints before you confirm; production needs `--prod` ([how the tools read variables](../self-hosting.md#how-the-command-line-tools-read-variables)).
 
 | When | Runbook |
 |---|---|
@@ -28,7 +28,7 @@ The scheduled runs of `generate-workout.yml`, `smoke.yml` and `backup.yml` stay 
 |---|---|---|---|
 | `ci.yml` | every pull request and push | none | |
 | `dependabot-scope.yml` | a pull request Dependabot opens, in a deployment only: closes it | none | [maintaining-a-downstream.md](../maintaining-a-downstream.md#dependency-updates) |
-| `generate-workout.yml` | daily 08:00 UTC; with the variable `COACH_FIRST_BLOCK_RUN=true` also first blocks, or a block requested in the last 3 hours (`--new-only`), at :10 and :40 except 07:00 to 08:59 UTC (about 1,320 billed minutes a month); manual (`dry_run`, `user`, `enrich_only`) | `COACH_API_KEY`, `DATABASE_URL`, `DATABASE_CA` | [model-down.md](model-down.md) |
+| `generate-workout.yml` | daily 08:00 UTC; with the variable `COACH_FIRST_BLOCK_RUN=true` also first blocks, or a block requested in the last 3 hours (`--new-only`), at :10 and :40 except 07:00 to 08:59 UTC (about 1,320 billed minutes a month); manual (`dry_run`, `user`) | `COACH_API_KEY`, `DATABASE_URL`, `DATABASE_CA` | [model-down.md](model-down.md) |
 | `smoke.yml` | daily 06:15 UTC; manual. Mondays 06:20 UTC: `backup-check` | `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` | [smoke.md](smoke.md) |
 | `backup.yml` | Sundays 03:30 UTC; manual; environment `backup` | `BACKUP_DATABASE_URL`, `DATABASE_CA`, `BACKUP_AGE_PUBLIC_KEY` | [restore.md](restore.md) |
 | `e2e.yml` | manual | none | [e2e.md](../e2e.md) |

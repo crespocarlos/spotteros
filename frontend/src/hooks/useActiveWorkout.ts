@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'preact/hooks'
+import { isRecord } from '../../../lib/util/record.ts'
 import type { AuthData } from '../auth'
 import { type DataFailure, data, newClientId } from '../data'
 import * as app from '../i18n/en/app'
@@ -20,28 +21,18 @@ import { readDoneIndexes, readExerciseTimestamps } from '../utils/readExerciseTi
 import { recordsStore } from '../utils/recordsStore'
 import { keysWithSets, payloadSets } from '../utils/setEntries'
 import { setsStore } from '../utils/setsStore'
-import { isRecord, readJson, removeKey, writeJson } from '../utils/storage'
-import type { WeekAdjustment } from '../utils/weekAdjust'
+import { readJson, removeKey, writeJson } from '../utils/storage'
 import type { AuthState } from './useAuthSession'
 import { recordNamesNow } from './useRecords'
 import { restStorageKey } from './useRest'
 import { useToast } from './useToast'
 import { useWakeLock } from './useWakeLock'
 
-/**
- * The global timer key of earlier builds (it arrives under this name through `migrateStorageKeys`): read once to
- * carry a workout in progress over. Remove this carry-over (and the tick-based day detection below) in the next
- * major, with `migrateStorageKeys`.
- */
-const LEGACY_TIMER_KEY = 'spotter_timer_started_at'
-
 interface Options {
   auth: AuthData | null
   authState: AuthState
   schedule: Schedule | null
   storageKey: string
-  /** This week's set adjustment (`useAppData`), pinned in the `::active` record at Start. Default: none. */
-  weekAdjustment?: WeekAdjustment
   /** Reload the whole history; the caller runs it in the background and never waits for it. */
   fetchLog: () => Promise<void>
   handleFailure: (failure: DataFailure) => boolean
@@ -76,15 +67,11 @@ const keysFor = async (
   }
 }
 
-const isPositiveNumber = (value: unknown): value is number =>
-  typeof value === 'number' && Number.isFinite(value) && value > 0
-
 export const useActiveWorkout = ({
   auth,
   authState,
   schedule,
   storageKey,
-  weekAdjustment = 'none',
   fetchLog,
   handleFailure,
   addSession,
@@ -103,8 +90,6 @@ export const useActiveWorkout = ({
   const savingRef = useRef(false)
   // The one id this workout is saved under (made at Start, kept with the `::active` record).
   const clientIdRef = useRef<string | null>(null)
-  // The week's set adjustment pinned at Start and kept with the `::active` record (absent: none).
-  const adjustmentRef = useRef<WeekAdjustment | undefined>(undefined)
   // The one history entry the workout owns (set on Start, or adopted after a reload).
   const entryRef = useRef<number | null>(null)
   const restoredKeyRef = useRef<string | null>(null)
@@ -198,35 +183,19 @@ export const useActiveWorkout = ({
     }
     const stored = readActiveWorkout(storageKey)
     clientIdRef.current = stored?.clientId ?? null
-    adjustmentRef.current = stored?.adjustment
-    let day: number | null = null
-    let start: number | null = null
-    if (stored && stored.day < schedule.days.length) {
-      day = stored.day
-      start = stored.startedAt
-    } else {
-      // A workout begun by an earlier build: the day comes from the ticks, the timer from its key.
-      const saved = readJson(storageKey, isRecord) ?? {}
-      const found = schedule.days.findIndex((d, i) =>
-        d.exercises.some((_, j) => saved[buildExerciseKey(i, j)]),
-      )
-      if (found >= 0) day = found
-      const legacy = readJson(LEGACY_TIMER_KEY, isPositiveNumber)
-      if (legacy !== null) start = legacy
-    }
-    removeKey(LEGACY_TIMER_KEY)
-    if (day === null) {
+    if (!stored || stored.day >= schedule.days.length) {
       updateGate.setWorkout('idle')
       return
     }
     updateGate.setWorkout('active')
-    const restoredDay = day
+    const restoredDay = stored.day
+    const start = stored.startedAt
     // A workout stored before ids existed gets its one id now.
     clientIdRef.current ??= newClientId()
     setActiveDay(restoredDay)
     // The browser kept the entry across the reload: count it instead of pushing another.
     track(adoptEntry())
-    if (start !== null && Date.now() - start >= MAX_TIMER_RESUME_AGE_MS) {
+    if (Date.now() - start >= MAX_TIMER_RESUME_AGE_MS) {
       // Too old to trust: ask, never clear silently. Dismissing keeps the workout (Resume).
       const resume = (): void => {
         const now = Date.now()
@@ -245,7 +214,7 @@ export const useActiveWorkout = ({
       )
       return
     }
-    const now = start !== null && start <= Date.now() ? start : Date.now()
+    const now = Math.min(start, Date.now())
     setStartedAt(now)
     writeActiveWorkout(storageKey, activeRecord(restoredDay, now))
   }, [authState, schedule, storageKey, planVisible])
@@ -254,7 +223,6 @@ export const useActiveWorkout = ({
     day,
     startedAt: startedAtMs,
     ...(clientIdRef.current ? { clientId: clientIdRef.current } : {}),
-    ...(adjustmentRef.current ? { adjustment: adjustmentRef.current } : {}),
   })
 
   const clearDayStorage = (dayIdx: number): void => {
@@ -272,7 +240,6 @@ export const useActiveWorkout = ({
     setActiveDay(idx)
     setStartedAt(now)
     clientIdRef.current = newClientId()
-    adjustmentRef.current = weekAdjustment
     writeActiveWorkout(storageKey, activeRecord(idx, now))
     // Load the id map now, so Done never waits for it.
     void keysFor(schedule?.days[idx]?.exercises ?? [])
@@ -283,7 +250,8 @@ export const useActiveWorkout = ({
     try {
       step()
     } catch (error) {
-      console.error(`The workout was saved, but could not ${what}`, error)
+      // The save succeeded; a step after it that throws is a defect.
+      logger.error(`after save: ${what}`, error)
     }
   }
 
@@ -431,7 +399,10 @@ export const useActiveWorkout = ({
         }),
       )
       // The full history comes back in the background; a failure there changes nothing.
-      afterSave('refresh the history', () => void fetchLog().catch(() => {}))
+      afterSave(
+        'refresh the history',
+        () => void fetchLog().catch((error: unknown) => logger.warn('history', error)),
+      )
     } finally {
       savingRef.current = false
       setSaving(false)

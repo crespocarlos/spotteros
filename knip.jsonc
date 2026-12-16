@@ -1,5 +1,7 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
+  // `npm run doctor` runs the forker's own Netlify CLI when it is installed (scripts/doctor-platforms.ts): not a dependency.
+  "ignoreBinaries": ["netlify"],
   // Test files are entries, so an export only a test would use still counts; an export nothing
   // imports is reported and should lose its `export`.
   "workspaces": {
@@ -12,6 +14,11 @@
         "lib/**/*.test.ts",
         "coach/cli/*.ts",
         "coach/**/*.test.ts",
+        // A coach translation (`coach/i18n/<language>.ts`) is read whole as one entry of `WORDS`, and its `Parity`
+        // type by tsc alone (docs/i18n.md): entries, as the app's translations are.
+        "coach/i18n/*.ts",
+        "!coach/i18n/en.ts",
+        "!coach/i18n/index.ts",
         // The browser tests (docs/e2e.md): Playwright runs the specs and the config, nothing imports them.
         "e2e/**/*.spec.ts"
       ],

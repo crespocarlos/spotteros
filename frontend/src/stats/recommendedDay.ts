@@ -1,4 +1,5 @@
 // Which day of the block to do next. Pure: the caller passes today's local date.
+import { isBonusTitle } from '../../../lib/schedule/bonus.ts'
 import { daysBetween, localDate } from '../utils/dates.ts'
 
 interface DayLike {
@@ -29,8 +30,8 @@ export const LONG_BREAK_DAYS = 14
 /** The one rule for "a long time ago": this many days or more (Today's hero and the day status). */
 export const isLongBreak = (days: number): boolean => days >= LONG_BREAK_DAYS
 
-/** The coach's optional extra session is titled "Bonus". */
-export const isBonusDay = (day: DayLike): boolean => /^bonus(\s|$)/i.test(day.title.trim())
+/** The coach's optional extra session, titled "Bonus" in its language (`isBonusTitle`, lib/schedule/bonus.ts). */
+export const isBonusDay = (day: DayLike): boolean => isBonusTitle(day.title)
 
 /**
  * The rule:

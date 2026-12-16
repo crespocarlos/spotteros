@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'preact/hooks'
 import { type AuthData, loadSession, onAuthChange, signOut } from '../auth'
 import { logger } from '../logger'
-import { syncUserData } from '../utils/userData'
+import { syncUserData } from '../utils/storage'
 
 export type AuthState = 'checking' | 'login' | 'authenticated'
 

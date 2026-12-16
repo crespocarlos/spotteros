@@ -10,7 +10,7 @@ import { supportAddress } from '../utils/support'
 /**
  * What the error boundary shows when the app itself broke: Reload, a second way out that clears this
  * device (behind a confirming tap, for a crash that comes back with the same stored data) and the
- * support contact. A lazy chunk (the entry only has the boundary); it asks nothing of the app's state,
+ * support contact. It asks nothing of the app's state,
  * which is what just failed.
  */
 export const Crash = (): JSX.Element => {

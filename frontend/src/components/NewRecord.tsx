@@ -1,6 +1,6 @@
 // Personal records during a workout: the read of the earlier bests (`recordsApi`, run by `useRecords` when the
-// workout starts) and the "PR" marker of a row whose confirmed sets beat them. A lazy chunk: the entry holds the
-// hook and the store (`utils/recordsStore.ts`). With no connection there are no earlier bests: nothing is marked.
+// workout starts) and the "PR" marker of a row whose confirmed sets beat them. The hook and the store are
+// `useRecords` and `utils/recordsStore.ts`. With no connection there are no earlier bests: nothing is marked.
 import type { JSX } from 'preact'
 import { useEffect, useState } from 'preact/hooks'
 import { useSetsRow } from '../hooks/useSetsRow'

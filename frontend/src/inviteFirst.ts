@@ -1,13 +1,15 @@
 // Invite first: a code typed on the sign-in screen reserves the address BEFORE the account exists, so
 // the Supabase "Before User Created" hook lets the sign-up in (db/migrations/019_invite_first.sql).
-// A lazy chunk, loaded only when a code was entered. The code is kept for this tab, so the
+// Used only when a code was entered. The code is kept for this tab, so the
 // "Have an invite code?" form after sign-in (InviteRedeem) is filled in already: redeeming it is
 // still what puts the person on the list.
+
+import { isRecord } from '../../lib/util/record.ts'
 import { accountApi, type ReserveOutcome, type ReserveReason } from './accountApi.ts'
 import type { Result } from './data.ts'
 import * as onboarding from './i18n/en/onboarding.ts'
 import { logger } from './logger.ts'
-import { isRecord, saveInviteCode } from './utils/storage.ts'
+import { saveInviteCode } from './utils/storage.ts'
 
 /**
  * The `email` claim of the ID token Google Identity Services returned. Not verified here: Supabase

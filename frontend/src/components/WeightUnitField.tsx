@@ -8,7 +8,7 @@ import { Select } from '../ui/Select'
 import { isWeightUnit } from '../utils/units'
 
 /**
- * The weight unit of Settings (a lazy chunk): kilograms or pounds, saved on the server for the person, so every
+ * The weight unit of Settings: kilograms or pounds, saved on the server for the person, so every
  * device shows it. Weights are still stored in kilograms; this changes only what is shown and typed.
  */
 export const WeightUnitField = (): JSX.Element => {
