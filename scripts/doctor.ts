@@ -140,6 +140,7 @@ export const WORKFLOW_NEEDS: Record<string, WorkflowNeeds> = {
   },
   'migrate.yml': { title: 'Migrate Database', environment: 'production', secrets: ['DATABASE_URL_DIRECT'], optionalSecrets: ['DATABASE_CA'], optionalVariables: [] },
   'smoke.yml': { title: 'Smoke Check', secrets: ['VITE_SUPABASE_ANON_KEY', 'VITE_SUPABASE_URL'], optionalSecrets: [], optionalVariables: ['ENABLE_SCHEDULED'] },
+  'template-update.yml': { title: 'Template update', secrets: [], optionalSecrets: ['TEMPLATE_UPDATE_TOKEN'], optionalVariables: ['ENABLE_SCHEDULED'] },
 };
 
 /** The site's build variables to check by hand when the Netlify CLI cannot list them. */

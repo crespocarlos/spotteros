@@ -146,6 +146,7 @@ Every environment variable, secret and repository variable the template reads. W
 | `COACH_PRICE_INPUT_PER_MTOK` | shell | Optional | With `COACH_PRICE_OUTPUT_PER_MTOK`: USD per million input tokens for a model missing from `coach/model/prices.ts`, for `coach:eval -- --judge` and `--record`. |
 | `COACH_PRICE_OUTPUT_PER_MTOK` | shell | Optional | The same, for output tokens. |
 | `ENABLE_SCHEDULED` | GitHub variable | Required, set last (step 11) | `true` turns on the scheduled runs: the daily block run (and the first-block run, with `COACH_FIRST_BLOCK_RUN`), the smoke check, the weekly backup and its freshness check. Unset in a fresh copy. |
+| `TEMPLATE_UPDATE_TOKEN` | GitHub secret | Optional | A fine-grained personal access token for this repository only (Contents, Pull requests and Workflows: Read and write). The **Template update** workflow pushes and opens its pull request with it, so CI runs on that pull request and an update that changes a workflow can be pushed. Unset: the workflow token, with neither ([Updating from the template](#updating-from-the-template)). |
 | `SUPABASE_ACCESS_TOKEN` | shell | Optional | A Supabase personal access token (supabase.com/dashboard/account/tokens). With it, `npm run doctor` reads the project's auth settings (`GET /v1/projects/{ref}/config/auth`, read only) and checks the launch-blocking ones of [the Supabase checklist](runbooks/supabase-cutover.md#settings). Doctor reads it from the shell only, never from an env file, and nothing writes it anywhere. It can change every project of your account: pass it for one command (`SUPABASE_ACCESS_TOKEN=... npm run doctor -- --prod`) and revoke it when done. |
 | `SPOTTER_NO_DOTENV` | shell | Optional | `1`: the command-line tools read no env file (CI sets it). |
 | `MIGRATIONS_DIR` | shell | Optional | `node db/migrate.ts` applies this folder alone, with no instance migrations ([runbooks/migrations.md](runbooks/migrations.md)). |
@@ -185,6 +186,19 @@ A GitHub Action generates a block daily for people whose schedule has expired or
 ## Updating from the template
 
 The one procedure for taking a template release. Why a deployment stays mergeable, and dependency updates: [maintaining-a-downstream.md](maintaining-a-downstream.md). How the template cuts a release: [runbooks/releases.md](runbooks/releases.md).
+
+**The short way: one pull request.** Everything below, from the branch to the pull request, in one command:
+
+```bash
+npm run upstream:link              # once
+npm run upgrade -- --pr            # [--to <tag>|main] [--no-checks] [--draft]
+```
+
+It previews the latest release, merges it on a new branch `template-update/<tag>` (the branch you were on is untouched), runs `npm ci`, `npm test` and `npm run doctor`, pushes, and opens a pull request against your branch with `gh` (installed and signed in). The description holds the required actions as a checklist, each check's result (the last lines of a failed one), and the whole preview. A required action does not stop `--pr`: it heads the pull request, and merging that pull request is what deploys the update, so do the "before you merge" ones first. While an update pull request is open, `--pr` names it and opens no other. On a conflict it opens nothing, undoes the merge and the branch, and names the files: resolve it the long way below. A failed check still opens the pull request: fix it on the branch.
+
+**Or let GitHub open it.** The **Template update** workflow (`.github/workflows/template-update.yml`) runs the same command every Monday once `ENABLE_SCHEDULED` is `true`, or by hand (Actions, Template update, Run workflow, optionally with a tag or `main`). It never runs in the template itself. Give it the `TEMPLATE_UPDATE_TOKEN` secret ([Variables](#variables)): with the workflow token alone, GitHub starts no CI on the pull request it opens, refuses to push an update that changes a file under `.github/workflows/`, and needs Settings, Actions, General, "Allow GitHub Actions to create and approve pull requests". A conflict fails the run, and GitHub emails you about it.
+
+**The long way**, each step by hand:
 
 ```bash
 npm run upstream:link              # once: adds the git remote "upstream" (the template's GitHub address, or pass your own)
