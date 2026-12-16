@@ -114,11 +114,7 @@ export interface SessionRow {
 type HoldingSubState = 'post_generation' | 'waiting' | 'error' | 'escalated_timeout'
 
 type EnrollmentStateValue =
-  | 'active'
-  | 'removed'
-  | 'unknown'
-  | 'needs_preferences'
-  | 'preferences_holding'
+  'active' | 'removed' | 'unknown' | 'needs_preferences' | 'preferences_holding'
 
 export interface EnrollmentState {
   state: EnrollmentStateValue
@@ -134,22 +130,10 @@ export interface EnrollmentState {
 export type Experience = 'beginner' | 'intermediate' | 'advanced'
 
 export type Goal =
-  | 'powerbuilding'
-  | 'hypertrophy'
-  | 'strength'
-  | 'fat_loss'
-  | 'maintenance'
-  | 'general_fitness'
+  'powerbuilding' | 'hypertrophy' | 'strength' | 'fat_loss' | 'maintenance' | 'general_fitness'
 
 export type InjuryTag =
-  | 'shoulder'
-  | 'elbow'
-  | 'wrist'
-  | 'lower-back'
-  | 'knee'
-  | 'hip'
-  | 'neck'
-  | 'other'
+  'shoulder' | 'elbow' | 'wrist' | 'lower-back' | 'knee' | 'hip' | 'neck' | 'other'
 
 // The training profile as the functions return it. `null` means "not set yet".
 export interface Profile {

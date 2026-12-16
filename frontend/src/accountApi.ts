@@ -13,11 +13,7 @@ const fail = (kind: DataFailure['kind'], message?: string): Result<never> => ({
 
 /** Why an invite code was not accepted (what `redeem_invite` answers). */
 export type RedeemReason =
-  | 'invalid_code'
-  | 'too_many_attempts'
-  | 'already_enrolled'
-  | 'removed'
-  | 'email_not_verified'
+  'invalid_code' | 'too_many_attempts' | 'already_enrolled' | 'removed' | 'email_not_verified'
 
 export type RedeemOutcome = { joined: true } | { joined: false; reason: RedeemReason }
 

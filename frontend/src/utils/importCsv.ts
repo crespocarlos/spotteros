@@ -241,8 +241,7 @@ const columnsOf = (header: readonly string[]): Columns | null => {
 }
 
 type SetOutcome =
-  | { set: Omit<ImportSet, 'exercise_key' | 'set_index'> }
-  | { skip: 'warmup' | 'other' }
+  { set: Omit<ImportSet, 'exercise_key' | 'set_index'> } | { skip: 'warmup' | 'other' }
 
 /** One row's set in the app's terms, or why it is left out. */
 const setOf = (cells: readonly string[], c: Columns, unit: WeightUnit): SetOutcome => {
