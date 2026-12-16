@@ -2,7 +2,7 @@
   publish = "frontend/dist"
 
 [build.environment]
-  NODE_VERSION = "22.18.0"
+  NODE_VERSION = "22.22.1"
   # Set in Netlify dashboard → Site configuration → Environment variables: every row of docs/self-hosting.md
   # "Variables" that says Netlify (DATABASE_URL_DIRECT for `npm run migrate` below, and the VITE_* build values).
   # Without VITE_GOOGLE_CLIENT_ID the Google origins below go unused.

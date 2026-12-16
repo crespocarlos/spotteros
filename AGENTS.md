@@ -8,7 +8,7 @@ Vite, Preact, TypeScript, Tailwind CSS v4, `vite-plugin-pwa`. Biome at the root 
 
 ## Commands
 
-One `npm ci` at the root installs every package. `frontend` is the one npm workspace; `coach/`, `lib/`, `db/` and `scripts/` belong to the root package. Node 22.18+ runs the `.ts` files directly ([docs/toolchain.md](docs/toolchain.md)). Script names are in `package.json`.
+One `npm ci` at the root installs every package. `frontend` is the one npm workspace; `coach/`, `lib/`, `db/` and `scripts/` belong to the root package. Node 22.22.1+ runs the `.ts` files directly ([docs/toolchain.md](docs/toolchain.md)). Script names are in `package.json`.
 
 ```bash
 # What the CI runs (SPOTTER_NO_DOTENV=1 so no env file is ever read)

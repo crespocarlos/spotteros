@@ -3,7 +3,7 @@
 [![CI](https://github.com/crespocarlos/spotteros/actions/workflows/ci.yml/badge.svg)](https://github.com/crespocarlos/spotteros/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Release](https://img.shields.io/github/v/release/crespocarlos/spotteros?include_prereleases)](https://github.com/crespocarlos/spotteros/releases)
-[![Node](https://img.shields.io/badge/node-%E2%89%A522.18-339933.svg)](.nvmrc)
+[![Node](https://img.shields.io/badge/node-%E2%89%A522.22.1-339933.svg)](.nvmrc)
 
 A working example of an LLM planner with deterministic guardrails, inside a self-hosted fitness PWA you can rebrand and run for a small group.
 
@@ -26,7 +26,7 @@ The real app on your machine, signed in as a demo person with a block from the c
 
 ```bash
 git clone <this repository> && cd spotteros
-nvm use                        # Node 22.18 or newer (.nvmrc)
+nvm use                        # Node 22.22.1 or newer (.nvmrc)
 npm ci
 npm test                       # needs no database, key or env file
 npm run coach:generate -- --fallback-only --profile beginner-strength-3d-gym   # a sample plan, no account needed (`-- --profile list` names the others)

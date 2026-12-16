@@ -92,8 +92,8 @@ interface WorkflowNeeds {
   waivedBy?: { variable: string; secrets: string[] };
 }
 
-const MIN_NODE_MAJOR = 22;
-const MIN_NODE_MINOR = 18;
+/** Equals `engines.node` and `.nvmrc`: `npm ci` refuses an older Node (`.npmrc` `engine-strict`). */
+const MIN_NODE = [22, 22, 1] as const;
 
 /** Variables the app build needs, and variables only the coach and the operator tools need. */
 const BUILD_ENV: [string, string][] = [
@@ -412,13 +412,22 @@ type LoadedInstance = Exclude<DoctorInput['instance'], { error: string }>;
 
 const isSet = (env: Env, name: string): boolean => (env[name] ?? '').trim() !== '';
 
+/** `version` is at or above `min`, compared part by part (missing parts count as 0). */
+function atLeast(version: number[], min: readonly number[]): boolean {
+  for (const [i, floor] of min.entries()) {
+    const part = version[i] ?? 0;
+    if (part !== floor) return part > floor;
+  }
+  return true;
+}
+
 function diagnoseNode(version: string): Check {
-  const [major = 0, minor = 0] = version.split('.').map(Number);
-  const nodeOk = major > MIN_NODE_MAJOR || (major === MIN_NODE_MAJOR && minor >= MIN_NODE_MINOR);
+  const parts = version.split('.').map(Number);
+  const nodeOk = atLeast(parts, MIN_NODE);
   return {
     level: nodeOk ? 'ok' : 'fail',
     name: 'node',
-    detail: nodeOk ? `Node ${version}` : `Node ${version} is too old: this project needs ${MIN_NODE_MAJOR}.${MIN_NODE_MINOR} or newer (.nvmrc)`,
+    detail: nodeOk ? `Node ${version}` : `Node ${version} is too old: this project needs ${MIN_NODE.join('.')} or newer (.nvmrc)`,
   };
 }
 

@@ -11,7 +11,7 @@ import { type Check, type DoctorInput, diagnose, fails, type GhApi, type GhResul
 import type { UpgradeNote } from './upgrade-notes.ts';
 
 const base: DoctorInput = {
-  nodeVersion: '22.18.0',
+  nodeVersion: '22.22.1',
   env: {},
   instance: { brand: 'Spotter', operator: DEFAULT_OPERATOR, source: 'own file', icons: 'logo' },
   remotes: ['origin', 'upstream'],
@@ -49,6 +49,9 @@ test('doctor fails only on an old Node or a bad instance config, and advises on 
     bad.filter((c) => c.level === 'fail').map((c) => c.name),
     ['node', 'instance config'],
   );
+  // The patch counts: npm ci refuses 22.22.0 (engine-strict), so doctor does too.
+  const nodeLevel = (nodeVersion: string) => byName(diagnose({ ...ok, nodeVersion }), 'node')?.level;
+  assert.deepEqual(['22.18.0', '22.22.0', '22.22.1', '22.23.0', '24.0.0'].map(nodeLevel), ['fail', 'fail', 'ok', 'ok', 'ok']);
   // One key name for every provider.
   assert.equal(byName(diagnose({ ...ok, env: { ...ok.env, COACH_API_KEY: 'k', COACH_PROVIDER: 'openai-compatible' } }), 'COACH_API_KEY')?.level, 'ok');
   // Another provider while the notice still names the template's model company is a failure that names the key to set.

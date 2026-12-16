@@ -4,7 +4,7 @@ Keep changes small. [AGENTS.md](AGENTS.md) is the working guide (stack, commands
 
 ## Run it
 
-Node 22.18 or newer (`.nvmrc`). Tests and checks need no database and no API key.
+Node 22.22.1 or newer (`.nvmrc`). Tests and checks need no database and no API key.
 
 ```bash
 npm ci
