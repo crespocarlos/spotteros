@@ -34,8 +34,7 @@ import { reloadApp } from './utils/reloadApp'
 
 // `settled`: a screen with no form to fill, where a reload loses nothing (updateGate.ts).
 type View =
-  | { plan: true; readOnly: boolean }
-  | { plan: false; element: JSX.Element; settled?: boolean }
+  { plan: true; readOnly: boolean } | { plan: false; element: JSX.Element; settled?: boolean }
 
 /** What the screen ladder reads. */
 interface Ladder {

@@ -21,8 +21,7 @@ type Rec = Record<string, unknown>
 
 /** `tooNew`: the schedule declares a `schema_version` above `SCHEDULE_VERSION`, so this app is older than its data. */
 export type ParsedSchedule =
-  | { ok: true; schedule: Schedule }
-  | { ok: false; message: string; tooNew?: true }
+  { ok: true; schedule: Schedule } | { ok: false; message: string; tooNew?: true }
 
 /** Once per list of repaired fields (the logger's dedupe). */
 const warnOnce = (what: string): void => logger.warn('saved schedule repaired', what)
