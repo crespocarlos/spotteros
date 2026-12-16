@@ -5,7 +5,7 @@ How the repository is built, checked and guarded. Commands: [AGENTS.md](../AGENT
 ## One install, one Node
 
 - One npm workspace (`frontend`) and one root `package-lock.json`. `coach/`, `lib/`, `db/` and `scripts/` belong to the root package (`"type": "module"`).
-- Node 22.18 or newer, set in `.nvmrc`, `engines.node` and `.npmrc` (`engine-strict=true`); `netlify.toml` sets `NODE_VERSION`. 22.18 is the first release that strips TypeScript types by default. Dependabot does not update `.nvmrc`: raise it and `netlify.toml` together by hand.
+- Node 22.22.1 or newer, set in `.nvmrc`, `engines.node` and `.npmrc` (`engine-strict=true`); `netlify.toml` sets `NODE_VERSION`, and `MIN_NODE` in `scripts/doctor.ts` checks it. 22.18 is the first release that strips TypeScript types by default; `lint-staged` 17 needs 22.22.1. Dependabot does not update `.nvmrc`: raise it and `netlify.toml` together by hand.
 - Netlify serves a static site, no functions; its production command builds, then migrates ([runbooks/migrations.md](runbooks/migrations.md#expand-deploy-contract)).
 
 ## TypeScript everywhere

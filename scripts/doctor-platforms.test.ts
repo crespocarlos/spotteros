@@ -21,7 +21,7 @@ const GOOD = {
   disable_signup: false,
 };
 const base: DoctorInput = {
-  nodeVersion: '22.18.0',
+  nodeVersion: '22.22.1',
   env: {},
   instance: { brand: 'Spotter', operator: DEFAULT_OPERATOR, source: 'own file', icons: 'logo' },
   remotes: ['origin', 'upstream'],
