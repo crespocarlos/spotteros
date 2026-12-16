@@ -11,8 +11,8 @@
     "test:ui": "vitest run"
   },
   "dependencies": {
-    "@supabase/auth-js": "2.119.2",
-    "@supabase/postgrest-js": "2.119.2",
+    "@supabase/auth-js": "2.120.0",
+    "@supabase/postgrest-js": "2.120.0",
     "@tailwindcss/vite": "^4.2.1",
     "preact": "^10.27.2",
     "tailwindcss": "^4.2.1",
