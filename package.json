@@ -44,8 +44,8 @@
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.10",
-    "@electric-sql/pglite": "^0.6.0",
-    "@electric-sql/pglite-socket": "^0.3.0",
+    "@electric-sql/pglite": "^0.6.3",
+    "@electric-sql/pglite-socket": "^0.3.4",
     "@playwright/test": "^1.65.2",
     "@resvg/resvg-js": "^2.6.2",
     "@types/node": "^24",
